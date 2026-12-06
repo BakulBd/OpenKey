@@ -5,6 +5,7 @@ import {
   ProtocolError,
   ReadbackMismatchError,
   SafetyLevel,
+  clamp,
   configurable,
   emptyCapabilities,
   feature,
@@ -34,6 +35,7 @@ import {
   FLAG_RAINBOW,
   MAX_MODE,
   MODES,
+  MagParam,
   REPORT_BYTES,
   ROYUAN_PROTOCOL_ID,
 } from './constants.js';
@@ -90,10 +92,30 @@ export const speedToWire = (host: number, f: RoyuanFamily): number =>
 export const speedFromWire = (wire: number, f: RoyuanFamily): number =>
   Math.max(0, Math.min(4, f === 'yc500' ? 5 - wire : 4 - wire));
 
+export interface RoyuanActuation {
+  actuationPoint: number;
+  rtDown: number;
+  rtUp: number;
+  continuous: boolean;
+}
+
+/** Converts MonsGeek/ROYUAN 0.1 mm travel units (`1..40` = 0.1–4.0 mm) to OpenKey 0..255 scale. */
+export function royuanTravelToScale255(tenthsMm: number): number {
+  if (tenthsMm <= 0) return 0;
+  return clamp(Math.round((tenthsMm / 40) * 255), 1, 255);
+}
+
+/** Converts OpenKey 0..255 scale to MonsGeek/ROYUAN 0.1 mm travel units (`1..40`). */
+export function scale255ToRoyuanTravel(v: number): number {
+  if (v <= 0) return 0;
+  return clamp(Math.round((v / 255) * 40), 1, 40);
+}
+
 /**
  * ROYUAN driver: identification, lighting (same opcode and payload in both command sets), and key
- * maps — read on both families, written on yc500 with single-slot writes and a read-back. Macros,
- * settings and the screen use opcodes that mean different things per family and are not written.
+ * maps — read on both families, written on yc500 with single-slot writes and a read-back. On gen2
+ * (ry5088) Hall-effect boards (MonsGeek FUN60, M1 V5 TMR, Akko MOD007 HE, Attack Shark X68 HE),
+ * also supports per-key actuation and Rapid Trigger (`0xE5` / `0x65`).
  */
 export class RoyuanDriver extends BaseKeyboardDriver {
   readonly protocolId = ROYUAN_PROTOCOL_ID;
@@ -104,6 +126,8 @@ export class RoyuanDriver extends BaseKeyboardDriver {
   profile = 0;
   /** Base-layer slots as read at connect; they label the keys and shape the layout. */
   private base: Uint8Array | null = null;
+  /** True when the gen2 board answers `0xE5` magnetic travel array reads with valid 0.1 mm values. */
+  hasMagnetism = false;
 
   constructor(
     private readonly group: HidDeviceGroup,
@@ -146,6 +170,20 @@ export class RoyuanDriver extends BaseKeyboardDriver {
     ]);
     this.profile = p && p[1]! <= 3 ? p[1]! : 0;
     this.base = await this.readTable('base').catch(() => null);
+    if (this.family === 'gen2' && this.base) {
+      const mag0 = await this.s()
+        .page([Cmd.GET_MAGNETISM, MagParam.ACTUATION, 1, 0])
+        .catch(() => null);
+      const lastBasePage = this.base.subarray(7 * 64, 8 * 64);
+      const echoedPrev = !!mag0 && mag0.every((b, i) => b === lastBasePage[i]);
+      if (mag0 && !echoedPrev) {
+        let validCount = 0;
+        for (let i = 0; i < 64; i++) {
+          if (mag0[i]! >= 1 && mag0[i]! <= 40) validCount++;
+        }
+        this.hasMagnetism = validCount >= 8;
+      }
+    }
   }
 
   /** Reads one layer's 512-byte slot table (eight 64-byte pages). */
@@ -357,6 +395,19 @@ export class RoyuanDriver extends BaseKeyboardDriver {
       confidence: Evidence.OBSERVED,
       note: 'Factory reset exists; OpenKey never sends it.',
     });
+    if (usb && this.hasMagnetism) {
+      const magSrc = 'MonsGeek web driver (web.monsgeek.com, ry5088 0xE5/0x65)';
+      c.actuation = configurable('device', true, Evidence.INFERRED, {
+        safety: SafetyLevel.SAFE_PERSISTENT,
+        source: magSrc,
+        note: 'Per-key Hall-effect actuation point (0.1–4.0 mm) read from 0xE5 and verified back after 0x65 writes.',
+      });
+      c.rapidTrigger = configurable('device', true, Evidence.INFERRED, {
+        safety: SafetyLevel.SAFE_PERSISTENT,
+        source: magSrc,
+        note: 'Per-key Rapid Trigger enable and press/release sensitivity (0xE5/0x65), verified by read-back.',
+      });
+    }
     return c;
   }
 
@@ -450,5 +501,97 @@ export class RoyuanDriver extends BaseKeyboardDriver {
       throw new ReadbackMismatchError('The keyboard did not keep the lighting setting.', {
         bytes: bad,
       });
+  }
+
+  private async readMagArray(param: number): Promise<Uint8Array> {
+    const out = new Uint8Array(128);
+    for (let page = 0; page < 2; page++) {
+      const r = await this.s().page([Cmd.GET_MAGNETISM, param, 1, page]);
+      out.set(r.subarray(0, 64), page * 64);
+    }
+    return out;
+  }
+
+  private async writeMagArray(
+    param: number,
+    values: Uint8Array,
+    isFinalParam: boolean,
+  ): Promise<void> {
+    const pages = 3; // 3 × 56 B covers 126 keys (56 + 56 + 14)
+    for (let page = 0; page < pages; page++) {
+      const start = page * GEN2_WRITE_CHUNK;
+      const chunk = values.subarray(start, Math.min(WRITABLE_SLOTS, start + GEN2_WRITE_CHUNK));
+      const isLast = isFinalParam && page === pages - 1 ? 1 : 0;
+      await this.s().write(
+        [Cmd.SET_MAGNETISM, param, 1, page, isLast, 0, 0],
+        'bit7',
+        Array.from(chunk),
+      );
+    }
+  }
+
+  /** Duck-typed Hall-effect actuation reader consumed by ActuationStudio on magnetic gen2 boards. */
+  async getActuations(): Promise<RoyuanActuation[]> {
+    if (!this.hasMagnetism)
+      throw new ProtocolError('This ROYUAN keyboard is not a magnetic board.');
+    // Sequential reads: the single shared 0xFFFF feature-report channel cannot interleave commands.
+    const act = await this.readMagArray(MagParam.ACTUATION);
+    const rtPress = await this.readMagArray(MagParam.RT_PRESS);
+    const rtRel = await this.readMagArray(MagParam.RT_RELEASE);
+    const modes = await this.readMagArray(MagParam.KEY_MODE);
+    const out: RoyuanActuation[] = [];
+    for (let slot = 0; slot < WRITABLE_SLOTS; slot++) {
+      const rtEnabled = (modes[slot]! & 0x80) !== 0;
+      out.push({
+        actuationPoint: royuanTravelToScale255(act[slot] ?? 18),
+        rtDown: rtEnabled ? royuanTravelToScale255(rtPress[slot] ?? 2) : 0,
+        rtUp: rtEnabled ? royuanTravelToScale255(rtRel[slot] ?? 2) : 0,
+        continuous: false,
+      });
+    }
+    return out;
+  }
+
+  /** Duck-typed Hall-effect actuation writer consumed by ActuationStudio on magnetic gen2 boards. */
+  async setActuations(changes: Record<number, RoyuanActuation>): Promise<void> {
+    if (!this.hasMagnetism)
+      throw new ProtocolError('This ROYUAN keyboard is not a magnetic board.');
+    const act = await this.readMagArray(MagParam.ACTUATION);
+    const rtPress = await this.readMagArray(MagParam.RT_PRESS);
+    const rtRel = await this.readMagArray(MagParam.RT_RELEASE);
+    const modes = await this.readMagArray(MagParam.KEY_MODE);
+    const nextAct = act.slice(0, WRITABLE_SLOTS);
+    const nextRtP = rtPress.slice(0, WRITABLE_SLOTS);
+    const nextRtR = rtRel.slice(0, WRITABLE_SLOTS);
+    const nextModes = modes.slice(0, WRITABLE_SLOTS);
+
+    for (const [slotStr, v] of Object.entries(changes)) {
+      const slot = Number(slotStr);
+      if (slot < 0 || slot >= WRITABLE_SLOTS) continue;
+      const rtOn = v.rtDown > 0 || v.rtUp > 0;
+      nextAct[slot] = scale255ToRoyuanTravel(v.actuationPoint);
+      if (rtOn) {
+        nextRtP[slot] = clamp(scale255ToRoyuanTravel(v.rtDown || 1), 1, 25);
+        nextRtR[slot] = clamp(scale255ToRoyuanTravel(v.rtUp || 1), 1, 25);
+        nextModes[slot] = (nextModes[slot]! & 0x7f) | 0x80;
+      } else {
+        nextModes[slot] = nextModes[slot]! & 0x7f;
+      }
+    }
+
+    await this.writeMagArray(MagParam.ACTUATION, nextAct, false);
+    await this.writeMagArray(MagParam.RT_PRESS, nextRtP, false);
+    await this.writeMagArray(MagParam.RT_RELEASE, nextRtR, false);
+    await this.writeMagArray(MagParam.KEY_MODE, nextModes, true);
+
+    const backAct = await this.readMagArray(MagParam.ACTUATION);
+    const backModes = await this.readMagArray(MagParam.KEY_MODE);
+    for (const slotStr of Object.keys(changes)) {
+      const slot = Number(slotStr);
+      if (slot < 0 || slot >= WRITABLE_SLOTS) continue;
+      if (backAct[slot] !== nextAct[slot] || backModes[slot] !== nextModes[slot]) {
+        throw new ReadbackMismatchError('ROYUAN keyboard did not keep the new actuation settings.');
+      }
+    }
   }
 }

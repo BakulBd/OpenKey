@@ -1,0 +1,228 @@
+import { ROCCAT_VID, TURTLE_BEACH_VID } from './constants.js';
+
+export interface RoccatVulcanModel {
+  vendorId: number;
+  productId: number;
+  brand: 'Roccat' | 'Turtle Beach';
+  model: string;
+  protocolVersion: 1 | 2;
+  ctrlUsagePage: number;
+  ledUsagePage: number;
+  directPacketLength: number;
+  modePacketLength: number;
+  columnLength: number;
+  size: '65' | 'tkl' | 'full';
+  perKey: boolean;
+}
+
+/**
+ * Verified Roccat & Turtle Beach Vulcan / Pyro / Magma keyboards
+ * (OpenRGB RoccatVulcanKeyboardController, facts only).
+ */
+export const ROCCAT_VULCAN_MODELS: readonly RoccatVulcanModel[] = [
+  // Protocol v1 (ctrl 0x000B, led 0x0001)
+  {
+    vendorId: ROCCAT_VID,
+    productId: 0x307a,
+    brand: 'Roccat',
+    model: 'Vulcan 100 AIMO',
+    protocolVersion: 1,
+    ctrlUsagePage: 0x000b,
+    ledUsagePage: 0x0001,
+    directPacketLength: 436,
+    modePacketLength: 443,
+    columnLength: 12,
+    size: 'full',
+    perKey: true,
+  },
+  {
+    vendorId: ROCCAT_VID,
+    productId: 0x3098,
+    brand: 'Roccat',
+    model: 'Vulcan 120 / 121 / 122 AIMO',
+    protocolVersion: 1,
+    ctrlUsagePage: 0x000b,
+    ledUsagePage: 0x0001,
+    directPacketLength: 436,
+    modePacketLength: 443,
+    columnLength: 12,
+    size: 'full',
+    perKey: true,
+  },
+  {
+    vendorId: ROCCAT_VID,
+    productId: 0x2fee,
+    brand: 'Roccat',
+    model: 'Vulcan TKL',
+    protocolVersion: 1,
+    ctrlUsagePage: 0x000b,
+    ledUsagePage: 0x0001,
+    directPacketLength: 436,
+    modePacketLength: 443,
+    columnLength: 12,
+    size: 'tkl',
+    perKey: true,
+  },
+  {
+    vendorId: TURTLE_BEACH_VID,
+    productId: 0x5023,
+    brand: 'Turtle Beach',
+    model: 'Vulcan II TKL',
+    protocolVersion: 1,
+    ctrlUsagePage: 0x000b,
+    ledUsagePage: 0x0001,
+    directPacketLength: 436,
+    modePacketLength: 443,
+    columnLength: 12,
+    size: 'tkl',
+    perKey: true,
+  },
+  // Protocol v2 (ctrl 0xFF01, led 0xFF00)
+  {
+    vendorId: ROCCAT_VID,
+    productId: 0x30f7,
+    brand: 'Roccat',
+    model: 'Vulcan Pro',
+    protocolVersion: 2,
+    ctrlUsagePage: 0xff01,
+    ledUsagePage: 0xff00,
+    directPacketLength: 384,
+    modePacketLength: 371,
+    columnLength: 12,
+    size: 'full',
+    perKey: true,
+  },
+  {
+    vendorId: ROCCAT_VID,
+    productId: 0x311a,
+    brand: 'Roccat',
+    model: 'Vulcan TKL Pro',
+    protocolVersion: 2,
+    ctrlUsagePage: 0xff01,
+    ledUsagePage: 0xff00,
+    directPacketLength: 384,
+    modePacketLength: 371,
+    columnLength: 12,
+    size: 'tkl',
+    perKey: true,
+  },
+  {
+    vendorId: ROCCAT_VID,
+    productId: 0x2f4e,
+    brand: 'Roccat',
+    model: 'Vulcan II',
+    protocolVersion: 2,
+    ctrlUsagePage: 0xff01,
+    ledUsagePage: 0xff00,
+    directPacketLength: 396,
+    modePacketLength: 377,
+    columnLength: 1,
+    size: 'full',
+    perKey: true,
+  },
+  {
+    vendorId: ROCCAT_VID,
+    productId: 0x2f09,
+    brand: 'Roccat',
+    model: 'Vulcan II Mini',
+    protocolVersion: 2,
+    ctrlUsagePage: 0xff01,
+    ledUsagePage: 0xff00,
+    directPacketLength: 345,
+    modePacketLength: 332,
+    columnLength: 1,
+    size: '65',
+    perKey: true,
+  },
+  {
+    vendorId: ROCCAT_VID,
+    productId: 0x2ee2,
+    brand: 'Roccat',
+    model: 'Vulcan II Max',
+    protocolVersion: 2,
+    ctrlUsagePage: 0xff01,
+    ledUsagePage: 0xff00,
+    directPacketLength: 567,
+    modePacketLength: 542,
+    columnLength: 1,
+    size: 'full',
+    perKey: true,
+  },
+  {
+    vendorId: ROCCAT_VID,
+    productId: 0x314c,
+    brand: 'Roccat',
+    model: 'Pyro',
+    protocolVersion: 2,
+    ctrlUsagePage: 0xff01,
+    ledUsagePage: 0xff00,
+    directPacketLength: 378,
+    modePacketLength: 365,
+    columnLength: 1,
+    size: 'full',
+    perKey: true,
+  },
+  {
+    vendorId: ROCCAT_VID,
+    productId: 0x3124,
+    brand: 'Roccat',
+    model: 'Magma',
+    protocolVersion: 2,
+    ctrlUsagePage: 0xff01,
+    ledUsagePage: 0xff00,
+    directPacketLength: 64,
+    modePacketLength: 26,
+    columnLength: 5,
+    size: 'full',
+    perKey: false,
+  },
+  {
+    vendorId: ROCCAT_VID,
+    productId: 0x69a0,
+    brand: 'Roccat',
+    model: 'Magma Mini',
+    protocolVersion: 2,
+    ctrlUsagePage: 0xff01,
+    ledUsagePage: 0xff00,
+    directPacketLength: 64,
+    modePacketLength: 26,
+    columnLength: 5,
+    size: '65',
+    perKey: false,
+  },
+  {
+    vendorId: TURTLE_BEACH_VID,
+    productId: 0x501b,
+    brand: 'Turtle Beach',
+    model: 'Vulcan II',
+    protocolVersion: 2,
+    ctrlUsagePage: 0xff01,
+    ledUsagePage: 0xff00,
+    directPacketLength: 396,
+    modePacketLength: 377,
+    columnLength: 1,
+    size: 'full',
+    perKey: true,
+  },
+  {
+    vendorId: TURTLE_BEACH_VID,
+    productId: 0x5001,
+    brand: 'Turtle Beach',
+    model: 'Vulcan II TKL Pro',
+    protocolVersion: 2,
+    ctrlUsagePage: 0x0001,
+    ledUsagePage: 0xff00,
+    directPacketLength: 320,
+    modePacketLength: 284,
+    columnLength: 1,
+    size: 'tkl',
+    perKey: true,
+  },
+];
+
+export function roccatVulcanModel(
+  vendorId: number,
+  productId: number,
+): RoccatVulcanModel | undefined {
+  return ROCCAT_VULCAN_MODELS.find((m) => m.vendorId === vendorId && m.productId === productId);
+}

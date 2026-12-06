@@ -38,6 +38,23 @@ export const Cmd = {
    * nine packets, the last flagged.
    */
   SET_KEYMAP_GEN2: 0x0a,
+  /**
+   * gen2 (ry5088) Hall-effect magnetic actuation & Rapid Trigger array read/write
+   * (MonsGeek web.monsgeek.com `FEA_CMD_GET/SET_MAGNETISM_BY_ARR`, 0xE5 / 0x65).
+   * Bulk mode (`byte 2 = 1`): reads 2 × 64-byte pages (126 keys), writes 3 × 56-byte pages (`BIT7`).
+   */
+  GET_MAGNETISM: 0xe5,
+  SET_MAGNETISM: 0x65,
+} as const;
+
+/** Sub-parameter IDs for `0xE5` / `0x65` (MonsGeek `web.monsgeek.com`). */
+export const MagParam = {
+  ACTUATION: 0,
+  RELEASE: 1,
+  RT_PRESS: 2,
+  RT_RELEASE: 3,
+  DEADZONE: 6,
+  KEY_MODE: 7,
 } as const;
 /** Data bytes per gen2 key-map write packet (64 − 8 header bytes). */
 export const GEN2_WRITE_CHUNK = 56;

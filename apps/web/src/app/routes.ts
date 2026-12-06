@@ -1,7 +1,7 @@
 import { lazy } from 'react';
 import type { ComponentType, LazyExoticComponent } from 'react';
-import { navigationMode } from '@openkey/core';
-import type { Capabilities, FeatureId } from '@openkey/core';
+import { isMouseDriver, navigationMode } from '@openkey/core';
+import type { Capabilities, FeatureId, KeyboardDriver } from '@openkey/core';
 import type { IconName } from '../components/Icon.js';
 import type { MessageKey } from '../i18n/i18n.js';
 
@@ -190,10 +190,12 @@ export function routeVisibility(
   caps: Capabilities | null,
   hasDevice: boolean,
   hasSession: boolean,
+  driver?: KeyboardDriver,
 ): RouteVisibility {
   if (r.section !== 'device') return 'show';
   if (r.id === 'overview') return hasSession ? 'show' : 'hide';
   if (r.needsDevice && !hasDevice) return 'hide';
+  if (r.id === 'mouse' && driver && !isMouseDriver(driver)) return 'hide';
   if (!r.features || !caps) return 'show';
   const modes = r.features.map((f) => navigationMode(caps[f]));
   if (modes.includes('show')) return 'show';

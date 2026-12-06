@@ -30,7 +30,7 @@ export const royuanProtocol: ProtocolDefinition = {
     verification:
       'Identification and lighting implemented from sharkfin’s hardware-tested protocol notes; not yet run by OpenKey on a ROYUAN board.',
     safety:
-      'Identification is two reads (asked first). Lighting is written in both command sets; key maps on yc500 (single-slot writes) and gen2 (whole layer, as RK’s own web driver writes it); every write is read back. Reset, erase and boot opcodes are refused by the packet builder.',
+      'Identification is two reads (asked first). Lighting is written in both command sets; key maps on yc500 (single-slot writes) and gen2 (whole layer, as RK’s own web driver writes it); Hall-effect actuation and Rapid Trigger on magnetic gen2 boards (0xE5/0x65); every write is read back. Reset, erase and boot opcodes are refused by the packet builder.',
     provenance: [
       {
         source: 'public-reverse-engineering',
@@ -44,10 +44,16 @@ export const royuanProtocol: ProtocolDefinition = {
           'RK web driver drive.rkgaming.com, ROYUAN (RongYuan) module (facts only): gen2 opcodes, key-map write 0x0A, checksum, key-code encoding with modifier combinations',
         status: Evidence.INFERRED,
       },
+      {
+        source: 'official-driver',
+        reference:
+          'Official MonsGeek / Akko web driver web.monsgeek.com (facts only): RY5088/gen2 Hall-effect magnetism commands 0xE5 (GET_MAGNETISM) and 0x65 (SET_MAGNETISM) for per-key actuation, Rapid Trigger and key mode',
+        status: Evidence.INFERRED,
+      },
     ],
     license: 'MIT',
     limitations: [
-      'Lighting and the base key map (plus the Fn layer on yc500). Macros, sleep, debounce and the screen are not written: their opcodes differ between the command sets, and RK’s web driver gives gen2 report-rate and profile writes the same opcode.',
+      'Lighting, base key map (plus Fn layer on yc500) and per-key Hall-effect actuation & Rapid Trigger on magnetic gen2 boards. Macros, sleep, debounce and the screen are not written: their opcodes differ between the command sets, and RK’s web driver gives gen2 report-rate and profile writes the same opcode.',
       'Some boards swap “fixed colour” and “rainbow”, and a few have wider brightness or speed ranges.',
       'USB cable only; the 2.4 GHz receiver relays packets with its own protocol.',
       'The keyboard picture is a generic 75 % layout; models are named by the USB product string.',
@@ -55,12 +61,13 @@ export const royuanProtocol: ProtocolDefinition = {
     fixtures: [],
     verifiedIdentities: [],
   },
-  name: 'ROYUAN protocol (Akko, MonsGeek, ABKO, magnetic AJAZZ AK820 with screen …)',
+  name: 'ROYUAN protocol (MonsGeek, Akko, Attack Shark, Epomaker, magnetic AJAZZ …)',
   family: ROYUAN_PROTOCOL_ID,
   priority: 45,
   supportedDevices:
-    'Keyboards with the ROYUAN vendor collection FFFF:0002 / FFFF:0001 and a 64-byte feature report, mostly USB VID 3151',
-  supportedFirmware: 'yc500 and gen2 command sets (identification, lighting)',
+    'Keyboards with the ROYUAN vendor collection FFFF:0002 / FFFF:0001 and a 64-byte feature report, mostly USB VID 3151 or 0461',
+  supportedFirmware:
+    'yc500 and gen2 / RY5088 command sets (lighting, key maps, Hall-effect actuation & Rapid Trigger)',
   requiredUsagePages: [USAGE_PAGE],
   requiredReports: ['FFFF:0002 feature id0 64B'],
   evidence: ['dniminenn/sharkfin docs/PROTOCOL.md'],
@@ -105,9 +112,11 @@ export const royuanProtocol: ProtocolDefinition = {
       'vendor collection FFFF:0002 (or 0001) with a 64-byte feature report (ROYUAN)',
     ];
     let score = 35;
-    if (group.identity.vendorId === 0x3151) {
+    if (group.identity.vendorId === 0x3151 || group.identity.vendorId === 0x0461) {
       score += 5;
-      reasons.push('vendor ID 3151 (common for ROYUAN boards, not proof)');
+      reasons.push(
+        `vendor ID ${group.identity.vendorId.toString(16).toUpperCase().padStart(4, '0')} (common for ROYUAN boards, not proof)`,
+      );
     }
     return { applicable: true, score, reasons, rejections: [] };
   },

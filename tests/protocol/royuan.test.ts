@@ -78,7 +78,7 @@ describe('ROYUAN driver (simulator)', () => {
       });
       expect(sim.led).toEqual([2, speedToWire(4, family), 3, 0x08, 0xfa, 0xfa, 0xfa]);
       expect(
-        sim.sent.every((op) => [0x8f, 0x80, 0x84, 0x85, 0x87, 0x07, 0x89, 0x8a].includes(op)),
+        sim.sent.every((op) => [0x8f, 0x80, 0x84, 0x85, 0x87, 0x07, 0x89, 0x8a, 0xe5].includes(op)),
       ).toBe(true);
     },
   );
@@ -201,5 +201,51 @@ describe('ROYUAN key maps (simulator)', () => {
     expect(() =>
       royuan.encodeSlot({ kind: 'keyboard', usage: 4, modifiers: 3 }, false, true),
     ).toThrow(/one modifier/);
+  });
+});
+
+describe('ROYUAN Hall-effect actuation & Rapid Trigger (gen2 / RY5088)', () => {
+  it('detects Hall-effect support on magnetic gen2 boards and reads/writes actuation and Rapid Trigger with read-back', async () => {
+    const sim = new RoyuanSimulator(
+      'gen2',
+      2600,
+      { vendorId: 0x3151, productId: 0x502f, productName: 'MonsGeek FUN60 PRO' },
+      true,
+    );
+    const { driver } = await connect(sim);
+    const caps = driver.getCapabilities();
+    expect(caps.actuation.read).toBe('device');
+    expect(caps.actuation.write).toBe(true);
+    expect(caps.rapidTrigger.read).toBe('device');
+    expect(caps.rapidTrigger.write).toBe(true);
+
+    const before = await driver.getActuations();
+    expect(before.length).toBeGreaterThan(0);
+    // Default simulator actuation is 18 (1.8 mm) -> ~115 on 0..255 scale
+    expect(before[0]!.actuationPoint).toBeGreaterThan(100);
+    expect(before[0]!.rtDown).toBe(0);
+
+    await driver.setActuations({
+      0: { actuationPoint: 32, rtDown: 13, rtUp: 19, continuous: false },
+      1: { actuationPoint: 64, rtDown: 0, rtUp: 0, continuous: false },
+    });
+    const after = await driver.getActuations();
+    expect(after[0]!.actuationPoint).toBe(
+      royuan.royuanTravelToScale255(royuan.scale255ToRoyuanTravel(32)),
+    );
+    expect(after[0]!.rtDown).toBe(royuan.royuanTravelToScale255(royuan.scale255ToRoyuanTravel(13)));
+    expect(after[0]!.rtUp).toBe(royuan.royuanTravelToScale255(royuan.scale255ToRoyuanTravel(19)));
+    expect(after[0]!.continuous).toBe(false);
+    expect(after[1]!.rtDown).toBe(0);
+    expect(after[1]!.continuous).toBe(false);
+  });
+
+  it('keeps actuation disabled on non-magnetic gen2 and yc500 boards', async () => {
+    for (const family of ['yc500', 'gen2'] as const) {
+      const { driver } = await connect(new RoyuanSimulator(family, 3056));
+      const caps = driver.getCapabilities();
+      expect(caps.actuation.write).toBe(false);
+      expect(caps.rapidTrigger.write).toBe(false);
+    }
   });
 });

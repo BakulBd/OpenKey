@@ -13,13 +13,15 @@ import { CONTRIBUTE_KEYBOARD_URL, REPO_URL } from '../../config.js';
 
 const PIPELINE = ['transport', 'discovery', 'detection', 'adapter', 'capabilities', 'ui'] as const;
 const BRANDS = [
-  'AJAZZ AK820',
-  'AULA F75 · F87 · F99',
-  'RK R75',
-  'Akko · MonsGeek (ROYUAN)',
-  'QMK / VIA',
-  'Vial',
-  'Any HID device: inspect',
+  'AJAZZ (AK820 · AK680 MAX · AK980 · ALUX)',
+  'AULA (F75 · F87S · F99 · WIN60 HE)',
+  'Dareu (COOL 68 · COOL 60 · EK/EM)',
+  'Royal Kludge (R75 · RK61)',
+  'Akko · MonsGeek (FUN60 · M1 HE)',
+  'DrunkDeer · NuPhy HE',
+  'Corsair · ASUS ROG · Razer',
+  'Cherry · Roccat · Fnatic · Mountain',
+  'QMK / VIA · Vial · ZMK · Wooting · LampArray',
 ];
 const FEATURES: [IconName, string][] = [
   ['keymap', 'keymap'],

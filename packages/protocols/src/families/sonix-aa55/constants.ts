@@ -31,6 +31,7 @@ export const Cmd = {
   GET_CUSTOM_LED_DATA: 20,
   GET_MACRO: 21,
   GET_FN_KEY: 22,
+  GET_MAGNETIC_AXIS_RT: 23,
   GET_DEFAULT_FN_KEY_MATRIX: 28,
   GET_DEFAULT_KEY_MATRIX: 31,
   SET_GAME_MODE: 33,
@@ -39,6 +40,7 @@ export const Cmd = {
   SET_CUSTOM_LED_DATA: 36,
   SET_MACRO: 37,
   SET_FN_KEY: 38,
+  SET_MAGNETIC_AXIS_RT: 39,
   SET_TEMPORARY_COMMAND_DATA: 52,
   SET_LED_USER_ANIMATION: 65,
   SET_TFT_USER_ANIMATION: 80,
@@ -81,3 +83,14 @@ export const MACRO_INDEX_BYTES = 400;
 export const MACRO_SLOTS = 100;
 /** `_n`: macroSpaceSize is used only when macroConfig.isGetMaxMacroSpaceSize, else 512. */
 export const DEFAULT_MACRO_SPACE = 512;
+/** `nZ`/`rZ`: Hall-effect actuation & Rapid Trigger table (128 keys × 8 bytes = 1024 B). */
+export const MAGNETIC_RT_SLOTS = 128;
+export const MAGNETIC_RT_BYTES = MAGNETIC_RT_SLOTS * 8;
+
+/** Polling rate wire values in `gameModeInfo.reportRate` (`ajazz.driveall.cn`). */
+export const AA55_POLLING_RATES: readonly { hz: number; code: number }[] = [
+  { hz: 1000, code: 3 },
+  { hz: 2000, code: 4 },
+  { hz: 4000, code: 5 },
+  { hz: 8000, code: 6 },
+];

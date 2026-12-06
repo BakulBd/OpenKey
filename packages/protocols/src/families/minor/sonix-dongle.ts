@@ -118,9 +118,9 @@ export function dongleSettingsPacket(s: SystemSettings): Uint8Array {
   b[o.sleepTime] = clamp(s.sleepTime ?? 0, 0, 3);
   b[o.keyResponseTime] = clamp(s.keyResponseTime ?? 1, 1, 5);
   b[o.gameMode] = game;
-  b[o.disableAltTab] = game;
-  b[o.disableAltF4] = game;
-  b[o.disableWinKey] = game;
+  b[o.disableAltTab] = s.disableAltTab !== undefined ? (s.disableAltTab ? 1 : 0) : game;
+  b[o.disableAltF4] = s.disableAltF4 !== undefined ? (s.disableAltF4 ? 1 : 0) : game;
+  b[o.disableWinKey] = s.disableWinKey !== undefined ? (s.disableWinKey ? 1 : 0) : game;
   b[17] = 0xaa;
   b[18] = 0x55;
   return donglePacket(b);
@@ -147,8 +147,20 @@ const DEFAULT_DONGLE_SETTINGS: SystemSettings = {
   sleepTime: 0,
   keyResponseTime: 1,
   gameMode: false,
+  disableWinKey: false,
+  disableAltTab: false,
+  disableAltF4: false,
+};
+const DEFAULT_DONGLE_RGB: RgbConfig = {
+  effect: 1,
+  color: { r: 255, g: 255, b: 255 },
+  colorful: true,
+  brightness: 4,
+  speed: 3,
+  direction: 'right',
 };
 const SETTINGS_MIRROR = 'sonix-dongle/settings';
+const RGB_MIRROR = 'sonix-dongle/rgb';
 
 /** The keyboard behind a receiver, told apart by the receiver's product string. */
 export interface ReceiverModel {
@@ -249,14 +261,11 @@ class SonixDongleDriver extends BaseKeyboardDriver {
       confidence: Evidence.OBSERVED,
       note: 'Official menu_wireless: screen=0',
     };
-    c.rgb = {
-      status: FeatureStatus.WRITE_ONLY,
-      read: 'none',
-      write: true,
+    c.rgb = configurable('mirror', true, Evidence.INFERRED, {
       safety: SafetyLevel.CAUTION,
-      confidence: Evidence.INFERRED,
-      note: 'Experimental: official 2.4 GHz lighting packet, not hardware-verified.',
-    };
+      source: 'Official 2.4 GHz lighting packet (FUN_0042b2a0) + VitalyArt 0x0F preamble',
+      note: 'Experimental: the receiver cannot read lighting back; OpenKey mirrors what it last sent.',
+    });
     c.perKeyRgb = {
       status: FeatureStatus.NOT_SUPPORTED,
       read: 'none',
@@ -289,7 +298,17 @@ class SonixDongleDriver extends BaseKeyboardDriver {
       });
       c.gameMode = configurable('mirror', true, Evidence.INFERRED, {
         safety: SafetyLevel.CAUTION,
-        note: 'Game mode also locks the Win key, Alt+Tab and Alt+F4, as the source sends it.',
+        note: 'Game mode locks the Win key, Alt+Tab and Alt+F4 together, or toggle each lock individually below.',
+        ...src,
+      });
+      c.winLock = configurable('mirror', true, Evidence.INFERRED, {
+        safety: SafetyLevel.CAUTION,
+        note: why,
+        ...src,
+      });
+      c.altLocks = configurable('mirror', true, Evidence.INFERRED, {
+        safety: SafetyLevel.CAUTION,
+        note: why,
         ...src,
       });
     }
@@ -323,6 +342,11 @@ class SonixDongleDriver extends BaseKeyboardDriver {
     return null;
   }
 
+  override async getRgbConfig(): Promise<RgbConfig> {
+    const mirror = await this.opts.store.get<RgbConfig>(RGB_MIRROR);
+    return { ...DEFAULT_DONGLE_RGB, ...mirror };
+  }
+
   override async setRgbConfig(config: RgbConfig): Promise<void> {
     if (!this.opts.allowExperimental)
       throw new SafetyBlockedError(
@@ -333,6 +357,7 @@ class SonixDongleDriver extends BaseKeyboardDriver {
       await this.pause(DONGLE_LIGHTING_PREAMBLE_MS);
     }
     await this.t!.sendOutputReport(0, dongleLightingPacket(config));
+    await this.opts.store.set(RGB_MIRROR, config);
   }
 
   override getSettingsSchema(): SettingsSchema {
@@ -352,11 +377,19 @@ class SonixDongleDriver extends BaseKeyboardDriver {
         '2.4 GHz settings are experimental; enable experimental mode to use them.',
       );
     const merged = { ...(await this.getSystemSettings()), ...settings };
+    if (settings.gameMode !== undefined) {
+      if (settings.disableWinKey === undefined) merged.disableWinKey = settings.gameMode;
+      if (settings.disableAltTab === undefined) merged.disableAltTab = settings.gameMode;
+      if (settings.disableAltF4 === undefined) merged.disableAltF4 = settings.gameMode;
+    }
     await this.t!.sendOutputReport(0, dongleSettingsPacket(merged));
     await this.opts.store.set(SETTINGS_MIRROR, {
       sleepTime: merged.sleepTime,
       keyResponseTime: merged.keyResponseTime,
       gameMode: merged.gameMode,
+      disableWinKey: merged.disableWinKey,
+      disableAltTab: merged.disableAltTab,
+      disableAltF4: merged.disableAltF4,
     });
   }
 

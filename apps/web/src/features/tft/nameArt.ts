@@ -350,6 +350,213 @@ export const NAME_STYLES: readonly NameStyle[] = [
       ctx.shadowBlur = 0;
     },
   },
+  {
+    id: 'cyber-hud',
+    name: 'Cyber HUD',
+    description: 'Holographic sci-fi targeting frame with sweeping cyan scanline.',
+    frames: 32,
+    delayMs: 50,
+    draw(ctx, w, h, t, text) {
+      ctx.fillStyle = '#030812';
+      ctx.fillRect(0, 0, w, h);
+      // Sweeping scan band.
+      const scanY = ((t * 1.4) % 1) * h;
+      const sg = ctx.createLinearGradient(0, scanY - 18, 0, scanY + 18);
+      sg.addColorStop(0, 'rgba(0,229,255,0)');
+      sg.addColorStop(0.5, 'rgba(0,229,255,0.22)');
+      sg.addColorStop(1, 'rgba(0,229,255,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(0, scanY - 18, w, 36);
+      // Corner HUD brackets.
+      const pulse = 0.55 + 0.45 * Math.sin(TAU * t);
+      ctx.strokeStyle = `rgba(0, 238, 255, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 2;
+      const m = 8;
+      const b = 18;
+      for (const [x, y, sx, sy] of [
+        [m, m, 1, 1],
+        [w - m, m, -1, 1],
+        [m, h - m, 1, -1],
+        [w - m, h - m, -1, -1],
+      ] as const) {
+        ctx.beginPath();
+        ctx.moveTo(x + sx * b, y);
+        ctx.lineTo(x, y);
+        ctx.lineTo(x, y + sy * b);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#e0faff';
+      ctx.shadowColor = '#00e5ff';
+      ctx.shadowBlur = 10;
+      centered(ctx, text, w, h, h * 0.36);
+      ctx.shadowBlur = 0;
+    },
+  },
+  {
+    id: 'aurora-silk',
+    name: 'Aurora Silk',
+    description: 'Shifting northern-lights ribbons behind crisp glowing lettering.',
+    frames: 32,
+    delayMs: 60,
+    draw(ctx, w, h, t, text) {
+      ctx.fillStyle = '#040914';
+      ctx.fillRect(0, 0, w, h);
+      stars(ctx, w, h, t, 30, 17);
+      const shift = Math.sin(TAU * t) * w * 0.35;
+      const g = ctx.createLinearGradient(shift, 0, w + shift, h);
+      g.addColorStop(0, 'rgba(16, 235, 160, 0.55)');
+      g.addColorStop(0.5, 'rgba(56, 189, 248, 0.45)');
+      g.addColorStop(1, 'rgba(168, 85, 247, 0.55)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.65);
+      for (let x = 0; x <= w; x += 4) {
+        const y = h * 0.5 + Math.sin((x / w) * TAU + TAU * t) * h * 0.16;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 9;
+      centered(ctx, text, w, h, h * 0.38);
+      ctx.shadowBlur = 0;
+    },
+  },
+  {
+    id: 'sakura-ink',
+    name: 'Sakura Ink',
+    description: 'Drifting cherry blossom petals over a warm sunset blush.',
+    frames: 32,
+    delayMs: 60,
+    draw(ctx, w, h, t, text) {
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#ffe4ec');
+      bg.addColorStop(1, '#ffc2d4');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      const r = seeded(33);
+      for (let i = 0; i < 16; i++) {
+        const x = (((r() + t + Math.sin(TAU * (t + r())) * 0.08) % 1) + 1) % 1;
+        const y = (r() + t) % 1;
+        ctx.fillStyle = i % 2 === 0 ? '#ff6f9c' : '#ff9ebb';
+        ctx.beginPath();
+        ctx.ellipse(x * w, y * h, 4, 2.5, TAU * t + i, 0, TAU);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#4a0e2e';
+      ctx.shadowColor = 'rgba(255,255,255,0.85)';
+      ctx.shadowBlur = 6;
+      centered(ctx, text, w, h, h * 0.38);
+      ctx.shadowBlur = 0;
+    },
+  },
+  {
+    id: 'vapor-chrome',
+    name: 'Vapor Chrome',
+    description: '80s synthwave chrome lettering over a scrolling neon laser grid.',
+    frames: 30,
+    delayMs: 50,
+    draw(ctx, w, h, t, text) {
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#120428');
+      bg.addColorStop(0.55, '#3b0a5e');
+      bg.addColorStop(1, '#090214');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      // Perspective grid on bottom half.
+      ctx.strokeStyle = 'rgba(255, 64, 180, 0.55)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 6; i++) {
+        const y = h * (0.58 + ((i / 6 + t) % 1) ** 1.6 * 0.42);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+      for (let i = -3; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(w / 2 + i * w * 0.08, h * 0.58);
+        ctx.lineTo(w / 2 + i * w * 0.38, h);
+        ctx.stroke();
+      }
+      const cg = ctx.createLinearGradient(0, h * 0.25, 0, h * 0.68);
+      cg.addColorStop(0, '#ffffff');
+      cg.addColorStop(0.48, '#7dd3fc');
+      cg.addColorStop(0.52, '#3b0764');
+      cg.addColorStop(1, '#f472b6');
+      ctx.fillStyle = cg;
+      ctx.shadowColor = '#f472b6';
+      ctx.shadowBlur = 7;
+      centered(ctx, text, w, h, h * 0.38, -h * 0.06);
+      ctx.shadowBlur = 0;
+    },
+  },
+  {
+    id: 'ice-crystal',
+    name: 'Arctic Frost',
+    description: 'Shimmering glacial cyan crystals and sparkling ice lettering.',
+    frames: 32,
+    delayMs: 60,
+    draw(ctx, w, h, t, text) {
+      const bg = ctx.createRadialGradient(w * 0.5, h * 0.45, 6, w * 0.5, h * 0.5, w * 0.8);
+      bg.addColorStop(0, '#0c3b5e');
+      bg.addColorStop(1, '#020b18');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      const r = seeded(64);
+      for (let i = 0; i < 18; i++) {
+        const x = r() * w;
+        const y = ((r() + t) % 1) * h;
+        const a = 0.35 + 0.65 * Math.sin(TAU * (t + r())) ** 2;
+        ctx.fillStyle = `rgba(186,242,255,${a.toFixed(2)})`;
+        ctx.fillRect(Math.round(x), Math.round(y), 2, 2);
+      }
+      const sweep = -w * 0.5 + t * w * 2;
+      const g = ctx.createLinearGradient(sweep, 0, sweep + w * 0.5, h);
+      g.addColorStop(0, '#67e8f9');
+      g.addColorStop(0.5, '#ffffff');
+      g.addColorStop(1, '#38bdf8');
+      ctx.fillStyle = g;
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 8;
+      centered(ctx, text, w, h, h * 0.38);
+      ctx.shadowBlur = 0;
+    },
+  },
+  {
+    id: 'esports-badge',
+    name: 'Esports Slash',
+    description: 'High-contrast pro nameplate with a sweeping diagonal light slash.',
+    frames: 30,
+    delayMs: 50,
+    draw(ctx, w, h, t, text) {
+      ctx.fillStyle = '#09090d';
+      ctx.fillRect(0, 0, w, h);
+      // Diagonal glowing slash.
+      const sx = -w * 0.6 + t * w * 2.2;
+      ctx.save();
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
+      ctx.beginPath();
+      ctx.moveTo(sx, h);
+      ctx.lineTo(sx + w * 0.32, h);
+      ctx.lineTo(sx + w * 0.62, 0);
+      ctx.lineTo(sx + w * 0.3, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = '#ef4444';
+      ctx.shadowBlur = 8;
+      centered(ctx, text, w, h, h * 0.38);
+      ctx.shadowBlur = 0;
+    },
+  },
 ];
 
 function canvas(w: number, h: number): CanvasRenderingContext2D {

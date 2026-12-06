@@ -136,16 +136,21 @@ function App() {
 
   const caps = device?.caps ?? null;
   const visible = ROUTES.filter((r) => !r.hidden)
-    .map((r) => ({ r, v: routeVisibility(r, caps, !!device, !!session) }))
+    .map((r) => ({ r, v: routeVisibility(r, caps, !!device, !!session, device?.driver) }))
     .filter((x) => x.v !== 'hide');
   const active = ROUTES.find((r) => r.id === route);
-  const activeVis = active ? routeVisibility(active, caps, !!device, !!session) : 'hide';
-  // A descriptive tab title per page (shared links, history, search snippets).
+  const activeVis = active
+    ? routeVisibility(active, caps, !!device, !!session, device?.driver)
+    : 'hide';
+  // A descriptive tab title and meta tags per page (shared links, history, search snippets).
   const pageTitle = active ? t(active.label) : null;
   useEffect(() => {
-    document.title = pageTitle
+    const fullTitle = pageTitle
       ? `${pageTitle} · OpenKey`
-      : 'OpenKey — open-source keyboard configurator in your browser';
+      : 'OpenKey — Open-Source WebHID Keyboard Configurator';
+    document.title = fullTitle;
+    const ogTitle = document.querySelector<HTMLMetaElement>('meta[property="og:title"]');
+    if (ogTitle) ogTitle.content = fullTitle;
   }, [pageTitle]);
 
   const palette = paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} go={go} />;

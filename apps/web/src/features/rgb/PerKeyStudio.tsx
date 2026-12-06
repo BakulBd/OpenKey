@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  PER_KEY_PATTERNS,
   createHistory,
   canRedo,
   canUndo,
   deepEqual,
+  generatePerKeyPattern,
   hexToRgb,
   markApplied,
   pushHistory,
@@ -11,7 +13,7 @@ import {
   rgbToHex,
   undo,
 } from '@openkey/core';
-import type { History, PerKeyRgb, Transaction } from '@openkey/core';
+import type { History, PerKeyPatternId, PerKeyRgb, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
 import { Card, Field, Loading, SourceNote } from '../../components/ui.js';
@@ -28,6 +30,7 @@ export function PerKeyStudio() {
   const { device, read, apply, gate } = useKeyboard();
   const [h, setH] = useState<History<PerKeyRgb> | null>(null);
   const [brush, setBrush] = useState('#4f7cff');
+  const [accent, setAccent] = useState('#ff3b81');
   const [cooling, setCooling] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const readable = device?.caps.perKeyRgb.read !== 'none';
@@ -62,6 +65,11 @@ export function PerKeyStudio() {
     const color = hexToRgb(brush);
     if (deepEqual(h.present[light], color)) return;
     setH(pushHistory(h, { ...h.present, [light]: color }));
+  };
+
+  const applyPattern = (pattern: PerKeyPatternId) => {
+    const generated = generatePerKeyPattern(layout, pattern, hexToRgb(brush), hexToRgb(accent));
+    setH(pushHistory(h, { ...h.present, ...generated }));
   };
 
   const doApply = async () => {
@@ -99,6 +107,9 @@ export function PerKeyStudio() {
         <div className="toolbar" role="toolbar" aria-label={t('perkey.tools')}>
           <Field label={t('perkey.brush')}>
             <input type="color" value={brush} onChange={(e) => setBrush(e.target.value)} />
+          </Field>
+          <Field label={t('perkey.accent')}>
+            <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} />
           </Field>
           <button
             type="button"
@@ -154,6 +165,19 @@ export function PerKeyStudio() {
               {t('perkey.readNow')}
             </button>
           )}
+        </div>
+        <div className="toolbar" role="group" aria-label={t('perkey.patterns')}>
+          <span className="small muted">{t('perkey.patterns')}</span>
+          {PER_KEY_PATTERNS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              className="btn small ghost"
+              onClick={() => applyPattern(p)}
+            >
+              {t(`perkey.pattern.${p}`)}
+            </button>
+          ))}
         </div>
         <p className="small muted">{t('perkey.help')}</p>
         <KeyboardView

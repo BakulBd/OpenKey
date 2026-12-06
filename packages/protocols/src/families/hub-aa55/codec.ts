@@ -40,6 +40,9 @@ export const Cmd = {
   SET_KEY: 0x22,
   GET_FN_KEY: 0x16,
   SET_FN_KEY: 0x26,
+  /** Hall-effect actuation & Rapid Trigger (AJAZZ web driver): 128 keys × 8 bytes = 1024 B. */
+  GET_MAGNETIC_AXIS_RT: 0x17,
+  SET_MAGNETIC_AXIS_RT: 0x27,
   /**
    * Macro storage (AJAZZ web driver): a 400-byte index of offsets, then the macro blocks; read and
    * written at a byte address, the index without the last-packet flag.
@@ -74,6 +77,8 @@ export interface TransferOptions {
   offset?: number;
   /** Flag the last packet (default true; the macro index is written without it). */
   lastFlag?: boolean;
+  /** Optional reply timeout override in milliseconds. */
+  timeoutMs?: number;
 }
 
 /** Splits a transfer of `data` into request reports for `reportSize`-byte reports. */
@@ -126,9 +131,11 @@ export interface HubInfo {
   charging: number;
   /** Bytes of macro storage (bytes 2–3; 0 when the board has none). */
   macroSpace: number;
+  /** Magnetic RT precision mode (byte 29: 0=0.01 mm, 1=0.001 mm RT, 2=0.001 mm both). */
+  rtPrecision: number;
 }
 
-/** Device-info data (cmd 0x10): body VID/PID at 4–7, version at 8–9, battery at 17. */
+/** Device-info data (cmd 0x10): body VID/PID at 4–7, version at 8–9, battery at 17, rtPrecision at 29. */
 export function decodeInfo(d: Uint8Array): HubInfo {
   if (d.length < 19) throw new ProtocolError('Device-info reply too short.');
   const v = d[8]!;
@@ -140,6 +147,7 @@ export function decodeInfo(d: Uint8Array): HubInfo {
     battery: d[17]! <= 100 ? d[17]! : null,
     charging: d[18]!,
     macroSpace: d[2]! | (d[3]! << 8),
+    rtPrecision: d[29] ?? 0,
   };
 }
 
@@ -265,7 +273,8 @@ export function encodeKey(a: KeyAction): [number, number, number, number] {
       return [1, 1, m, 0];
     }
     case 'macro':
-      if (a.index < 0 || a.index >= MACRO_SLOTS) throw new ProtocolError('Macro slot out of range.');
+      if (a.index < 0 || a.index >= MACRO_SLOTS)
+        throw new ProtocolError('Macro slot out of range.');
       return encodeCommonSlot(a)!;
     case 'raw':
       return [a.bytes[0] ?? 0, a.bytes[1] ?? 0, a.bytes[2] ?? 0, a.bytes[3] ?? 0];

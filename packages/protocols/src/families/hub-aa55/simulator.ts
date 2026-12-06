@@ -1,6 +1,8 @@
 import type { DeviceIdentity } from '@openkey/core';
 import { MockHidDevice } from '@openkey/hid';
 import { Cmd, HEADER, TABLE_BYTES } from './codec.js';
+import { MAGNETIC_RT_SLOTS } from '../sonix-aa55/constants.js';
+import { encodeMagneticAxisRt } from '../sonix-aa55/codecs.js';
 
 /**
  * An AULA F87S 8K (or another listed board) as the public notes describe it: device info, the
@@ -36,6 +38,9 @@ export class HubSimulator {
   private pending = new Map<number, Uint8Array>();
   /** Macro storage (index, then blocks), written packet by packet at its address. */
   readonly macros: Uint8Array;
+  /** Optional Hall-effect actuation & Rapid Trigger table (1024 B) for magnetic boards (AK680 V2/MAX). */
+  readonly magneticRt: Uint8Array | null;
+  readonly rtPrecision: number;
 
   constructor(
     identity: DeviceIdentity = { vendorId: 0x38a6, productId: 0x2908, productName: 'AULA F87S 8K' },
@@ -47,12 +52,29 @@ export class HubSimulator {
       page?: number;
       /** Bytes of macro storage the device info reports (default 3072; 0 for none). */
       macroSpace?: number;
+      /** Emulates a magnetic Hall-effect board answering 0x17 / 0x27. */
+      hallEffect?: boolean;
+      rtPrecision?: number;
     } = {},
   ) {
     const size = opts.reportSize ?? 64;
     const lighting = opts.lighting ?? true;
     this.body = opts.body ?? [0x38a6, 0x2908];
     this.macros = new Uint8Array(opts.macroSpace ?? 3072);
+    this.rtPrecision = opts.rtPrecision ?? (opts.hallEffect ? 1 : 0);
+    this.magneticRt = opts.hallEffect
+      ? encodeMagneticAxisRt(
+          Array.from({ length: MAGNETIC_RT_SLOTS }, () => ({
+            axisType: 1,
+            isWholeFast: false,
+            isRampageMode: false,
+            triggerKeyStroke: 1.8,
+            pressRT: 0.2,
+            releaseRT: 0.2,
+          })),
+          this.rtPrecision,
+        )
+      : null;
     for (let s = 0; s < 128; s++) this.table.set([s, 0x10, 0x20, s === 127 ? 0x7f : 0x30], s * 4);
     const page = opts.page ?? (identity.productId === 0xfef9 ? 0xff60 : 0xff68);
     this.device = new MockHidDevice(
@@ -98,6 +120,15 @@ export class HubSimulator {
               else if (cmd === Cmd.SET_MACRO && this.macros.length) {
                 this.macros.set(d.subarray(HEADER, HEADER + len), addr);
                 this.writes.push({ cmd, data: d.slice(HEADER, HEADER + len) });
+              } else if (cmd === Cmd.SET_MAGNETIC_AXIS_RT && this.magneticRt) {
+                const buf = this.pending.get(cmd) ?? new Uint8Array(this.magneticRt.length);
+                buf.set(d.subarray(HEADER, HEADER + len), addr);
+                this.pending.set(cmd, buf);
+                if (last) {
+                  this.pending.delete(cmd);
+                  this.writes.push({ cmd, data: buf });
+                  this.magneticRt.set(buf);
+                }
               } else if (cmd === Cmd.SET_KEY || cmd === Cmd.SET_FN_KEY) {
                 const target = this.keyTables.get(cmd - 0x10)!;
                 const buf = this.pending.get(cmd) ?? new Uint8Array(target.length);
@@ -144,9 +175,11 @@ export class HubSimulator {
       d.set([0x23, 0x01], 8);
       d[17] = 100;
       d.set([this.macros.length & 0xff, this.macros.length >> 8], 2);
+      d[29] = this.rtPrecision;
       d[31] = 1;
       return d;
     }
+    if (cmd === Cmd.GET_MAGNETIC_AXIS_RT && this.magneticRt) return this.magneticRt;
     if (cmd === Cmd.GET_KEY || cmd === Cmd.GET_FN_KEY) return this.keyTables.get(cmd)!;
     if (cmd === Cmd.GET_MACRO && this.macros.length) return this.macros;
     if (!lighting) return null;

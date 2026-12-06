@@ -14,6 +14,9 @@ import layoutProOnline from './layouts/ak820-pro-online.json' with { type: 'json
 import layoutNova75 from './layouts/aula-nova75.json' with { type: 'json' };
 import layoutAk820Rgb from './layouts/ajazz-ak820-rgb.json' with { type: 'json' };
 import layoutRkR75 from './layouts/rk-r75.json' with { type: 'json' };
+import layoutDareuCool68 from './layouts/dareu-cool68.json' with { type: 'json' };
+import layoutRkC60 from './layouts/rk-c60.json' with { type: 'json' };
+import layoutDrunkDeerA75 from './layouts/drunkdeer-a75.json' with { type: 'json' };
 import { ansiLayout } from './layouts/ansi.js';
 
 export type ConfigurationSupport = 'supported' | 'partial' | 'unsupported' | 'unknown';
@@ -187,6 +190,9 @@ export const LAYOUTS: Record<string, KeyboardLayout> = {
   'aula-nova75': layoutNova75 as KeyboardLayout,
   'ajazz-ak820-rgb': layoutAk820Rgb as KeyboardLayout,
   'rk-r75': layoutRkR75 as KeyboardLayout,
+  'dareu-cool68': layoutDareuCool68 as KeyboardLayout,
+  'rk-c60': layoutRkC60 as KeyboardLayout,
+  'drunkdeer-a75': layoutDrunkDeerA75 as KeyboardLayout,
   'aula-f108-pro': ansiLayout({
     id: 'aula-f108-pro',
     name: 'AULA F108 Pro (ANSI, 104 keys)',

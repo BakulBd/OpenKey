@@ -108,13 +108,14 @@ export class WebHidTransport implements HidTransport {
         );
       }
     }
+    this.queue.clear();
     this.device.addEventListener('inputreport', this.onInput);
   }
 
   async close(): Promise<void> {
     this.device.removeEventListener('inputreport', this.onInput);
     this.queue.clear();
-    if (this.device.opened) await this.device.close();
+    if (this.device.opened) await this.device.close().catch(() => undefined);
   }
 
   async sendOutputReport(reportId: number, data: Uint8Array): Promise<void> {
@@ -180,8 +181,8 @@ export function transportHintFromIdentity(
   productId: number,
   productName: string,
 ): TransportMode {
-  if (/dongle|receiver|2\.4g/i.test(productName)) return '2.4ghz';
-  if (vendorId === 0x0c45 && productId === 0xfdfd) return '2.4ghz';
+  if (/dongle|receiver|2\.4g?|slipstream|omni/i.test(productName)) return '2.4ghz';
+  if (vendorId === 0x0c45 && (productId === 0xfdfd || productId === 0xfef9)) return '2.4ghz';
   if (vendorId === 0x05ac && productId === 0x024f) return '2.4ghz';
   if (vendorId === 0x0c45 && productId === 0xfefe) return 'bluetooth';
   return 'usb';
@@ -231,7 +232,9 @@ export class WebHidBackend {
 
 function sameDevice(a: HIDDevice, b: HIDDevice): boolean {
   return (
-    a.vendorId === b.vendorId && a.productId === b.productId && a.productName === b.productName
+    a.vendorId === b.vendorId &&
+    a.productId === b.productId &&
+    a.productName.trim() === b.productName.trim()
   );
 }
 
@@ -244,13 +247,15 @@ function mergeUnique(a: HIDDevice[], b: HIDDevice[]): HIDDevice[] {
 export function groupHidDevices(devices: HIDDevice[]): HidDeviceGroup[] {
   const groups = new Map<string, HIDDevice[]>();
   for (const d of devices) {
-    const key = `${d.vendorId}:${d.productId}:${d.productName}`;
+    const cleanName = d.productName.trim();
+    const key = `${d.vendorId}:${d.productId}:${cleanName}`;
     const list = groups.get(key) ?? [];
     if (!list.includes(d)) list.push(d);
     groups.set(key, list);
   }
   return [...groups.entries()].map(([key, list]) => {
     const first = list[0]!;
+    const cleanName = first.productName.trim();
     const transports = new Map<HidInterfaceInfo, HIDDevice>();
     const interfaces = list.map((d) => {
       const info: HidInterfaceInfo = { collections: collectionsOf(d) };
@@ -262,11 +267,11 @@ export function groupHidDevices(devices: HIDDevice[]): HidDeviceGroup[] {
       identity: {
         vendorId: first.vendorId,
         productId: first.productId,
-        productName: first.productName,
+        productName: cleanName,
       },
       interfaces,
       backend: 'webhid' as const,
-      transportHint: transportHintFromIdentity(first.vendorId, first.productId, first.productName),
+      transportHint: transportHintFromIdentity(first.vendorId, first.productId, cleanName),
       async openInterface(iface: HidInterfaceInfo): Promise<HidTransport> {
         const dev = transports.get(iface);
         if (!dev) throw new TransportError('Interface does not belong to this device group');

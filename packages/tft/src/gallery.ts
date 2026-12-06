@@ -8,12 +8,16 @@ import type { AnimationFrame } from './gif.js';
  * deterministic (seeded), resolution-independent and loop seamlessly: every motion is periodic in the
  * loop phase `t` ∈ [0, 1), so frame N wraps exactly to frame 0.
  */
-export type GalleryCategory = 'cute' | 'nature' | 'space' | 'abstract' | 'festive' | 'tech';
+export type GalleryCategory =
+  'wallpaper' | 'cute' | 'nature' | 'space' | 'abstract' | 'festive' | 'tech' | 'cyber' | 'retro';
 export const GALLERY_CATEGORIES: readonly GalleryCategory[] = [
+  'wallpaper',
   'cute',
   'nature',
   'space',
   'abstract',
+  'cyber',
+  'retro',
   'festive',
   'tech',
 ];
@@ -1119,6 +1123,1029 @@ export const GALLERY: readonly GalleryAnimation[] = [
           for (let i = 0; i < 5; i++)
             if (x === (((i * 4 - Math.floor(t * 20)) % 20) + 20) % 20) return [1, 0.85, 0.6];
         return [0.04, 0.04, 0.12];
+      });
+    },
+  },
+  {
+    id: 'cyber-tunnel',
+    name: 'Cyber Tunnel',
+    category: 'cyber',
+    description: 'Neon cyan and magenta octagonal rings rushing through hyperspace.',
+    frames: 30,
+    delayMs: 40,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        const x = u - 0.5;
+        const y = v - 0.5;
+        const oct = Math.max(Math.abs(x), Math.abs(y), (Math.abs(x) + Math.abs(y)) * 0.7071);
+        const depth = 0.28 / (oct + 0.045);
+        const ring = frac(depth * 1.4 - t * 2);
+        const glow = Math.exp(-Math.min(ring, 1 - ring) * 26);
+        const angle = Math.atan2(y, x);
+        const spoke = Math.exp(-Math.abs(Math.sin(angle * 4)) * 18) * 0.35;
+        const fade = smooth(0.03, 0.45, oct);
+        const hue = frac(0.52 + 0.32 * Math.sin(depth * 0.9 - TAU * t));
+        const [r, g, b] = hsv(hue, 0.9, (glow + spoke) * fade);
+        const core = Math.exp(-oct * 14) * (0.45 + 0.35 * Math.sin(TAU * t));
+        return [0.02 + r + core * 0.4, 0.01 + g + core * 0.85, 0.06 + b + core];
+      });
+    },
+  },
+  {
+    id: 'radar-sweep',
+    name: 'Tactical Radar',
+    category: 'tech',
+    description: 'Sweeping emerald HUD radar with glowing contact blips.',
+    frames: 36,
+    delayMs: 50,
+    paint(img, t) {
+      const blips: [number, number][] = [
+        [0.68, 0.34],
+        [0.31, 0.41],
+        [0.62, 0.7],
+        [0.42, 0.24],
+        [0.27, 0.66],
+      ];
+      shade(img, (u, v) => {
+        const x = u - 0.5;
+        const y = v - 0.5;
+        const d = Math.hypot(x, y);
+        const a = Math.atan2(y, x);
+        const behind = frac((TAU * t - a) / TAU);
+        const inside = d < 0.46;
+        let g = 0.04;
+        if (inside) {
+          const sweep = Math.pow(1 - behind, 4.5) * 0.75;
+          const beam = Math.exp(-behind * 80) * 0.9;
+          const rings =
+            Math.exp(-Math.abs(d - 0.15) * 90) +
+            Math.exp(-Math.abs(d - 0.3) * 90) +
+            Math.exp(-Math.abs(d - 0.45) * 70);
+          const cross = Math.exp(-Math.abs(x) * 100) + Math.exp(-Math.abs(y) * 100);
+          g += sweep + beam + rings * 0.35 + cross * 0.18;
+        }
+        return [g * 0.12, Math.min(1, g), g * 0.35];
+      });
+      for (const [bx, by] of blips) {
+        const ba = Math.atan2(by - 0.5, bx - 0.5);
+        const behind = frac((TAU * t - ba) / TAU);
+        const pulse = Math.pow(1 - behind, 2.5);
+        dot(img, bx, by, 0.018 + pulse * 0.014, [0.4, 1, 0.65], 0.2 + pulse * 0.9);
+      }
+    },
+  },
+  {
+    id: 'campfire',
+    name: 'Cozy Campfire',
+    category: 'nature',
+    description: 'Crackling campfire flames and warm embers rising into a starry night.',
+    frames: 32,
+    delayMs: 60,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        let r = 0.03;
+        let g = 0.03 + 0.03 * v;
+        let b = 0.09 + 0.05 * v;
+        const cx = u - 0.5;
+        const y = 0.84 - v;
+        if (y > 0 && y < 0.62) {
+          const sway =
+            Math.sin(y * 14 - TAU * t * 2) * 0.045 * y + Math.sin(TAU * t + y * 9) * 0.02;
+          const width = 0.22 * (1 - y / 0.62) * (0.88 + 0.12 * Math.sin(TAU * t * 2 + y * 20));
+          const dist = Math.abs(cx - sway);
+          if (dist < width) {
+            const core = 1 - dist / width;
+            r = 1;
+            g = mix(0.28, 0.95, core * (1 - y * 0.7));
+            b = mix(0.02, 0.55, Math.pow(core, 3) * (1 - y * 1.1));
+          } else {
+            const glow = Math.exp(-(dist - width) * 9) * (1 - y / 0.65) * 0.45;
+            r += glow;
+            g += glow * 0.35;
+          }
+        }
+        // Crossed logs under the fire.
+        if (v > 0.78 && v < 0.9 && Math.abs(cx) < 0.28) {
+          const wood =
+            Math.abs(v - 0.84 - cx * 0.14) < 0.038 || Math.abs(v - 0.84 + cx * 0.14) < 0.038;
+          if (wood) [r, g, b] = [0.32, 0.16, 0.08];
+        }
+        if (v >= 0.88) [r, g, b] = [0.06, 0.05, 0.08];
+        return [r, g, b];
+      });
+      const ember = rng(88);
+      for (let i = 0; i < 18; i++) {
+        const phase = ember();
+        const k = ember() < 0.5 ? 1 : 2;
+        const life = frac(phase + k * t);
+        const x = 0.5 + (ember() - 0.5) * 0.36 + Math.sin(TAU * (life + phase)) * 0.04;
+        const y = 0.76 - life * 0.68;
+        dot(img, x, y, 0.008 + (1 - life) * 0.007, [1, 0.65, 0.18], (1 - life) * 0.95);
+      }
+    },
+  },
+  {
+    id: 'black-hole',
+    name: 'Black Hole',
+    category: 'space',
+    description: 'Gravitational lensing around a swirling golden accretion disc.',
+    frames: 36,
+    delayMs: 50,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        const x = u - 0.5;
+        const y = v - 0.5;
+        const r = Math.hypot(x, y);
+        const a = Math.atan2(y, x);
+        // Lensed ring + horizontal accretion disc.
+        const disc =
+          Math.exp(-Math.pow(y * 5.2, 2)) * smooth(0.14, 0.22, r) * (1 - smooth(0.28, 0.49, r));
+        const ring = Math.exp(-Math.pow((r - 0.2) * 26, 2));
+        const swirl = 0.65 + 0.35 * Math.sin(a * 3 - r * 18 + TAU * t * 2);
+        const doppler = 0.75 + 0.35 * Math.cos(a + 0.5);
+        const heat = (disc * 1.15 + ring * 0.95) * swirl * doppler;
+        if (r < 0.155) return [0.01, 0.01, 0.02];
+        return [
+          Math.min(1, 0.02 + heat * 1.2),
+          Math.min(1, 0.01 + heat * 0.62 + Math.pow(heat, 3) * 0.35),
+          Math.min(1, 0.04 + Math.pow(heat, 2) * 0.28),
+        ];
+      });
+      const r = rng(303);
+      for (let i = 0; i < 28; i++) {
+        const x = r();
+        const y = r();
+        if (Math.hypot(x - 0.5, y - 0.5) < 0.32) continue;
+        dot(img, x, y, 0.003, [0.9, 0.92, 1], 0.3 + 0.6 * Math.sin(TAU * (t + r())) ** 2);
+      }
+    },
+  },
+  {
+    id: 'neon-city',
+    name: 'Neon Skyline',
+    category: 'cyber',
+    description: 'Scrolling cyberpunk skyline with glowing windows and light-speed traffic.',
+    frames: 40,
+    delayMs: 50,
+    paint(img, t) {
+      const bld = rng(101);
+      const heights = Array.from({ length: 16 }, () => 0.34 + bld() * 0.42);
+      const hues = Array.from({ length: 16 }, () => (bld() < 0.5 ? 0.53 : 0.88));
+      shade(img, (u, v) => {
+        // Dusk gradient sky.
+        let r = mix(0.05, 0.26, v);
+        let g = mix(0.02, 0.06, v);
+        let b = mix(0.16, 0.34, v);
+        const scroll = frac(u + t);
+        const bi = Math.floor(scroll * 16) % 16;
+        const bx = frac(scroll * 16);
+        const top = 1 - heights[bi]!;
+        if (v >= top) {
+          const edge = bx < 0.08 || bx > 0.92 || v < top + 0.02;
+          if (edge) {
+            const [er, eg, eb] = hsv(hues[bi]!, 0.9, 0.95);
+            [r, g, b] = [er, eg, eb];
+          } else {
+            const wx = frac(bx * 4);
+            const wy = frac((v - top) * 18);
+            const lit = wx > 0.25 && wx < 0.75 && wy > 0.25 && wy < 0.7;
+            const winHash = frac(Math.sin(bi * 19.3 + Math.floor((v - top) * 18) * 7.1) * 437.5);
+            if (lit && winHash > 0.38) {
+              const [wr, wg, wb] = hsv(winHash > 0.75 ? 0.14 : hues[bi]!, 0.75, 0.95);
+              [r, g, b] = [wr, wg, wb];
+            } else [r, g, b] = [0.04, 0.04, 0.09];
+          }
+        }
+        // Flying neon traffic streaks.
+        for (let lane = 0; lane < 3; lane++) {
+          const ly = 0.22 + lane * 0.18;
+          const dir = lane % 2 === 0 ? 1 : -1;
+          const pos = frac(u - dir * t * (lane + 1) + lane * 0.33);
+          if (Math.abs(v - ly) < 0.012 && pos < 0.18) {
+            const tail = 1 - pos / 0.18;
+            if (dir > 0) [r, g, b] = [r + tail * 0.2, g + tail * 0.95, b + tail];
+            else [r, g, b] = [r + tail, g + tail * 0.25, b + tail * 0.65];
+          }
+        }
+        return [r, g, b];
+      });
+    },
+  },
+  {
+    id: 'bouncing-dvd',
+    name: 'Neon Bounce',
+    category: 'retro',
+    description: 'Glowing retro arcade crystal bouncing smoothly from wall to wall.',
+    frames: 40,
+    delayMs: 50,
+    paint(img, t) {
+      // Triangle-wave bounce: 2 horizontal bounces and 3 vertical bounces per loop.
+      const tri = (x: number) => 1 - Math.abs(frac(x) * 2 - 1);
+      const bx = 0.22 + 0.56 * tri(t * 2);
+      const by = 0.22 + 0.56 * tri(t * 3 + 0.15);
+      const hue = frac(t);
+      const [cr, cg, cb] = hsv(hue, 0.88, 1);
+      shade(img, (u, v) => {
+        const dx = u - bx;
+        const dy = v - by;
+        const box = sdBox(dx, dy, 0.17, 0.11, 0.04);
+        const inner = sdBox(dx, dy, 0.11, 0.055, 0.02);
+        const halo = Math.exp(-Math.max(box, 0) * 18) * 0.55;
+        let r = 0.02 + cr * halo;
+        let g = 0.02 + cg * halo;
+        let b = 0.05 + cb * halo;
+        if (box < 0 && inner > 0) [r, g, b] = [cr, cg, cb];
+        else if (inner <= 0) [r, g, b] = [mix(cr, 1, 0.5), mix(cg, 1, 0.5), mix(cb, 1, 0.5)];
+        // Subtle CRT scanlines.
+        const scan = 0.88 + 0.12 * Math.sin(v * 180);
+        return [r * scan, g * scan, b * scan];
+      });
+    },
+  },
+  {
+    id: 'invader-march',
+    name: 'Space Invader',
+    category: 'retro',
+    description: 'Classic pixel alien marching across a CRT arcade screen.',
+    frames: 24,
+    delayMs: 70,
+    paint(img, t) {
+      const INV_A = [
+        '..X.....X..',
+        '...X...X...',
+        '..XXXXXXX..',
+        '.XX.XXX.XX.',
+        'XXXXXXXXXXX',
+        'X.XXXXXXX.X',
+        'X.X.....X.X',
+        '...XX.XX...',
+      ];
+      const INV_B = [
+        '..X.....X..',
+        'X..X...X..X',
+        'X.XXXXXXX.X',
+        'XXX.XXX.XXX',
+        'XXXXXXXXXXX',
+        '.XXXXXXXXX.',
+        '..X.....X..',
+        '.X.......X.',
+      ];
+      const step = Math.floor(frac(t * 4) * 2);
+      const sprite = step === 0 ? INV_A : INV_B;
+      const sx = 5 + Math.round(Math.sin(TAU * t) * 3);
+      const sy = 5 + Math.round(Math.cos(TAU * t * 2) * 1);
+      const laserY = 19 - Math.floor(frac(t * 2) * 14);
+      const pal: Palette = { X: [0.3, 1, 0.55] };
+      pixels(img, 20, (x, y, _u, v) => {
+        const hit = spriteAt(sprite, pal, sx, sy, x, y);
+        const scan = 0.88 + 0.12 * Math.sin(v * 200);
+        if (hit) return [hit[0] * scan, hit[1] * scan, hit[2] * scan];
+        if (x === 10 && Math.abs(y - laserY) <= 1) return [1, 0.35, 0.55];
+        if (y === 18 && Math.abs(x - 10) <= 2) return [0.35, 0.85, 1];
+        if (y === 17 && x === 10) return [0.7, 0.95, 1];
+        const star = frac(Math.sin(x * 13.7 + y * 29.1) * 999.1) > 0.93 ? 0.35 : 0;
+        return [0.03 + star, 0.02 + star, 0.08 + star];
+      });
+    },
+  },
+  {
+    id: 'sakura-moon',
+    name: 'Moonlit Sakura',
+    category: 'nature',
+    description: 'Full moon glow with drifting pink cherry petals over dark branches.',
+    frames: 36,
+    delayMs: 60,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        let r = mix(0.05, 0.16, v);
+        let g = mix(0.04, 0.08, v);
+        let b = mix(0.14, 0.25, v);
+        const d = Math.hypot(u - 0.58, v - 0.36);
+        const halo = Math.exp(-Math.max(d - 0.2, 0) * 10) * 0.45;
+        r += halo;
+        g += halo * 0.85;
+        b += halo * 0.7;
+        if (d < 0.2) [r, g, b] = [1, 0.94, 0.84];
+        // Silhouette hill & branch.
+        if (v > 0.82 + 0.06 * Math.sin(u * 5)) [r, g, b] = [0.04, 0.03, 0.07];
+        if (u < 0.52 && Math.abs(v - (0.14 + u * 0.25 + 0.03 * Math.sin(u * 14))) < 0.018)
+          [r, g, b] = [0.08, 0.04, 0.07];
+        return [r, g, b];
+      });
+      const r = rng(512);
+      for (let i = 0; i < 24; i++) {
+        const k = r() < 0.6 ? 1 : 2;
+        const x = frac(r() + t * k + 0.05 * Math.sin(TAU * (t + r())));
+        const y = frac(r() + t * k);
+        dot(img, x, y, 0.012 + r() * 0.01, [1, 0.65, 0.82], 0.85);
+      }
+    },
+  },
+  {
+    id: 'cyber-eye',
+    name: 'Mecha HUD',
+    category: 'cyber',
+    description: 'Futuristic rotating HUD reticle with concentric targeting arcs.',
+    frames: 36,
+    delayMs: 50,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        const x = u - 0.5;
+        const y = v - 0.5;
+        const d = Math.hypot(x, y);
+        const a = Math.atan2(y, x);
+        const pulse = 0.5 + 0.5 * Math.sin(TAU * t * 2);
+        const r1 =
+          Math.exp(-Math.abs(d - 0.38) * 75) * (Math.cos(a * 4 - TAU * t * 2) > -0.2 ? 1 : 0.15);
+        const r2 =
+          Math.exp(-Math.abs(d - 0.27) * 75) * (Math.cos(a * 6 + TAU * t * 3) > 0.1 ? 1 : 0.1);
+        const r3 = Math.exp(-Math.abs(d - 0.15) * 90);
+        const ticks =
+          d > 0.32 && d < 0.43 ? Math.exp(-Math.abs(Math.sin((a + TAU * t) * 12)) * 30) * 0.5 : 0;
+        const core = Math.exp(-d * d * 120) * (0.7 + 0.5 * pulse);
+        return [
+          0.02 + r2 * 0.95 + core * 0.4,
+          0.04 + r1 * 0.9 + r3 * 0.85 + ticks * 0.7 + core,
+          0.08 + r1 + r2 * 0.85 + r3 + ticks + core,
+        ];
+      });
+    },
+  },
+  {
+    id: 'dna-helix',
+    name: 'DNA Helix',
+    category: 'tech',
+    description: 'Luminous 3D double helix spinning through a dark lab backdrop.',
+    frames: 36,
+    delayMs: 50,
+    paint(img, t) {
+      shade(img, (u, v) => [0.02, 0.04 + 0.03 * v, 0.09 + 0.05 * v]);
+      for (let i = 0; i < 20; i++) {
+        const y = (i + 0.5) / 20;
+        const phase = y * TAU * 1.5 - TAU * t;
+        const x1 = 0.5 + 0.26 * Math.sin(phase);
+        const x2 = 0.5 - 0.26 * Math.sin(phase);
+        const z1 = 0.55 + 0.45 * Math.cos(phase);
+        const z2 = 0.55 - 0.45 * Math.cos(phase);
+        // Rung connecting the two strands.
+        for (let s = 1; s < 7; s++) {
+          const k = s / 7;
+          dot(img, mix(x1, x2, k), y, 0.008, [mix(0.2, 0.95, k), mix(0.9, 0.35, k), 1], 0.45);
+        }
+        dot(img, x1, y, 0.016 + z1 * 0.014, [0.2, 0.95, 1], 0.4 + z1 * 0.6);
+        dot(img, x2, y, 0.016 + z2 * 0.014, [1, 0.35, 0.78], 0.4 + z2 * 0.6);
+      }
+    },
+  },
+  {
+    id: 'cozy-coffee',
+    name: 'Cozy Coffee',
+    category: 'cute',
+    description: 'Warm pixel mug with gently curling wisps of steam.',
+    frames: 32,
+    delayMs: 60,
+    paint(img, t) {
+      const MUG_PAL: Palette = {
+        K: [0.22, 0.14, 0.12],
+        C: [0.96, 0.92, 0.86],
+        S: [0.85, 0.78, 0.7],
+        B: [0.42, 0.22, 0.12],
+        H: [0.95, 0.35, 0.45],
+      };
+      const MUG = [
+        '..KKKKKKKKKK....',
+        '.KBBBBBBBBBBK...',
+        '.KCCCCCCCCCCKKK.',
+        '.KCCCHCHCCCCK.CK',
+        '.KCCCHHHCCCCK.CK',
+        '.KCCCCHCCCCCK.CK',
+        '.KCCCCCCCCCCKKK.',
+        '.KSSSSSSSSSSK...',
+        '..KKKKKKKKKK....',
+      ];
+      pixels(img, 20, (x, y) => {
+        const hit = spriteAt(MUG, MUG_PAL, 3, 9, x, y);
+        if (hit) return hit;
+        // Curling steam columns above the mug.
+        if (y >= 1 && y <= 8) {
+          for (const cx of [6, 9, 12]) {
+            const wave = Math.round(Math.sin(y * 0.85 + TAU * t + cx) * 0.8);
+            const rise = frac((9 - y) / 9 - t);
+            if (x === cx + wave && rise > 0.2) {
+              const a = smooth(0.2, 0.55, rise) * (1 - smooth(0.75, 1, rise));
+              return [mix(0.16, 0.95, a), mix(0.11, 0.9, a), mix(0.14, 0.86, a)];
+            }
+          }
+        }
+        if (y >= 18) return [0.28, 0.18, 0.14];
+        return [0.16, 0.11, 0.14];
+      });
+    },
+  },
+  {
+    id: 'pixel-shiba',
+    name: 'Happy Shiba',
+    category: 'cute',
+    description: 'Cheerful pixel Shiba Inu bouncing and blinking on a sunny meadow.',
+    frames: 24,
+    delayMs: 70,
+    paint(img, t) {
+      const SHIBA_PAL: Palette = {
+        K: [0.22, 0.13, 0.08],
+        O: [0.95, 0.62, 0.25],
+        W: [1, 0.95, 0.86],
+        P: [1, 0.55, 0.62],
+        E: [0.12, 0.08, 0.08],
+        C: [1, 0.65, 0.65],
+      };
+      const SHIBA_OPEN = mirror([
+        '...K......',
+        '..KOK.....',
+        '..KOOK....',
+        '..KOOOKKKK',
+        '.KOOOOOOOO',
+        '.KOOOEWWOO',
+        '.KOOWWWWWW',
+        '.KCOWWKWWO',
+        '..KWWWPWWK',
+        '...KWWWWWW',
+        '....KKKKKK',
+      ]);
+      const SHIBA_BLINK = SHIBA_OPEN.map((r, i) => (i === 5 ? mirror(['.KOOOKWWOO'])[0]! : r));
+      const bounce = Math.round(Math.sin(TAU * t) * 1.2);
+      const blink = t > 0.72 && t < 0.86;
+      const cloudX = Math.floor(frac(t) * 24);
+      pixels(img, 24, (x, y) => {
+        const hit = spriteAt(blink ? SHIBA_BLINK : SHIBA_OPEN, SHIBA_PAL, 2, 6 + bounce, x, y);
+        if (hit) return hit;
+        if (y >= 19) return [0.45, 0.8, 0.42];
+        const cx = (((x - cloudX) % 24) + 24) % 24;
+        if ((y === 2 && cx >= 2 && cx <= 5) || (y === 3 && cx >= 1 && cx <= 6)) return [1, 1, 1];
+        return [0.76, 0.92, 1];
+      });
+    },
+  },
+  {
+    id: 'nebula-pulse',
+    name: 'Cosmic Nebula',
+    category: 'space',
+    description: 'Swirling interstellar violet and teal clouds filled with starlight.',
+    frames: 36,
+    delayMs: 60,
+    paint(img, t) {
+      const p = TAU * t;
+      shade(img, (u, v) => {
+        const x = u - 0.5;
+        const y = v - 0.5;
+        const w1 = Math.sin(x * 7 + Math.cos(y * 6 + p) * 1.6 + p);
+        const w2 = Math.cos(y * 8 - Math.sin(x * 5 - p) * 1.4 - p);
+        const cloud = clamp(0.5 + 0.35 * (w1 + w2) - Math.hypot(x, y) * 0.8);
+        const [r, g, b] = hsv(frac(0.62 + 0.25 * w1 * 0.5 + 0.1 * Math.sin(p)), 0.78, cloud);
+        return [0.02 + r, 0.01 + g * 0.9, 0.06 + b];
+      });
+      const r = rng(909);
+      for (let i = 0; i < 45; i++) {
+        const x = r();
+        const y = r();
+        dot(
+          img,
+          x,
+          y,
+          0.003 + r() * 0.005,
+          [0.95, 0.95, 1],
+          0.25 + 0.7 * Math.sin(TAU * (t + r())) ** 2,
+        );
+      }
+    },
+  },
+  {
+    id: 'vapor-grid',
+    name: 'Outrun Canyon',
+    category: 'cyber',
+    description: 'Neon turquoise laser floor rushing under twin pulsing synth moons.',
+    frames: 30,
+    delayMs: 50,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        const horizon = 0.54;
+        if (v < horizon) {
+          let r = mix(0.04, 0.22, v / horizon);
+          let g = mix(0.02, 0.08, v / horizon);
+          let b = mix(0.14, 0.38, v / horizon);
+          const m1 = Math.hypot(u - 0.38, v - 0.28);
+          const m2 = Math.hypot(u - 0.66, v - 0.34);
+          const glow = 0.5 + 0.5 * Math.sin(TAU * t);
+          if (m1 < 0.12) {
+            [r, g, b] = [0.25, 0.95, 1];
+          } else {
+            r += Math.exp(-m1 * 12) * 0.2;
+            g += Math.exp(-m1 * 12) * (0.45 + 0.2 * glow);
+            b += Math.exp(-m1 * 12) * 0.6;
+          }
+          if (m2 < 0.075) {
+            [r, g, b] = [1, 0.3, 0.78];
+          } else {
+            r += Math.exp(-m2 * 14) * (0.5 + 0.2 * glow);
+            b += Math.exp(-m2 * 14) * 0.4;
+          }
+          return [r, g, b];
+        }
+        const z = 0.09 / (v - horizon + 0.006);
+        const across = (u - 0.5) * z;
+        const row = frac(z * 2.6 + t * 2);
+        const col = frac(across * 8 + 0.5);
+        const grid = Math.max(
+          Math.exp(-Math.min(row, 1 - row) * 35),
+          Math.exp(-Math.min(col, 1 - col) * 28),
+        );
+        const fade = smooth(horizon, horizon + 0.18, v);
+        return [0.03 + grid * fade * 0.15, 0.04 + grid * fade * 0.95, 0.1 + grid * fade];
+      });
+    },
+  },
+  {
+    id: 'prism-kaleido',
+    name: 'Prism Kaleidoscope',
+    category: 'abstract',
+    description: 'Six-fold geometric crystal mandala morphing through jewel tones.',
+    frames: 36,
+    delayMs: 50,
+    paint(img, t) {
+      const p = TAU * t;
+      shade(img, (u, v) => {
+        const x = u - 0.5;
+        const y = v - 0.5;
+        const r = Math.hypot(x, y);
+        const sector = TAU / 6;
+        const a = Math.abs(
+          ((((Math.atan2(y, x) + p * 0.5) % sector) + sector) % sector) - sector / 2,
+        );
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        const pat = Math.sin(px * 24 - p) * Math.cos(py * 24 + p) + Math.sin(r * 18 - p * 2) * 0.6;
+        const edge = Math.exp(-Math.abs(pat) * 6);
+        const [cr, cg, cb] = hsv(frac(r * 1.1 + t + pat * 0.15), 0.82, 0.25 + 0.75 * edge);
+        return [cr, cg, cb];
+      });
+    },
+  },
+  {
+    id: 'fireflies',
+    name: 'Forest Fireflies',
+    category: 'nature',
+    description: 'Warm golden fireflies drifting softly over twilight pine trees.',
+    frames: 36,
+    delayMs: 60,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        const ridge = 0.72 + 0.05 * Math.sin(u * 11) - Math.abs(frac(u * 7) - 0.5) * 0.16;
+        if (v > ridge) return [0.02, 0.05, 0.04];
+        return [mix(0.03, 0.06, v), mix(0.06, 0.14, v), mix(0.14, 0.18, v)];
+      });
+      const r = rng(73);
+      for (let i = 0; i < 20; i++) {
+        const x0 = 0.08 + r() * 0.84;
+        const y0 = 0.12 + r() * 0.64;
+        const ph = r();
+        const x = x0 + 0.06 * Math.sin(TAU * (t + ph));
+        const y = y0 + 0.05 * Math.cos(TAU * (t * 2 + ph));
+        const glow = 0.2 + 0.8 * Math.sin(TAU * (t + ph * 2)) ** 2;
+        dot(img, x, y, 0.015 + glow * 0.012, [1, 0.92, 0.35], glow);
+      }
+    },
+  },
+  {
+    id: 'retro-pong',
+    name: 'Arcade Rally',
+    category: 'retro',
+    description: 'Endless neon pixel ping-pong rally with glowing ball trails.',
+    frames: 36,
+    delayMs: 40,
+    paint(img, t) {
+      const tri = (x: number) => 1 - Math.abs(frac(x) * 2 - 1);
+      const by = 0.18 + 0.64 * tri(t * 2 + 0.25);
+      const leftY = 0.5 + (by - 0.5) * 0.78;
+      const rightY = 0.5 + (by - 0.5) * 0.78;
+      shade(img, (u, v) => {
+        let r = 0.02;
+        let g = 0.03;
+        let b = 0.08;
+        // Center dashed net.
+        if (Math.abs(u - 0.5) < 0.008 && frac(v * 14) < 0.5) [r, g, b] = [0.22, 0.28, 0.45];
+        // Paddles.
+        if (Math.abs(u - 0.08) < 0.022 && Math.abs(v - leftY) < 0.12) [r, g, b] = [0.2, 0.95, 1];
+        if (Math.abs(u - 0.92) < 0.022 && Math.abs(v - rightY) < 0.12) [r, g, b] = [1, 0.35, 0.75];
+        return [r, g, b];
+      });
+      // Ball + motion trail.
+      for (let k = 0; k < 5; k++) {
+        const tk = frac(t - k * 0.016);
+        const tx = 0.14 + 0.72 * tri(tk);
+        const ty = 0.18 + 0.64 * tri(tk * 2 + 0.25);
+        dot(img, tx, ty, 0.03 - k * 0.004, [1, 0.96, 0.65], 1 - k * 0.2);
+      }
+    },
+  },
+  {
+    id: 'lantern-sky',
+    name: 'Sky Lanterns',
+    category: 'festive',
+    description: 'Warm glowing paper lanterns floating upward into a deep night sky.',
+    frames: 40,
+    delayMs: 50,
+    paint(img, t) {
+      shade(img, (u, v) => [mix(0.03, 0.1, v), mix(0.03, 0.07, v), mix(0.11, 0.22, v)]);
+      const r = rng(144);
+      for (let i = 0; i < 16; i++) {
+        const k = r() < 0.65 ? 1 : 2;
+        const phase = r();
+        const x0 = 0.08 + r() * 0.84;
+        const size = 0.018 + r() * 0.02;
+        const x = x0 + 0.03 * Math.sin(TAU * (t + phase));
+        const y = 1.1 - frac(phase + k * t) * 1.2;
+        dot(img, x, y, size * 2.1, [1, 0.5, 0.12], 0.32);
+        dot(img, x, y, size, [1, 0.88, 0.45], 0.95);
+      }
+    },
+  },
+  {
+    id: 'analog-watch',
+    name: 'Chrono Dial',
+    category: 'tech',
+    description: 'Minimalist luminous watch dial with a sweeping neon second hand.',
+    frames: 36,
+    delayMs: 50,
+    paint(img, t) {
+      const ang = TAU * t - Math.PI / 2;
+      const sx = Math.cos(ang);
+      const sy = Math.sin(ang);
+      shade(img, (u, v) => {
+        const x = u - 0.5;
+        const y = v - 0.5;
+        const d = Math.hypot(x, y);
+        const a = Math.atan2(y, x);
+        const bezel = Math.exp(-Math.abs(d - 0.42) * 85);
+        const tick = d > 0.33 && d < 0.39 ? Math.exp(-Math.abs(Math.sin(a * 6)) * 28) * 0.85 : 0;
+        // Distance to sweeping second-hand segment.
+        const proj = clamp(x * sx + y * sy, 0, 0.34);
+        const hand = Math.exp(-Math.hypot(x - sx * proj, y - sy * proj) * 110);
+        // Static hour hand at 10:10 style.
+        const hx = Math.cos(-2.4);
+        const hy = Math.sin(-2.4);
+        const hproj = clamp(x * hx + y * hy, 0, 0.22);
+        const hour = Math.exp(-Math.hypot(x - hx * hproj, y - hy * hproj) * 75);
+        const center = Math.exp(-d * 50);
+        return [
+          0.03 + bezel * 0.35 + tick * 0.8 + hand * 1.0 + hour * 0.9 + center,
+          0.04 + bezel * 0.5 + tick * 0.85 + hand * 0.35 + hour * 0.92 + center * 0.95,
+          0.08 + bezel * 0.75 + tick * 0.95 + hand * 0.45 + hour + center,
+        ];
+      });
+    },
+  },
+  {
+    id: 'dragon-fire',
+    name: 'Ember Vortex',
+    category: 'festive',
+    description: 'Twin streams of crimson and gold sparks spiralling around a glowing orb.',
+    frames: 36,
+    delayMs: 40,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        const d = Math.hypot(u - 0.5, v - 0.5);
+        const orb = Math.exp(-d * d * 42);
+        return [0.05 + orb * 0.95, 0.01 + orb * 0.45, 0.02 + orb * 0.1];
+      });
+      for (let arm = 0; arm < 2; arm++) {
+        for (let i = 0; i < 18; i++) {
+          const p = frac(i / 18 + t);
+          const rad = 0.06 + p * 0.39;
+          const a = p * TAU * 1.6 + arm * Math.PI - TAU * t;
+          const x = 0.5 + Math.cos(a) * rad;
+          const y = 0.5 + Math.sin(a) * rad;
+          const c: Rgb = arm === 0 ? [1, 0.78, 0.2] : [1, 0.25, 0.18];
+          dot(img, x, y, 0.012 + (1 - p) * 0.014, c, 1 - p * 0.65);
+        }
+      }
+    },
+  },
+  {
+    id: 'sunset-ocean',
+    name: 'Golden Horizon',
+    category: 'wallpaper',
+    description: 'Warm amber sunset melting into shimmering crimson and indigo ocean waves.',
+    frames: 32,
+    delayMs: 60,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        const horizon = 0.54;
+        if (v < horizon) {
+          const h = v / horizon;
+          let r = mix(0.14, 0.98, Math.pow(h, 1.3));
+          let g = mix(0.08, 0.48, Math.pow(h, 1.6));
+          let b = mix(0.28, 0.22, h);
+          const sd = Math.hypot(u - 0.5, (v - 0.38) * 1.1);
+          const sun = 1 - smooth(0.11, 0.135, sd);
+          const halo = Math.exp(-sd * 5.2) * 0.42;
+          r += sun * 0.9 + halo;
+          g += sun * 0.8 + halo * 0.55;
+          b += sun * 0.35 + halo * 0.18;
+          return [r, g, b];
+        }
+        const depth = (v - horizon) / (1 - horizon);
+        const ripple = Math.sin(depth * 42 - TAU * t * 2 + Math.sin(u * 14 + TAU * t) * 1.4);
+        const shimmer =
+          Math.exp(-Math.abs(u - 0.5 + ripple * 0.045 * depth) * (18 - depth * 10)) *
+          (0.65 + 0.35 * ripple);
+        const r = mix(0.26, 0.05, depth) + shimmer * 0.95;
+        const g = mix(0.12, 0.04, depth) + shimmer * 0.52;
+        const b = mix(0.24, 0.14, depth) + shimmer * 0.2;
+        return [r, g, b];
+      });
+    },
+  },
+  {
+    id: 'fuji-twilight',
+    name: 'Fuji Twilight',
+    category: 'wallpaper',
+    description: 'Snow-capped mountain peak mirrored in a still rose-violet twilight lake.',
+    frames: 32,
+    delayMs: 60,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        const lake = 0.68;
+        const isLake = v >= lake;
+        const sy = isLake ? lake - (v - lake) * 1.25 : v;
+        const wave = isLake ? Math.sin(v * 65 - TAU * t * 2) * 0.008 : 0;
+        const x = u + wave;
+        let r = mix(0.12, 0.88, clamp(sy / lake));
+        let g = mix(0.1, 0.42, clamp(sy / lake));
+        let b = mix(0.32, 0.56, clamp(sy / lake));
+        // Gentle drifting twilight cloud band.
+        const cloud =
+          Math.exp(-Math.pow((sy - 0.26) * 14, 2)) * (0.5 + 0.5 * Math.sin(x * TAU * 2 - TAU * t));
+        r += cloud * 0.18;
+        g += cloud * 0.12;
+        b += cloud * 0.16;
+        // Volcanic cone profile with flat crater top.
+        const dist = Math.abs(x - 0.5);
+        const ridge = 0.33 + Math.pow(dist * 1.9, 1.35) * 0.42;
+        const peak = Math.max(0.34, ridge);
+        if (sy > peak) {
+          const snowLine = 0.45 + Math.sin(x * 38) * 0.015;
+          if (sy < snowLine) [r, g, b] = [0.95, 0.92, 0.98];
+          else [r, g, b] = [0.16, 0.14, 0.28];
+        }
+        if (isLake) {
+          r *= 0.72;
+          g *= 0.68;
+          b = b * 0.82 + 0.06;
+        }
+        return [r, g, b];
+      });
+    },
+  },
+  {
+    id: 'cherry-moon',
+    name: 'Sakura Moon',
+    category: 'wallpaper',
+    description: 'Full moon glowing behind drifting pink cherry-blossom petals at midnight.',
+    frames: 36,
+    delayMs: 60,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        let r = mix(0.04, 0.14, v);
+        let g = mix(0.05, 0.09, v);
+        let b = mix(0.14, 0.28, v);
+        const md = Math.hypot(u - 0.52, v - 0.38);
+        const moon = 1 - smooth(0.19, 0.21, md);
+        const glow = Math.exp(-md * 4.5) * 0.32;
+        r += moon * 0.95 + glow * 0.95;
+        g += moon * 0.91 + glow * 0.82;
+        b += moon * 0.8 + glow * 0.9;
+        return [r, g, b];
+      });
+      const r = rng(707);
+      for (let i = 0; i < 24; i++) {
+        const sx = r();
+        const sy = r();
+        const speed = r() < 0.5 ? 1 : 2;
+        const px = frac(sx + t + Math.sin(TAU * (t + sy)) * 0.04);
+        const py = frac(sy + t * speed);
+        const size = 0.012 + r() * 0.012;
+        dot(img, px, py, size, [1, 0.72, 0.84], 0.92);
+        dot(img, px + 0.008, py - 0.004, size * 0.7, [1, 0.86, 0.92], 0.8);
+      }
+    },
+  },
+  {
+    id: 'cyber-rain-window',
+    name: 'Tokyo Rain',
+    category: 'wallpaper',
+    description: 'Soft neon bokeh lights glowing behind falling rain streaks on dark glass.',
+    frames: 32,
+    delayMs: 60,
+    paint(img, t) {
+      shade(img, (u, v) => [0.04 + 0.05 * Math.sin(u * 4), 0.03 + 0.04 * v, 0.09 + 0.08 * v]);
+      const br = rng(404);
+      const colors: Rgb[] = [
+        [1, 0.2, 0.58],
+        [0.15, 0.88, 1],
+        [1, 0.72, 0.18],
+        [0.68, 0.32, 1],
+      ];
+      for (let i = 0; i < 14; i++) {
+        const bx = br();
+        const by = 0.15 + br() * 0.7;
+        const rad = 0.055 + br() * 0.065;
+        const pulse = 0.45 + 0.3 * Math.sin(TAU * (t + br()));
+        dot(img, bx, by, rad, colors[i % colors.length]!, pulse * 0.55);
+      }
+      const rr = rng(808);
+      for (let i = 0; i < 28; i++) {
+        const rx = rr();
+        const ry = frac(rr() + t * (rr() < 0.5 ? 2 : 3));
+        for (let k = 0; k < 4; k++) {
+          dot(img, rx, frac(ry - k * 0.018), 0.006, [0.75, 0.92, 1], 0.55 - k * 0.12);
+        }
+      }
+    },
+  },
+  {
+    id: 'northern-pines',
+    name: 'Alpine Aurora',
+    category: 'wallpaper',
+    description: 'Emerald and amethyst northern lights dancing above dark mountain pines.',
+    frames: 36,
+    delayMs: 60,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        let r = 0.02;
+        let g = 0.04;
+        let b = 0.1;
+        // Ribbons of aurora.
+        const wave1 = 0.28 + 0.1 * Math.sin(u * TAU * 1.5 + TAU * t);
+        const wave2 = 0.4 + 0.08 * Math.cos(u * TAU * 2 - TAU * t);
+        const a1 =
+          Math.exp(-Math.pow((v - wave1) * 7, 2)) * (0.6 + 0.4 * Math.sin(u * 12 + TAU * t));
+        const a2 =
+          Math.exp(-Math.pow((v - wave2) * 8, 2)) * (0.5 + 0.5 * Math.cos(u * 10 - TAU * t));
+        r += a1 * 0.15 + a2 * 0.55;
+        g += a1 * 0.92 + a2 * 0.25;
+        b += a1 * 0.58 + a2 * 0.95;
+        // Mountain + pine silhouette.
+        const mtn = 0.72 + Math.sin(u * 9.5) * 0.07 + Math.sin(u * 23) * 0.03;
+        const trees = mtn - Math.abs(Math.sin(u * 95)) * 0.04;
+        if (v > trees) [r, g, b] = [0.02, 0.04, 0.06];
+        return [r, g, b];
+      });
+      const sr = rng(515);
+      for (let i = 0; i < 20; i++) {
+        const x = sr();
+        const y = sr() * 0.62;
+        dot(img, x, y, 0.004, [0.95, 0.98, 1], 0.35 + 0.55 * Math.sin(TAU * (t + sr())) ** 2);
+      }
+    },
+  },
+  {
+    id: 'desert-dunes',
+    name: 'Starlit Dunes',
+    category: 'wallpaper',
+    description: 'Moonlit desert ridges beneath a glittering night sky and shooting stars.',
+    frames: 36,
+    delayMs: 60,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        let r = mix(0.03, 0.14, v);
+        let g = mix(0.04, 0.1, v);
+        let b = mix(0.14, 0.26, v);
+        // Soft Milky Way diagonal glow.
+        const band = Math.exp(-Math.pow((u * 0.8 + v - 0.72) * 4.5, 2)) * 0.22;
+        r += band * 0.8;
+        g += band * 0.75;
+        b += band * 1.1;
+        // Layered desert dunes.
+        const d1 = 0.62 + 0.06 * Math.sin(u * 6.2 + 0.8);
+        const d2 = 0.76 + 0.05 * Math.sin(u * 8.4 + 2.6);
+        if (v > d2) [r, g, b] = [0.16, 0.1, 0.14];
+        else if (v > d1) [r, g, b] = [0.28, 0.17, 0.2];
+        return [r, g, b];
+      });
+      const st = rng(616);
+      for (let i = 0; i < 24; i++) {
+        const x = st();
+        const y = st() * 0.56;
+        dot(img, x, y, 0.004, [1, 0.95, 0.88], 0.3 + 0.65 * Math.sin(TAU * (t + st())) ** 2);
+      }
+      // Shooting star looping across the upper sky.
+      const sx = frac(0.15 + t);
+      const sy = 0.12 + sx * 0.28;
+      if (sx < 0.75) {
+        for (let k = 0; k < 6; k++) {
+          dot(
+            img,
+            sx - k * 0.022,
+            sy - k * 0.008,
+            0.007 - k * 0.0008,
+            [1, 0.95, 0.85],
+            0.9 - k * 0.14,
+          );
+        }
+      }
+    },
+  },
+  {
+    id: 'lavender-mist',
+    name: 'Violet Haze',
+    category: 'wallpaper',
+    description: 'Flowing silk ribbons of orchid, lavender, and warm rose gold.',
+    frames: 36,
+    delayMs: 50,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        const w1 = Math.sin(u * TAU + Math.sin(v * TAU - TAU * t) * 1.6 + TAU * t);
+        const w2 = Math.cos(v * TAU * 1.5 - Math.cos(u * TAU + TAU * t) * 1.4 - TAU * t);
+        const k = 0.5 + 0.25 * w1 + 0.25 * w2;
+        const r = mix(0.16, 0.98, Math.pow(k, 1.1));
+        const g = mix(0.08, 0.58, Math.pow(k, 1.8));
+        const b = mix(0.32, 0.94, 0.35 + 0.65 * k);
+        return [r, g, b];
+      });
+    },
+  },
+  {
+    id: 'tropical-lagoon',
+    name: 'Lagoon Caustics',
+    category: 'wallpaper',
+    description: 'Sunlit turquoise water caustics shimmering across shallow coral sand.',
+    frames: 32,
+    delayMs: 60,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        const a = Math.sin((u * 3 + v * 2) * TAU + TAU * t);
+        const b = Math.sin((u * 2 - v * 3) * TAU - TAU * t);
+        const c = Math.sin((u * 4 + v * 4) * TAU + TAU * t * 2);
+        const net = Math.pow(Math.abs(a + b + c * 0.5) / 2.5, 2.2);
+        return [0.04 + net * 0.52, 0.38 + net * 0.62, 0.56 + net * 0.44];
+      });
+    },
+  },
+  {
+    id: 'autumn-lanterns',
+    name: 'Floating Lanterns',
+    category: 'wallpaper',
+    description: 'Warm golden paper lanterns drifting up into a twilight indigo sky.',
+    frames: 40,
+    delayMs: 60,
+    paint(img, t) {
+      shade(img, (_u, v) => [mix(0.05, 0.18, v), mix(0.04, 0.1, v), mix(0.14, 0.24, v)]);
+      const lr = rng(919);
+      for (let i = 0; i < 14; i++) {
+        const bx = lr();
+        const by = lr();
+        const size = 0.022 + lr() * 0.022;
+        const y = frac(by - t);
+        const x = frac(bx + Math.sin(TAU * (t + by)) * 0.035);
+        dot(img, x, y, size * 1.9, [1, 0.52, 0.12], 0.32);
+        dot(img, x, y, size, [1, 0.78, 0.26], 0.92);
+        dot(img, x, y + size * 0.25, size * 0.48, [1, 0.96, 0.78], 0.95);
+      }
+    },
+  },
+  {
+    id: 'cyber-grid-sun',
+    name: 'Outrun Horizon',
+    category: 'wallpaper',
+    description: 'Retro chrome-striped sunset hovering above a scrolling neon perspective grid.',
+    frames: 32,
+    delayMs: 50,
+    paint(img, t) {
+      shade(img, (u, v) => {
+        const horizon = 0.54;
+        if (v < horizon) {
+          let r = mix(0.08, 0.48, v / horizon);
+          let g = mix(0.02, 0.1, v / horizon);
+          let b = mix(0.24, 0.52, v / horizon);
+          const sd = Math.hypot(u - 0.5, v - 0.36);
+          if (sd < 0.21) {
+            const stripe = v < 0.36 || Math.sin((v - 0.36) * 95) > -0.25;
+            if (stripe) {
+              const k = clamp((v - 0.15) / 0.4);
+              r = 1;
+              g = mix(0.88, 0.18, k);
+              b = mix(0.28, 0.55, k);
+            }
+          }
+          return [r, g, b];
+        }
+        const z = 1 / Math.max(0.03, v - horizon + 0.03);
+        const gx = (u - 0.5) * z * 0.6;
+        const gz = z * 0.25 + t * 2;
+        const lx = Math.abs(frac(gx) - 0.5);
+        const lz = Math.abs(frac(gz) - 0.5);
+        const grid = lx > 0.44 || lz > 0.43 ? 1 : 0;
+        const fade = clamp((v - horizon) * 3.5);
+        return [0.06 + grid * 0.92 * fade, 0.02 + grid * 0.18 * fade, 0.14 + grid * 0.85 * fade];
       });
     },
   },

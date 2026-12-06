@@ -5,8 +5,23 @@ import { qmkViaProtocol } from './families/minor/qmk-via.js';
 import { sonixDongleProtocol } from './families/minor/sonix-dongle.js';
 import { crsProtocol } from './families/minor/crs-aa55cc33.js';
 import { byTechProtocol } from './families/by-tech/protocol.js';
+import { byTechV3Protocol } from './families/by-tech-v3/protocol.js';
+import { dareuTgProtocol } from './families/dareu-tg/protocol.js';
+import { corsairBragiProtocol } from './families/corsair/bragi.js';
+import { corsairCueProtocol } from './families/corsair/cue.js';
+import { asusRogProtocol } from './families/asus-rog/protocol.js';
+import { cherryProtocol } from './families/cherry/protocol.js';
+import { roccatVulcanProtocol } from './families/roccat-vulcan/protocol.js';
+import { fnaticStreakProtocol } from './families/fnatic-streak/protocol.js';
+import { mountainEverestProtocol } from './families/mountain/protocol.js';
+import { drunkDeerProtocol } from './families/drunkdeer/protocol.js';
 import { royuanProtocol } from './families/royuan/protocol.js';
 import { rkClassicProtocol } from './families/rk-classic/protocol.js';
+import { sparkLinkProtocol } from './families/sparklink/protocol.js';
+import { madlionsProtocol } from './families/madlions/protocol.js';
+import { gmk87Protocol } from './families/gmk87/protocol.js';
+import { logitechGledProtocol } from './families/logitech-gled/protocol.js';
+import { alienwareProtocol } from './families/alienware-rgb/protocol.js';
 import { aulaReceiverProtocol } from './families/aula-receiver/protocol.js';
 import { rkM87ReceiverProtocol } from './families/aula-receiver/rk-m87.js';
 import { hmkProtocol } from './families/hmk/protocol.js';
@@ -43,9 +58,23 @@ export * as qmkVia from './families/minor/qmk-via.js';
 export * as sonixDongle from './families/minor/sonix-dongle.js';
 export * as crs from './families/minor/crs-aa55cc33.js';
 export * as byTech from './families/by-tech/index.js';
+export * as byTechV3 from './families/by-tech-v3/index.js';
+export * as dareuTg from './families/dareu-tg/index.js';
+export * as corsair from './families/corsair/index.js';
+export * as asusRog from './families/asus-rog/index.js';
+export * as cherry from './families/cherry/index.js';
+export * as roccatVulcan from './families/roccat-vulcan/index.js';
+export * as fnaticStreak from './families/fnatic-streak/index.js';
+export * as mountain from './families/mountain/index.js';
+export * as drunkDeer from './families/drunkdeer/index.js';
 export * as via from './families/via/index.js';
 export * as royuan from './families/royuan/index.js';
 export * as rkClassic from './families/rk-classic/index.js';
+export * as sparkLink from './families/sparklink/index.js';
+export * as madlions from './families/madlions/index.js';
+export * as gmk87 from './families/gmk87/index.js';
+export * as logitechGled from './families/logitech-gled/index.js';
+export * as alienwareRgb from './families/alienware-rgb/index.js';
 export * as aulaReceiver from './families/aula-receiver/index.js';
 export * as zmk from './families/zmk/index.js';
 export * as hmk from './families/hmk/index.js';
@@ -71,8 +100,23 @@ export function createDefaultRegistry(): ProtocolRegistry {
     .register(sonixDongleProtocol)
     .register(crsProtocol)
     .register(byTechProtocol)
+    .register(byTechV3Protocol)
+    .register(dareuTgProtocol)
+    .register(corsairCueProtocol)
+    .register(corsairBragiProtocol)
+    .register(asusRogProtocol)
+    .register(cherryProtocol)
+    .register(roccatVulcanProtocol)
+    .register(fnaticStreakProtocol)
+    .register(mountainEverestProtocol)
+    .register(drunkDeerProtocol)
     .register(royuanProtocol)
     .register(rkClassicProtocol)
+    .register(sparkLinkProtocol)
+    .register(madlionsProtocol)
+    .register(gmk87Protocol)
+    .register(logitechGledProtocol)
+    .register(alienwareProtocol)
     .register(aulaReceiverProtocol)
     .register(rkM87ReceiverProtocol)
     .register(hmkProtocol)

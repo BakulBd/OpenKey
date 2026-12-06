@@ -80,7 +80,8 @@ export function CommandPalette({ onClose, go }: { onClose: () => void; go: (r: s
       });
     }
     for (const r of ROUTES) {
-      if (routeVisibility(r, caps, !!kb.device, !!kb.session) === 'hide') continue;
+      if (routeVisibility(r, caps, !!kb.device, !!kb.session, kb.device?.driver) === 'hide')
+        continue;
       list.push({
         id: `go-${r.id}`,
         label: t(r.label),

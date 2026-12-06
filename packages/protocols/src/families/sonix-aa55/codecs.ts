@@ -11,11 +11,14 @@ import type {
 import { decodeCommonSlot, encodeCommonSlot } from '../common/key-slot.js';
 import type { Slot } from '../common/key-slot.js';
 import {
+  AA55_POLLING_RATES,
   KEY_SLOTS,
   KEY_TABLE_BYTES,
   LED_EFFECT_BYTES,
   MACRO_INDEX_BYTES,
   MACRO_SLOTS,
+  MAGNETIC_RT_BYTES,
+  MAGNETIC_RT_SLOTS,
 } from './constants.js';
 
 /** `_n`: GET_DEVICE_INFO, 48 bytes. */
@@ -132,6 +135,111 @@ export function encodeGameMode(g: Aa55GameMode): Uint8Array {
   n[18] = g.wirelessReportRate & 0xff;
   n[19] = (g.wirelessReportRate >> 8) & 0xff;
   return n;
+}
+
+export function aa55CodeToHz(code: number): number | undefined {
+  return AA55_POLLING_RATES.find((p) => p.code === code)?.hz;
+}
+
+export function aa55HzToCode(hz: number): number | undefined {
+  return AA55_POLLING_RATES.find((p) => p.hz === hz)?.code;
+}
+
+/** One key slot in AJAZZ's 1024-byte Hall-effect actuation/RT block (cmd 23 / 39). */
+export interface Aa55MagneticEntry {
+  axisType: number;
+  isWholeFast: boolean;
+  isRampageMode: boolean;
+  /** Actuation point in millimetres (e.g. 1.80). */
+  triggerKeyStroke: number;
+  /** Rapid Trigger press sensitivity in millimetres (e.g. 0.20). */
+  pressRT: number;
+  /** Rapid Trigger release sensitivity in millimetres (e.g. 0.20). */
+  releaseRT: number;
+}
+
+export interface Aa55Actuation {
+  actuationPoint: number;
+  rtDown: number;
+  rtUp: number;
+  continuous: boolean;
+}
+
+const MAX_TRAVEL_MM = 4.0;
+
+/** Converts millimetres (0..4.0 mm) to the 0..255 ActuationStudio scale. */
+export function aa55MmToScale255(mm: number): number {
+  if (mm <= 0) return 0;
+  const bounded = Math.max(0, Math.min(MAX_TRAVEL_MM, mm));
+  return clamp(Math.round((bounded * 255) / MAX_TRAVEL_MM), 1, 255);
+}
+
+/** Converts 0..255 ActuationStudio scale to millimetres (rounded to 0.01 mm). */
+export function scale255ToAa55Mm(v: number): number {
+  if (v <= 0) return 0;
+  const bounded = Math.max(0, Math.min(255, v));
+  return Math.round(((bounded * MAX_TRAVEL_MM) / 255) * 100) / 100;
+}
+
+export function decodeMagneticAxisRt(raw: Uint8Array, rtPrecision = 0): Aa55MagneticEntry[] {
+  const rtDiv = rtPrecision > 0 ? 1000 : 100;
+  const strokeDiv = rtPrecision === 2 ? 1000 : 100;
+  const out: Aa55MagneticEntry[] = [];
+  for (let i = 0; i < MAGNETIC_RT_SLOTS; i++) {
+    const t = i * 8;
+    const flags = raw[t + 1] ?? 0;
+    const stroke = u16le(raw, t + 2);
+    const press = u16le(raw, t + 4);
+    const release = u16le(raw, t + 6);
+    out.push({
+      axisType: raw[t] ?? 0,
+      isWholeFast: (flags & 1) !== 0,
+      isRampageMode: (flags & 2) !== 0,
+      triggerKeyStroke: stroke / strokeDiv,
+      pressRT: press / rtDiv,
+      releaseRT: release / rtDiv,
+    });
+  }
+  return out;
+}
+
+export function encodeMagneticAxisRt(
+  entries: readonly Aa55MagneticEntry[],
+  rtPrecision = 0,
+): Uint8Array {
+  const rtDiv = rtPrecision > 0 ? 1000 : 100;
+  const strokeDiv = rtPrecision === 2 ? 1000 : 100;
+  const out = new Uint8Array(MAGNETIC_RT_BYTES);
+  for (let i = 0; i < MAGNETIC_RT_SLOTS && i < entries.length; i++) {
+    const e = entries[i]!;
+    const t = i * 8;
+    let flags = 0;
+    if (e.isWholeFast) flags |= 1;
+    if (e.isRampageMode) flags |= 2;
+    const stroke = clamp(Math.round(e.triggerKeyStroke * strokeDiv), 0, 0xffff);
+    const press = clamp(Math.round(e.pressRT * rtDiv), 0, 0xffff);
+    const release = clamp(Math.round(e.releaseRT * rtDiv), 0, 0xffff);
+    out[t] = e.axisType & 0xff;
+    out[t + 1] = flags;
+    out[t + 2] = stroke & 0xff;
+    out[t + 3] = (stroke >> 8) & 0xff;
+    out[t + 4] = press & 0xff;
+    out[t + 5] = (press >> 8) & 0xff;
+    out[t + 6] = release & 0xff;
+    out[t + 7] = (release >> 8) & 0xff;
+  }
+  return out;
+}
+
+/** True when a 1024-byte `GET_MAGNETIC_AXIS_RT` reply contains at least 8 plausible key actuation points. */
+export function hasValidMagneticRt(raw: Uint8Array | null, rtPrecision = 0): boolean {
+  if (!raw || raw.length < MAGNETIC_RT_BYTES) return false;
+  const entries = decodeMagneticAxisRt(raw, rtPrecision);
+  let plausible = 0;
+  for (const e of entries) {
+    if (e.triggerKeyStroke >= 0.05 && e.triggerKeyStroke <= 4.5) plausible++;
+  }
+  return plausible >= 8;
 }
 
 /** `Fn`/`zd`: LED effect, 16 bytes. Byte 4 (driverSetting) is always written as 0xFF. */

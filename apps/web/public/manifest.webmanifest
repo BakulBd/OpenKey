@@ -1,12 +1,32 @@
 {
-  "name": "OpenKey — browser keyboard configurator",
+  "name": "OpenKey — Browser Keyboard Configurator",
   "short_name": "OpenKey",
-  "description": "Open-source, local-first keyboard configurator: keymaps, layers, lighting, macros and screen GIFs over WebHID. No account, no telemetry.",
+  "description": "Open-source, local-first keyboard configurator over WebHID: keymaps, Per-Key RGB Studio, Hall-effect Rapid Trigger, macros and 47+ TFT screen animations. No account, no telemetry.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0d0f13",
   "theme_color": "#0d0f13",
+  "shortcuts": [
+    {
+      "name": "Supported Keyboards",
+      "short_name": "Compatibility",
+      "description": "Browse supported keyboards and USB IDs",
+      "url": "./#/compat"
+    },
+    {
+      "name": "Key Tester",
+      "short_name": "Tester",
+      "description": "Test every key and rollover directly in the browser",
+      "url": "./#/tester"
+    },
+    {
+      "name": "Connection Doctor",
+      "short_name": "Doctor",
+      "description": "Diagnose WebHID permissions, udev rules, and connectivity",
+      "url": "./#/doctor"
+    }
+  ],
   "icons": [
     {
       "src": "icon.svg",

@@ -3,14 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OpenKey — open-source keyboard configurator in your browser</title>
+    <title>
+      OpenKey — Open-Source WebHID Keyboard Configurator (RGB, Keymaps, Hall Effect &amp; TFT)
+    </title>
     <meta
       name="description"
-      content="Configure your keyboard in the browser: keymaps, layers, lighting, macros and screen GIFs over WebHID. Supports AJAZZ AK820, AULA, RK and QMK/VIA keyboards. Open source, no install, no account, no telemetry."
+      content="Configure your mechanical or Hall-effect keyboard directly in the browser over WebHID: keymaps, layers, Per-Key RGB Pattern Studio, Rapid Trigger actuation, macros, and 47+ TFT screen animations. Supports AJAZZ, AULA, Dareu, Royal Kludge, Akko, MonsGeek, DrunkDeer, NuPhy, Corsair, ASUS ROG, Razer, Cherry, Roccat, Fnatic, Mountain, QMK/VIA, Vial, ZMK and Wooting. Free, open source, local-first, no install or account."
     />
-    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta
+      name="keywords"
+      content="WebHID keyboard configurator, open source keyboard software, AJAZZ AK820, AJAZZ AK680 MAX, AULA F75, AULA WIN60 HE, Dareu COOL 68, Royal Kludge, MonsGeek FUN60, DrunkDeer, NuPhy HE, Corsair RGB, ASUS ROG, Cherry RGB, Roccat Vulcan, QMK VIA, Vial, ZMK Studio, Hall effect Rapid Trigger, TFT keyboard screen GIF, Linux keyboard configurator"
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="author" content="OpenKey contributors" />
     <meta name="application-name" content="OpenKey" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="OpenKey" />
     <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0d0f13" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
@@ -18,52 +26,78 @@
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="OpenKey" />
-    <meta property="og:title" content="OpenKey — configure your keyboard in the browser" />
+    <meta
+      property="og:title"
+      content="OpenKey — Open-Source Browser Keyboard Configurator over WebHID"
+    />
     <meta
       property="og:description"
-      content="Keymaps, layers, lighting, macros and screen GIFs over WebHID. AJAZZ AK820, AULA, RK and QMK/VIA keyboards. Open source, local-first, no account."
+      content="Keymaps, Per-Key RGB Studio, Hall-effect Rapid Trigger, macros and 47+ TFT screen animations in your browser. Supports AJAZZ, AULA, Dareu, RK, Akko/MonsGeek, DrunkDeer, NuPhy, Corsair, ASUS ROG, Cherry, QMK/VIA, Vial &amp; ZMK. No install, no account."
     />
     <meta property="og:url" content="__SITE_URL__/" />
     <meta property="og:image" content="__SITE_URL__/og.png" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="OpenKey: a keyboard with a pixel-art cat on its screen, next to the words Configure your keyboard right in the browser."
+      content="OpenKey — open-source browser keyboard configurator for RGB lighting, keymaps, Hall-effect Rapid Trigger, and TFT screen animations."
     />
     <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="bn_BD" />
+    <meta property="og:locale:alternate" content="de_DE" />
+    <meta property="og:locale:alternate" content="es_ES" />
+    <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="ja_JP" />
+    <meta property="og:locale:alternate" content="ko_KR" />
+    <meta property="og:locale:alternate" content="pt_BR" />
+    <meta property="og:locale:alternate" content="ru_RU" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:locale:alternate" content="zh_TW" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="OpenKey — configure your keyboard in the browser" />
+    <meta
+      name="twitter:title"
+      content="OpenKey — Open-Source Browser Keyboard Configurator over WebHID"
+    />
     <meta
       name="twitter:description"
-      content="Keymaps, lighting, macros and screen GIFs over WebHID. Open source, no install, no account."
+      content="Keymaps, Per-Key RGB Studio, Hall-effect Rapid Trigger, macros and 47+ TFT screen animations directly in your browser. Open source, local-first, no install or account."
     />
     <meta name="twitter:image" content="__SITE_URL__/og.png" />
+    <meta
+      name="twitter:image:alt"
+      content="OpenKey — open-source browser keyboard configurator for RGB lighting, keymaps, Hall-effect Rapid Trigger, and TFT screen animations."
+    />
 
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
+        "@type": "WebApplication",
         "name": "OpenKey",
+        "alternateName": "OpenKey WebHID Configurator",
         "applicationCategory": "UtilitiesApplication",
-        "operatingSystem": "Windows, macOS, Linux, ChromeOS (Chrome, Edge, Opera or Brave)",
-        "description": "Open-source, local-first keyboard configurator that runs in the browser over WebHID: keymaps, layers, lighting, macros and screen animations.",
+        "browserRequirements": "Requires WebHID (Chrome, Edge, Opera, Brave, or Chromium-based desktop browser)",
+        "operatingSystem": "Windows, macOS, Linux, ChromeOS",
+        "description": "Open-source, local-first keyboard configurator running entirely in your browser over WebHID and Web Serial: keymaps, layers, Per-Key RGB Pattern Studio, Hall-effect actuation and Rapid Trigger, macros, and TFT screen GIF animations.",
         "url": "__SITE_URL__/",
         "image": "__SITE_URL__/og.png",
+        "screenshot": "__SITE_URL__/og.png",
         "license": "https://opensource.org/licenses/MIT",
         "isAccessibleForFree": true,
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
         "codeRepository": "https://github.com/BakulBd/openkey",
         "featureList": [
-          "Keymap and layer editor",
-          "RGB lighting",
-          "Macros",
-          "Screen GIF upload with Name Studio",
-          "QMK / VIA keyboards",
-          "Read-only inspection of any HID device"
+          "Visual keymap and Fn layer editor with read-back verification",
+          "RGB lighting and Per-Key RGB Pattern Studio (waves, spirals, reactive themes)",
+          "Hall-effect actuation (0.1–4.0 mm), Rapid Trigger, Continuous RT, and 8000 Hz polling rate",
+          "Macro studio, backup & restore, key tester, and polling latency lab",
+          "TFT screen GIF uploader with 47 built-in seamless animations and 16 Name Studio styles",
+          "Support for AJAZZ, AULA, Dareu, Royal Kludge, Akko/MonsGeek, DrunkDeer, NuPhy HE, Corsair, ASUS ROG, Razer, Cherry, Roccat, Fnatic, Mountain, QMK/VIA, Vial, ZMK Studio, Wooting, and HID LampArray",
+          "Read-only HID diagnostics and safety-gated writes with zero telemetry"
         ]
       }
     </script>
@@ -75,11 +109,13 @@
     >
     <div id="root">
       <main class="prerender">
-        <h1>OpenKey — configure your keyboard in the browser</h1>
+        <h1>OpenKey — configure your keyboard right in the browser</h1>
         <p>
-          Open-source, local-first keyboard configurator over WebHID: keymaps, layers, lighting,
-          macros and screen GIFs for AJAZZ AK820, AULA, RK and QMK/VIA keyboards. No install, no
-          account, no telemetry.
+          Open-source, local-first keyboard configurator over WebHID: keymaps, layers, Per-Key RGB
+          Pattern Studio, Hall-effect actuation &amp; Rapid Trigger, macros, and 47+ TFT screen
+          animations for AJAZZ, AULA, Dareu, Royal Kludge, Akko/MonsGeek, DrunkDeer, NuPhy HE,
+          Corsair, ASUS ROG, Razer, Cherry, Roccat, Fnatic, Mountain, QMK/VIA, Vial, ZMK Studio and
+          Wooting keyboards. No install, no account, no telemetry.
         </p>
       </main>
     </div>

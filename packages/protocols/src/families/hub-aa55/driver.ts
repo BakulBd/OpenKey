@@ -48,8 +48,22 @@ import {
   requests,
 } from './codec.js';
 import type { HubEffect, HubInfo, TransferOptions } from './codec.js';
-import { MACRO_INDEX_BYTES, MACRO_SLOTS } from '../sonix-aa55/constants.js';
-import { decodeMacroBlock, encodeMacrosAa55 } from '../sonix-aa55/codecs.js';
+import {
+  MACRO_INDEX_BYTES,
+  MACRO_SLOTS,
+  MAGNETIC_RT_BYTES,
+  MAGNETIC_RT_SLOTS,
+} from '../sonix-aa55/constants.js';
+import {
+  aa55MmToScale255,
+  decodeMacroBlock,
+  decodeMagneticAxisRt,
+  encodeMacrosAa55,
+  encodeMagneticAxisRt,
+  hasValidMagneticRt,
+  scale255ToAa55Mm,
+} from '../sonix-aa55/codecs.js';
+import type { Aa55Actuation } from '../sonix-aa55/codecs.js';
 import { hubLayout } from './models.js';
 import type { HubModel, HubZone } from './models.js';
 
@@ -70,7 +84,7 @@ export class HubSession {
         this.transport.drainInput();
         await this.transport.sendOutputReport(0, req);
         const addr = req[3]! | (req[4]! << 8);
-        const deadline = Date.now() + this.replyMs;
+        const deadline = Date.now() + (opts.timeoutMs ?? this.replyMs);
         for (;;) {
           const r = await this.transport.readInputReport(Math.max(1, deadline - Date.now()));
           if (!r)
@@ -93,8 +107,11 @@ export class HubSession {
     return p;
   }
 
-  read(cmd: number, bytes: number, offset = 0): Promise<Uint8Array> {
-    return this.transfer(cmd, new Uint8Array(bytes), { offset });
+  read(cmd: number, bytes: number, offset = 0, timeoutMs?: number): Promise<Uint8Array> {
+    return this.transfer(cmd, new Uint8Array(bytes), {
+      offset,
+      ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+    });
   }
 }
 
@@ -112,6 +129,8 @@ export class HubDriver extends BaseKeyboardDriver {
   info: HubInfo | null = null;
   /** Whether the keyboard answered the lighting read with a valid block. */
   lighting = false;
+  /** Whether the keyboard answered the Hall-effect RT read (`0x17`) with valid strokes. */
+  hasMagnetism = false;
   /** Zones whose block the keyboard returned on connection. */
   private zonesRead: HubZone[] = [];
   private readonly layout: KeyboardLayout | null;
@@ -160,6 +179,15 @@ export class HubDriver extends BaseKeyboardDriver {
     if (this.bodyMatches)
       for (const z of this.model.zones ?? [])
         if (await this.session.read(z.read, ZONE_BYTES).catch(() => null)) this.zonesRead.push(z);
+    if (
+      this.bodyMatches &&
+      (this.model.name.includes('AK680') || this.model.web?.routes.includes('performance'))
+    ) {
+      const mag = await this.session
+        .read(Cmd.GET_MAGNETIC_AXIS_RT, MAGNETIC_RT_BYTES, 0, 250)
+        .catch(() => null);
+      this.hasMagnetism = hasValidMagneticRt(mag, this.info.rtPrecision);
+    }
   }
 
   async disconnect(): Promise<void> {
@@ -265,10 +293,22 @@ export class HubDriver extends BaseKeyboardDriver {
         confidence: Evidence.INFERRED,
         note: other ?? 'The key numbers of this model are not known yet.',
       });
-    if (this.model.name.includes('AK680'))
+    if (this.hasMagnetism) {
+      const magSrc = 'AJAZZ web driver (ajazz.driveall.cn, GET/SET_MAGNETIC_AXIS_RT 0x17/0x27)';
+      c.actuation = configurable('device', true, Evidence.INFERRED, {
+        safety: SafetyLevel.SAFE_PERSISTENT,
+        source: magSrc,
+        note: 'Per-key Hall-effect actuation point (0.10–4.00 mm) read from 0x17 and verified back after 0x27 writes.',
+      });
+      c.rapidTrigger = configurable('device', true, Evidence.INFERRED, {
+        safety: SafetyLevel.SAFE_PERSISTENT,
+        source: magSrc,
+        note: 'Per-key Rapid Trigger press/release sensitivity and Continuous RT (Rampage mode), verified by read-back.',
+      });
+    } else if (this.model.name.includes('AK680'))
       c.actuation = feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
         confidence: Evidence.INFERRED,
-        note: 'Magnetic switches: actuation and Rapid Trigger are read by community tools but not written with read-back yet; use the AJAZZ web driver.',
+        note: 'This AK680 revision did not answer the 0x17 magnetic RT table; use the AJAZZ web driver.',
       });
     return c;
   }
@@ -480,7 +520,10 @@ export class HubDriver extends BaseKeyboardDriver {
     };
   }
 
-  private async readMacroStorage(): Promise<{ index: Uint8Array; blocks: Map<number, Uint8Array> }> {
+  private async readMacroStorage(): Promise<{
+    index: Uint8Array;
+    blocks: Map<number, Uint8Array>;
+  }> {
     const s = this.s();
     const index = await s.read(Cmd.GET_MACRO, MACRO_INDEX_BYTES);
     const view = new DataView(index.buffer, index.byteOffset, index.byteLength);
@@ -608,5 +651,59 @@ export class HubDriver extends BaseKeyboardDriver {
     const slots: Record<number, { kind: 'default' }> = {};
     for (const k of this.getLayout().keys) if (k.slot >= 0) slots[k.slot] = { kind: 'default' };
     await this.setKeymap({ layer, slots, provenance: 'mirror' });
+  }
+
+  /** Duck-typed Hall-effect actuation reader (`GET_MAGNETIC_AXIS_RT`, cmd 0x17). */
+  async getActuations(): Promise<Aa55Actuation[]> {
+    if (!this.hasMagnetism)
+      throw new ProtocolError('This keyboard does not report a magnetic RT table.');
+    const prec = this.info?.rtPrecision ?? 0;
+    const entries = decodeMagneticAxisRt(
+      await this.s().read(Cmd.GET_MAGNETIC_AXIS_RT, MAGNETIC_RT_BYTES),
+      prec,
+    );
+    return entries.map((e) => ({
+      actuationPoint: aa55MmToScale255(e.triggerKeyStroke),
+      rtDown: e.isWholeFast ? aa55MmToScale255(e.pressRT) : 0,
+      rtUp: e.isWholeFast ? aa55MmToScale255(e.releaseRT) : 0,
+      continuous: e.isWholeFast && e.isRampageMode,
+    }));
+  }
+
+  /** Duck-typed Hall-effect actuation writer (`SET_MAGNETIC_AXIS_RT`, cmd 0x27) with read-back. */
+  async setActuations(changes: Record<number, Aa55Actuation>): Promise<void> {
+    if (!this.hasMagnetism)
+      throw new ProtocolError('This keyboard does not report a magnetic RT table.');
+    const prec = this.info?.rtPrecision ?? 0;
+    const entries = decodeMagneticAxisRt(
+      await this.s().read(Cmd.GET_MAGNETIC_AXIS_RT, MAGNETIC_RT_BYTES),
+      prec,
+    );
+    for (const [slotStr, v] of Object.entries(changes)) {
+      const slot = Number(slotStr);
+      if (slot < 0 || slot >= MAGNETIC_RT_SLOTS) continue;
+      const cur = entries[slot]!;
+      const rtOn = v.rtDown > 0 || v.rtUp > 0;
+      entries[slot] = {
+        axisType: cur.axisType,
+        isWholeFast: rtOn,
+        isRampageMode: rtOn && v.continuous,
+        triggerKeyStroke: Math.max(0.1, scale255ToAa55Mm(v.actuationPoint)),
+        pressRT: rtOn ? Math.max(0.05, scale255ToAa55Mm(v.rtDown)) : cur.pressRT,
+        releaseRT: rtOn ? Math.max(0.05, scale255ToAa55Mm(v.rtUp)) : cur.releaseRT,
+      };
+    }
+    const payload = encodeMagneticAxisRt(entries, prec);
+    await this.s().transfer(Cmd.SET_MAGNETIC_AXIS_RT, payload);
+    const back = await this.s().read(Cmd.GET_MAGNETIC_AXIS_RT, MAGNETIC_RT_BYTES);
+    for (const slotStr of Object.keys(changes)) {
+      const slot = Number(slotStr);
+      if (slot < 0 || slot >= MAGNETIC_RT_SLOTS) continue;
+      for (let b = 0; b < 8; b++) {
+        if (back[slot * 8 + b] !== payload[slot * 8 + b]) {
+          throw new ReadbackMismatchError(`Keyboard did not keep actuation for key slot ${slot}.`);
+        }
+      }
+    }
   }
 }

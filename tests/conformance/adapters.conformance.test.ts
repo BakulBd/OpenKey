@@ -18,6 +18,16 @@ import {
   sonixAa55,
   sonixFeature,
   byTech,
+  byTechV3,
+  dareuTg,
+  corsair,
+  asusRog,
+  cherry,
+  roccatVulcan,
+  fnaticStreak,
+  mountain,
+  sparkLink,
+  drunkDeer,
   royuan,
   aulaReceiver,
   hmk,
@@ -32,6 +42,10 @@ import {
   evision,
   oemDirect,
   logitech,
+  madlions,
+  gmk87,
+  logitechGled,
+  alienwareRgb,
 } from '@openkey/protocols';
 import { ROOT } from '../helpers.js';
 
@@ -47,6 +61,17 @@ const rawHid = (page: number, usage: number, size: number) => ({
 const SAMPLES: Record<string, () => MockHidDevice> = {
   'sonix-feature': () => new sonixFeature.SonixFeatureSimulator().device,
   'by-tech': () => new byTech.ByTechSimulator().device,
+  'by-tech-v3': () => new byTechV3.ByTechV3Simulator().device,
+  'dareu-tg': () => new dareuTg.DareuTgSimulator().device,
+  'corsair-cue': () => new corsair.CorsairCueSimulator().device,
+  'corsair-bragi': () => new corsair.CorsairBragiSimulator().device,
+  'asus-rog': () => new asusRog.AsusRogSimulator().device,
+  'cherry-rgb': () => new cherry.CherrySimulator().device,
+  'roccat-vulcan': () => new roccatVulcan.RoccatVulcanSimulator().device,
+  'fnatic-streak': () => new fnaticStreak.FnaticStreakSimulator().device,
+  'mountain-everest': () => new mountain.MountainEverestSimulator().device,
+  sparklink: () => new sparkLink.SparkLinkSimulator().device,
+  drunkdeer: () => new drunkDeer.DrunkDeerSimulator().device,
   royuan: () => new royuan.RoyuanSimulator().device,
   'aula-receiver': () => new aulaReceiver.AulaReceiverSimulator().device,
   'rk-m87-receiver': () => new aulaReceiver.RkM87ReceiverSimulator().device,
@@ -65,6 +90,10 @@ const SAMPLES: Record<string, () => MockHidDevice> = {
   'ducky-rgb': () => oemDirect.duckySimulator().device,
   'steelseries-apex': () => new oemDirect.SteelSeriesSimulator().device,
   'logitech-hidpp': () => new logitech.LogitechSimulator().device,
+  madlions: () => new madlions.MadlionsSimulator().device,
+  gmk87: () => new gmk87.Gmk87Simulator().device,
+  'logitech-gled': () => new logitechGled.LogitechGledSimulator().device,
+  'alienware-rgb': () => new alienwareRgb.AlienwareSimulator().device,
   'rk-classic': () =>
     new MockHidDevice({ vendorId: 0x258a, productId: 0x004a, productName: 'RK61RGB Wired' }, [
       {

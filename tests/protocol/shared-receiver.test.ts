@@ -224,6 +224,30 @@ describe('AULA NOVA75 over its 2.4 GHz receiver', () => {
       sleepTime: 2,
       keyResponseTime: 3,
       gameMode: true,
+      disableWinKey: true,
+      disableAltTab: true,
+      disableAltF4: true,
+    });
+    // Individual Win/Alt locks and RGB mirror are also configurable.
+    await driver.setSystemSettings({
+      disableWinKey: true,
+      disableAltTab: false,
+      disableAltF4: false,
+    });
+    const afterLocks = outputs().at(-1)!;
+    expect(afterLocks.slice(13, 16)).toEqual([0, 0, 1]);
+    await driver.setRgbConfig({
+      effect: 3,
+      color: { r: 20, g: 200, b: 120 },
+      colorful: false,
+      brightness: 5,
+      speed: 4,
+      direction: 'left',
+    });
+    expect(await driver.getRgbConfig()).toMatchObject({
+      effect: 3,
+      brightness: 5,
+      color: { r: 20, g: 200, b: 120 },
     });
   });
 

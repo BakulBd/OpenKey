@@ -33,7 +33,7 @@ export default function Overview() {
 
 /** Features behind each task; device settings has no route-level features because its page is always shown. */
 const TASK_FEATURES: Record<string, FeatureId[]> = {
-  'settings-device': ['sleep', 'keyResponse', 'winLock', 'altLocks', 'gameMode'],
+  'settings-device': ['sleep', 'keyResponse', 'winLock', 'altLocks', 'gameMode', 'pollingRate'],
 };
 
 function UiBadge({ state }: { state: UiState }) {

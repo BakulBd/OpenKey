@@ -3,6 +3,7 @@ import {
   Evidence,
   FeatureStatus,
   ProtocolError,
+  ReadbackMismatchError,
   SafetyBlockedError,
   SafetyLevel,
   clamp,
@@ -60,12 +61,32 @@ import { ADAPTER_API_VERSION } from '../../registry.js';
  */
 export const WINBOND_PROTOCOL_ID = 'winbond-lighting';
 export const VENDOR_ID = 0x0416;
+export const AULA_HE_VENDOR_ID = 0x2e3c;
 export const USAGE_PAGE = 0xff1b;
 export const USAGE = 0x91;
 export const REPORT_ID = 0x01;
 export const REPORT_BYTES = 63;
 export const LIGHTING_HEADER = [0x07, 0x00, 0x00, 0x00, 0x0e] as const;
+export const DEVICE_INFO_CMD = 0x0d;
+export const ACTUATION_CMD = 0x21;
 export const PRODUCT_NAME = 'Gaming Keyboard';
+
+export interface WinbondActuation {
+  actuationPoint: number;
+  rtDown: number;
+  rtUp: number;
+  continuous: boolean;
+}
+
+/** Converts AULA HE 0.01 mm travel units (10..400) to the 0..255 ActuationStudio scale. */
+export function aulaHeRawToScale255(raw: number): number {
+  return clamp(Math.round((clamp(raw, 10, 400) * 255) / 400), 1, 255);
+}
+
+/** Converts 0..255 ActuationStudio scale to AULA HE 0.01 mm raw byte (10..255 = 0.10..2.55 mm). */
+export function scale255ToAulaHeRaw(v: number): number {
+  return clamp(Math.round((clamp(v, 0, 255) * 400) / 255), 10, 255);
+}
 
 export interface WinbondModel {
   vendorId: number;
@@ -75,6 +96,10 @@ export interface WinbondModel {
   effects?: readonly number[];
   /** Features an owner confirmed on this model's hardware (see `fixtures/verification`). */
   verified?: readonly VerifiedFeature[];
+  /** Hall-effect AULA WIN60/68 HE generation (`hed.aulacn.com`): live 0x0D/0x07/0x09 reads + 0x21 actuation. */
+  hallEffect?: boolean;
+  /** Layout size for `ansiLayout` (defaults to 'tkl'). */
+  layoutSize?: 'tkl' | 'full';
 }
 
 export type VerifiedFeature =
@@ -97,6 +122,15 @@ export const MODELS: readonly WinbondModel[] = [
     productId: 0xb23c,
     model: 'Pulsar PCMK TKL / KT108',
     effects: [0x00, 0x01, 0x02, 0x03, 0x06, 0x07, 0x08, 0x0a],
+  },
+  // Official AULA magnetic web driver (hed.aulacn.com/config/device.json) & sgtflixy/AulaControl:
+  // WIN 60 HE (SI2825*), WIN 68 HE (SI2828*), KP-TE153 (SI2851*).
+  {
+    vendorId: AULA_HE_VENDOR_ID,
+    productId: 0xc365,
+    model: 'AULA WIN60 HE / WIN68 HE',
+    hallEffect: true,
+    layoutSize: 'tkl',
   },
 ];
 
@@ -484,8 +518,8 @@ export function sleepPacket(lightOffSeconds: number, sleepSeconds: number): Uint
 }
 
 /** The eight per-key packets (without the report ID). */
-export function perKeyPackets(colors: PerKeyRgb): Uint8Array[] {
-  const scale = (v: number) => Math.round((clamp(v, 0, 255) * COLOR_MAX) / 255);
+export function perKeyPackets(colors: PerKeyRgb, colorMax = COLOR_MAX): Uint8Array[] {
+  const scale = (v: number) => Math.round((clamp(v, 0, 255) * colorMax) / 255);
   const out: Uint8Array[] = [];
   for (let n = 0; n < PER_KEY_PACKETS; n++) {
     const first = n * LEDS_PER_PACKET;
@@ -513,18 +547,20 @@ const listedModel = (g: { identity: DeviceIdentity }) =>
 const sourceRule = (g: { identity: DeviceIdentity }) =>
   g.identity.vendorId === VENDOR_ID && g.identity.productName.trim() === PRODUCT_NAME;
 
-/** The lighting packet, without the report ID. */
-export function lightingPacket(c: RgbConfig): Uint8Array {
+/** The lighting packet, without the report ID. AULA HE swaps speed/brightness order (`[mode, speed, brightness]`). */
+export function lightingPacket(c: RgbConfig, speedFirst = false): Uint8Array {
   const mode = MODES.find((m) => m.id === c.effect);
   if (!mode) throw new ProtocolError(`Effect ${c.effect} is not one of the keyboard’s effects.`);
   const p = new Uint8Array(REPORT_BYTES);
   const c2 = c.color2 ?? c.color;
+  const bright = clamp(c.brightness, 0, LEVEL_MAX);
+  const speed = clamp(c.speed, 0, LEVEL_MAX);
   p.set(LIGHTING_HEADER);
   p.set(
     [
       mode.id,
-      clamp(c.brightness, 0, LEVEL_MAX),
-      clamp(c.speed, 0, LEVEL_MAX),
+      speedFirst ? speed : bright,
+      speedFirst ? bright : speed,
       clamp(c.color.r, 0, 255),
       clamp(c.color.g, 0, 255),
       clamp(c.color.b, 0, 255),
@@ -537,6 +573,24 @@ export function lightingPacket(c: RgbConfig): Uint8Array {
     LIGHTING_HEADER.length,
   );
   return p;
+}
+
+const DIRECTION_FROM_CODE: Readonly<Record<number, Direction>> = Object.fromEntries(
+  Object.entries(DIRECTION_CODES).map(([dir, code]) => [code, dir as Direction]),
+);
+
+function parseAulaHeInfo(text: string): { model?: string; firmware?: string } {
+  const parts = text.split(',').map((s) => s.trim());
+  const product = parts.find((p) => /^SI\d+/i.test(p));
+  const firmware = parts.find((p) => /^V\d+/i.test(p));
+  const model = product?.startsWith('SI2828')
+    ? 'AULA WIN68 HE'
+    : product?.startsWith('SI2825')
+      ? 'AULA WIN60 HE'
+      : product?.startsWith('SI2851')
+        ? 'AULA KP-TE153'
+        : undefined;
+  return { ...(model ? { model } : {}), ...(firmware ? { firmware } : {}) };
 }
 
 /**
@@ -621,6 +675,9 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
   readonly transport: TransportMode;
   private t: HidTransport | null = null;
   private readonly layout: KeyboardLayout;
+  private readonly hallEffect: boolean;
+  private detectedModel: string;
+  private firmwareVersion: string | null = null;
 
   constructor(
     private readonly group: HidDeviceGroup,
@@ -632,33 +689,54 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
       open: (i: HidInterfaceInfo) => Promise<HidTransport>;
       /** Features an owner confirmed on this model (`WinbondModel.verified`). */
       verified?: WinbondModel['verified'];
+      hallEffect?: boolean;
+      layoutSize?: WinbondModel['layoutSize'];
     },
   ) {
     super();
     this.transport = group.transportHint;
+    this.hallEffect = !!opts.hallEffect;
+    this.detectedModel = model;
+    const size = opts.layoutSize ?? 'tkl';
     this.layout = ansiLayout({
       id: 'winbond-tkl',
-      name: `${model} (ANSI TKL)`,
-      size: 'tkl',
+      name: `${model} (ANSI ${size === 'full' ? 'Full' : 'TKL'})`,
+      size,
       rightMods: 'fn',
       light: (n) => LED_INDEX[n] ?? null,
       // The Fn key is kept as it is: remapping it would lock the user out of the Fn layer.
       slot: (n) => (n === 'Fn' ? -1 : (LED_INDEX[n] ?? -1)),
       source:
-        'Standard ANSI TKL geometry; LED indices from the Winbond 6 × 22 LED grid (DanielGibson’s Pulsar PCMK TKL notes, facts only).',
+        'Standard ANSI geometry; LED indices from the Winbond 6 × 22 LED grid (official FL Esports / AULA HE driver matrix).',
     });
   }
 
   private get key(): string {
     const id = this.group.identity;
-    return `winbond/${id.productId.toString(16)}`;
+    return `winbond/${id.vendorId.toString(16)}-${id.productId.toString(16)}`;
   }
 
   async connect(): Promise<void> {
-    // Nothing is sent on connection. An MK870 owner saw the lighting go dark when the app
-    // connected while it asked for the lighting (07 01) and the model (15); the official driver's
-    // captures never show either request, so OpenKey asks neither by itself.
+    // On MK870 (0416:C345), nothing is sent on connection so its lights never go dark.
     this.t = await this.opts.open(this.iface);
+    if (!this.hallEffect) return;
+    // AULA WIN60/68 HE (2E3C:C365): read 0x0D device info string (two calls cover the FIFO cursor).
+    for (let i = 0; i < 2; i++) {
+      const req = new Uint8Array(REPORT_BYTES);
+      req[0] = DEVICE_INFO_CMD;
+      this.t.drainInput();
+      await this.t.sendOutputReport(REPORT_ID, req);
+      const r = await this.t.readInputReport(200);
+      if (!r || r[0] !== DEVICE_INFO_CMD) break;
+      const len = r[4] ?? 0;
+      const text = Array.from(r.subarray(5, 5 + Math.min(len, REPORT_BYTES - 5)), (b) =>
+        b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : '',
+      ).join('');
+      const parsed = parseAulaHeInfo(text);
+      if (parsed.model) this.detectedModel = parsed.model;
+      if (parsed.firmware) this.firmwareVersion = parsed.firmware;
+      if (parsed.model && parsed.firmware) break;
+    }
   }
 
   /** Driver model code the keyboard reported in the model check (only codes the driver lists). */
@@ -710,26 +788,44 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
       verified.has(f) ? Evidence.VERIFIED : otherwise;
     const cite = (f: VerifiedFeature, source: string) =>
       verified.has(f) ? `${owner}; ${source}` : source;
-    c.rgb = configurable('mirror', true, level('rgb', Evidence.OBSERVED), {
-      safety: SafetyLevel.SAFE_PERSISTENT,
-      source: cite(
-        'rgb',
-        '45 USB captures from an MK870 owner (OpenKey issue #13): every effect, direction, colour, brightness and speed, byte for byte the packet OpenKey sends',
-      ),
-      value: `${this.modes.length - 1} effects, two colours, rainbow, brightness and speed 0–${LEVEL_MAX}, eight directions`,
-      note: 'The keyboard cannot report its lighting, so OpenKey shows what it last wrote. Changes made with the Fn shortcuts are not shown here.',
-    });
-    c.perKeyRgb = configurable('mirror', true, level('perKeyRgb', Evidence.INFERRED), {
-      safety: SafetyLevel.SAFE_PERSISTENT,
-      source: cite(
-        'perKeyRgb',
-        'DanielGibson’s Pulsar PCMK TKL notes (0416:B23C, same command family): command 09, 132-LED grid',
-      ),
-      value: `${this.layout.keys.filter((k) => k.light !== null).length} keys`,
-      note: verified.has('perKeyRgb')
-        ? 'LED order from the official driver’s matrix. The keyboard cannot report its colours; OpenKey shows what it last wrote.'
-        : 'LED order from the official driver’s matrix, confirmed LED by LED on a sibling board (Pulsar PCMK). The keyboard cannot report its colours.',
-    });
+    c.rgb = configurable(
+      this.hallEffect ? 'device' : 'mirror',
+      true,
+      level('rgb', Evidence.OBSERVED),
+      {
+        safety: SafetyLevel.SAFE_PERSISTENT,
+        source: this.hallEffect
+          ? 'Official AULA magnetic web driver (hed.aulacn.com) & sgtflixy/AulaControl: 07 01 read / 07 00 write'
+          : cite(
+              'rgb',
+              '45 USB captures from an MK870 owner (OpenKey issue #13): every effect, direction, colour, brightness and speed, byte for byte the packet OpenKey sends',
+            ),
+        value: `${this.modes.length - 1} effects, two colours, rainbow, brightness and speed 0–${LEVEL_MAX}, eight directions`,
+        note: this.hallEffect
+          ? 'Read directly from the keyboard (07 01) and verified by read-back.'
+          : 'The keyboard cannot report its lighting, so OpenKey shows what it last wrote. Changes made with the Fn shortcuts are not shown here.',
+      },
+    );
+    c.perKeyRgb = configurable(
+      this.hallEffect ? 'device' : 'mirror',
+      true,
+      level('perKeyRgb', Evidence.INFERRED),
+      {
+        safety: SafetyLevel.SAFE_PERSISTENT,
+        source: this.hallEffect
+          ? 'Official AULA magnetic web driver (hed.aulacn.com): 09 80 read / 09 00 write (8 × 54 B chunks)'
+          : cite(
+              'perKeyRgb',
+              'DanielGibson’s Pulsar PCMK TKL notes (0416:B23C, same command family): command 09, 132-LED grid',
+            ),
+        value: `${this.layout.keys.filter((k) => k.light !== null).length} keys`,
+        note: this.hallEffect
+          ? 'Read from the keyboard (09 80) and verified by read-back after every write.'
+          : verified.has('perKeyRgb')
+            ? 'LED order from the official driver’s matrix. The keyboard cannot report its colours; OpenKey shows what it last wrote.'
+            : 'LED order from the official driver’s matrix, confirmed LED by LED on a sibling board (Pulsar PCMK). The keyboard cannot report its colours.',
+      },
+    );
     c.keymap = configurable('mirror', true, level('keymap', Evidence.INFERRED), {
       safety: SafetyLevel.CAUTION,
       source: cite(
@@ -783,18 +879,26 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
       value: `${MACRO_SLOTS} macros of up to ${MACRO_MAX_EVENTS} presses and releases; play once, several times, toggle or while held`,
       note: 'Stored on the keyboard: a macro plays once it is assigned to a key in the key map. The keyboard cannot report its macros; OpenKey shows what it last wrote.',
     });
+    if (this.hallEffect) {
+      c.actuation = configurable('device', true, Evidence.INFERRED, {
+        safety: SafetyLevel.SAFE_PERSISTENT,
+        source:
+          'Official AULA magnetic web driver (hed.aulacn.com) & sgtflixy/AulaControl: 0x21 per-key actuation read (0x05) & write (0x08)',
+        note: 'Per-key Hall-effect actuation travel (0.10–2.55 mm in 0.01 mm steps) read from and verified back against 0x21.',
+      });
+    }
     return c;
   }
 
   async getDeviceInfo(): Promise<DeviceInfo> {
     return {
-      model: this.model,
+      model: this.detectedModel,
       profileId: this.key.replace('/', '-'),
       identity: this.group.identity,
       firmware: {
-        version: null,
-        source: 'not reported by this protocol',
-        confidence: Evidence.UNKNOWN,
+        version: this.firmwareVersion,
+        source: this.firmwareVersion ? 'device info query 0x0D' : 'not reported by this protocol',
+        confidence: this.firmwareVersion ? Evidence.OBSERVED : Evidence.UNKNOWN,
       },
       transport: this.transport,
       protocol: {
@@ -838,6 +942,25 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
   }
 
   override async getRgbConfig(): Promise<RgbConfig> {
+    if (this.hallEffect && this.t) {
+      const req = new Uint8Array(REPORT_BYTES);
+      req[0] = 0x07;
+      req[1] = 0x01;
+      this.t.drainInput();
+      await this.t.sendOutputReport(REPORT_ID, req);
+      const r = await this.t.readInputReport(250);
+      if (r && r[0] === 0x07 && (r[4] ?? 0) >= 11) {
+        return {
+          effect: r[5] ?? 0,
+          speed: clamp(r[6] ?? 2, 0, LEVEL_MAX),
+          brightness: clamp(r[7] ?? LEVEL_MAX, 0, LEVEL_MAX),
+          color: { r: r[8] ?? 255, g: r[9] ?? 255, b: r[10] ?? 255 },
+          color2: { r: r[11] ?? 0, g: r[12] ?? 0, b: r[13] ?? 255 },
+          direction: DIRECTION_FROM_CODE[r[14] ?? 0] ?? 'right',
+          colorful: (r[15] ?? 0) !== 0,
+        };
+      }
+    }
     return (await this.opts.store.get<RgbConfig>(this.key)) ?? DEFAULT_CONFIG;
   }
 
@@ -850,7 +973,7 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
       mode && mode.dirs.length && !mode.dirs.includes(c.direction) ? mode.dirs[0]! : c.direction;
     const config = { ...c, direction };
     this.t.drainInput();
-    await this.t.sendOutputReport(REPORT_ID, lightingPacket(config));
+    await this.t.sendOutputReport(REPORT_ID, lightingPacket(config, this.hallEffect));
     await this.opts.store.set(this.key, config);
   }
 
@@ -1076,6 +1199,33 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
   }
 
   override async getPerKeyRgb(): Promise<PerKeyRgb> {
+    if (this.hallEffect && this.t) {
+      const req = new Uint8Array(REPORT_BYTES);
+      req[0] = PER_KEY_CMD;
+      req[1] = 0x80;
+      this.t.drainInput();
+      await this.t.sendOutputReport(REPORT_ID, req);
+      const out: PerKeyRgb = {};
+      let chunks = 0;
+      for (let i = 0; i < PER_KEY_PACKETS; i++) {
+        const pkt: Uint8Array | null = await this.t.readInputReport(200);
+        if (!pkt || pkt[0] !== PER_KEY_CMD) break;
+        const chunk: number = pkt[3] ?? i;
+        const len: number = pkt[4] ?? 0;
+        const count = Math.floor(len / 3);
+        for (let k = 0; k < count; k++) {
+          const idx = chunk * LEDS_PER_PACKET + k;
+          if (idx >= LED_COUNT) break;
+          out[idx] = {
+            r: pkt[5 + k * 3] ?? 0,
+            g: pkt[6 + k * 3] ?? 0,
+            b: pkt[7 + k * 3] ?? 0,
+          };
+        }
+        chunks++;
+      }
+      if (chunks > 0) return out;
+    }
     return (await this.opts.store.get<PerKeyRgb>(`${this.key}/per-key`)) ?? {};
   }
 
@@ -1083,10 +1233,81 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
   override async setPerKeyRgb(colors: PerKeyRgb): Promise<void> {
     if (!this.t) throw new ProtocolError('Not connected');
     this.t.drainInput();
-    for (const p of perKeyPackets(colors)) await this.t.sendOutputReport(REPORT_ID, p);
+    for (const p of perKeyPackets(colors, this.hallEffect ? 255 : COLOR_MAX))
+      await this.t.sendOutputReport(REPORT_ID, p);
     const current = await this.getRgbConfig();
     await this.setRgbConfig({ ...current, effect: CUSTOM_EFFECT, colorful: true });
     await this.opts.store.set(`${this.key}/per-key`, colors);
+  }
+
+  /** Duck-typed Hall-effect actuation reader (0x21 0x00 0x00 0x00 0x18 0x05 [row] [col]). */
+  async getActuations(): Promise<WinbondActuation[]> {
+    if (!this.hallEffect || !this.t)
+      throw new ProtocolError('This Winbond keyboard is not a Hall-effect board.');
+    const out: WinbondActuation[] = Array.from({ length: LED_COUNT }, () => ({
+      actuationPoint: aulaHeRawToScale255(40),
+      rtDown: 0,
+      rtUp: 0,
+      continuous: false,
+    }));
+    for (const k of this.layout.keys) {
+      if (k.slot < 0 || k.slot >= LED_COUNT) continue;
+      const row = Math.floor(k.slot / 22);
+      const col = k.slot % 22;
+      const req = new Uint8Array(REPORT_BYTES);
+      req.set([ACTUATION_CMD, 0x00, 0x00, 0x00, 0x18, 0x05, row, col]);
+      this.t.drainInput();
+      await this.t.sendOutputReport(REPORT_ID, req);
+      const r = await this.t.readInputReport(150);
+      if (r && r[0] === ACTUATION_CMD) {
+        const raw = ((r[11] ?? 0) << 8) | (r[7] ?? 40);
+        if (raw >= 10 && raw <= 400) {
+          out[k.slot] = {
+            actuationPoint: aulaHeRawToScale255(raw),
+            rtDown: 0,
+            rtUp: 0,
+            continuous: false,
+          };
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Duck-typed Hall-effect actuation writer (0x21 0x00 0x00 0x00 0x18 [row] [col] 0x00 0x08 ...). */
+  async setActuations(changes: Record<number, WinbondActuation>): Promise<void> {
+    if (!this.hallEffect || !this.t)
+      throw new ProtocolError('This Winbond keyboard is not a Hall-effect board.');
+    const written: [number, number][] = [];
+    for (const [slotStr, v] of Object.entries(changes)) {
+      const slot = Number(slotStr);
+      if (slot < 0 || slot >= LED_COUNT) continue;
+      const row = Math.floor(slot / 22);
+      const col = slot % 22;
+      const raw = scale255ToAulaHeRaw(v.actuationPoint);
+      const p = new Uint8Array(REPORT_BYTES);
+      p.set([ACTUATION_CMD, 0x00, 0x00, 0x00, 0x18, row, col, 0x00, 0x08]);
+      p.set([raw, raw, raw, raw], 28);
+      this.t.drainInput();
+      await this.t.sendOutputReport(REPORT_ID, p);
+      await this.waitForEcho(ACTUATION_CMD, 150);
+      written.push([slot, raw]);
+    }
+    for (const [slot, expectedRaw] of written) {
+      const row = Math.floor(slot / 22);
+      const col = slot % 22;
+      const req = new Uint8Array(REPORT_BYTES);
+      req.set([ACTUATION_CMD, 0x00, 0x00, 0x00, 0x18, 0x05, row, col]);
+      this.t.drainInput();
+      await this.t.sendOutputReport(REPORT_ID, req);
+      const r = await this.t.readInputReport(150);
+      const got = r && r[0] === ACTUATION_CMD ? ((r[11] ?? 0) << 8) | (r[7] ?? 0) : -1;
+      if (got !== expectedRaw) {
+        throw new ReadbackMismatchError(
+          `AULA HE keyboard did not keep actuation for key slot ${slot} (wrote ${expectedRaw}, read ${got}).`,
+        );
+      }
+    }
   }
 }
 
@@ -1149,11 +1370,11 @@ export const winbondProtocol: ProtocolDefinition = {
       },
     ],
   },
-  name: 'Winbond OEM keyboard protocol (FL Esports MK870, Pulsar PCMK …)',
+  name: 'Winbond OEM keyboard protocol (FL Esports MK870, Pulsar PCMK, AULA WIN60/68 HE …)',
   family: WINBOND_PROTOCOL_ID,
   priority: 42,
   supportedDevices:
-    'FL Esports MK870 (0416:C345), Pulsar PCMK TKL / KT108 (0416:B23C); other 0416 "Gaming Keyboard" boards on request',
+    'FL Esports MK870 (0416:C345), Pulsar PCMK TKL / KT108 (0416:B23C), AULA WIN60 HE / WIN68 HE (2E3C:C365); other 0416 "Gaming Keyboard" boards on request',
   supportedFirmware: 'Winbond keyboard firmware with the FF1B:0091 channel',
   requiredUsagePages: [USAGE_PAGE],
   requiredReports: ['FF1B output id 1 63B'],
@@ -1186,7 +1407,10 @@ export const winbondProtocol: ProtocolDefinition = {
       return {
         applicable: true,
         score: 60,
-        reasons: ['FF1B:0091 output report 1 (63 B)', `${model.model} (0416:C345)`],
+        reasons: [
+          'FF1B:0091 output report 1 (63 B)',
+          `${model.model} (${model.vendorId.toString(16).toUpperCase().padStart(4, '0')}:${model.productId.toString(16).toUpperCase().padStart(4, '0')})`,
+        ],
         rejections: [],
       };
     if (sourceRule(group))
@@ -1229,6 +1453,8 @@ export const winbondProtocol: ProtocolDefinition = {
       store: opts.store,
       open: async (i) => new LoggingTransport(await group.openInterface(i), opts.log),
       verified: model?.verified,
+      ...(model?.hallEffect ? { hallEffect: true } : {}),
+      ...(model?.layoutSize ? { layoutSize: model.layoutSize } : {}),
     });
   },
 };

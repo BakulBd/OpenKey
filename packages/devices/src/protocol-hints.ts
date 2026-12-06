@@ -27,17 +27,18 @@ interface HintRule {
 const RULES: readonly HintRule[] = [
   {
     id: 'winbond-oem',
-    title: 'Winbond / Nuvoton OEM keyboard firmware (FL Esports, Pulsar, KT108 …)',
+    title: 'Winbond / Nuvoton OEM keyboard firmware (FL Esports, Pulsar, AULA WIN60/68 HE …)',
     channel: {
       usagePage: 0xff1b,
       usage: 0x91,
       output: { reportId: 1, size: 63 },
       input: { reportId: 1, size: 63 },
     },
-    vendorIds: [0x0416],
+    vendorIds: [0x0416, 0x2e3c],
     models: [
       { vendorId: 0x0416, productId: 0xc345, name: 'FL Esports MK870 (Nuvoton M252)' },
       { vendorId: 0x0416, productId: 0xb23c, name: 'Pulsar PCMK TKL / KT108 (Nuvoton NUC121)' },
+      { vendorId: 0x2e3c, productId: 0xc365, name: 'AULA WIN60 HE / WIN68 HE (Hall-effect)' },
     ],
     facts: [
       '64-byte frames on output report 1; byte 1 is the command, the keyboard answers on input report 1',
@@ -66,6 +67,53 @@ const RULES: readonly HintRule[] = [
     ],
   },
   {
+    id: 'by-tech-v3',
+    title: 'BY Tech v3 Hall-effect protocol (Dareu COOL 68, RK C60 HE and siblings)',
+    channel: {
+      usagePage: 0xff00,
+      output: { reportId: 9, size: 63 },
+      input: { reportId: 9, size: 63 },
+    },
+    vendorIds: [0x372e, 0x093a],
+    models: [
+      { vendorId: 0x372e, productId: 0x1083, name: 'Dareu COOL 68' },
+      { vendorId: 0x372e, productId: 0x10e1, name: 'Dareu COOL 68 Series' },
+      { vendorId: 0x372e, productId: 0x1058, name: 'RK C60 / C61 HE' },
+      { vendorId: 0x372e, productId: 0x1042, name: 'RK C60 / C61 HE (rev 2)' },
+      { vendorId: 0x093a, productId: 0x522c, name: 'RK C60 / C61 HE (PixArt)' },
+    ],
+    facts: [
+      '63-byte Interrupt OUT/IN reports on report ID 9 with a 1-byte checksum at byte 62',
+      'commands: 82 01 UUID, 82 02 firmware, 84/04 lighting & settings (01 RGB, 11 OS mode, 15 Win lock, 17 polling rate 1000–8000 Hz), 86/06 per-key RGB, 83/03 key maps (Base/FN1/FN2), 05 macros, 93/13 actuation, 99/19 Rapid Trigger',
+    ],
+    sources: [
+      'Official Dareu magnetic web driver (driver.dareu.com/magnetic, kb_by_v3_wired; facts only)',
+    ],
+  },
+  {
+    id: 'dareu-tg',
+    title: 'Dareu TG / HS protocol (COOL 60, EK75, CK75/87/98/100, A98 RT, FLEX …)',
+    channel: {
+      usagePage: 0x0c,
+      usage: 0x01,
+      feature: { reportId: 0, size: 64 },
+    },
+    vendorIds: [0x260d],
+    models: [
+      { vendorId: 0x260d, productId: 0x0119, name: 'Dareu COOL 60 / EK60 HE' },
+      { vendorId: 0x260d, productId: 0x0101, name: 'Dareu EK75' },
+      { vendorId: 0x260d, productId: 0x0136, name: 'Dareu A98 RT' },
+      { vendorId: 0x260d, productId: 0x0161, name: 'Dareu COOL 98' },
+      { vendorId: 0x260d, productId: 0x0170, name: 'Dareu EK815 MAX' },
+    ],
+    facts: [
+      '64-byte Feature reports on 0x0C:0x01 (report ID 0 on TG, report ID 10 on HS/HiSilicon)',
+      '6-byte header [target=0, size, class, cmd | 0x80(GET), profileId, 0]; reply status nibble 2 = OK',
+      'classes: 0x01 Device (FW version, polling rate, USB type), 0x02 Profile, 0x04 Lighting (regions, attributes, effects), 0x05 Power (battery, sleep timer)',
+    ],
+    sources: ['Official Dareu All-in-One WEB driver (dr.dareu.com; facts only)'],
+  },
+  {
     id: 'by-tech',
     title: 'BY Tech OEM protocol (AULA F75/F87/F99, RK R75)',
     channel: { usagePage: 0xff00, feature: { reportId: 6, size: 519 } },
@@ -91,6 +139,186 @@ const RULES: readonly HintRule[] = [
       'OpenRGB EVisionKeyboardController (facts only)',
       'Official AJAZZ AK820 wired RGB driver',
     ],
+  },
+  {
+    id: 'corsair-cue',
+    title: 'Corsair Legacy CUE protocol (K70, K95, K65, K68, Strafe, K55)',
+    channel: { usagePage: 0xffc2, output: { reportId: 0, size: 64 } },
+    vendorIds: [0x1b1c],
+    models: [
+      { vendorId: 0x1b1c, productId: 0x1b49, name: 'Corsair K70 RGB MK.2' },
+      { vendorId: 0x1b1c, productId: 0x1b2d, name: 'Corsair K95 RGB Platinum' },
+    ],
+    facts: [
+      '64-byte Output/Input reports on 0xFFC2; 0x0E 0x01 reads firmware info (byte 0x14 == 0xC0 for keyboards)',
+      '0x07 0x05 toggles software/hardware lighting control; 0x7F streams R/G/B channels and 0x07 0x28 commits',
+    ],
+    sources: ['ckb-next and OpenRGB CorsairPeripheralController (facts only)'],
+  },
+  {
+    id: 'corsair-bragi',
+    title: 'Corsair Bragi V2 / AXON protocol (K100, K70 Pro/Core/Mini, K65 Mini, K60)',
+    channel: { usagePage: 0xff42, output: { reportId: 0, size: 1024 } },
+    vendorIds: [0x1b1c],
+    models: [
+      { vendorId: 0x1b1c, productId: 0x1b7c, name: 'Corsair K100 RGB Optical' },
+      { vendorId: 0x1b1c, productId: 0x1bc4, name: 'Corsair K70 RGB PRO' },
+      { vendorId: 0x1b1c, productId: 0x1baf, name: 'Corsair K65 RGB Mini' },
+    ],
+    facts: [
+      '64/128/1024-byte Output/Input reports on 0xFF42 prefixed with 0x08 (wired)',
+      '0x02 GET register reads layout/PID; 0x01 SET 0x03 switches HW/SW render mode; 0x0D/0x06/0x07/0x05 streams per-key frames',
+    ],
+    sources: ['OpenRGB CorsairPeripheralV2Controller (facts only)'],
+  },
+  {
+    id: 'asus-rog',
+    title: 'ASUS ROG / TUF Aura USB protocol (Azoth, Falchion, Scope, Flare, Claymore, TUF)',
+    channel: { usagePage: 0xff00, output: { reportId: 0, size: 64 } },
+    vendorIds: [0x0b05],
+    models: [
+      { vendorId: 0x0b05, productId: 0x1a83, name: 'ASUS ROG Azoth (USB)' },
+      { vendorId: 0x0b05, productId: 0x1ab3, name: 'ASUS ROG Strix Scope II' },
+      { vendorId: 0x0b05, productId: 0x193c, name: 'ASUS ROG Falchion' },
+    ],
+    facts: [
+      '64-byte Output/Input reports on 0xFF00; 0x12 0x00 reads firmware version',
+      '0x51 0x2C sets onboard hardware lighting effect, 0x50 0x55 saves to flash, 0xC0 0x81 writes 15 direct LEDs per packet',
+    ],
+    sources: ['OpenRGB AsusAuraKeyboardController (facts only)'],
+  },
+  {
+    id: 'drunkdeer',
+    title:
+      'DrunkDeer Antler / NuPhyIO U1 Hall-effect protocol (A75, G75, X60 HE, Air60/75 HE, Field75 HE, Halo65 HE)',
+    channel: {
+      usagePage: 0xff00,
+      output: { reportId: 0, size: 64 },
+      input: { reportId: 0, size: 64 },
+    },
+    vendorIds: [0x19f5, 0x352d, 0x1a81],
+    models: [
+      { vendorId: 0x19f5, productId: 0xfb3e, name: 'DrunkDeer A75 Ultra' },
+      { vendorId: 0x19f5, productId: 0xfb42, name: 'DrunkDeer X60 HE' },
+      { vendorId: 0x352d, productId: 0x2382, name: 'DrunkDeer A75' },
+      { vendorId: 0x19f5, productId: 0xfee0, name: 'NuPhy Air60 HE' },
+      { vendorId: 0x19f5, productId: 0x6120, name: 'NuPhy Air75 HE' },
+      { vendorId: 0x19f5, productId: 0xfe70, name: 'NuPhy Field75 HE' },
+      { vendorId: 0x19f5, productId: 0x6112, name: 'NuPhy Halo65 HE' },
+    ],
+    facts: [
+      '64-byte Interrupt OUT/IN reports on report ID 0 (0x55 requests, 0xAA responses, 56-byte chunks); DrunkDeer uses 0xFF00, NuPhyIO U1 uses 0x01:0x00',
+      'commands: 0x03 firmware info, 0x04 active profile, 0x05/0x06 func config (RGB, polling rate 1000–8000 Hz, Win lock, OS mode), 0x0A/0x0B per-key RGB, 0xA0/0xA1 actuation & Rapid Trigger',
+    ],
+    sources: [
+      'Official DrunkDeer Antler web driver (drunkdeer-antler.com; facts only)',
+      'Official NuPhyIO web driver (drive.nuphy.io; facts only)',
+    ],
+  },
+  {
+    id: 'royuan',
+    title:
+      'ROYUAN (RongYuan) protocol (MonsGeek FUN60/M1, Akko 5075S/B, Attack Shark X68 HE, AJAZZ AK680 MAX)',
+    channel: {
+      usagePage: 0xffff,
+      feature: { reportId: 0, size: 64 },
+    },
+    vendorIds: [0x3151, 0x0461],
+    models: [
+      {
+        vendorId: 0x3151,
+        productId: 0x502f,
+        name: 'MonsGeek FUN60 PRO / GP75 HE / Epomaker Cypher 81',
+      },
+      { vendorId: 0x3151, productId: 0x5030, name: 'MonsGeek M1 V5 TMR / Attack Shark X68 Ultra' },
+      { vendorId: 0x3151, productId: 0x502d, name: 'Attack Shark X68 MAX / AJAZZ AK980 MAX' },
+      { vendorId: 0x3151, productId: 0x502e, name: 'AJAZZ AK680 MAX (ROYUAN HE)' },
+      { vendorId: 0x3151, productId: 0x4003, name: 'MonsGeek M1 / Akko 5075B Plus / MOD007' },
+      { vendorId: 0x0461, productId: 0x4003, name: 'Akko 5075S / 3068B Plus / 5108B Plus' },
+    ],
+    facts: [
+      '64-byte Feature reports on 0xFFFF:0x0002 (or 0x0001), report ID 0, BIT7 checksum at byte 7',
+      'commands: 0x8F identify, 0x87/0x07 lighting, 0x8A/0x0A key map, 0xE5/0x65 Hall-effect actuation & Rapid Trigger (gen2 / RY5088)',
+    ],
+    sources: [
+      'Official MonsGeek / Akko web driver (web.monsgeek.com; facts only)',
+      'dniminenn/sharkfin docs/PROTOCOL.md (facts only)',
+    ],
+  },
+  {
+    id: 'cherry-rgb',
+    title: 'Cherry RGB protocol (MX Board 3.0S / 2.0S / 1.0 / 8.0 / 10.0N, G80-3000N)',
+    channel: {
+      usagePage: 0xff1c,
+      output: { reportId: 4, size: 63 },
+    },
+    vendorIds: [0x046a],
+    models: [
+      { vendorId: 0x046a, productId: 0x0079, name: 'Cherry MX Board 3.0S FL RGB' },
+      { vendorId: 0x046a, productId: 0x01a6, name: 'Cherry MX Board 2.0S FL RGB (EU ISO)' },
+      { vendorId: 0x046a, productId: 0x00dd, name: 'Cherry G80-3000N TKL RGB (EU ISO)' },
+    ],
+    facts: [
+      '63-byte Output/Input reports on report ID 4 with a 16-bit LE checksum at bytes 0..1',
+      '0x01 begin / 0x02 end session; 0x06 sets 17 lighting modes and 125–1000 Hz polling rate (param 0x0F); 0x0B writes per-key RGB in 54-byte chunks',
+    ],
+    sources: ['OpenRGB CherryKeyboardController (facts only)', 'skraus-dev/cherryrgb-rs (MIT)'],
+  },
+  {
+    id: 'roccat-vulcan',
+    title:
+      'Roccat / Turtle Beach Vulcan protocol (Vulcan 100/120/TKL/Pro/II/Mini/Max, Pyro, Magma)',
+    channel: {
+      usagePage: 0xff00,
+      output: { reportId: 0, size: 64 },
+    },
+    vendorIds: [0x1e7d, 0x10f5],
+    models: [
+      { vendorId: 0x1e7d, productId: 0x3098, name: 'Roccat Vulcan 120 AIMO' },
+      { vendorId: 0x1e7d, productId: 0x2f4e, name: 'Roccat Vulcan II' },
+      { vendorId: 0x10f5, productId: 0x501b, name: 'Turtle Beach Vulcan II' },
+    ],
+    facts: [
+      'Dual HID interface: control feature reports (0x09/0x0F info + layout, 0x0E/0x15 direct toggle, 0x0D/0x11 hardware modes) and 64-byte LED output reports (0xA1)',
+    ],
+    sources: ['OpenRGB RoccatVulcanKeyboardController (facts only)'],
+  },
+  {
+    id: 'fnatic-streak',
+    title: 'Fnatic Streak protocol (Streak, miniSTREAK, Streak65)',
+    channel: {
+      usagePage: 0xff00,
+      output: { reportId: 0, size: 64 },
+    },
+    vendorIds: [0x2f0e],
+    models: [
+      { vendorId: 0x2f0e, productId: 0x0101, name: 'Fnatic Streak' },
+      { vendorId: 0x2f0e, productId: 0x0102, name: 'Fnatic miniSTREAK' },
+      { vendorId: 0x2f0e, productId: 0x0105, name: 'Fnatic Streak65' },
+    ],
+    facts: [
+      '64-byte framed output reports [cmd, totalLen(24-LE), offset(24-LE), 57 B data]',
+      '0x05 + 0x13 + 0x04 saves onboard effects; 0x0F 0x03 streams direct per-key RGB',
+    ],
+    sources: ['OpenRGB FnaticStreakController / leddy (facts only)'],
+  },
+  {
+    id: 'mountain-everest',
+    title: 'Mountain Everest protocol (Everest Core/Max & Everest 60 ANSI/ISO)',
+    channel: {
+      usagePage: 0xff00,
+      output: { reportId: 0, size: 64 },
+    },
+    vendorIds: [0x3282],
+    models: [
+      { vendorId: 0x3282, productId: 0x0001, name: 'Mountain Everest Core / Max' },
+      { vendorId: 0x3282, productId: 0x0005, name: 'Mountain Everest 60 (ANSI)' },
+      { vendorId: 0x3282, productId: 0x0006, name: 'Mountain Everest 60 (ISO)' },
+    ],
+    facts: [
+      'Everest Core/Max uses 64-byte output reports on 0xFF00 (0x14/0x13); Everest 60 uses 64-byte feature reports on 0xFFFF with 0x46 0x23 0xEA header',
+    ],
+    sources: ['OpenRGB MountainKeyboardController & Mountain60KeyboardController (facts only)'],
   },
   {
     id: 'semico',

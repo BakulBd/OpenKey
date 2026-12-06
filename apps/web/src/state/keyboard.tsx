@@ -66,6 +66,7 @@ import { SafetyDialog } from '../components/SafetyDialog.js';
 const CONNECT_FILTERS: HIDDeviceFilter[] = [
   ...[...new Set(CATALOG.map((e) => e.vendorId))].map((vendorId) => ({ vendorId })),
   { usagePage: 0xff60, usage: 0x61 },
+  { usagePage: 0x0059 },
 ];
 
 interface SessionBase {
@@ -151,6 +152,7 @@ export interface AccessProblem {
 /** Simulated keyboards for the demo: one per protocol family OpenKey configures. */
 export type DemoKind =
   | 'ak820'
+  | 'ak680-max'
   | 'aula-f75'
   | 'rk-r75'
   | 'via'
@@ -163,13 +165,48 @@ export type DemoKind =
   | 'razer'
   | 'aula-f87s'
   | 'mk870'
+  | 'cool68'
+  | 'dareu-cool60'
+  | 'corsair-k100'
+  | 'asus-azoth'
+  | 'drunkdeer-a75'
+  | 'nuphy-air60he'
+  | 'monsgeek-fun60'
+  | 'aula-win60he'
+  | 'cherry-mx3s'
+  | 'roccat-vulcan'
+  | 'fnatic-streak'
+  | 'mountain-everest'
+  | 'rk-c87he'
+  | 'mad68-he'
+  | 'gmk87'
+  | 'logitech-g810'
+  | 'alienware-aw410k'
   | 'rk61';
 export const DEMO_KINDS: readonly DemoKind[] = [
   'ak820',
+  'ak680-max',
+  'rk-c87he',
+  'mad68-he',
+  'gmk87',
+  'cool68',
   'via',
   'vial',
   'zmk',
   'hmk',
+  'dareu-cool60',
+  'drunkdeer-a75',
+  'nuphy-air60he',
+  'monsgeek-fun60',
+  'aula-win60he',
+  'logitech-g810',
+  'alienware-aw410k',
+  'cherry-mx3s',
+  'roccat-vulcan',
+  'fnatic-streak',
+  'mountain-everest',
+  'corsair-k100',
+  'asus-azoth',
   'lamparray',
   'razer',
   'aj139',
@@ -768,6 +805,17 @@ export function KeyboardProvider({
       const { sonixFeature, byTech, via } = await import('@openkey/protocols');
       if (kind === 'ak820')
         return void (await attach(new sonixFeature.SonixFeatureSimulator().device.group(), true));
+      if (kind === 'ak680-max') {
+        const { sonixAa55 } = await import('@openkey/protocols');
+        return void (await attach(
+          new sonixAa55.SonixAa55Simulator(
+            { vendorId: 0x0c45, productId: 0x80b4, productName: 'AJAZZ AK680 MAX' },
+            { major: 1, minor: 9 },
+            { hallEffect: true, rtPrecision: 1 },
+          ).device.group(),
+          true,
+        ));
+      }
       if (kind === 'via') return void (await attach(new via.ViaSimulator().device.group(), true));
       if (kind === 'aj139') {
         const { yjxMouse } = await import('@openkey/protocols');
@@ -788,6 +836,97 @@ export function KeyboardProvider({
       if (kind === 'mk870') {
         const { winbond } = await import('@openkey/protocols');
         return void (await attach(new winbond.WinbondSimulator().device.group(), true));
+      }
+      if (kind === 'cool68') {
+        const { byTechV3 } = await import('@openkey/protocols');
+        return void (await attach(new byTechV3.ByTechV3Simulator().device.group(), true));
+      }
+      if (kind === 'dareu-cool60') {
+        const { dareuTg } = await import('@openkey/protocols');
+        return void (await attach(new dareuTg.DareuTgSimulator().device.group(), true));
+      }
+      if (kind === 'corsair-k100') {
+        const { corsair } = await import('@openkey/protocols');
+        return void (await attach(new corsair.CorsairBragiSimulator().device.group(), true));
+      }
+      if (kind === 'asus-azoth') {
+        const { asusRog } = await import('@openkey/protocols');
+        return void (await attach(new asusRog.AsusRogSimulator().device.group(), true));
+      }
+      if (kind === 'drunkdeer-a75') {
+        const { drunkDeer } = await import('@openkey/protocols');
+        return void (await attach(new drunkDeer.DrunkDeerSimulator().device.group(), true));
+      }
+      if (kind === 'nuphy-air60he') {
+        const { drunkDeer } = await import('@openkey/protocols');
+        return void (await attach(
+          new drunkDeer.DrunkDeerSimulator(
+            { vendorId: 0x19f5, productId: 0xfee0, productName: 'NuPhy Air60 HE' },
+            0x01,
+            0x00,
+          ).device.group(),
+          true,
+        ));
+      }
+      if (kind === 'monsgeek-fun60') {
+        const { royuan } = await import('@openkey/protocols');
+        return void (await attach(
+          new royuan.RoyuanSimulator(
+            'gen2',
+            2600,
+            { vendorId: 0x3151, productId: 0x502f, productName: 'MonsGeek FUN60 PRO' },
+            true,
+          ).device.group(),
+          true,
+          { consent: ['royuan'] },
+        ));
+      }
+      if (kind === 'aula-win60he') {
+        const { winbond } = await import('@openkey/protocols');
+        return void (await attach(
+          new winbond.WinbondSimulator({
+            vendorId: 0x2e3c,
+            productId: 0xc365,
+            productName: 'AULA WIN60 HE',
+          }).device.group(),
+          true,
+        ));
+      }
+      if (kind === 'cherry-mx3s') {
+        const { cherry } = await import('@openkey/protocols');
+        return void (await attach(new cherry.CherrySimulator().device.group(), true));
+      }
+      if (kind === 'roccat-vulcan') {
+        const { roccatVulcan } = await import('@openkey/protocols');
+        return void (await attach(new roccatVulcan.RoccatVulcanSimulator().device.group(), true));
+      }
+      if (kind === 'fnatic-streak') {
+        const { fnaticStreak } = await import('@openkey/protocols');
+        return void (await attach(new fnaticStreak.FnaticStreakSimulator().device.group(), true));
+      }
+      if (kind === 'mountain-everest') {
+        const { mountain } = await import('@openkey/protocols');
+        return void (await attach(new mountain.MountainEverestSimulator().device.group(), true));
+      }
+      if (kind === 'rk-c87he') {
+        const { sparkLink } = await import('@openkey/protocols');
+        return void (await attach(new sparkLink.SparkLinkSimulator().device.group(), true));
+      }
+      if (kind === 'mad68-he') {
+        const { madlions } = await import('@openkey/protocols');
+        return void (await attach(new madlions.MadlionsSimulator().device.group(), true));
+      }
+      if (kind === 'gmk87') {
+        const { gmk87 } = await import('@openkey/protocols');
+        return void (await attach(new gmk87.Gmk87Simulator().device.group(), true));
+      }
+      if (kind === 'logitech-g810') {
+        const { logitechGled } = await import('@openkey/protocols');
+        return void (await attach(new logitechGled.LogitechGledSimulator().device.group(), true));
+      }
+      if (kind === 'alienware-aw410k') {
+        const { alienwareRgb } = await import('@openkey/protocols');
+        return void (await attach(new alienwareRgb.AlienwareSimulator().device.group(), true));
       }
       if (kind === 'aula-f87s') {
         const { hubAa55 } = await import('@openkey/protocols');
@@ -902,13 +1041,17 @@ export function KeyboardProvider({
         );
       }
     });
-    const offPlug = backend.onConnect(() => {
+    const offPlug = backend.onConnect((d) => {
       void refreshAuthorized();
       if (sessionRef.current) return;
+      const key = `${d.vendorId}:${d.productId}:${d.productName.trim()}`;
       notify({
         kind: 'info',
         title: messages.replugged,
-        action: { label: messages.connectLabel, run: () => void connect() },
+        action: {
+          label: messages.connectLabel,
+          run: () => void openAuthorizedRef.current(key),
+        },
       });
     });
     return () => {

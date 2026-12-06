@@ -103,6 +103,8 @@ export default function TftStudio() {
   });
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [current, setCurrent] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [dragging, setDragging] = useState(false);
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -121,13 +123,13 @@ export default function TftStudio() {
     setCurrent(0);
   }, [source, info, fit, dither, rotation, speed, loop]);
   useEffect(() => {
-    if (frames.length < 2) return;
+    if (frames.length < 2 || !playing) return;
     const id = setTimeout(
       () => setCurrent((c) => (c + 1) % frames.length),
       Math.max(30, frames[current]?.delayMs ?? 100),
     );
     return () => clearTimeout(id);
-  }, [frames, current]);
+  }, [frames, current, playing]);
 
   if (!device) return null;
   const caps = device.caps;
@@ -185,7 +187,45 @@ export default function TftStudio() {
       {info && (
         <div className="grid2">
           <Card title={t('tft.source')}>
-            <div className="field">
+            <div
+              className={`field tft-dropzone ${dragging ? 'over' : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragging(false);
+                const f = e.dataTransfer.files?.[0];
+                if (!f) return;
+                if (!IMAGE_TYPES.includes(f.type))
+                  return notify({
+                    kind: 'error',
+                    title: t('tft.badType'),
+                    hint: t('tft.typesHint'),
+                  });
+                if (f.size > MAX_FILE_BYTES)
+                  return notify({
+                    kind: 'error',
+                    title: t('tft.tooLarge', { mb: MAX_FILE_BYTES / 1024 / 1024 }),
+                  });
+                void decodeFile(f).then(
+                  (decoded) => {
+                    setSource(decoded);
+                    setGalleryId(null);
+                    setOutcome(null);
+                    setPlaying(true);
+                  },
+                  () =>
+                    notify({
+                      kind: 'error',
+                      title: t('tft.decodeFailed'),
+                      hint: t('tft.typesHint'),
+                    }),
+                );
+              }}
+            >
               <span className="field-label">{t('tft.file')}</span>
               <FileButton
                 label={t('tft.chooseFile')}
@@ -203,10 +243,11 @@ export default function TftStudio() {
                       title: t('tft.tooLarge', { mb: MAX_FILE_BYTES / 1024 / 1024 }),
                     });
                   void decodeFile(f).then(
-                    (frames) => {
-                      setSource(frames);
+                    (decoded) => {
+                      setSource(decoded);
                       setGalleryId(null);
                       setOutcome(null);
+                      setPlaying(true);
                     },
                     () =>
                       notify({
@@ -217,6 +258,7 @@ export default function TftStudio() {
                   );
                 }}
               />
+              <span className="small muted">{t('tft.dropHint')}</span>
             </div>
             <div className="field">
               <span className="field-label">{t('tft.slideshow')}</span>
@@ -357,6 +399,65 @@ export default function TftStudio() {
               {frames.length ? (
                 <>
                   <Preview frame={frames[current]!} info={info} label={t('tft.previewLabel')} />
+                  <div className="row wrap small tft-playback">
+                    {frames.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn ghost small"
+                          onClick={() => setPlaying((p) => !p)}
+                        >
+                          {playing ? t('tft.pause') : t('tft.play')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn ghost small"
+                          aria-label={t('tft.prevFrame')}
+                          onClick={() => {
+                            setPlaying(false);
+                            setCurrent((c) => (c - 1 + frames.length) % frames.length);
+                          }}
+                        >
+                          ◀
+                        </button>
+                        <button
+                          type="button"
+                          className="btn ghost small"
+                          aria-label={t('tft.nextFrame')}
+                          onClick={() => {
+                            setPlaying(false);
+                            setCurrent((c) => (c + 1) % frames.length);
+                          }}
+                        >
+                          ▶
+                        </button>
+                        <span className="muted">
+                          #{current + 1} / {frames.length}
+                        </span>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      onClick={() => {
+                        const img = fromRgb565le(frames[current]!.pixels, info.width, info.height);
+                        const c = document.createElement('canvas');
+                        c.width = info.width;
+                        c.height = info.height;
+                        c.getContext('2d')?.putImageData(
+                          new ImageData(new Uint8ClampedArray(img.data), info.width, info.height),
+                          0,
+                          0,
+                        );
+                        const a = document.createElement('a');
+                        a.href = c.toDataURL('image/png');
+                        a.download = `${galleryId ?? 'openkey-screen'}.png`;
+                        a.click();
+                      }}
+                    >
+                      {t('tft.exportPng')}
+                    </button>
+                  </div>
                   {frames.length > 1 && (
                     <details className="timeline-box">
                       <summary className="small">

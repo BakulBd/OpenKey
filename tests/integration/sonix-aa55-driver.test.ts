@@ -163,4 +163,51 @@ describe('online-driver protocol (sonix-aa55)', () => {
     ]);
     expect(Array.from(exp.sim.tftChunks[0]!.subarray(8, 11))).toEqual([1, 0, 0xff]);
   });
+
+  it('reads and writes 1000–8000 Hz polling rate and Hall-effect actuation + Rapid Trigger on magnetic AJAZZ boards', async () => {
+    const sim = new sonixAa55.SonixAa55Simulator(
+      { vendorId: 0x0c45, productId: 0x80b4, productName: 'AJAZZ AK680 MAX' },
+      { major: 1, minor: 9 },
+      { hallEffect: true, rtPrecision: 1 },
+    );
+    const kb = await connectKeyboard(sim.device.group(), {
+      registry: createDefaultRegistry(),
+      level: 'handshake',
+      store: new MemoryStateStore(),
+      sleep: noSleep,
+    });
+    const driver = kb.driver as sonixAa55.SonixAa55Driver;
+
+    const caps = driver.getCapabilities();
+    expect(caps.pollingRate.write).toBe(true);
+    expect(caps.actuation.write).toBe(true);
+    expect(caps.rapidTrigger.write).toBe(true);
+
+    // 1000–8000 Hz polling rate with read-back
+    for (const hz of [2000, 4000, 8000, 1000]) {
+      await driver.setPollingRate(hz);
+      expect(await driver.getPollingRate()).toBe(hz);
+    }
+
+    // Hall-effect actuation + Rapid Trigger + Continuous RT (Rampage)
+    const before = await driver.getActuations();
+    expect(before).toHaveLength(128);
+    expect(before[0]!.actuationPoint).toBe(sonixAa55.aa55MmToScale255(1.8));
+    expect(before[0]!.rtDown).toBe(0);
+
+    await driver.setActuations({
+      0: { actuationPoint: 32, rtDown: 13, rtUp: 19, continuous: true },
+      1: { actuationPoint: 64, rtDown: 0, rtUp: 0, continuous: false },
+    });
+    const after = await driver.getActuations();
+    expect(after[0]!.actuationPoint).toBe(
+      sonixAa55.aa55MmToScale255(sonixAa55.scale255ToAa55Mm(32)),
+    );
+    expect(after[0]!.rtDown).toBe(sonixAa55.aa55MmToScale255(sonixAa55.scale255ToAa55Mm(13)));
+    expect(after[0]!.rtUp).toBe(sonixAa55.aa55MmToScale255(sonixAa55.scale255ToAa55Mm(19)));
+    expect(after[0]!.continuous).toBe(true);
+    expect(after[1]!.rtDown).toBe(0);
+    expect(after[1]!.continuous).toBe(false);
+    await driver.disconnect();
+  });
 });

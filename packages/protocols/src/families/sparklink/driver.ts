@@ -1,0 +1,741 @@
+import {
+  BaseKeyboardDriver,
+  Evidence,
+  FeatureStatus,
+  ProtocolError,
+  ReadbackMismatchError,
+  SafetyLevel,
+  TimeoutError,
+  clamp,
+  configurable,
+  emptyCapabilities,
+  feature,
+} from '@openkey/core';
+import type {
+  Capabilities,
+  DeviceInfo,
+  EffectCatalog,
+  KeyAction,
+  KeyboardLayout,
+  KeymapState,
+  LayerId,
+  PerKeyRgb,
+  RgbConfig,
+  SettingsSchema,
+  SystemSettings,
+  TransportMode,
+} from '@openkey/core';
+import { ansiKeys, ansiLayout } from '@openkey/devices';
+import type { HidDeviceGroup, HidInterfaceInfo, HidTransport } from '@openkey/hid';
+import {
+  Kb2Cmd,
+  Kb2KeyField,
+  Kb2Order,
+  Kb2TouchMode,
+  SPARKLINK_BRIGHTNESS_MAX,
+  SPARKLINK_CUSTOM_LIGHT_MODE,
+  SPARKLINK_DEADZONE_QUERY,
+  SPARKLINK_OFF_LIGHT_MODE,
+  SPARKLINK_POLLING_QUERY,
+  SPARKLINK_POLLING_RATES,
+  SPARKLINK_PROFILE_QUERY,
+  SPARKLINK_PROTOCOL_ID,
+  SPARKLINK_SPEED_MAX,
+} from './constants.js';
+import type { SparkLinkModel } from './constants.js';
+import {
+  buildSparkLinkPacket,
+  decodeSparkLinkDb,
+  decodeSparkLinkPrgb,
+  decodeSparkLinkSync,
+  encodeSparkLinkDb,
+  encodeSparkLinkPrgb,
+  parseSparkLinkReply,
+  scale255ToSparkLinkMm,
+  sparkLinkCodeToHz,
+  sparkLinkHzToCode,
+  sparkLinkMmToScale255,
+} from './codec.js';
+import type {
+  SparkLinkActuation,
+  SparkLinkGlobalDb,
+  SparkLinkPrgb,
+  SparkLinkReply,
+  SparkLinkSyncInfo,
+} from './codec.js';
+
+const SRC =
+  'Royal Kludge official web driver (drive.rkgaming.com): SparkLink KB2 protocol (0xFFA0/0x0001, 0x5C-framed 64-byte reports)';
+
+const LIGHT_EFFECTS: readonly { id: number; name: string; color: boolean; speed: boolean }[] = [
+  { id: 0, name: 'Static', color: true, speed: false },
+  { id: 1, name: 'Rainbow Wave', color: false, speed: true },
+  { id: 2, name: 'Spectrum Cycle', color: false, speed: true },
+  { id: 3, name: 'Breathing', color: true, speed: true },
+  { id: 4, name: 'Reactive Ripple', color: true, speed: true },
+  { id: 5, name: 'Reactive Trail', color: true, speed: true },
+  { id: 6, name: 'Raindrops', color: true, speed: true },
+  { id: 7, name: 'Starlight', color: true, speed: true },
+  { id: 8, name: 'Neon Stream', color: false, speed: true },
+  { id: 9, name: 'Diagonal Wave', color: false, speed: true },
+  { id: 10, name: 'Horizontal Sweep', color: true, speed: true },
+  { id: 11, name: 'Vertical Sweep', color: true, speed: true },
+  { id: 12, name: 'Vortex', color: false, speed: true },
+  { id: 13, name: 'Pulse Grid', color: true, speed: true },
+  { id: 14, name: 'Comet', color: true, speed: true },
+  { id: 15, name: 'Meteor Shower', color: true, speed: true },
+  { id: 16, name: 'Aurora', color: false, speed: true },
+  { id: 17, name: 'Breathe Rainbow', color: false, speed: true },
+  { id: 18, name: 'Laser', color: true, speed: true },
+  { id: 19, name: 'Petal Drift', color: true, speed: true },
+  { id: 20, name: 'Reactive Row', color: true, speed: true },
+  { id: SPARKLINK_CUSTOM_LIGHT_MODE, name: 'Custom (Per-Key RGB)', color: false, speed: false },
+  { id: SPARKLINK_OFF_LIGHT_MODE, name: 'Off', color: false, speed: false },
+];
+
+/** Serialised request-response channel over SparkLink's 64-byte 0xFFA0 pipe. */
+export class SparkLinkSession {
+  private queue: Promise<unknown> = Promise.resolve();
+  constructor(
+    readonly transport: HidTransport,
+    private readonly timeoutMs = 1000,
+  ) {}
+
+  request(
+    cmd: number,
+    payload: ArrayLike<number>,
+    timeoutMs = this.timeoutMs,
+  ): Promise<SparkLinkReply> {
+    const run = async (): Promise<SparkLinkReply> => {
+      const pkt = buildSparkLinkPacket(cmd, payload);
+      this.transport.drainInput();
+      await this.transport.sendOutputReport(0, pkt);
+      const deadline = Date.now() + timeoutMs;
+      for (;;) {
+        const raw = await this.transport.readInputReport(Math.max(1, deadline - Date.now()));
+        if (!raw) throw new TimeoutError(`SparkLink keyboard did not answer command ${cmd}.`);
+        const reply = parseSparkLinkReply(raw);
+        if (reply && reply.cmd === cmd) {
+          if (reply.errCode !== 0) {
+            throw new ProtocolError(
+              `SparkLink keyboard rejected command ${cmd} (error code ${reply.errCode}).`,
+            );
+          }
+          return reply;
+        }
+        if (Date.now() >= deadline) {
+          throw new TimeoutError(`SparkLink keyboard did not answer command ${cmd}.`);
+        }
+      }
+    };
+    const p = this.queue.then(run, run);
+    this.queue = p.catch(() => undefined);
+    return p;
+  }
+
+  order(order: number, arg = 0xff, timeoutMs = this.timeoutMs): Promise<Uint8Array> {
+    return this.request(Kb2Cmd.CMD, [order, arg & 0xff, 0xff, 0xff], timeoutMs).then((r) =>
+      r.data.subarray(2),
+    );
+  }
+}
+
+interface KeyBatchItem {
+  keyId: number;
+  field: number;
+  value: number;
+}
+
+/**
+ * Full WebHID driver for Royal Kludge SparkLink Hall-effect keyboards (RK C87 HE, C61/C68/C84/C96/C98,
+ * X87, M75 HE): Hall-effect actuation & Rapid Trigger (in exact microns, avoiding RK's own web-driver
+ * scaling bug), RGB effects, Per-Key RGB (Pattern Studio), Base + Fn keymaps, 125–8000 Hz polling rate,
+ * and 4 onboard profiles — all with read-back verification.
+ */
+export class SparkLinkDriver extends BaseKeyboardDriver {
+  readonly protocolId = SPARKLINK_PROTOCOL_ID;
+  readonly transport: TransportMode;
+  private session: SparkLinkSession | null = null;
+  syncInfo: SparkLinkSyncInfo | null = null;
+  protoVersion = '';
+  minTravelMm = 0.05;
+  maxTravelMm = 3.5;
+  precisionMm = 0.01;
+  private keyIds: number[] = [];
+  private readonly layout: KeyboardLayout;
+
+  constructor(
+    private readonly group: HidDeviceGroup,
+    private readonly iface: HidInterfaceInfo,
+    readonly model: SparkLinkModel | undefined,
+    private readonly open: (i: HidInterfaceInfo) => Promise<HidTransport>,
+  ) {
+    super();
+    this.transport = group.transportHint;
+    this.maxTravelMm = model?.maxTravelMm ?? 3.5;
+    const size = model?.size ?? 'tkl';
+    const ansiSize: 'tkl' | 'full' = size === 'full' ? 'full' : 'tkl';
+    const usageByName = new Map(ansiKeys(ansiSize, 'fn').map((k) => [k.name, k.usage]));
+    this.layout = ansiLayout({
+      id: `sparklink-${group.identity.productId.toString(16)}`,
+      name: model
+        ? `${model.brand} ${model.model}`
+        : group.identity.productName || 'RK Hall Effect',
+      size: ansiSize,
+      rightMods: 'fn',
+      // SparkLink addresses keys directly by their HID Usage ID (e.g. A=4, W=26, Esc=41).
+      slot: (n) => {
+        const u = usageByName.get(n) ?? 0;
+        return u > 0 ? u : -1;
+      },
+      light: (n) => {
+        const u = usageByName.get(n) ?? 0;
+        return u > 0 ? u : null;
+      },
+      source: SRC,
+    });
+    this.keyIds = this.layout.keys.filter((k) => k.slot > 0).map((k) => k.slot);
+  }
+
+  private s(): SparkLinkSession {
+    if (!this.session) throw new ProtocolError('Not connected');
+    return this.session;
+  }
+
+  async connect(): Promise<void> {
+    this.session = new SparkLinkSession(await this.open(this.iface), 1200);
+    const syncReply = await this.session.request(Kb2Cmd.SYNC, [1, 2, 3, 4, 0xff, 0xff]);
+    this.syncInfo = decodeSparkLinkSync(syncReply.data);
+    if (this.syncInfo.runMode === 255) {
+      throw new ProtocolError(
+        'Keyboard is in bootloader mode; OpenKey does not write to bootloaders.',
+      );
+    }
+    const pv = await this.session.order(Kb2Order.GET_PROTO_VER).catch(() => null);
+    if (pv && pv.length >= 2) {
+      this.protoVersion = `${pv[1]! & 0x0f}.${(pv[0]! >> 4) & 0x0f}.${pv[0]! & 0x0f}`;
+    }
+    const tr = await this.session.order(Kb2Order.TRAVEL).catch(() => null);
+    if (tr && tr.length >= 5) {
+      const prec = tr[0]! / 1000;
+      const minMm = ((tr[2]! << 8) | tr[1]!) / 1000;
+      const maxMm = ((tr[4]! << 8) | tr[3]!) / 1000;
+      if (prec > 0) this.precisionMm = prec;
+      if (minMm > 0 && minMm < 4) this.minTravelMm = minMm;
+      if (maxMm >= 1 && maxMm <= 4.5) this.maxTravelMm = maxMm;
+    }
+    // Probe default key matrix (6 rows × 21 cols, 2 rows per request) to discover exact key IDs.
+    const discovered = new Set<number>();
+    for (const [r0, r1] of [
+      [0, 1],
+      [2, 3],
+      [4, 5],
+    ] as const) {
+      const rep = await this.session.request(Kb2Cmd.DEFKEY, [0, r0, r1], 400).catch(() => null);
+      if (rep && rep.data.length >= 23) {
+        for (let i = 2; i < rep.data.length; i++) {
+          const id = rep.data[i]!;
+          if (id > 0 && id < 0xff) discovered.add(id);
+        }
+      }
+    }
+    if (discovered.size >= 40) {
+      // Keep every layout key ID + any hardware key ID discovered from the matrix.
+      for (const k of this.keyIds) discovered.add(k);
+      this.keyIds = [...discovered];
+    }
+  }
+
+  async disconnect(): Promise<void> {
+    const s = this.session;
+    this.session = null;
+    await s?.transport.close().catch(() => undefined);
+  }
+
+  getLayout(): KeyboardLayout {
+    return this.layout;
+  }
+
+  getCapabilities(): Capabilities {
+    const c = emptyCapabilities();
+    const ev = Evidence.INFERRED;
+    c.deviceInfo = feature(FeatureStatus.READ_ONLY, {
+      read: 'device',
+      confidence: Evidence.VERIFIED,
+      source: SRC,
+    });
+    c.rgb = configurable('device', true, ev, {
+      safety: SafetyLevel.SAFE_PERSISTENT,
+      source: `${SRC}; KB2_CMD_PRGB (cmd 24)`,
+      value: '21 effects, Static, Custom per-key, Off, brightness 0–5, speed 0–5',
+      note: 'Read from the keyboard, updated in place and verified back.',
+    });
+    c.perKeyRgb = configurable('device', true, ev, {
+      safety: SafetyLevel.SAFE_PERSISTENT,
+      source: `${SRC}; KB2_CMD_KRGB (cmd 42)`,
+      value: `${this.layout.keys.filter((k) => k.light !== null).length} keys`,
+      note: 'Supports full Per-Key RGB Pattern Studio and custom painting with read-back verification.',
+    });
+    c.keymap = configurable('device', true, ev, {
+      safety: SafetyLevel.CAUTION,
+      source: `${SRC}; KB2_CMD_KEY (cmd 35, FN0)`,
+      value: 'base layer HID keycodes',
+      note: 'Read from the keyboard and verified back after every write.',
+    });
+    c.fnLayer = configurable('device', true, ev, {
+      safety: SafetyLevel.CAUTION,
+      source: `${SRC}; KB2_CMD_KEY (cmd 35, FN1)`,
+      value: 'Fn layer HID keycodes',
+      note: 'Read from the keyboard and verified back after every write.',
+    });
+    c.actuation = configurable('device', true, ev, {
+      safety: SafetyLevel.SAFE_PERSISTENT,
+      source: `${SRC}; KB2_CMD_DB (cmd 41) & KB2_CMD_KEY (cmd 35, DB0)`,
+      value: `${this.minTravelMm.toFixed(2)}–${this.maxTravelMm.toFixed(2)} mm`,
+      note: 'Always encoded in exact microns (mm × 1000) with read-back verification, avoiding the 10× scaling bug in RK’s own web driver.',
+    });
+    c.rapidTrigger = configurable('device', true, ev, {
+      safety: SafetyLevel.SAFE_PERSISTENT,
+      source: `${SRC}; KB2_CMD_KEY (cmd 35, MODE / RT_Press / RT_Release)`,
+      value: 'per-key Rapid Trigger press & release sensitivity',
+      note: 'Per-key Rapid Trigger in microns with full read-back verification.',
+    });
+    c.pollingRate = configurable('device', true, ev, {
+      safety: SafetyLevel.SAFE_PERSISTENT,
+      source: `${SRC}; KB2_CMD SetReportRate (80)`,
+      value: '125–8000 Hz',
+    });
+    c.profiles = configurable('device', true, ev, {
+      safety: SafetyLevel.SAFE_PERSISTENT,
+      source: `${SRC}; KB2_CMD SwitchProfile (112)`,
+      value: '4 onboard profiles',
+    });
+    return c;
+  }
+
+  async getDeviceInfo(): Promise<DeviceInfo> {
+    const id = this.group.identity;
+    return {
+      identity: id,
+      profileId: `sparklink-${id.productId.toString(16).padStart(4, '0')}`,
+      model: this.model
+        ? `${this.model.brand} ${this.model.model}`
+        : id.productName || 'RK Hall Effect',
+      firmware: {
+        version: this.syncInfo?.fwVersion || this.protoVersion || null,
+        source: 'KB2_CMD_SYNC (cmd 1)',
+        confidence: Evidence.OBSERVED,
+      },
+      transport: this.transport,
+      protocol: {
+        id: this.protocolId,
+        name: 'SparkLink KB2 (RK Hall Effect)',
+      },
+      fields: [],
+    };
+  }
+
+  // ---- Low-level KB2_CMD_KEY batch helper (14 entries per 64-byte packet) ----
+
+  private async transferKeyFields(
+    rw: 0 | 1,
+    items: readonly KeyBatchItem[],
+  ): Promise<Map<string, number>> {
+    const results = new Map<string, number>();
+    for (let i = 0; i < items.length; i += 14) {
+      const chunk = items.slice(i, i + 14);
+      const payload = new Uint8Array(57);
+      payload[0] = rw;
+      let off = 1;
+      for (let j = 0; j < 14; j++) {
+        const it = chunk[j];
+        if (it) {
+          payload[off++] = it.keyId & 0xff;
+          payload[off++] = it.field & 0xff;
+          payload[off++] = it.value & 0xff;
+          payload[off++] = (it.value >> 8) & 0xff;
+        } else {
+          payload[off++] = 0xff;
+          payload[off++] = 0xff;
+          payload[off++] = 0xff;
+          payload[off++] = 0xff;
+        }
+      }
+      const reply = await this.s().request(Kb2Cmd.KEY, payload);
+      let rOff = 1;
+      for (let j = 0; j < 14 && rOff + 3 < reply.data.length; j++) {
+        const keyId = reply.data[rOff++]!;
+        const field = reply.data[rOff++]!;
+        const val = reply.data[rOff]! | (reply.data[rOff + 1]! << 8);
+        rOff += 2;
+        if (keyId !== 0 && keyId !== 0xff) results.set(`${keyId}:${field}`, val);
+      }
+    }
+    return results;
+  }
+
+  // ---- Global RGB lighting (`KB2_CMD_PRGB`, cmd 24) ----
+
+  override getRgbEffects(): EffectCatalog {
+    return {
+      effects: LIGHT_EFFECTS.map((e) => ({
+        id: e.id,
+        name: e.name,
+        controls: {
+          color: e.color,
+          colorful:
+            !e.color && e.id !== SPARKLINK_CUSTOM_LIGHT_MODE && e.id !== SPARKLINK_OFF_LIGHT_MODE,
+          brightness: e.id !== SPARKLINK_OFF_LIGHT_MODE,
+          speed: e.speed,
+          direction: e.speed ? ['left', 'right'] : [],
+        },
+      })),
+      brightness: { min: 0, max: SPARKLINK_BRIGHTNESS_MAX },
+      speed: { min: 0, max: SPARKLINK_SPEED_MAX },
+      customEffect: SPARKLINK_CUSTOM_LIGHT_MODE,
+    };
+  }
+
+  private async readPrgb(): Promise<SparkLinkPrgb> {
+    const req = new Uint8Array(43);
+    req[0] = 0; // Read
+    const reply = await this.s().request(Kb2Cmd.PRGB, req);
+    return decodeSparkLinkPrgb(reply.data);
+  }
+
+  override async getRgbConfig(): Promise<RgbConfig> {
+    const p = await this.readPrgb();
+    const colorIdx = p.staticLightMode < p.colors.length ? p.staticLightMode : 0;
+    const color = p.colors[colorIdx] ?? p.colors[0] ?? { r: 255, g: 255, b: 255 };
+    return {
+      effect: !p.lightSwitch ? SPARKLINK_OFF_LIGHT_MODE : p.mode,
+      color,
+      colorful: false,
+      brightness: clamp(p.brightness, 0, SPARKLINK_BRIGHTNESS_MAX),
+      speed: clamp(p.speed, 0, SPARKLINK_SPEED_MAX),
+      direction: p.forward ? 'right' : 'left',
+    };
+  }
+
+  override async setRgbConfig(cfg: RgbConfig): Promise<void> {
+    const cur = await this.readPrgb();
+    const isOff = cfg.effect === SPARKLINK_OFF_LIGHT_MODE;
+    const nextColors = cur.colors.map((c) => ({ ...c }));
+    const colorIdx = cur.staticLightMode < nextColors.length ? cur.staticLightMode : 0;
+    nextColors[colorIdx] = { ...cfg.color };
+    const next: SparkLinkPrgb = {
+      ...cur,
+      colors: nextColors,
+      lightSwitch: !isOff,
+      mode: isOff ? cur.mode : cfg.effect,
+      brightness: clamp(cfg.brightness, 0, SPARKLINK_BRIGHTNESS_MAX),
+      speed: clamp(cfg.speed, 0, SPARKLINK_SPEED_MAX),
+      forward: cfg.direction !== 'left',
+    };
+    await this.s().request(Kb2Cmd.PRGB, encodeSparkLinkPrgb(next));
+    const back = await this.readPrgb();
+    if (back.lightSwitch !== next.lightSwitch || back.brightness !== next.brightness) {
+      throw new ReadbackMismatchError('Keyboard did not keep the lighting change.');
+    }
+  }
+
+  // ---- Per-Key RGB (`KB2_CMD_KRGB`, cmd 42) ----
+
+  override async getPerKeyRgb(): Promise<PerKeyRgb> {
+    const leds: PerKeyRgb = {};
+    const indices = this.layout.keys.filter((k) => k.light !== null).map((k) => k.light!);
+    for (let i = 0; i < indices.length; i += 14) {
+      const chunk = indices.slice(i, i + 14);
+      const req = new Uint8Array(57);
+      req[0] = 0; // Read
+      let off = 1;
+      for (let j = 0; j < 14; j++) {
+        req[off++] = chunk[j] ?? 0xff;
+        req[off++] = 0;
+        req[off++] = 0;
+        req[off++] = 0;
+      }
+      const reply = await this.s().request(Kb2Cmd.KRGB, req);
+      let rOff = 1;
+      for (let j = 0; j < 14 && rOff + 3 < reply.data.length; j++) {
+        const keyId = reply.data[rOff++]!;
+        const r = reply.data[rOff++]!;
+        const g = reply.data[rOff++]!;
+        const b = reply.data[rOff++]!;
+        if (keyId !== 0 && keyId !== 0xff) leds[keyId] = { r, g, b };
+      }
+    }
+    return leds;
+  }
+
+  override async setPerKeyRgb(map: PerKeyRgb): Promise<void> {
+    const entries = Object.entries(map)
+      .map(([k, rgb]) => ({ keyId: Number(k), rgb }))
+      .filter((e) => e.keyId > 0 && e.keyId < 0xff);
+    for (let i = 0; i < entries.length; i += 14) {
+      const chunk = entries.slice(i, i + 14);
+      const req = new Uint8Array(57);
+      req[0] = 1; // Write
+      let off = 1;
+      for (let j = 0; j < 14; j++) {
+        const e = chunk[j];
+        if (e) {
+          req[off++] = e.keyId & 0xff;
+          req[off++] = clamp(e.rgb.r, 0, 255);
+          req[off++] = clamp(e.rgb.g, 0, 255);
+          req[off++] = clamp(e.rgb.b, 0, 255);
+        } else {
+          req[off++] = 0xff;
+          req[off++] = 0xff;
+          req[off++] = 0xff;
+          req[off++] = 0xff;
+        }
+      }
+      await this.s().request(Kb2Cmd.KRGB, req);
+    }
+    // Switch active lighting mode to SelfDefine (21) so custom per-key colours display immediately.
+    const cur = await this.readPrgb();
+    if (!cur.lightSwitch || cur.mode !== SPARKLINK_CUSTOM_LIGHT_MODE) {
+      await this.s().request(
+        Kb2Cmd.PRGB,
+        encodeSparkLinkPrgb({ ...cur, lightSwitch: true, mode: SPARKLINK_CUSTOM_LIGHT_MODE }),
+      );
+    }
+    // Read back a sample to confirm writes persisted.
+    if (entries.length > 0) {
+      const check = await this.getPerKeyRgb();
+      const first = entries[0]!;
+      const got = check[first.keyId];
+      if (!got || got.r !== first.rgb.r || got.g !== first.rgb.g || got.b !== first.rgb.b) {
+        throw new ReadbackMismatchError('Keyboard did not keep the per-key RGB colours.');
+      }
+    }
+  }
+
+  // ---- Keymap & Fn Layer (`KB2_CMD_KEY`, cmd 35, FN0 & FN1) ----
+
+  override async getKeymap(layer: LayerId): Promise<KeymapState> {
+    const field = layer === 'fn' ? Kb2KeyField.FN1 : Kb2KeyField.FN0;
+    const items = this.layout.keys
+      .filter((k) => k.slot > 0)
+      .map((k) => ({ keyId: k.slot, field, value: 0 }));
+    const res = await this.transferKeyFields(0, items);
+    const slots: Record<number, KeyAction> = {};
+    for (const k of this.layout.keys) {
+      if (k.slot <= 0) continue;
+      const code = res.get(`${k.slot}:${field}`) ?? k.usage;
+      slots[k.slot] =
+        code === 0
+          ? { kind: 'disabled' }
+          : code === k.usage
+            ? { kind: 'default' }
+            : { kind: 'keyboard', usage: code & 0xff, modifiers: 0 };
+    }
+    return { layer, slots, provenance: 'device' };
+  }
+
+  override async setKeymap(state: KeymapState): Promise<void> {
+    const field = state.layer === 'fn' ? Kb2KeyField.FN1 : Kb2KeyField.FN0;
+    const defaultUsage = new Map(this.layout.keys.map((k) => [k.slot, k.usage]));
+    const writes: KeyBatchItem[] = [];
+    for (const [slotStr, action] of Object.entries(state.slots)) {
+      const keyId = Number(slotStr);
+      if (keyId <= 0 || keyId >= 0xff) continue;
+      let val = defaultUsage.get(keyId) ?? keyId;
+      if (action.kind === 'disabled') val = 0;
+      else if (action.kind === 'keyboard') val = action.usage & 0xff;
+      else if (action.kind !== 'default') continue;
+      writes.push({ keyId, field, value: val });
+    }
+    if (!writes.length) return;
+    await this.transferKeyFields(1, writes);
+    const back = await this.transferKeyFields(
+      0,
+      writes.map((w) => ({ keyId: w.keyId, field: w.field, value: 0 })),
+    );
+    for (const w of writes) {
+      if (back.get(`${w.keyId}:${w.field}`) !== w.value) {
+        throw new ReadbackMismatchError(`Keyboard did not keep keymap change for key ${w.keyId}.`);
+      }
+    }
+  }
+
+  // ---- Hall-Effect Actuation & Rapid Trigger (`KB2_CMD_DB` + `KB2_CMD_KEY`) ----
+
+  async getGlobalDb(): Promise<SparkLinkGlobalDb> {
+    const req = new Uint8Array(15);
+    req[0] = 0; // Read
+    return decodeSparkLinkDb((await this.s().request(Kb2Cmd.DB, req)).data);
+  }
+
+  async setGlobalDb(db: SparkLinkGlobalDb): Promise<void> {
+    const payload = encodeSparkLinkDb(db);
+    await this.s().request(Kb2Cmd.DB, payload);
+    const back = await this.getGlobalDb();
+    const expected = decodeSparkLinkDb(payload);
+    if (
+      Math.abs(back.globalTouchTravelMm - expected.globalTouchTravelMm) > 0.02 ||
+      Math.abs(back.pressDeadMm - expected.pressDeadMm) > 0.02 ||
+      Math.abs(back.releaseDeadMm - expected.releaseDeadMm) > 0.02
+    ) {
+      throw new ReadbackMismatchError(
+        'Keyboard did not keep the global actuation/deadzone change.',
+      );
+    }
+  }
+
+  /** Duck-typed Hall-effect actuation reader for ActuationStudio (indexed by keyId slot 0..254). */
+  async getActuations(): Promise<SparkLinkActuation[]> {
+    const db = await this.getGlobalDb();
+    const activeIds = this.layout.keys.filter((k) => k.slot > 0).map((k) => k.slot);
+    const queries: KeyBatchItem[] = [];
+    for (const keyId of activeIds) {
+      queries.push({ keyId, field: Kb2KeyField.MODE, value: 0 });
+      queries.push({ keyId, field: Kb2KeyField.DB0, value: 0 });
+      queries.push({ keyId, field: Kb2KeyField.RT_PRESS, value: 0 });
+      queries.push({ keyId, field: Kb2KeyField.RT_RELEASE, value: 0 });
+    }
+    const vals = await this.transferKeyFields(0, queries);
+    const maxSlot = Math.max(255, ...activeIds) + 1;
+    const globalScale = sparkLinkMmToScale255(db.globalTouchTravelMm || 1.5);
+    const out: SparkLinkActuation[] = Array.from({ length: maxSlot }, () => ({
+      actuationPoint: globalScale,
+      rtDown: 0,
+      rtUp: 0,
+      continuous: false,
+    }));
+    for (const keyId of activeIds) {
+      const modeByte = vals.get(`${keyId}:${Kb2KeyField.MODE}`) ?? 0;
+      const touchMode = (modeByte >> 4) & 0x0f;
+      const db0Microns = vals.get(`${keyId}:${Kb2KeyField.DB0}`) ?? 0;
+      const rtDownMicrons = vals.get(`${keyId}:${Kb2KeyField.RT_PRESS}`) ?? 0;
+      const rtUpMicrons = vals.get(`${keyId}:${Kb2KeyField.RT_RELEASE}`) ?? 0;
+      const actMm =
+        touchMode === Kb2TouchMode.GLOBAL || db0Microns === 0
+          ? db.globalTouchTravelMm || 1.5
+          : db0Microns / 1000;
+      const rtOn = touchMode === Kb2TouchMode.RAPID_TRIGGER;
+      out[keyId] = {
+        actuationPoint: sparkLinkMmToScale255(actMm),
+        rtDown: rtOn ? sparkLinkMmToScale255(rtDownMicrons / 1000) : 0,
+        rtUp: rtOn ? sparkLinkMmToScale255(rtUpMicrons / 1000) : 0,
+        continuous: false,
+      };
+    }
+    return out;
+  }
+
+  /**
+   * Duck-typed Hall-effect actuation writer with full micron precision and read-back verification.
+   * When all layout keys are updated to the same actuation point with RT off, also writes `KB2_CMD_DB`
+   * (global actuation in exact microns = `mm * 1000`) so global and per-key stay 100% in sync!
+   */
+  async setActuations(changes: Record<number, SparkLinkActuation>): Promise<void> {
+    const entries = Object.entries(changes)
+      .map(([k, v]) => ({ keyId: Number(k), v }))
+      .filter((e) => e.keyId > 0 && e.keyId < 0xff);
+    if (!entries.length) return;
+
+    // Read existing MODE lower nibble (advanced key type) so we never clobber DKS/SOCD/MT bits.
+    const existingModes = await this.transferKeyFields(
+      0,
+      entries.map((e) => ({ keyId: e.keyId, field: Kb2KeyField.MODE, value: 0 })),
+    );
+
+    const clampMm = (mm: number) => Math.max(this.minTravelMm, Math.min(this.maxTravelMm, mm));
+    const writes: KeyBatchItem[] = [];
+    for (const { keyId, v } of entries) {
+      const curMode = existingModes.get(`${keyId}:${Kb2KeyField.MODE}`) ?? 0;
+      const advBits = curMode & 0x0f;
+      const rtOn = v.rtDown > 0 || v.rtUp > 0;
+      const touchMode = rtOn ? Kb2TouchMode.RAPID_TRIGGER : Kb2TouchMode.SINGLE;
+      const actMicrons = Math.round(clampMm(scale255ToSparkLinkMm(v.actuationPoint)) * 1000);
+      writes.push({ keyId, field: Kb2KeyField.MODE, value: (touchMode << 4) | advBits });
+      writes.push({ keyId, field: Kb2KeyField.DB0, value: actMicrons });
+      if (rtOn) {
+        const rtDownMm = Math.max(this.precisionMm, scale255ToSparkLinkMm(v.rtDown));
+        const rtUpMm = Math.max(
+          this.precisionMm,
+          scale255ToSparkLinkMm(v.rtUp > 0 ? v.rtUp : v.rtDown),
+        );
+        writes.push({ keyId, field: Kb2KeyField.RT_PRESS, value: Math.round(rtDownMm * 1000) });
+        writes.push({ keyId, field: Kb2KeyField.RT_RELEASE, value: Math.round(rtUpMm * 1000) });
+      }
+    }
+    await this.transferKeyFields(1, writes);
+
+    // If the user applied a uniform actuation distance across most/all keys, also sync KB2_CMD_DB
+    // in exact microns (fixing RK's web-driver bug cleanly!).
+    const layoutSlots = this.layout.keys.filter((k) => k.slot > 0).length;
+    const uniquePoints = new Set(entries.map((e) => e.v.actuationPoint));
+    if (entries.length >= Math.max(10, Math.floor(layoutSlots * 0.8)) && uniquePoints.size === 1) {
+      const curDb = await this.getGlobalDb();
+      const targetMm = clampMm(scale255ToSparkLinkMm(entries[0]!.v.actuationPoint));
+      await this.setGlobalDb({ ...curDb, globalTouchTravelMm: targetMm });
+    }
+
+    // Read-back verification of every written per-key field.
+    const back = await this.transferKeyFields(
+      0,
+      writes.map((w) => ({ keyId: w.keyId, field: w.field, value: 0 })),
+    );
+    for (const w of writes) {
+      if (back.get(`${w.keyId}:${w.field}`) !== w.value) {
+        throw new ReadbackMismatchError(
+          `Keyboard did not keep actuation/RT setting for key ${w.keyId}.`,
+        );
+      }
+    }
+  }
+
+  // ---- Polling Rate (125–8000 Hz), Profiles (0..3), and Deadzone settings ----
+
+  override async getPollingRate(): Promise<number> {
+    const res = await this.s().order(Kb2Order.SET_REPORT_RATE, SPARKLINK_POLLING_QUERY);
+    return sparkLinkCodeToHz(res[0] ?? 0) ?? 1000;
+  }
+
+  override async setPollingRate(hz: number): Promise<void> {
+    const code = sparkLinkHzToCode(hz);
+    if (code === undefined) {
+      throw new ProtocolError(`Unsupported SparkLink polling rate ${hz} Hz.`);
+    }
+    await this.s().order(Kb2Order.SET_REPORT_RATE, code);
+    const back = await this.getPollingRate();
+    if (back !== hz) {
+      throw new ReadbackMismatchError(`Keyboard kept ${back} Hz instead of ${hz} Hz.`);
+    }
+  }
+
+  async getProfile(): Promise<number> {
+    const res = await this.s().order(Kb2Order.SWITCH_PROFILE, SPARKLINK_PROFILE_QUERY);
+    return clamp(res[0] ?? 0, 0, 3);
+  }
+
+  async setProfile(index: number): Promise<void> {
+    const target = clamp(index, 0, 3);
+    await this.s().order(Kb2Order.SWITCH_PROFILE, target);
+    const back = await this.getProfile();
+    if (back !== target) {
+      throw new ReadbackMismatchError(`Keyboard stayed on profile ${back + 1}.`);
+    }
+  }
+
+  override getSettingsSchema(): SettingsSchema {
+    return {
+      pollingRateHz: SPARKLINK_POLLING_RATES.map((r) => ({ value: r.hz, label: `${r.hz} Hz` })),
+    };
+  }
+
+  override async getSystemSettings(): Promise<SystemSettings> {
+    const pollingRateHz = await this.getPollingRate();
+    await this.s()
+      .order(Kb2Order.SWITCH_DEAD_ZONE, SPARKLINK_DEADZONE_QUERY)
+      .catch(() => null);
+    return { pollingRateHz };
+  }
+
+  override async setSystemSettings(s: SystemSettings): Promise<void> {
+    if (s.pollingRateHz !== undefined) await this.setPollingRate(s.pollingRateHz);
+  }
+}

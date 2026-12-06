@@ -203,6 +203,20 @@ export function Gallery({
       PUBLIC_GIFS.filter((g) => keep(`gif:${g.id}`, `${g.name} ${g.author}`, g.category)),
     ] as const;
   }, [filter, query, favs]);
+  const counts = useMemo(() => {
+    const items = tab === 'made' ? GALLERY : PUBLIC_GIFS;
+    const map: Record<string, number> = { all: items.length, favourites: favs.size };
+    for (const c of GALLERY_CATEGORIES) map[c] = items.filter((item) => item.category === c).length;
+    return map;
+  }, [tab, favs.size]);
+  const surprise = () => {
+    const pool = made.length ? made : GALLERY;
+    const others = pool.filter((a) => a.id !== selected);
+    const pick = (others.length ? others : pool)[
+      Math.floor(Math.random() * (others.length || pool.length))
+    ]!;
+    onUse(pick.id, renderGallery(pick.id, width, height));
+  };
   const [loading, setLoading] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -249,6 +263,11 @@ export function Gallery({
                 aria-label={t('gallery.search')}
               />
             </label>
+            {tab === 'made' && (
+              <button type="button" className="btn small" onClick={surprise}>
+                <Icon name="sparkle" size={14} /> {t('gallery.surprise')}
+              </button>
+            )}
             <div className="chips wrap" role="group" aria-label={t('gallery.categories')}>
               {(['all', 'favourites', ...GALLERY_CATEGORIES] as Filter[]).map((c) => (
                 <button
@@ -259,7 +278,7 @@ export function Gallery({
                   onClick={() => setFilter(c)}
                 >
                   {t(`gallery.cat.${c}` as MessageKey)}
-                  {c === 'favourites' && favs.size > 0 ? ` (${favs.size})` : ''}
+                  {(counts[c] ?? 0) > 0 ? ` (${counts[c]})` : ''}
                 </button>
               ))}
             </div>

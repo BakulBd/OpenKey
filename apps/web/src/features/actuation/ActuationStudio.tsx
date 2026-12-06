@@ -16,9 +16,34 @@ interface ActuationHost {
   getLayout(): KeyboardLayout;
 }
 
-/** 0–255 of the key travel as a percentage, which is how libhmk stores it. */
+/** 0–255 of the key travel as a percentage and approximate millimetres (0..4.0 mm). */
 const pct = (v: number) => Math.round((v / 255) * 100);
+const mm = (v: number) => ((v / 255) * 4.0).toFixed(2);
 const same = (a?: Actuation, b?: Actuation) => JSON.stringify(a) === JSON.stringify(b);
+
+const WASD_LABELS = new Set(['W', 'A', 'S', 'D', 'w', 'a', 's', 'd']);
+
+const ACTUATION_PRESETS: readonly {
+  id: string;
+  labelKey: 'act.preset.fps' | 'act.preset.balanced' | 'act.preset.typing';
+  patch: Partial<Actuation>;
+}[] = [
+  {
+    id: 'fps',
+    labelKey: 'act.preset.fps',
+    patch: { actuationPoint: 26, rtDown: 10, rtUp: 10, continuous: true },
+  },
+  {
+    id: 'balanced',
+    labelKey: 'act.preset.balanced',
+    patch: { actuationPoint: 96, rtDown: 19, rtUp: 19, continuous: false },
+  },
+  {
+    id: 'typing',
+    labelKey: 'act.preset.typing',
+    patch: { actuationPoint: 140, rtDown: 0, rtUp: 0, continuous: false },
+  },
+];
 
 /**
  * Hall-effect keys: where each key actuates and how Rapid Trigger behaves. Pick keys, set the
@@ -79,11 +104,25 @@ export default function ActuationStudio() {
       <Card
         title={t('act.keys')}
         actions={
-          <div className="row">
+          <div className="row wrap">
             <button
               type="button"
               className="btn small"
-              onClick={() => setSelected(new Set(layout.keys.map((k) => k.slot)))}
+              onClick={() => {
+                const slots = layout.keys
+                  .filter((k) => k.slot >= 0 && WASD_LABELS.has(k.label.trim()))
+                  .map((k) => k.slot);
+                if (slots.length) setSelected(new Set(slots));
+              }}
+            >
+              {t('act.wasd')}
+            </button>
+            <button
+              type="button"
+              className="btn small"
+              onClick={() =>
+                setSelected(new Set(layout.keys.filter((k) => k.slot >= 0).map((k) => k.slot)))
+              }
             >
               {t('act.all')}
             </button>
@@ -104,7 +143,7 @@ export default function ActuationStudio() {
           highlight={(k) => selected.has(k.slot)}
           legend={(k) => {
             const v = values[k.slot];
-            return v ? `${pct(v.actuationPoint)}%${v.rtDown ? ' RT' : ''}` : undefined;
+            return v ? `${mm(v.actuationPoint)}mm${v.rtDown ? ' RT' : ''}` : undefined;
           }}
           fill={(k) => {
             const v = values[k.slot];
@@ -124,9 +163,17 @@ export default function ActuationStudio() {
       </Card>
       {first && (
         <Card title={t('act.settings', { n: selected.size })}>
+          <div className="row wrap act-presets" role="group" aria-label={t('act.presets')}>
+            <span className="small muted">{t('act.presets')}</span>
+            {ACTUATION_PRESETS.map((p) => (
+              <button key={p.id} type="button" className="chip" onClick={() => update(p.patch)}>
+                {t(p.labelKey)}
+              </button>
+            ))}
+          </div>
           <div className="form-grid">
             <Field
-              label={t('act.point', { v: pct(first.actuationPoint) })}
+              label={`${t('act.point', { v: pct(first.actuationPoint) })} · ${mm(first.actuationPoint)} mm`}
               hint={t('act.pointHint')}
             >
               <input
@@ -143,12 +190,18 @@ export default function ActuationStudio() {
             hint={t('act.rtHint')}
             checked={first.rtDown > 0}
             onChange={(on) =>
-              update(on ? { rtDown: first.rtDown || 20, rtUp: first.rtUp } : { rtDown: 0, rtUp: 0 })
+              update(
+                on
+                  ? { rtDown: first.rtDown || 13, rtUp: first.rtUp || 13 }
+                  : { rtDown: 0, rtUp: 0 },
+              )
             }
           />
           {first.rtDown > 0 && (
             <div className="form-grid">
-              <Field label={t('act.rtDown', { v: pct(first.rtDown) })}>
+              <Field
+                label={`${t('act.rtDown', { v: pct(first.rtDown) })} · ${mm(first.rtDown)} mm`}
+              >
                 <input
                   type="range"
                   min={1}
@@ -158,7 +211,9 @@ export default function ActuationStudio() {
                 />
               </Field>
               <Field
-                label={t('act.rtUp', { v: first.rtUp ? `${pct(first.rtUp)}%` : t('act.same') })}
+                label={t('act.rtUp', {
+                  v: first.rtUp ? `${pct(first.rtUp)}% (${mm(first.rtUp)} mm)` : t('act.same'),
+                })}
               >
                 <input
                   type="range"

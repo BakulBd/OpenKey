@@ -1,7 +1,7 @@
 import type { DeviceIdentity } from '@openkey/core';
 import { MockHidDevice } from '@openkey/hid';
 import type { MockBehavior } from '@openkey/hid';
-import { Cmd, REPORT_BYTES, USAGE_PAGE } from './constants.js';
+import { Cmd, MagParam, REPORT_BYTES, USAGE_PAGE } from './constants.js';
 import type { RoyuanFamily } from './driver.js';
 
 /** A ROYUAN firmware as far as identify, revision and lighting go; unknown commands replay the last reply. */
@@ -18,12 +18,21 @@ export class RoyuanSimulator {
   dropSlotWrites = false;
   /** gen2 key-map write packets, in order. */
   readonly gen2Writes: Uint8Array[] = [];
+  /** Optional Hall-effect magnetic travel arrays (0xE5/0x65) for gen2 magnetic boards (FUN60, M1 V5 TMR, X68 HE). */
+  readonly mag = new Map<number, Uint8Array>();
 
   constructor(
     readonly family: RoyuanFamily = 'yc500',
     readonly deviceId = 3056,
     identity: DeviceIdentity = { vendorId: 0x3151, productId: 0x4015, productName: 'AK820 MAX HE' },
+    readonly hallEffect = false,
   ) {
+    if (hallEffect) {
+      this.mag.set(MagParam.ACTUATION, new Uint8Array(128).fill(18)); // 1.8 mm
+      this.mag.set(MagParam.RT_PRESS, new Uint8Array(128).fill(2)); // 0.2 mm
+      this.mag.set(MagParam.RT_RELEASE, new Uint8Array(128).fill(2));
+      this.mag.set(MagParam.KEY_MODE, new Uint8Array(128).fill(0));
+    }
     // A small board: slots 0..29 type A, B, C …; slot 30 is volume up; the rest are empty.
     for (let i = 0; i < 30; i++) this.base.set([0x00, 0x00, 0x04 + (i % 26), 0x00], i * 4);
     this.base.set([0x03, 0x00, 0xe9, 0x00], 30 * 4);
@@ -90,6 +99,23 @@ export class RoyuanSimulator {
                 d.subarray(8, 12),
                 d[2]! * 4,
               );
+            break;
+          case Cmd.GET_MAGNETISM:
+            if (family === 'gen2' && this.hallEffect) {
+              const arr = this.mag.get(d[1]!) ?? new Uint8Array(128);
+              r.set(arr.subarray(d[3]! * 64, d[3]! * 64 + 64));
+            }
+            break;
+          case Cmd.SET_MAGNETISM:
+            if (family === 'gen2' && this.hallEffect && !this.dropSlotWrites) {
+              const param = d[1]!;
+              const page = d[3]!;
+              const arr = this.mag.get(param) ?? new Uint8Array(128);
+              const start = page * 56;
+              const len = Math.min(56, 126 - start);
+              if (len > 0) arr.set(d.subarray(8, 8 + len), start);
+              this.mag.set(param, arr);
+            }
             break;
           default:
             // Unknown command: the previous reply stays.

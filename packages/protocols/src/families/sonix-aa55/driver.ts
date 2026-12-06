@@ -2,6 +2,8 @@ import { FeatureStatus, SafetyLevel, configurable, feature } from '@openkey/core
 import {
   BaseKeyboardDriver,
   Evidence,
+  ProtocolError,
+  ReadbackMismatchError,
   ScopedStateStore,
   TftUploadError,
   UnsupportedFeatureError,
@@ -38,6 +40,7 @@ import type { DriverOptions } from '../../registry.js';
 import { decodePerKeyEntries, encodePerKeyEntries } from '../common/per-key.js';
 import { SONIX_FEATURE_EFFECTS } from '../sonix-feature/codecs/lighting.js';
 import {
+  AA55_POLLING_RATES,
   CUSTOM_LED_BYTES,
   Cmd,
   DEFAULT_MACRO_SPACE,
@@ -47,23 +50,32 @@ import {
   LED_EFFECT_BYTES,
   MACRO_INDEX_BYTES,
   MACRO_SLOTS,
+  MAGNETIC_RT_BYTES,
+  MAGNETIC_RT_SLOTS,
   TFT_DEFAULT_REPORT_BYTES,
   TFT_USAGE_PAGE,
 } from './constants.js';
 import {
+  aa55CodeToHz,
+  aa55HzToCode,
+  aa55MmToScale255,
   buildAa55TftPayload,
   decodeDeviceInfo,
   decodeGameMode,
   decodeKeyTable,
   decodeLedEffect,
   decodeMacroBlock,
+  decodeMagneticAxisRt,
   encodeGameMode,
   encodeKeyTable,
   encodeLedEffect,
   encodeMacrosAa55,
+  encodeMagneticAxisRt,
+  hasValidMagneticRt,
+  scale255ToAa55Mm,
   tftChunkHeader,
 } from './codecs.js';
-import type { Aa55DeviceInfo, Aa55GameMode } from './codecs.js';
+import type { Aa55Actuation, Aa55DeviceInfo, Aa55GameMode } from './codecs.js';
 import { Aa55Link } from './transfer.js';
 import { configInterface } from './match.js';
 
@@ -82,6 +94,7 @@ export class SonixAa55Driver extends BaseKeyboardDriver {
   private tftLink: Aa55Link | null = null;
   private transports: HidTransport[] = [];
   private info: Aa55DeviceInfo | null = null;
+  private hasMagnetism = false;
   private readonly store: StateStore;
   private readonly log: PacketLog;
   private readonly profile = getProfile('ak820-pro-online')!;
@@ -110,6 +123,10 @@ export class SonixAa55Driver extends BaseKeyboardDriver {
     this.transports.push(t);
     this.link = new Aa55Link(t, this.opts.sleep ? { sleep: this.opts.sleep } : {});
     this.info = decodeDeviceInfo(await this.link.read(Cmd.GET_DEVICE_INFO, DEVICE_INFO_BYTES));
+    const mag = await this.link
+      .read(Cmd.GET_MAGNETIC_AXIS_RT, MAGNETIC_RT_BYTES, { timeoutMs: 300 })
+      .catch(() => null);
+    this.hasMagnetism = hasValidMagneticRt(mag, this.info.rtPrecision);
     const tftIface = findInterface(this.group, (c) => c.usagePage === TFT_USAGE_PAGE);
     if (tftIface) {
       const tt = new LoggingTransport(await this.group.openInterface(tftIface), this.log);
@@ -172,11 +189,25 @@ export class SonixAa55Driver extends BaseKeyboardDriver {
       safety: SafetyLevel.SAFE_PERSISTENT,
       source: 'game-mode struct byte 1',
     });
-    c.pollingRate = feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
-      read: 'device',
-      confidence: Evidence.INFERRED,
-      note: 'reportRate byte is read; its value mapping is not known yet.',
+    c.pollingRate = configurable('device', true, S, {
+      safety: SafetyLevel.SAFE_PERSISTENT,
+      source:
+        'AJAZZ web driver (ajazz.driveall.cn, gameModeInfo.reportRate: 3=1K, 4=2K, 5=4K, 6=8K)',
+      value: '1000 / 2000 / 4000 / 8000 Hz',
     });
+    if (this.hasMagnetism) {
+      const magSrc = 'AJAZZ web driver (ajazz.driveall.cn, GET/SET_MAGNETIC_AXIS_RT 0x17/0x27)';
+      c.actuation = configurable('device', true, S, {
+        safety: SafetyLevel.SAFE_PERSISTENT,
+        source: magSrc,
+        note: 'Per-key Hall-effect actuation point (0.10–4.00 mm) read from 0x17 and verified back after 0x27 writes.',
+      });
+      c.rapidTrigger = configurable('device', true, S, {
+        safety: SafetyLevel.SAFE_PERSISTENT,
+        source: magSrc,
+        note: 'Per-key Rapid Trigger press/release sensitivity and Continuous RT (Rampage mode), verified by read-back.',
+      });
+    }
     c.encoder = feature(FeatureStatus.PHYSICALLY_PRESENT, {
       confidence: S,
       value: 'Volume up / down, mute',
@@ -391,35 +422,129 @@ export class SonixAa55Driver extends BaseKeyboardDriver {
   }
 
   override getSettingsSchema(): SettingsSchema {
-    return {};
+    return {
+      pollingRateHz: AA55_POLLING_RATES.map((p) => ({ value: p.hz, label: `${p.hz} Hz` })),
+    };
   }
 
   private async gameMode(): Promise<Aa55GameMode> {
     return decodeGameMode(await this.l().read(Cmd.GET_GAME_MODE, GAME_MODE_BYTES));
   }
 
+  override async getPollingRate(): Promise<number> {
+    const g = await this.gameMode();
+    return aa55CodeToHz(g.reportRate) ?? 1000;
+  }
+
+  override async setPollingRate(hz: number): Promise<void> {
+    const code = aa55HzToCode(hz);
+    if (code === undefined) {
+      throw new ProtocolError(`Unsupported AJAZZ polling rate ${hz} Hz (supports 1000–8000 Hz).`);
+    }
+    const g = await this.gameMode();
+    await this.l().transfer({
+      cmd: Cmd.SET_GAME_MODE,
+      contentSize: GAME_MODE_BYTES,
+      data: encodeGameMode({ ...g, reportRate: code }),
+    });
+    const back = await this.gameMode();
+    if (back.reportRate !== code) {
+      throw new ReadbackMismatchError('AJAZZ keyboard did not keep the new polling rate.');
+    }
+  }
+
   override async getSystemSettings(): Promise<SystemSettings> {
     const g = await this.gameMode();
+    const pollingRateHz = aa55CodeToHz(g.reportRate);
     return {
       sleepTime: g.sleepTime,
       fnSwitch: g.fnSwitch,
       gameMode: g.gameMode === 1,
+      ...(pollingRateHz !== undefined ? { pollingRateHz } : {}),
       extra: { keyDelay: g.keyDelay, reportRate: g.reportRate, tftDisplayTime: g.tftDisplayTime },
     };
   }
 
   override async setSystemSettings(s: SystemSettings): Promise<void> {
     const g = await this.gameMode();
+    const rateCode = s.pollingRateHz !== undefined ? aa55HzToCode(s.pollingRateHz) : undefined;
+    if (s.pollingRateHz !== undefined && rateCode === undefined) {
+      throw new ProtocolError(`Unsupported AJAZZ polling rate ${s.pollingRateHz} Hz.`);
+    }
     const next: Aa55GameMode = {
       ...g,
       ...(s.sleepTime !== undefined ? { sleepTime: s.sleepTime } : {}),
       ...(s.gameMode !== undefined ? { gameMode: s.gameMode ? 1 : 0 } : {}),
+      ...(rateCode !== undefined ? { reportRate: rateCode } : {}),
     };
     await this.l().transfer({
       cmd: Cmd.SET_GAME_MODE,
       contentSize: GAME_MODE_BYTES,
       data: encodeGameMode(next),
     });
+  }
+
+  /** Duck-typed Hall-effect actuation reader (`GET_MAGNETIC_AXIS_RT`, cmd 23). */
+  async getActuations(): Promise<Aa55Actuation[]> {
+    if (!this.hasMagnetism)
+      throw new ProtocolError('This AJAZZ keyboard does not report a magnetic RT table.');
+    const prec = this.info?.rtPrecision ?? 0;
+    const entries = decodeMagneticAxisRt(
+      await this.l().read(Cmd.GET_MAGNETIC_AXIS_RT, MAGNETIC_RT_BYTES, { timeoutMs: 2000 }),
+      prec,
+    );
+    return entries.map((e) => ({
+      actuationPoint: aa55MmToScale255(e.triggerKeyStroke),
+      rtDown: e.isWholeFast ? aa55MmToScale255(e.pressRT) : 0,
+      rtUp: e.isWholeFast ? aa55MmToScale255(e.releaseRT) : 0,
+      continuous: e.isWholeFast && e.isRampageMode,
+    }));
+  }
+
+  /** Duck-typed Hall-effect actuation writer (`SET_MAGNETIC_AXIS_RT`, cmd 39) with read-back. */
+  async setActuations(changes: Record<number, Aa55Actuation>): Promise<void> {
+    if (!this.hasMagnetism)
+      throw new ProtocolError('This AJAZZ keyboard does not report a magnetic RT table.');
+    const prec = this.info?.rtPrecision ?? 0;
+    const entries = decodeMagneticAxisRt(
+      await this.l().read(Cmd.GET_MAGNETIC_AXIS_RT, MAGNETIC_RT_BYTES, { timeoutMs: 2000 }),
+      prec,
+    );
+    for (const [slotStr, v] of Object.entries(changes)) {
+      const slot = Number(slotStr);
+      if (slot < 0 || slot >= MAGNETIC_RT_SLOTS) continue;
+      const cur = entries[slot]!;
+      const rtOn = v.rtDown > 0 || v.rtUp > 0;
+      entries[slot] = {
+        axisType: cur.axisType,
+        isWholeFast: rtOn,
+        isRampageMode: rtOn && v.continuous,
+        triggerKeyStroke: Math.max(0.1, scale255ToAa55Mm(v.actuationPoint)),
+        pressRT: rtOn ? Math.max(0.05, scale255ToAa55Mm(v.rtDown)) : cur.pressRT,
+        releaseRT: rtOn ? Math.max(0.05, scale255ToAa55Mm(v.rtUp)) : cur.releaseRT,
+      };
+    }
+    const payload = encodeMagneticAxisRt(entries, prec);
+    await this.l().transfer({
+      cmd: Cmd.SET_MAGNETIC_AXIS_RT,
+      contentSize: MAGNETIC_RT_BYTES,
+      data: payload,
+      timeoutMs: 2000,
+    });
+    const back = await this.l().read(Cmd.GET_MAGNETIC_AXIS_RT, MAGNETIC_RT_BYTES, {
+      timeoutMs: 2000,
+    });
+    for (const slotStr of Object.keys(changes)) {
+      const slot = Number(slotStr);
+      if (slot < 0 || slot >= MAGNETIC_RT_SLOTS) continue;
+      for (let b = 0; b < 8; b++) {
+        if (back[slot * 8 + b] !== payload[slot * 8 + b]) {
+          throw new ReadbackMismatchError(
+            `AJAZZ keyboard did not keep actuation for key slot ${slot}.`,
+          );
+        }
+      }
+    }
   }
 
   override async getGameMode(): Promise<boolean> {

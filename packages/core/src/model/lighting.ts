@@ -1,3 +1,5 @@
+import type { KeyboardLayout } from './layout.js';
+
 export interface Rgb {
   r: number;
   g: number;
@@ -80,4 +82,130 @@ export function hexToRgb(hex: string): Rgb {
 
 export function clamp(n: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, Math.round(n)));
+}
+
+/** Preset spatial generators for the per-key RGB studio. */
+export type PerKeyPatternId =
+  'rainbow-wave' | 'rainbow-spiral' | 'gradient' | 'radial' | 'gaming-wasd';
+
+export const PER_KEY_PATTERNS: readonly PerKeyPatternId[] = [
+  'rainbow-wave',
+  'rainbow-spiral',
+  'gradient',
+  'radial',
+  'gaming-wasd',
+];
+
+/** Convert HSV (hue 0–360, saturation 0–1, value 0–1) into 8-bit RGB. */
+export function hsvToRgb(h: number, s: number, v: number): Rgb {
+  const hue = ((h % 360) + 360) % 360;
+  const sat = Math.max(0, Math.min(1, s));
+  const val = Math.max(0, Math.min(1, v));
+  const c = val * sat;
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = val - c;
+  const [r1, g1, b1] =
+    hue < 60
+      ? [c, x, 0]
+      : hue < 120
+        ? [x, c, 0]
+        : hue < 180
+          ? [0, c, x]
+          : hue < 240
+            ? [0, x, c]
+            : hue < 300
+              ? [x, 0, c]
+              : [c, 0, x];
+  return {
+    r: clamp((r1 + m) * 255, 0, 255),
+    g: clamp((g1 + m) * 255, 0, 255),
+    b: clamp((b1 + m) * 255, 0, 255),
+  };
+}
+
+function lerpRgb(a: Rgb, b: Rgb, t: number): Rgb {
+  const k = Math.max(0, Math.min(1, t));
+  return {
+    r: clamp(a.r + (b.r - a.r) * k, 0, 255),
+    g: clamp(a.g + (b.g - a.g) * k, 0, 255),
+    b: clamp(a.b + (b.b - a.b) * k, 0, 255),
+  };
+}
+
+/** HID keyboard usages highlighted by the Gaming WASD preset (W, A, S, D, arrows, Esc, Space). */
+const GAMING_HIGHLIGHT_USAGES = new Set<number>([
+  0x1a,
+  0x04,
+  0x16,
+  0x07, // W A S D
+  0x4f,
+  0x50,
+  0x51,
+  0x52, // Right Left Down Up
+  0x29,
+  0x2c, // Esc, Space
+]);
+
+/**
+ * Generate a spatial per-key colour map for any physical keyboard layout.
+ * Produces pure LED-indexed colours ready to stage in the per-key editor; nothing is written to hardware.
+ */
+export function generatePerKeyPattern(
+  layout: KeyboardLayout,
+  pattern: PerKeyPatternId,
+  primary: Rgb,
+  secondary: Rgb = { r: 255, g: 59, b: 129 },
+): PerKeyRgb {
+  const lit = layout.keys.filter((k) => k.light !== null);
+  if (!lit.length) return {};
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  const centers = lit.map((k) => {
+    const cx = k.x + k.w / 2;
+    const cy = k.y + k.h / 2;
+    if (cx < minX) minX = cx;
+    if (cx > maxX) maxX = cx;
+    if (cy < minY) minY = cy;
+    if (cy > maxY) maxY = cy;
+    return { key: k, cx, cy };
+  });
+
+  const spanX = Math.max(maxX - minX, 1e-6);
+  const spanY = Math.max(maxY - minY, 1e-6);
+  const midX = (minX + maxX) / 2;
+  const midY = (minY + maxY) / 2;
+  const maxRadius = Math.max(Math.hypot(spanX / 2, spanY / 2), 1e-6);
+
+  const out: PerKeyRgb = {};
+  for (const { key, cx, cy } of centers) {
+    const light = key.light!;
+    const nx = (cx - minX) / spanX;
+    const ny = (cy - minY) / spanY;
+    switch (pattern) {
+      case 'rainbow-wave':
+        out[light] = hsvToRgb(nx * 360, 1, 1);
+        break;
+      case 'rainbow-spiral': {
+        const angleDeg = (Math.atan2(cy - midY, cx - midX) * 180) / Math.PI;
+        const rNorm = Math.hypot(cx - midX, cy - midY) / maxRadius;
+        out[light] = hsvToRgb(angleDeg + rNorm * 90 + 180, 1, 1);
+        break;
+      }
+      case 'gradient':
+        out[light] = lerpRgb(primary, secondary, (nx + ny) / 2);
+        break;
+      case 'radial': {
+        const rNorm = Math.min(1, Math.hypot(cx - midX, cy - midY) / maxRadius);
+        out[light] = lerpRgb(primary, secondary, rNorm);
+        break;
+      }
+      case 'gaming-wasd':
+        out[light] = GAMING_HIGHLIGHT_USAGES.has(key.usage) ? { ...primary } : { ...secondary };
+        break;
+    }
+  }
+  return out;
 }

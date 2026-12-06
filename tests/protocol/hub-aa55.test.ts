@@ -239,7 +239,9 @@ describe('AULA/AJAZZ web-driver protocol (AA/55)', () => {
       await driver.setMacros([macro]);
       // Index without the last flag, then the block at offset 400.
       expect(new DataView(sim.macros.buffer).getUint32(2 * 4, true)).toBe(400);
-      expect([...sim.macros.subarray(400, 412)]).toEqual([4, 0, 0, 0, 30, 0, 4, 0xb0, 0, 0, 4, 0x30]);
+      expect([...sim.macros.subarray(400, 412)]).toEqual([
+        4, 0, 0, 0, 30, 0, 4, 0xb0, 0, 0, 4, 0x30,
+      ]);
       expect(await driver.getMacros()).toEqual([macro]);
       const a = driver.getLayout().keys.find((k) => k.label === 'A')!;
       await driver.setKeymap({
@@ -333,16 +335,22 @@ describe('AULA/AJAZZ web-driver protocol (AA/55)', () => {
       for (const b of mod.default as hubAa55.WebBoard[]) {
         const l = hubAa55.webLayout('x', b.name, b);
         expect(l.keys, b.name).toHaveLength(b.rows.flat().length);
-        for (const a of l.keys)
-          for (const c of l.keys)
-            if (a !== c)
-              expect(
-                a.x < c.x + c.w - 0.01 &&
-                  c.x < a.x + a.w - 0.01 &&
-                  a.y < c.y + c.h - 0.01 &&
-                  c.y < a.y + a.h - 0.01,
-                `${b.name}: ${a.label} / ${c.label}`,
-              ).toBe(false);
+        const overlaps: string[] = [];
+        for (let i = 0; i < l.keys.length; i++) {
+          const a = l.keys[i]!;
+          for (let j = i + 1; j < l.keys.length; j++) {
+            const c = l.keys[j]!;
+            if (
+              a.x < c.x + c.w - 0.01 &&
+              c.x < a.x + a.w - 0.01 &&
+              a.y < c.y + c.h - 0.01 &&
+              c.y < a.y + a.h - 0.01
+            ) {
+              overlaps.push(`${b.name}: ${a.label} / ${c.label}`);
+            }
+          }
+        }
+        expect(overlaps, b.name).toEqual([]);
       }
     });
 
@@ -353,6 +361,30 @@ describe('AULA/AJAZZ web-driver protocol (AA/55)', () => {
       );
       const r = await createDefaultRegistry().detect(sim.device.group(), { level: 'handshake' });
       expect(r.selected?.protocolId).not.toBe('hub-aa55');
+    });
+
+    it('reads and writes Hall-effect actuation and Rapid Trigger on magnetic AK680 V2 boards (0x17/0x27)', async () => {
+      const sim = new HubSimulator(
+        { vendorId: 0x0c45, productId: 0x80bc, productName: 'AK680 V2' },
+        { body: [0x0c45, 0x80bc], hallEffect: true, rtPrecision: 2 },
+      );
+      const { driver } = await connect(sim);
+      const caps = driver.getCapabilities();
+      expect(caps.actuation.write).toBe(true);
+      expect(caps.rapidTrigger.write).toBe(true);
+
+      const before = await driver.getActuations();
+      expect(before).toHaveLength(128);
+      expect(before[0]!.rtDown).toBe(0);
+
+      await driver.setActuations({
+        0: { actuationPoint: 45, rtDown: 10, rtUp: 16, continuous: true },
+      });
+      const after = await driver.getActuations();
+      expect(after[0]!.continuous).toBe(true);
+      expect(after[0]!.rtDown).toBeGreaterThan(0);
+      expect(after[0]!.rtUp).toBeGreaterThan(after[0]!.rtDown);
+      await driver.disconnect();
     });
   });
 });

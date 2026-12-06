@@ -674,4 +674,62 @@ describe('Winbond keyboards (FL Esports MK870)', () => {
       expect(gate).toEqual({ kind: 'blocked', reason: p.blockedReason });
     });
   });
+
+  describe('AULA WIN60 HE / WIN68 HE (2E3C:C365 Hall-effect)', () => {
+    it('reads 0x0D model/firmware, live 0x07 lighting, live 0x09 per-key RGB, and 0x21 Hall-effect actuation with read-back', async () => {
+      const sim = new WinbondSimulator({
+        vendorId: 0x2e3c,
+        productId: 0xc365,
+        productName: 'AULA WIN60 HE',
+      });
+      const { driver, detection } = await connect(sim);
+      expect(detection.selected?.protocolId).toBe('winbond-lighting');
+
+      const info = await driver.getDeviceInfo();
+      expect(info.model).toBe('AULA WIN60 HE');
+      expect(info.firmware.version).toBe('V3.17.08');
+
+      const caps = driver.getCapabilities();
+      expect(caps.rgb.read).toBe('device');
+      expect(caps.perKeyRgb.read).toBe('device');
+      expect(caps.actuation.read).toBe('device');
+      expect(caps.actuation.write).toBe(true);
+
+      // Live lighting read/write (speed before brightness on AULA HE)
+      await driver.setRgbConfig({
+        effect: 0x02, // Wave
+        speed: 3,
+        brightness: 4,
+        color: { r: 10, g: 200, b: 255 },
+        color2: { r: 255, g: 0, b: 128 },
+        direction: 'left',
+        colorful: true,
+      });
+      const rgb = await driver.getRgbConfig();
+      expect(rgb.effect).toBe(0x02);
+      expect(rgb.speed).toBe(3);
+      expect(rgb.brightness).toBe(4);
+      expect(rgb.color).toEqual({ r: 10, g: 200, b: 255 });
+
+      // Live per-key RGB read-back (0x09 0x80)
+      await driver.setPerKeyRgb({ 0: { r: 255, g: 60, b: 0 }, 68: { r: 0, g: 255, b: 120 } });
+      const pk = await driver.getPerKeyRgb();
+      expect(pk[0]).toEqual({ r: 255, g: 60, b: 0 });
+      expect(pk[68]).toEqual({ r: 0, g: 255, b: 120 });
+
+      // Per-key Hall-effect actuation (0x21 read/write/read-back)
+      const wb = driver as winbond.WinbondDriver;
+      const before = await wb.getActuations();
+      expect(before[68]!.actuationPoint).toBe(winbond.aulaHeRawToScale255(40));
+
+      await wb.setActuations({
+        68: { actuationPoint: 50, rtDown: 0, rtUp: 0, continuous: false },
+      });
+      const after = await wb.getActuations();
+      expect(after[68]!.actuationPoint).toBe(
+        winbond.aulaHeRawToScale255(winbond.scale255ToAulaHeRaw(50)),
+      );
+      await driver.disconnect();
+    });
+  });
 });

@@ -10,6 +10,7 @@ import { WriteGateNote } from '../shared/WriteGateNote.js';
 const KEYS: (keyof SystemSettings)[] = [
   'sleepTime',
   'keyResponseTime',
+  'pollingRateHz',
   'disableWinKey',
   'disableAltTab',
   'disableAltF4',
@@ -17,7 +18,14 @@ const KEYS: (keyof SystemSettings)[] = [
 ];
 
 /** The capability whose policy governs a settings write: the first writable one, in risk order. */
-const SETTINGS_FEATURES: FeatureId[] = ['sleep', 'keyResponse', 'winLock', 'altLocks', 'gameMode'];
+const SETTINGS_FEATURES: FeatureId[] = [
+  'sleep',
+  'keyResponse',
+  'pollingRate',
+  'winLock',
+  'altLocks',
+  'gameMode',
+];
 
 export default function DeviceSettings() {
   const t = useT();
@@ -99,6 +107,20 @@ export default function DeviceSettings() {
                   onChange={(e) => setS({ ...s, keyResponseTime: Number(e.target.value) })}
                 >
                   {schema.keyResponseTime.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            {schema.pollingRateHz && caps.pollingRate.write && (
+              <Field label={t('mouse.rate')}>
+                <select
+                  value={s.pollingRateHz ?? schema.pollingRateHz[0]?.value ?? 1000}
+                  onChange={(e) => setS({ ...s, pollingRateHz: Number(e.target.value) })}
+                >
+                  {schema.pollingRateHz.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
                     </option>
