@@ -253,7 +253,8 @@ const NUPHY_HE: readonly [number, string][] = [
 const ROYUAN_WEB_BOARDS: readonly [number, number, string, string, boolean][] = [
   [0x3151, 0x502f, 'MonsGeek', 'FUN60 PRO / GP75 HE / Epomaker Cypher 81', true],
   [0x3151, 0x5030, 'MonsGeek', 'M1 V5 TMR / FUN75 / Attack Shark X68 Ultra', true],
-  [0x3151, 0x502d, 'Attack Shark', 'X68 MAX / AJAZZ AK980 MAX / FUN75', true],
+  [0x3151, 0x502d, 'Attack Shark', 'X68 MAX / X68 HE / AJAZZ AK980 MAX / FUN75', true],
+  [0x3151, 0x5026, 'Attack Shark', 'X68 Pro HE (2.4 GHz)', true],
   [0x3151, 0x502e, 'AJAZZ', 'AK680 MAX (ROYUAN Hall-effect)', true],
   [0x3151, 0x5029, 'ROYUAN', 'HE68 Lite / K268 (Hall-effect)', true],
   [0x3151, 0x502c, 'MageGee', 'MK-Box / GP87 HE / FL750 / AK680 MAX', true],

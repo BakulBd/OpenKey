@@ -278,7 +278,7 @@ export function Gallery({
                   onClick={() => setFilter(c)}
                 >
                   {t(`gallery.cat.${c}` as MessageKey)}
-                  {(counts[c] ?? 0) > 0 ? ` (${counts[c]})` : ''}
+                  {(counts[c] ?? 0) > 0 && <span aria-hidden="true"> ({counts[c]})</span>}
                 </button>
               ))}
             </div>

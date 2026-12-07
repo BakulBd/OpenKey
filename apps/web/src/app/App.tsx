@@ -142,15 +142,12 @@ function App() {
   const activeVis = active
     ? routeVisibility(active, caps, !!device, !!session, device?.driver)
     : 'hide';
-  // A descriptive tab title and meta tags per page (shared links, history, search snippets).
-  const pageTitle = active ? t(active.label) : null;
+  // Preserve the optimized homepage SEO title on 'home'; update only for sub-views without mutating OG tags.
+  const pageTitle = active && route !== 'home' ? t(active.label) : null;
   useEffect(() => {
-    const fullTitle = pageTitle
+    document.title = pageTitle
       ? `${pageTitle} · OpenKey`
-      : 'OpenKey — Open-Source WebHID Keyboard Configurator';
-    document.title = fullTitle;
-    const ogTitle = document.querySelector<HTMLMetaElement>('meta[property="og:title"]');
-    if (ogTitle) ogTitle.content = fullTitle;
+      : 'OpenKey — Open-Source WebHID Keyboard Configurator (Hall Effect, RGB, VIA, Vial & TFT)';
   }, [pageTitle]);
 
   const palette = paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} go={go} />;

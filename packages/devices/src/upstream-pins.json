@@ -1,0 +1,124 @@
+{
+  "schema": "openkey-upstream-pins-v1",
+  "updated": "2026-12-07",
+  "policy": "MIT-compatible projects may share verified structures with attribution; GPL or unlicensed projects are monitored for interoperability facts (USB IDs, protocol specs) only — never copied.",
+  "sources": [
+    {
+      "id": "the-via-keyboards",
+      "repo": "the-via/keyboards",
+      "branch": "master",
+      "license": "GPL-3.0",
+      "mode": "facts-only",
+      "scope": "VIA USB ID index (2,021+ keyboards)",
+      "pinnedRef": "9e3e9f4aa9f5"
+    },
+    {
+      "id": "vial-gui",
+      "repo": "vial-kb/vial-gui",
+      "branch": "main",
+      "license": "GPL-2.0",
+      "mode": "facts-only",
+      "scope": "Vial protocol versions, QMK settings, tap dance, combos, key overrides",
+      "pinnedRef": "main"
+    },
+    {
+      "id": "qmk-firmware",
+      "repo": "qmk/qmk_firmware",
+      "branch": "master",
+      "license": "GPL-2.0",
+      "mode": "facts-only",
+      "scope": "QMK Raw HID, keycodes, matrix metadata",
+      "pinnedRef": "master"
+    },
+    {
+      "id": "zmk-studio",
+      "repo": "zmkfirmware/zmk-studio",
+      "branch": "main",
+      "license": "Apache-2.0",
+      "mode": "facts-only",
+      "scope": "ZMK Studio RPC protobuf messages & Web Serial framing",
+      "pinnedRef": "main"
+    },
+    {
+      "id": "sharkfin",
+      "repo": "dniminenn/sharkfin",
+      "branch": "main",
+      "license": "GPL-3.0",
+      "mode": "facts-only",
+      "scope": "ROYUAN protocol & OEM USB ID registry",
+      "pinnedRef": "main"
+    },
+    {
+      "id": "madlions-control",
+      "repo": "NasirA1991/madlions-control",
+      "branch": "main",
+      "license": "MIT",
+      "mode": "mit-attributed",
+      "scope": "MADLIONS / FGG VID 373B Hall-effect protocol & 26 board definitions",
+      "pinnedRef": "main"
+    },
+    {
+      "id": "gmk87-tauri-app",
+      "repo": "misaid/gmk87-tauri-app",
+      "branch": "main",
+      "license": "MIT",
+      "mode": "mit-attributed",
+      "scope": "Zuoya GMK87 240x135 LCD framing, BCD clock, underglow RGB & safety notes",
+      "pinnedRef": "main"
+    },
+    {
+      "id": "g810-led",
+      "repo": "MatMoul/g810-led",
+      "branch": "master",
+      "license": "GPL-3.0",
+      "mode": "facts-only",
+      "scope": "Logitech wired G-series USB IDs & LED commit packets",
+      "pinnedRef": "master"
+    },
+    {
+      "id": "k-rgb",
+      "repo": "BusyBeaverSoftware/k-rgb",
+      "branch": "master",
+      "license": "GPL-2.0",
+      "mode": "facts-only",
+      "scope": "Alienware AW410K / AW510K USB IDs & 64B RGB framing",
+      "pinnedRef": "master"
+    },
+    {
+      "id": "openrgb",
+      "repo": "CalcProgrammer1/OpenRGB",
+      "branch": "master",
+      "license": "GPL-2.0",
+      "mode": "facts-only",
+      "scope": "Multi-brand USB RGB controllers (Corsair, Razer, ASUS, Cherry, Roccat, EVision, SteelSeries)",
+      "pinnedRef": "master"
+    },
+    {
+      "id": "rangoli",
+      "repo": "rnayabed/rangoli",
+      "branch": "main",
+      "license": "GPL-3.0",
+      "mode": "facts-only",
+      "scope": "Royal Kludge classic USB IDs & lighting/sleep opcodes",
+      "pinnedRef": "main"
+    },
+    {
+      "id": "openrazer",
+      "repo": "openrazer/openrazer",
+      "branch": "master",
+      "license": "GPL-2.0",
+      "mode": "facts-only",
+      "scope": "Razer Chroma matrix & USB ID table",
+      "pinnedRef": "master"
+    },
+    {
+      "id": "solaar",
+      "repo": "pwr-Solaar/Solaar",
+      "branch": "master",
+      "license": "GPL-2.0",
+      "mode": "facts-only",
+      "scope": "Logitech HID++ 2.0 feature 0x8081 & receivers",
+      "pinnedRef": "master"
+    }
+  ]
+}

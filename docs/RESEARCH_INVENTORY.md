@@ -87,6 +87,7 @@ VIA boards are not listed one by one: 2,021 are indexed from the-via/keyboards@9
 | K2                | 🟡 Depends on version | K2 Pro / Max / HE — QMK firmware: configurable; K2 V1–V3 — Sonix: nothing to configure | —                 | A diagnostic from an owner (Connection doctor → export) to identify the chip. |
 | K8                | 🟡 Depends on version | —                                                                                      | —                 | A diagnostic from an owner (Connection doctor → export) to identify the chip. |
 | Q1 (all versions) | 🟢 Via VIA            | —                                                                                      | —                 | Nothing for VIA boards; a layout file when it is not in VIA’s catalogue.      |
+| Q1 HE / Q5 HE     | 🟢 Via VIA            | —                                                                                      | —                 | Nothing for VIA boards; a layout file when it is not in VIA’s catalogue.      |
 | V1                | 🟢 Via VIA            | —                                                                                      | —                 | Nothing for VIA boards; a layout file when it is not in VIA’s catalogue.      |
 
 ## Akko
@@ -101,6 +102,7 @@ VIA boards are not listed one by one: 2,021 are indexed from the-via/keyboards@9
 | Model               | OpenKey    | Revisions (chip: status) | Sources (licence) | To verify                                                                |
 | ------------------- | ---------- | ------------------------ | ----------------- | ------------------------------------------------------------------------ |
 | Rainy 75 / Crush 80 | 🟢 Via VIA | —                        | —                 | Nothing for VIA boards; a layout file when it is not in VIA’s catalogue. |
+| Rainy75 / Crush80   | 🟢 Via VIA | —                        | —                 | Nothing for VIA boards; a layout file when it is not in VIA’s catalogue. |
 
 ## Lemokey
 
@@ -142,9 +144,27 @@ VIA boards are not listed one by one: 2,021 are indexed from the-via/keyboards@9
 
 ## Attack Shark
 
-| Model                        | OpenKey         | Revisions (chip: status)                                                                        | Sources (licence) | To verify                                                                       |
-| ---------------------------- | --------------- | ----------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------- |
-| X68 HE / X68 MAX / X68 Ultra | 🟢 Configurable | X68 HE / MAX / Ultra (wired) (3151:502D, 3151:5030) — ROYUAN RY5088 (Hall-effect): configurable | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+| Model                                     | OpenKey         | Revisions (chip: status)                                                                                    | Sources (licence) | To verify                                                                       |
+| ----------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------- |
+| X68 HE / X68 Pro HE / X68 MAX / X68 Ultra | 🟢 Configurable | X68 HE / Pro HE / MAX / Ultra (3151:502D, 3151:5026, 3151:5030) — ROYUAN RY5088 (Hall-effect): configurable | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+
+## Shortcut Studio
+
+| Model    | OpenKey    | Revisions (chip: status) | Sources (licence) | To verify                                                                |
+| -------- | ---------- | ------------------------ | ----------------- | ------------------------------------------------------------------------ |
+| Bridge75 | 🟢 Via VIA | —                        | —                 | Nothing for VIA boards; a layout file when it is not in VIA’s catalogue. |
+
+## MelGeek
+
+| Model                            | OpenKey                 | Revisions (chip: status) | Sources (licence) | To verify                                          |
+| -------------------------------- | ----------------------- | ------------------------ | ----------------- | -------------------------------------------------- |
+| MADE68 / MADE68 Pro / MADE84 Pro | ⚪ Vendor software only | —                        | —                 | A public, licence-compatible protocol description. |
+
+## Keyboardio
+
+| Model                         | OpenKey                 | Revisions (chip: status) | Sources (licence) | To verify                                          |
+| ----------------------------- | ----------------------- | ------------------------ | ----------------- | -------------------------------------------------- |
+| Model 100 / Model 01 / Atreus | ⚪ Vendor software only | —                        | —                 | A public, licence-compatible protocol description. |
 
 ## Epomaker
 

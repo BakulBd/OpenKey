@@ -738,4 +738,115 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
   override async setSystemSettings(s: SystemSettings): Promise<void> {
     if (s.pollingRateHz !== undefined) await this.setPollingRate(s.pollingRateHz);
   }
+
+  // ---- Advanced Hall-effect features (`drive.rkgaming.com` & `drive2.rkgaming.com`) ----
+
+  /**
+   * Configures a hardware SOCD / Snap Tap key pair (`KB2_CMD_SOCD = 44`).
+   * Mode mapping from `SOCDV2Pack`:
+   *  - `'last-input'` -> `[0, 0]` (Last Input Priority / Snap Tap)
+   *  - `'key-b'`      -> `[0, 1]`
+   *  - `'key-a'`      -> `[1, 0]`
+   *  - `'neutral'`    -> `[1, 1]`
+   */
+  async setSocdPair(
+    keyA: number,
+    keyB: number,
+    mode: 'last-input' | 'key-b' | 'key-a' | 'neutral' = 'last-input',
+  ): Promise<void> {
+    const table: Record<typeof mode, [number, number]> = {
+      'last-input': [0, 0],
+      'key-b': [0, 1],
+      'key-a': [1, 0],
+      neutral: [1, 1],
+    };
+    const [pA, pB] = table[mode];
+    // Write mode=1 (write), pairs [keyA, valA, prioA, keyB, valB, prioB]
+    await this.s().request(Kb2Cmd.SOCD, [
+      1,
+      keyA & 0xff,
+      keyA & 0xff,
+      pA,
+      keyB & 0xff,
+      keyB & 0xff,
+      pB,
+    ]);
+  }
+
+  /** Configures a Mod Tap key (`KB2_CMD_MT = 36`): short tap emits `tapUsage`, hold emits `holdUsage`. */
+  async setModTap(
+    keyId: number,
+    tapUsage: number,
+    holdUsage: number,
+    holdTimeMs = 200,
+  ): Promise<void> {
+    const time10 = clamp(Math.round(holdTimeMs / 10), 5, 250);
+    await this.s().request(Kb2Cmd.MT, [1, keyId & 0xff, tapUsage & 0xff, holdUsage & 0xff, time10]);
+  }
+
+  /** Configures a Toggle Key (`KB2_CMD_TGL = 37`): tapping latches or releases `usage`. */
+  async setToggleKey(keyId: number, usage: number, holdTimeMs = 200): Promise<void> {
+    const time10 = clamp(Math.round(holdTimeMs / 10), 5, 250);
+    await this.s().request(Kb2Cmd.TGL, [1, keyId & 0xff, usage & 0xff, time10]);
+  }
+
+  /**
+   * Configures a 4-stage Dynamic Keystroke (`KB2_CMD_TDKS = 38`) with two travel thresholds
+   * encoded in exact microns (`act1Mm * 1000`, `act2Mm * 1000`).
+   */
+  async setDks(
+    keyId: number,
+    opts: {
+      keys: [number, number, number, number];
+      triggers: [number, number, number, number];
+      act1Mm: number;
+      act2Mm: number;
+    },
+  ): Promise<void> {
+    const db1 = Math.round(
+      Math.max(this.minTravelMm, Math.min(this.maxTravelMm, opts.act1Mm)) * 1000,
+    );
+    const db2 = Math.round(
+      Math.max(this.minTravelMm, Math.min(this.maxTravelMm, opts.act2Mm)) * 1000,
+    );
+    await this.s().request(Kb2Cmd.TDKS, [
+      1,
+      keyId & 0xff,
+      opts.keys[0] & 0xff,
+      opts.keys[1] & 0xff,
+      opts.keys[2] & 0xff,
+      opts.keys[3] & 0xff,
+      opts.triggers[0] & 0xff,
+      opts.triggers[1] & 0xff,
+      opts.triggers[2] & 0xff,
+      opts.triggers[3] & 0xff,
+      db1 & 0xff,
+      (db1 >> 8) & 0xff,
+      db2 & 0xff,
+      (db2 >> 8) & 0xff,
+    ]);
+  }
+
+  /** Assigns a magnetic switch axis profile ID (`Kb2KeyField.KEY_AXIS = 25`) with read-back check. */
+  async setSwitchAxis(keyIds: readonly number[], axisId: number): Promise<void> {
+    const valid = keyIds.filter((k) => k > 0 && k < 0xff);
+    if (!valid.length) return;
+    const writes: KeyBatchItem[] = valid.map((keyId) => ({
+      keyId,
+      field: Kb2KeyField.KEY_AXIS,
+      value: axisId & 0xffff,
+    }));
+    await this.transferKeyFields(1, writes);
+    const back = await this.transferKeyFields(
+      0,
+      writes.map((w) => ({ keyId: w.keyId, field: w.field, value: 0 })),
+    );
+    for (const w of writes) {
+      if (back.get(`${w.keyId}:${w.field}`) !== w.value) {
+        throw new ReadbackMismatchError(
+          `Keyboard did not keep switch axis profile for key ${w.keyId}.`,
+        );
+      }
+    }
+  }
 }

@@ -29,7 +29,18 @@ function serviceWorker(): Plugin {
     name: 'openkey-service-worker',
     apply: 'build',
     generateBundle(_opts, bundle) {
-      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map'));
+      const files = Object.keys(bundle).filter(
+        (f) =>
+          !f.endsWith('.map') &&
+          !f.endsWith('.xml') &&
+          !f.endsWith('.txt') &&
+          f !== '404.html' &&
+          f !== 'seo.css' &&
+          !f.startsWith('brands/') &&
+          !f.startsWith('keyboards/') &&
+          !f.startsWith('protocols/') &&
+          !f.startsWith('guides/'),
+      );
       // Everything is precached (the whole app is a few hundred kB) so every page works offline.
       const precache = ['./', './index.html', ...PUBLIC_FILES, ...files.map((f) => `./${f}`)];
       const id = createHash('sha256').update(files.sort().join('|')).digest('hex').slice(0, 12);
@@ -89,24 +100,11 @@ const SITE_URL = (process.env.OPENKEY_SITE_URL ?? 'https://openkey-lovat.vercel.
   '',
 );
 
-/** Fills the site URL into index.html and emits robots.txt and sitemap.xml for it. */
+/** Fills the site URL into index.html (static SEO pages, robots.txt & sitemap.xml emit post-build). */
 function seo(): Plugin {
   return {
     name: 'openkey-seo',
     transformIndexHtml: (html) => html.replaceAll('__SITE_URL__', SITE_URL),
-    generateBundle() {
-      this.emitFile({
-        type: 'asset',
-        fileName: 'robots.txt',
-        source: `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`,
-      });
-      const lastmod = new Date().toISOString().slice(0, 10);
-      this.emitFile({
-        type: 'asset',
-        fileName: 'sitemap.xml',
-        source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE_URL}/</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>\n</urlset>\n`,
-      });
-    },
   };
 }
 

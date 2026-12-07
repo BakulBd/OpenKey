@@ -104,7 +104,7 @@ export function ConnectPanel({ compact = false }: { compact?: boolean }) {
       )}
       <div className="demo-picker" role="group" aria-label={t('demo.pick')}>
         <span className="small muted">{t('demo.pick')}</span>
-        {DEMO_KINDS.slice(0, 6).map((k) => (
+        {DEMO_KINDS.map((k) => (
           <button
             key={k}
             type="button"
@@ -115,24 +115,6 @@ export function ConnectPanel({ compact = false }: { compact?: boolean }) {
             {t(`demo.${k}` as MessageKey)}
           </button>
         ))}
-        {DEMO_KINDS.length > 6 && (
-          <details className="demo-more">
-            <summary className="chip">{t('demo.more', { n: DEMO_KINDS.length - 6 })}</summary>
-            <div className="demo-picker demo-more-list">
-              {DEMO_KINDS.slice(6).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  className="chip"
-                  disabled={busy}
-                  onClick={() => void connectDemo(k)}
-                >
-                  {t(`demo.${k}` as MessageKey)}
-                </button>
-              ))}
-            </div>
-          </details>
-        )}
       </div>
 
       {status.mode === 'connecting' && (

@@ -30,15 +30,22 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
-    // Network first so a deployment is picked up; the cached shell keeps the app usable offline.
+    const isAppShell = url.pathname === '/' || url.pathname === '/index.html';
+    // Network first so a deployment is picked up immediately; only cache a valid 200 app shell.
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./', copy));
+          if (res.ok && isAppShell) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put('./', copy));
+          }
           return res;
         })
-        .catch(() => caches.match('./').then((r) => r || caches.match('./index.html'))),
+        .catch(() =>
+          isAppShell
+            ? caches.match('./').then((r) => r || caches.match('./index.html'))
+            : caches.match(req),
+        ),
     );
     return;
   }

@@ -1,0 +1,36 @@
+name: Upstream Hardware Discovery & Audit
+
+on:
+  schedule:
+    # Weekly Sunday 03:00 UTC check for upstream VIA/Sharkfin/OpenRGB/HE protocol updates
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run upstream discovery & catalog/udev audit
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm sync:upstream --check-upstream --json > upstream-audit-report.json && pnpm sync:upstream --check-upstream
+      - name: Verify regression tests & production build
+        run: pnpm typecheck && pnpm lint && pnpm test && pnpm build
+      - name: Upload reviewable compatibility & upstream audit artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-audit-report
+          path: upstream-audit-report.json
+          retention-days: 30

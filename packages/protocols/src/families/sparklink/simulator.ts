@@ -55,6 +55,10 @@ export class SparkLinkSimulator {
   };
   readonly keyFields = new Map<string, number>();
   readonly keyRgb = new Map<number, [number, number, number]>();
+  lastSocd: Uint8Array | null = null;
+  lastMt: Uint8Array | null = null;
+  lastTgl: Uint8Array | null = null;
+  lastDks: Uint8Array | null = null;
 
   constructor(
     identity: DeviceIdentity = {
@@ -262,6 +266,20 @@ export class SparkLinkSimulator {
         body[off + 2] = cur & 0xff;
         body[off + 3] = (cur >> 8) & 0xff;
       }
+      return this.reply(cmd, body);
+    }
+
+    if (cmd === Kb2Cmd.SOCD || cmd === Kb2Cmd.MT || cmd === Kb2Cmd.TGL || cmd === Kb2Cmd.TDKS) {
+      if (p[0] === 1) {
+        this.writes.push(cmd);
+        if (cmd === Kb2Cmd.SOCD) this.lastSocd = p.slice();
+        if (cmd === Kb2Cmd.MT) this.lastMt = p.slice();
+        if (cmd === Kb2Cmd.TGL) this.lastTgl = p.slice();
+        if (cmd === Kb2Cmd.TDKS) this.lastDks = p.slice();
+      }
+      const body = new Uint8Array(Math.max(4, p.length + 1));
+      body[0] = 0; // errCode = Success
+      body.set(p, 1);
       return this.reply(cmd, body);
     }
 

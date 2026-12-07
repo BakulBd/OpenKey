@@ -14,14 +14,14 @@ import { CONTRIBUTE_KEYBOARD_URL, REPO_URL } from '../../config.js';
 const PIPELINE = ['transport', 'discovery', 'detection', 'adapter', 'capabilities', 'ui'] as const;
 const BRANDS = [
   'AJAZZ (AK820 · AK680 MAX · AK980 · ALUX)',
-  'AULA (F75 · F87S · F99 · WIN60 HE)',
-  'Dareu (COOL 68 · COOL 60 · EK/EM)',
-  'Royal Kludge (R75 · RK61)',
-  'Akko · MonsGeek (FUN60 · M1 HE)',
-  'DrunkDeer · NuPhy HE',
-  'Corsair · ASUS ROG · Razer',
-  'Cherry · Roccat · Fnatic · Mountain',
-  'QMK / VIA · Vial · ZMK · Wooting · LampArray',
+  'Royal Kludge (RK C87 HE · 27 SparkLink HE · R75 · RK61)',
+  'MADLIONS / FGG (26 MAD60/68 HE · FIRE68 · MAG68)',
+  'AULA (F75 · F87S · F99 · NOVA75-2 · WIN60 HE)',
+  'Dareu (COOL 68 · COOL 60 · 71 TG/HS)',
+  'Akko · MonsGeek (FUN60 · M1 V5 TMR) · Zuoya GMK87 LCD',
+  'DrunkDeer · NuPhy HE · Logitech G-LED & HID++ · Alienware',
+  'Corsair · ASUS ROG · Razer · Cherry · Roccat · Fnatic · Mountain',
+  'QMK / VIA (2,021+) · Vial · ZMK Studio · Wooting · LampArray',
 ];
 const FEATURES: [IconName, string][] = [
   ['keymap', 'keymap'],
@@ -178,6 +178,39 @@ export function Landing() {
           >
             {t('footer.contribute')}
           </a>
+        </div>
+        <div className="card span-2">
+          <h2>Directories &amp; Guides</h2>
+          <p className="muted small">
+            Browse static compatibility pages by brand, keyboard model, or protocol family, or read
+            platform setup guides.
+          </p>
+          <div className="row wrap small">
+            <a className="btn ghost small" href="/brands/">
+              Keyboard Brands
+            </a>
+            <a className="btn ghost small" href="/keyboards/">
+              All Keyboards
+            </a>
+            <a className="btn ghost small" href="/protocols/">
+              41 Protocol Families
+            </a>
+            <a className="btn ghost small" href="/guides/hall-effect-keyboards/">
+              Hall Effect Guide
+            </a>
+            <a className="btn ghost small" href="/guides/linux-keyboard-configurator/">
+              Linux WebHID Guide
+            </a>
+            <a className="btn ghost small" href="/guides/via-vial-qmk-zmk/">
+              VIA / Vial / QMK / ZMK
+            </a>
+            <a className="btn ghost small" href="/guides/keyboard-tester-latency/">
+              Tester &amp; Latency Lab
+            </a>
+            <a className="btn ghost small" href="/guides/rgb-macros-tft-screen/">
+              RGB, Macros &amp; TFT
+            </a>
+          </div>
         </div>
       </section>
     </main>
