@@ -564,8 +564,8 @@ export const MODEL_GUIDE: readonly GuideEntry[] = [
     model: 'F75',
     group: 'bangladesh',
     level: 'adapter',
-    adapters: ['by-tech', 'sonix-feature'],
-    note: 'Wired F75 (258A:010C): lighting effect, colour, brightness, speed and sleep (BY Tech). The F75 Max uses AJAZZ’s Sonix protocol. Settings through the 2.4 GHz receiver: no.',
+    adapters: ['by-tech', 'aula-receiver', 'sonix-feature'],
+    note: 'Wired F75 (258A:010C): lighting effect, colour, brightness, speed and sleep (BY Tech). 2.4 GHz receiver (3554:FA09) and Bluetooth 5.0 (3554:FA07): read-only identification, battery, lighting and settings. The F75 Max uses AJAZZ’s Sonix protocol.',
     revisions: [
       {
         name: 'wired',
@@ -583,6 +583,14 @@ export const MODEL_GUIDE: readonly GuideEntry[] = [
         status: 'read-only',
       },
       {
+        name: 'Bluetooth 5.0 / 3.0',
+        chip: 'SinoWealth',
+        adapter: 'aula-receiver',
+        ids: ['3554:FA07', '3554:FA08'],
+        status: 'read-only',
+        tell: 'Product string “AULA-F75 5.0”; multi-packet reads drop frames on macOS Bluetooth',
+      },
+      {
         name: 'F75 Max',
         chip: 'Sonix',
         adapter: 'sonix-feature',
@@ -596,6 +604,16 @@ export const MODEL_GUIDE: readonly GuideEntry[] = [
         repo: 'leisiji/AulaSofwareLinux',
         license: 'MIT',
         covers: 'BY Tech protocol and model codes',
+      },
+      {
+        repo: 'bakiakyol/aula-f75-hub',
+        license: 'MIT',
+        covers: 'CDev3632 2.4 GHz / Bluetooth report 0x13 protocol and macOS BLE behaviour',
+      },
+      {
+        repo: 'whiskey00/lumen75',
+        license: 'MIT',
+        covers: 'AULA F75 2.4 GHz / Bluetooth 3554:FA07 & FA08 support',
       },
       { repo: 'not-ayan/openaula', license: null, covers: 'F75 web app' },
       { repo: 'Le-Maxime/Aula-F75-Web-Driver', license: null, covers: 'F75 web driver' },
@@ -617,7 +635,7 @@ export const MODEL_GUIDE: readonly GuideEntry[] = [
     group: 'bangladesh',
     level: 'adapter',
     adapters: ['by-tech', 'aula-receiver'],
-    note: 'Cable (258A:010C, model code …00 A4): lighting effect, colour, brightness, speed and sleep. Receiver (3554:FA09): identification, battery and lighting read-only.',
+    note: 'Cable (258A:010C, model code …00 A4): lighting effect, colour, brightness, speed and sleep. 2.4 GHz receiver (3554:FA09) and Bluetooth 5.0 / 3.0 (3554:FA07 / FA08, “AULA-F99 5.0”): read-only identification, battery, lighting, sleep and Win lock (writes are intentionally disabled over radio; macOS Bluetooth often drops multi-packet replies — use 2.4 GHz or USB cable).',
     revisions: [
       {
         name: 'wired',
@@ -634,10 +652,28 @@ export const MODEL_GUIDE: readonly GuideEntry[] = [
         ids: ['3554:FA09'],
         status: 'read-only',
       },
+      {
+        name: 'Bluetooth 5.0 / 3.0',
+        chip: 'SinoWealth',
+        adapter: 'aula-receiver',
+        ids: ['3554:FA07', '3554:FA08'],
+        status: 'read-only',
+        tell: 'Product string “AULA-F99 5.0”; multi-packet reads drop frames on macOS Bluetooth',
+      },
     ],
     sources: [
       { repo: 'pradyumnac/aula-f99-controller', license: 'MIT', covers: 'F99 vendor HID protocol' },
       { repo: 'scottmudge/aula-f99-tool', license: 'MIT', covers: 'F99 configuration tool' },
+      {
+        repo: 'bakiakyol/aula-f75-hub',
+        license: 'MIT',
+        covers: 'CDev3632 report 0x13 2.4 GHz / Bluetooth protocol (0x4A, 0x44, packet reassembly)',
+      },
+      {
+        repo: 'whiskey00/lumen75',
+        license: 'MIT',
+        covers: 'Bluetooth 3554:FA07 / FA08 report 0x13 wireless handling',
+      },
       { repo: 'dnviti/aula-x99-pro-driver-linux', license: null, covers: 'F99 Pro receiver reads' },
     ],
   },
@@ -647,12 +683,42 @@ export const MODEL_GUIDE: readonly GuideEntry[] = [
     group: 'bangladesh',
     level: 'adapter',
     adapters: ['by-tech', 'aula-receiver'],
-    note: 'Cable (258A:010C, model code …01 58): lighting and sleep. Receiver: identification, battery and lighting read-only. Key maps not yet: sources disagree on the table framing.',
+    note: 'Cable (258A:010C, model code …01 58): lighting and sleep. 2.4 GHz receiver (3554:FA09) and Bluetooth 5.0 (3554:FA07, “AULA-F99Pro 5.0”): read-only identification, battery, lighting and settings. Key maps not yet: sources disagree on the table framing.',
+    revisions: [
+      {
+        name: 'wired',
+        chip: 'SinoWealth',
+        adapter: 'by-tech',
+        ids: ['258A:010C'],
+        status: 'community',
+        tell: 'Model code …01 58',
+      },
+      {
+        name: '2.4 GHz receiver',
+        chip: 'SinoWealth',
+        adapter: 'aula-receiver',
+        ids: ['3554:FA09'],
+        status: 'read-only',
+      },
+      {
+        name: 'Bluetooth 5.0 / 3.0',
+        chip: 'SinoWealth',
+        adapter: 'aula-receiver',
+        ids: ['3554:FA07', '3554:FA08'],
+        status: 'read-only',
+        tell: 'Product string “AULA-F99Pro 5.0”',
+      },
+    ],
     sources: [
       {
         repo: 'witchbladeq/AULA-F99-PRO-OpenRGB',
         license: 'MIT',
         covers: 'F99 Pro OpenRGB bridge',
+      },
+      {
+        repo: 'bakiakyol/aula-f75-hub',
+        license: 'MIT',
+        covers: 'CDev3632 wireless report 0x13 protocol',
       },
     ],
   },

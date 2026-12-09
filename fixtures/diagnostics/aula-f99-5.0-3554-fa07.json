@@ -1,0 +1,72 @@
+{
+  "format": "openkey-support-bundle",
+  "version": 2,
+  "createdAt": "2026-12-08T11:08:45.415Z",
+  "fixture": {
+    "name": "AULA-F99 5.0 (Bluetooth 5.0, 0x3554:0xFA07)",
+    "description": "AULA F99 connected over Bluetooth 5.0 (LE) on macOS Chrome WebHID; exposes FF02:0002 report 0x13 (19 B in/out) and consumer control 0x000C:0x0001.",
+    "source": "GitHub issue #18 (openkey-diagnostics-3554-FA07.json). Descriptor summary only; no packets, no typing, no serial number.",
+    "expectation": "Matches aula-receiver as a Bluetooth 5.0 read-only candidate; never write-eligible without handshake confirmation; probes CDev3632 0x4A on live hardware."
+  },
+  "device": {
+    "vendorId": "0x3554",
+    "productId": "0xFA07",
+    "productName": "AULA-F99 5.0",
+    "transport": "bluetooth",
+    "interfaces": [
+      {
+        "collections": [
+          {
+            "usagePage": "0xFF02",
+            "usage": "0x0002",
+            "inputReports": [
+              {
+                "reportId": 19,
+                "size": 19
+              }
+            ],
+            "outputReports": [
+              {
+                "reportId": 19,
+                "size": 19
+              }
+            ],
+            "featureReports": []
+          },
+          {
+            "usagePage": "0x000C",
+            "usage": "0x0001",
+            "inputReports": [
+              {
+                "reportId": 3,
+                "size": 2
+              }
+            ],
+            "outputReports": [],
+            "featureReports": []
+          }
+        ]
+      }
+    ]
+  },
+  "environment": {
+    "appVersion": "0.2.0",
+    "userAgent": "",
+    "platform": "macOS",
+    "webHid": true,
+    "secureContext": true
+  },
+  "adapter": null,
+  "detection": null,
+  "capabilities": {},
+  "connectionState": "FIXTURE",
+  "recentErrors": [],
+  "excluded": [
+    "typing data",
+    "macro contents",
+    "keymaps",
+    "packet payloads",
+    "file names",
+    "serial number"
+  ]
+}

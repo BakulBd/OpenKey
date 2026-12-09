@@ -185,6 +185,8 @@ export function transportHintFromIdentity(
   if (vendorId === 0x0c45 && (productId === 0xfdfd || productId === 0xfef9)) return '2.4ghz';
   if (vendorId === 0x05ac && productId === 0x024f) return '2.4ghz';
   if (vendorId === 0x0c45 && productId === 0xfefe) return 'bluetooth';
+  if (vendorId === 0x3554 && productId === 0xfa09) return '2.4ghz';
+  if (vendorId === 0x3554 && (productId === 0xfa07 || productId === 0xfa08)) return 'bluetooth';
   return 'usb';
 }
 

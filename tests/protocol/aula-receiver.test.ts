@@ -1,10 +1,33 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FeatureStatus, MemoryStateStore, PacketLog } from '@openkey/core';
-import { aulaReceiver, byTech, createDefaultRegistry, openDriver } from '@openkey/protocols';
+import { FeatureStatus, MemoryStateStore, PacketLog, parseSupportBundle } from '@openkey/core';
+import { lookupCatalog, protocolHints } from '@openkey/devices';
+import { transportHintFromIdentity } from '@openkey/hid';
+import { groupNodeHidDevices } from '@openkey/hid-node';
+import {
+  analyzeDiagnostic,
+  aulaReceiver,
+  byTech,
+  createDefaultRegistry,
+  openDriver,
+} from '@openkey/protocols';
+import { ROOT, noSleep } from '../helpers.js';
 
-const { AulaReceiverSimulator, request, isReply, FORBIDDEN } = aulaReceiver;
+const {
+  AulaBluetoothSimulator,
+  AulaReceiverSession,
+  AulaReceiverSimulator,
+  FORBIDDEN,
+  isReply,
+  modelFromProductName,
+  parseReply,
+  request,
+} = aulaReceiver;
 
-async function connect(sim: InstanceType<typeof AulaReceiverSimulator>) {
+async function connect(
+  sim: InstanceType<typeof AulaReceiverSimulator> | InstanceType<typeof AulaBluetoothSimulator>,
+) {
   const registry = createDefaultRegistry();
   const group = sim.device.group();
   const detection = await registry.detect(group, {
@@ -15,23 +38,32 @@ async function connect(sim: InstanceType<typeof AulaReceiverSimulator>) {
     registry,
     log: new PacketLog(),
     store: new MemoryStateStore(),
+    sleep: noSleep,
   });
   return { driver: kb.driver as InstanceType<typeof aulaReceiver.AulaReceiverDriver>, detection };
 }
 
-describe('AULA receiver protocol', () => {
+describe('AULA receiver & Bluetooth protocol (CDev3632 report 0x13)', () => {
   it('builds the identity request as published (13 05 01 00 … checksum)', () => {
     const r = request(0x05);
     expect(r.length).toBe(19);
-    expect(Array.from(r.subarray(0, 3))).toEqual([0x05, 0x01, 0x00]);
+    expect(Array.from(r.subarray(0, 4))).toEqual([0x05, 0x01, 0x00, 0x00]);
     expect(r[18]).toBe((0x13 + 0x05 + 0x01) & 0xff);
   });
 
-  it('refuses write, apply and reset opcodes', () => {
-    for (const op of FORBIDDEN) expect(() => request(op)).toThrow(/never sends/);
+  it('builds the CDev3632 profile/battery read request (13 4A 01 00 … checksum)', () => {
+    const r = request(0x4a);
+    expect(r.length).toBe(19);
+    expect(Array.from(r.subarray(0, 4))).toEqual([0x4a, 0x01, 0x00, 0x00]);
+    expect(r[18]).toBe((0x13 + 0x4a + 0x01) & 0xff);
   });
 
-  it('accepts only replies with the right length, command and checksum', () => {
+  it('refuses write, apply, factory-reset and unknown opcodes', () => {
+    for (const op of [...FORBIDDEN, 0x06, 0x88, 0x8e, 0xff])
+      expect(() => request(op)).toThrow(/never sends/);
+  });
+
+  it('accepts only replies with the right length, command, checksum and no error flag', () => {
     const good = new Uint8Array(19);
     good.set([0x05, 1, 0, 10]);
     good[18] = (0x13 + 0x05 + 1 + 10) & 0xff;
@@ -41,10 +73,40 @@ describe('AULA receiver protocol', () => {
     bad[18] = bad[18]! ^ 1;
     expect(isReply(bad, 0x05)).toBe(false);
     expect(isReply(Uint8Array.of(0x05, 0), 0x05)).toBe(false);
+
+    // Bit 7 in byte 1 is the firmware error flag; sub sits in high nibble of byte 3.
+    const err = new Uint8Array(19);
+    err.set([0x44, 0x81, 0, 0]);
+    err[18] = (0x13 + 0x44 + 0x81) & 0xff;
+    expect(parseReply(err, 0x44)?.error).toBe(true);
+    expect(isReply(err, 0x44)).toBe(false);
+
+    const subReply = new Uint8Array(19);
+    subReply.set([0x41, 1, 0, 0x14, 0xaa, 0xbb, 0xcc, 0xdd]);
+    subReply[18] = (0x13 + subReply.subarray(0, 18).reduce((a, b) => a + b, 0)) & 0xff;
+    const parsed = parseReply(subReply, 0x41);
+    expect(parsed).toMatchObject({ cmd: 0x41, total: 1, index: 0, error: false, sub: 1 });
+    expect(Array.from(parsed!.data)).toEqual([0xaa, 0xbb, 0xcc, 0xdd]);
+  });
+
+  it('recognises 3554:FA07/FA08 as Bluetooth and 3554:FA09 as 2.4 GHz', () => {
+    expect(transportHintFromIdentity(0x3554, 0xfa07, 'AULA-F99 5.0')).toBe('bluetooth');
+    expect(transportHintFromIdentity(0x3554, 0xfa08, 'AULA-F99 3.0')).toBe('bluetooth');
+    expect(transportHintFromIdentity(0x3554, 0xfa09, 'CX')).toBe('2.4ghz');
+  });
+
+  it('infers known AULA BY Tech models from Bluetooth names and refuses Max variants', () => {
+    expect(modelFromProductName('AULA-F99 5.0')?.model).toBe('F99');
+    expect(modelFromProductName('AULA-F99Pro 5.0')?.model).toBe('F99 Pro');
+    expect(modelFromProductName('AULA-F75 5.0')?.model).toBe('F75');
+    expect(modelFromProductName('AULA-F87 3.0')?.model).toBe('F87');
+    expect(modelFromProductName('AULA-F99 Max 5.0')).toBeNull();
+    expect(modelFromProductName('AULA-F75 Max 5.0')).toBeNull();
+    expect(modelFromProductName('Generic BT Keyboard')).toBeNull();
   });
 });
 
-describe('AULA receiver driver (simulator)', () => {
+describe('AULA 2.4 GHz receiver driver (simulator)', () => {
   it('asks before the identity read and sends nothing until allowed', async () => {
     const sim = new AulaReceiverSimulator();
     const r = await createDefaultRegistry().detect(sim.device.group(), { level: 'handshake' });
@@ -61,6 +123,7 @@ describe('AULA receiver driver (simulator)', () => {
       identification: 'identified',
     });
     expect(driver.model?.model).toBe('F99 Pro');
+    expect(driver.getLayout().keys).toHaveLength(99);
     const info = await driver.getDeviceInfo();
     expect(info.model).toBe('AULA F99 Pro (2.4 GHz receiver)');
     expect(info.battery).toEqual({ level: 87, charging: false });
@@ -69,9 +132,12 @@ describe('AULA receiver driver (simulator)', () => {
   it('reads the multi-page settings page with the cable layout, read-only', async () => {
     const { driver } = await connect(new AulaReceiverSimulator());
     expect(await driver.getRgbConfig()).toMatchObject({ effect: 1, brightness: 9, speed: 4 });
+    expect(await driver.getSystemSettings()).toMatchObject({ sleepTime: 10, disableWinKey: false });
     const caps = driver.getCapabilities();
     expect(caps.rgb.status).toBe(FeatureStatus.READ_ONLY);
     expect(caps.rgb.write).toBe(false);
+    expect(caps.sleep.status).toBe(FeatureStatus.READ_ONLY);
+    expect(caps.winLock.status).toBe(FeatureStatus.READ_ONLY);
     expect(caps.keymap.status).toBe(FeatureStatus.TRANSPORT_LIMITED);
   });
 
@@ -93,7 +159,7 @@ describe('AULA receiver driver (simulator)', () => {
     const { driver } = await connect(sim);
     await driver.getRgbConfig();
     await driver.getBattery();
-    expect(sim.sent.every((c) => [0x05, 0x0b, 0x44].includes(c))).toBe(true);
+    expect(sim.sent.every((c) => [0x05, 0x0b, 0x44, 0x4a].includes(c))).toBe(true);
   });
 
   it('never sends the 0x0B read to an RK board behind the shared 3554:FA09 receiver', async () => {
@@ -103,5 +169,103 @@ describe('AULA receiver driver (simulator)', () => {
     expect(sim.sent).not.toContain(0x0b);
     expect(await driver.getBattery()).toBeNull();
     expect(sim.sent).not.toContain(0x0b);
+  });
+});
+
+describe('AULA-F99 5.0 over Bluetooth 5.0 (0x3554:0xFA07, issue #18)', () => {
+  it('catalogues AULA-F99 5.0 and provides protocol hints for the issue #18 fixture', async () => {
+    expect(
+      lookupCatalog({ vendorId: 0x3554, productId: 0xfa07, productName: 'AULA-F99 5.0' }),
+    ).toMatchObject({
+      brand: 'AULA',
+      model: 'F99 (Bluetooth 5.0, read-only)',
+      link: 'bluetooth',
+      family: 'aula-receiver',
+    });
+
+    const bundle = parseSupportBundle(
+      readFileSync(path.join(ROOT, 'fixtures/diagnostics/aula-f99-5.0-3554-fa07.json'), 'utf8'),
+    );
+    const [hint] = protocolHints(bundle.device!);
+    expect(hint).toMatchObject({ id: 'aula-receiver', basis: 'identity' });
+
+    const analysis = await analyzeDiagnostic(bundle, createDefaultRegistry());
+    expect(analysis.detection.selected).toMatchObject({
+      protocolId: 'aula-receiver',
+      identification: 'descriptor',
+    });
+    expect(analysis.verdict.writeEligible).toBe(false);
+  });
+
+  it('identifies AULA-F99 5.0 via 0x4A without ever sending 0x0B, and reads lighting, settings & battery', async () => {
+    const page = byTech.F75_PAGE.slice();
+    page[0x0f] = 1; // Win lock on
+    const sim = new AulaBluetoothSimulator({ page, battery: 92 });
+    const { driver, detection } = await connect(sim);
+
+    expect(detection.selected).toMatchObject({
+      protocolId: 'aula-receiver',
+      identification: 'identified',
+    });
+    expect(sim.sent).toEqual([0x4a]);
+    expect(sim.sent).not.toContain(0x0b);
+    expect(driver.transport).toBe('bluetooth');
+    expect(driver.model?.model).toBe('F99');
+    expect(driver.getLayout().id).toBe('aula-f99');
+    expect(driver.getLayout().keys).toHaveLength(99);
+
+    const info = await driver.getDeviceInfo();
+    expect(info.model).toBe('AULA F99 (Bluetooth 5.0)');
+    expect(info.transport).toBe('bluetooth');
+    expect(info.battery).toEqual({ level: 92, charging: false });
+
+    expect(await driver.getRgbConfig()).toMatchObject({ effect: 1, brightness: 9, speed: 4 });
+    expect(await driver.getSystemSettings()).toEqual({ sleepTime: 10, disableWinKey: true });
+    expect(await driver.getBattery()).toEqual({ level: 92, charging: false });
+    expect(sim.sent.every((c) => [0x4a, 0x44].includes(c))).toBe(true);
+  });
+
+  it('recovers complete multi-packet 0x44 and 0x49 replies across Bluetooth packet loss', async () => {
+    const sim = new AulaBluetoothSimulator({ packetLoss: 'alternating', battery: 76 });
+    const { driver } = await connect(sim);
+
+    // Every single burst drops half the packets; retry reassembly merges odd + even chunks.
+    expect(await driver.getRgbConfig()).toMatchObject({ effect: 1, brightness: 9, speed: 4 });
+    expect(sim.sent.filter((c) => c === 0x44).length).toBeGreaterThanOrEqual(2);
+
+    // 0x49 palette table tail also carries the 6-byte F99 model code (03 00 00 00 00 a4).
+    const iface = sim.device.group().interfaces[0]!;
+    const session = new AulaReceiverSession(await sim.device.group().openInterface(iface), {
+      bluetooth: true,
+      timeoutMs: 20,
+      sleep: noSleep,
+    });
+    const id = await session.paletteIdentity();
+    expect(Array.from(id!)).toEqual([0x03, 0x00, 0x00, 0x00, 0x00, 0xa4]);
+    await session.transport.close();
+  });
+
+  it('reports a clear macOS Bluetooth hint when multi-packet bursts stay incomplete, while keeping battery & info working', async () => {
+    const sim = new AulaBluetoothSimulator({ packetLoss: 'macos-stuck', battery: 80 });
+    const { driver } = await connect(sim);
+    expect((await driver.getDeviceInfo()).battery).toEqual({ level: 80, charging: false });
+    await expect(driver.getRgbConfig()).rejects.toThrow(/Bluetooth.*macOS/i);
+  });
+
+  it('matches 3554:FA07 over node-hid when report sizes are omitted (sizesKnown: false)', () => {
+    const [group] = groupNodeHidDevices([
+      {
+        vendorId: 0x3554,
+        productId: 0xfa07,
+        product: 'AULA-F99 5.0',
+        path: 'IOService:/aula-f99',
+        usagePage: 0xff02,
+        usage: 0x0002,
+      },
+    ]);
+    expect(group!.transportHint).toBe('bluetooth');
+    const m = aulaReceiver.aulaReceiverProtocol.match(group!);
+    expect(m.applicable).toBe(true);
+    expect(m.score).toBeGreaterThanOrEqual(55);
   });
 });

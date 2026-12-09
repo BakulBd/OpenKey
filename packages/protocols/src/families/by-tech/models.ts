@@ -77,9 +77,9 @@ export const BY_TECH_MODELS: readonly ByTechModel[] = [
   fw24('03 00 00 00 00 8f', 'F87', 4, 'ak820-pro'),
   fw24('03 00 00 00 01 0b', 'F87 PRO', 4, 'ak820-pro'),
   fw24('03 00 00 00 00 a9', 'F87 PRO Wired', 4, 'ak820-pro'),
-  fw24('03 00 00 00 00 a4', 'F99', 4, 'ak820-pro'),
-  fw24('03 00 00 00 01 58', 'F99 Pro', 4, 'ak820-pro'),
-  fw24('03 00 00 00 00 9a', 'F99 Wired', 4, 'ak820-pro'),
+  fw24('03 00 00 00 00 a4', 'F99', 4, 'aula-f99'),
+  fw24('03 00 00 00 01 58', 'F99 Pro', 4, 'aula-f99'),
+  fw24('03 00 00 00 00 9a', 'F99 Wired', 4, 'aula-f99'),
   fw24('03 00 00 00 03 7c', 'H108', 4, 'ak820-pro'),
   {
     identity: '0a 00 00 00 00 00',

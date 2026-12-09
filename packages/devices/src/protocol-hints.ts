@@ -128,6 +128,32 @@ const RULES: readonly HintRule[] = [
     ],
   },
   {
+    id: 'aula-receiver',
+    title: 'AULA / BY Tech wireless protocol (CDev3632: 2.4 GHz & Bluetooth)',
+    channel: {
+      usagePage: 0xff02,
+      usage: 0x0002,
+      input: { reportId: 0x13, size: 19 },
+      output: { reportId: 0x13, size: 19 },
+    },
+    vendorIds: [0x3554],
+    models: [
+      { vendorId: 0x3554, productId: 0xfa07, name: 'AULA F75/F87/F99 (Bluetooth 5.0 LE)' },
+      { vendorId: 0x3554, productId: 0xfa08, name: 'AULA F75/F87/F99 (Bluetooth 3.0)' },
+      { vendorId: 0x3554, productId: 0xfa09, name: 'AULA F75/F87/F99 (2.4 GHz receiver)' },
+    ],
+    facts: [
+      '20-byte frames on report ID 0x13 (19 B payload + 8-bit sum checksum); reads are write | 0x40',
+      '0x05 reads the 6-byte model code (2.4 GHz); 0x4A reads profile/battery (1 packet, works over Bluetooth & 2.4 GHz); 0x44 reads the 128-byte LED/settings block',
+      'read-only wirelessly (radio writes risk packet-loss corruption); connect USB cable (258A:010C) to write settings',
+    ],
+    sources: [
+      'bakiakyol/aula-f75-hub (MIT)',
+      'whiskey00/lumen75 (MIT)',
+      'pradyumnac/aula-f99-controller (MIT)',
+    ],
+  },
+  {
     id: 'evision',
     title: 'EVision keyboard firmware (Redragon, AJAZZ AK820 wired RGB …)',
     channel: { usagePage: 0xff1c, output: { reportId: 4, size: 63 } },
