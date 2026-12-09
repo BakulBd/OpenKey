@@ -565,7 +565,7 @@ export const MODEL_GUIDE: readonly GuideEntry[] = [
     group: 'bangladesh',
     level: 'adapter',
     adapters: ['by-tech', 'aula-receiver', 'sonix-feature'],
-    note: 'Wired F75 (258A:010C): lighting effect, colour, brightness, speed and sleep (BY Tech). 2.4 GHz receiver (3554:FA09) and Bluetooth 5.0 (3554:FA07): read-only identification, battery, lighting and settings. The F75 Max uses AJAZZ’s Sonix protocol.',
+    note: 'Wired F75 (258A:010C): lighting effect, colour, brightness, speed and sleep (BY Tech). 2.4 GHz receiver (3554:FA09) and Bluetooth 5.0 / 3.0 (3554:FA07 / FA08): ACK-verified RGB lighting & custom 24-bit palettes, Per-Key RGB Pattern Studio, Win lock, sleep timer, battery, and Base/Fn keymap inspection. The F75 Max uses AJAZZ’s Sonix protocol.',
     revisions: [
       {
         name: 'wired',
@@ -580,15 +580,15 @@ export const MODEL_GUIDE: readonly GuideEntry[] = [
         chip: 'SinoWealth',
         adapter: 'aula-receiver',
         ids: ['3554:FA09'],
-        status: 'read-only',
+        status: 'community',
       },
       {
         name: 'Bluetooth 5.0 / 3.0',
         chip: 'SinoWealth',
         adapter: 'aula-receiver',
         ids: ['3554:FA07', '3554:FA08'],
-        status: 'read-only',
-        tell: 'Product string “AULA-F75 5.0”; multi-packet reads drop frames on macOS Bluetooth',
+        status: 'community',
+        tell: 'Product string “AULA-F75 5.0”; uses phase-shifted retries & ACK-per-packet writes',
       },
       {
         name: 'F75 Max',
@@ -635,7 +635,7 @@ export const MODEL_GUIDE: readonly GuideEntry[] = [
     group: 'bangladesh',
     level: 'adapter',
     adapters: ['by-tech', 'aula-receiver'],
-    note: 'Cable (258A:010C, model code …00 A4): lighting effect, colour, brightness, speed and sleep. 2.4 GHz receiver (3554:FA09) and Bluetooth 5.0 / 3.0 (3554:FA07 / FA08, “AULA-F99 5.0”): read-only identification, battery, lighting, sleep and Win lock (writes are intentionally disabled over radio; macOS Bluetooth often drops multi-packet replies — use 2.4 GHz or USB cable).',
+    note: 'Cable (258A:010C, model code …00 A4): lighting effect, colour, brightness, speed and sleep. 2.4 GHz receiver (3554:FA09) and Bluetooth 5.0 / 3.0 (3554:FA07 / FA08, “AULA-F99 5.0”): full ACK-verified RGB lighting & custom 24-bit palettes, Per-Key RGB Pattern Studio (99-key layout), Win lock, sleep timer, battery, and Base/Fn keymap inspection (keymap writes stay safely on the USB cable).',
     revisions: [
       {
         name: 'wired',
@@ -650,15 +650,15 @@ export const MODEL_GUIDE: readonly GuideEntry[] = [
         chip: 'SinoWealth',
         adapter: 'aula-receiver',
         ids: ['3554:FA09'],
-        status: 'read-only',
+        status: 'community',
       },
       {
         name: 'Bluetooth 5.0 / 3.0',
         chip: 'SinoWealth',
         adapter: 'aula-receiver',
         ids: ['3554:FA07', '3554:FA08'],
-        status: 'read-only',
-        tell: 'Product string “AULA-F99 5.0”; multi-packet reads drop frames on macOS Bluetooth',
+        status: 'community',
+        tell: 'Product string “AULA-F99 5.0”; CDev3632 ACK-verified wireless lighting, per-key RGB, sleep & Win lock',
       },
     ],
     sources: [

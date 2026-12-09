@@ -202,15 +202,19 @@ export const LAYOUTS: Record<string, KeyboardLayout> = {
     source:
       'Key and LED indices from the vendor rgb-keyboard.xml as published by parsiya/f108-pro (MIT); standard ANSI geometry.',
   }),
-  'aula-f99': ansiLayout({
-    id: 'aula-f99',
-    name: 'AULA F99 (compact 96%, 99 keys)',
-    size: 'compact99',
-    rightMods: 'fn',
-    light: () => null,
-    source:
-      'Compact 99-key ANSI geometry from AULA F99 manual and pradyumnac/aula-f99-controller (MIT); matrix LED indices not yet verified on hardware.',
-  }),
+  'aula-f99': (() => {
+    let idx = 0;
+    return ansiLayout({
+      id: 'aula-f99',
+      name: 'AULA F99 (compact 96%, 99 keys)',
+      size: 'compact99',
+      rightMods: 'fn',
+      // CDev3632 / BY Tech 126-slot table (slot defaults to light).
+      light: () => idx++,
+      source:
+        'Compact 99-key ANSI geometry from AULA F99 manual, pradyumnac/aula-f99-controller (MIT), and bakiakyol/aula-f75-hub (MIT) CDev3632 126-slot table.',
+    });
+  })(),
 };
 
 const hexNum = (s: string): number => parseInt(s, 16);

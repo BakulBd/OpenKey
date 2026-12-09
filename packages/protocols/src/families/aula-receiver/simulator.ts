@@ -12,6 +12,43 @@ import {
 
 const F99_PRO = Uint8Array.from([0x03, 0x00, 0x00, 0x00, 0x01, 0x58]);
 const F99_MODEL = Uint8Array.from([0x03, 0x00, 0x00, 0x00, 0x00, 0xa4]);
+const PALETTE_LEN = 490;
+const CUSTOM_RGB_LEN = 126 * 3;
+const KEYMAP_LEN = 126 * 4;
+
+function defaultPalette(modelCode: Uint8Array): Uint8Array {
+  const buf = new Uint8Array(PALETTE_LEN);
+  const base: [number, number, number][] = [
+    [255, 0, 0],
+    [0, 255, 0],
+    [0, 0, 255],
+    [255, 255, 0],
+    [255, 0, 255],
+    [0, 255, 255],
+    [255, 255, 255],
+  ];
+  for (let fx = 0; fx < 23; fx++) {
+    for (let c = 0; c < 7; c++) {
+      const off = fx * 21 + c * 3;
+      const [r, g, b] = base[c]!;
+      buf[off] = r;
+      buf[off + 1] = g;
+      buf[off + 2] = b;
+    }
+  }
+  buf.set(modelCode, 483);
+  buf[489] = 0x01;
+  return buf;
+}
+
+function defaultKeymap(): Uint8Array {
+  const buf = new Uint8Array(KEYMAP_LEN);
+  // Seed standard HID usage codes for matrix slots 0..98 (e.g. slot 0 = Esc 0x29, slot 9 = A 0x04)
+  for (let i = 0; i < 126; i++) {
+    buf[i * 4 + 3] = i === 0 ? 0x29 : ((i % 26) + 4) & 0xff;
+  }
+  return buf;
+}
 
 function buildReplyFrame(
   cmd: number,
@@ -28,17 +65,69 @@ function buildReplyFrame(
   return r;
 }
 
-/** An AULA 2.4 GHz receiver with a keyboard behind it, as far as the read commands go. Unknown commands get no reply. */
+/** Shared CDev3632 wireless state for both 2.4 GHz and Bluetooth simulators. */
+class CDev3632State {
+  page: Uint8Array;
+  palette: Uint8Array;
+  customRgb = new Uint8Array(CUSTOM_RGB_LEN);
+  keymaps: [Uint8Array, Uint8Array] = [defaultKeymap(), defaultKeymap()];
+  liveFrames = 0;
+  private writeBufs = new Map<string, Uint8Array>();
+
+  constructor(modelCode: Uint8Array, page: Uint8Array) {
+    this.page = page.slice();
+    this.palette = defaultPalette(modelCode);
+  }
+
+  /** Receives one 14-byte write chunk, echoes ACK, and commits when the last chunk arrives. */
+  handleWrite(d: Uint8Array, ctx: MockContext): boolean {
+    const cmd = d[0]!;
+    if (cmd !== Cmd.SET_LED && cmd !== Cmd.SET_PALETTE && cmd !== Cmd.SET_CUSTOM) return false;
+    const total = d[1]! & 0x7f;
+    const index = d[2]!;
+    const sub = (d[3]! >> 4) & 0x0f;
+    const len = Math.min(14, d[3]! & 0x0f);
+    const chunk = d.subarray(4, 4 + len);
+    const key = `${cmd}:${sub}`;
+    const targetLen =
+      cmd === Cmd.SET_LED
+        ? this.page.length
+        : cmd === Cmd.SET_PALETTE
+          ? PALETTE_LEN
+          : CUSTOM_RGB_LEN;
+    let buf = this.writeBufs.get(key);
+    if (!buf || index === 0) {
+      buf = new Uint8Array(targetLen);
+      this.writeBufs.set(key, buf);
+    }
+    const off = index * 14;
+    const n = Math.min(chunk.length, Math.max(0, targetLen - off));
+    if (n > 0) buf.set(chunk.subarray(0, n), off);
+    if (index === total - 1) {
+      if (cmd === Cmd.SET_LED) this.page = buf.slice();
+      else if (cmd === Cmd.SET_PALETTE) this.palette = buf.slice();
+      else if (cmd === Cmd.SET_CUSTOM) this.customRgb = buf.slice();
+      this.writeBufs.delete(key);
+    }
+    // Echo exact packet back as ACK.
+    ctx.emitInput(buildReplyFrame(cmd, total, index, chunk, sub));
+    return true;
+  }
+}
+
+/** An AULA 2.4 GHz receiver with a keyboard behind it (full CDev3632 read & ACK-verified write). */
 export class AulaReceiverSimulator {
   readonly device: MockHidDevice;
   readonly sent: number[] = [];
+  readonly state: CDev3632State;
 
   constructor(
     readonly modelCode: Uint8Array = F99_PRO,
-    readonly page: Uint8Array = F75_PAGE,
+    page: Uint8Array = F75_PAGE,
     /** Extra input reports the keyboard emits on the same interface (media keys …) before each reply. */
     readonly noise = true,
   ) {
+    this.state = new CDev3632State(modelCode, page);
     const behavior: MockBehavior = { onOutput: (_id, d, ctx) => this.on(d, ctx) };
     this.device = new MockHidDevice(
       {
@@ -90,28 +179,37 @@ export class AulaReceiverSimulator {
     );
   }
 
-  private reply(
-    ctx: MockContext,
-    cmd: number,
-    total: number,
-    index: number,
-    data: Uint8Array,
-  ): void {
-    ctx.emitInput(buildReplyFrame(cmd, total, index, data));
+  private emitPages(ctx: MockContext, cmd: number, data: Uint8Array, sub = 0): void {
+    const total = Math.ceil(data.length / 14);
+    for (let i = 0; i < total; i++) {
+      ctx.emitInput(buildReplyFrame(cmd, total, i, data.subarray(i * 14, i * 14 + 14), sub));
+    }
   }
 
   private on(d: Uint8Array, ctx: MockContext): void {
-    this.sent.push(d[0]!);
+    const cmd = d[0]!;
+    this.sent.push(cmd);
     if (this.noise) ctx.emitInput(Uint8Array.of(0xe9, 0x00));
-    if (d[0] === Cmd.IDENTITY)
-      this.reply(ctx, Cmd.IDENTITY, 1, 0, Uint8Array.from([...this.modelCode, 0x01, 0, 0, 0]));
-    else if (d[0] === Cmd.VERSION)
-      this.reply(ctx, Cmd.VERSION_REPLY, 1, 0, Uint8Array.of(0x05, 87, 0x01, 0x00));
-    else if (d[0] === Cmd.PROFILE) this.reply(ctx, Cmd.PROFILE, 1, 0, Uint8Array.of(87, 0x01));
-    else if (d[0] === Cmd.LED_PAGE) {
-      const total = Math.ceil(this.page.length / 14);
-      for (let i = 0; i < total; i++)
-        this.reply(ctx, Cmd.LED_PAGE, total, i, this.page.subarray(i * 14, i * 14 + 14));
+    if (this.state.handleWrite(d, ctx)) return;
+    if (cmd === Cmd.LIVE) {
+      this.state.liveFrames++;
+      return;
+    }
+    if (cmd === Cmd.IDENTITY)
+      ctx.emitInput(
+        buildReplyFrame(Cmd.IDENTITY, 1, 0, Uint8Array.from([...this.modelCode, 0x01, 0, 0, 0])),
+      );
+    else if (cmd === Cmd.VERSION)
+      ctx.emitInput(buildReplyFrame(Cmd.VERSION_REPLY, 1, 0, Uint8Array.of(0x05, 87, 0x01, 0x00)));
+    else if (cmd === Cmd.PROFILE)
+      ctx.emitInput(buildReplyFrame(Cmd.PROFILE, 1, 0, Uint8Array.of(87, 0x01)));
+    else if (cmd === Cmd.LED_PAGE) this.emitPages(ctx, Cmd.LED_PAGE, this.state.page);
+    else if (cmd === Cmd.PALETTE_PAGE) this.emitPages(ctx, Cmd.PALETTE_PAGE, this.state.palette);
+    else if (cmd === Cmd.CUSTOM_RGB_PAGE)
+      this.emitPages(ctx, Cmd.CUSTOM_RGB_PAGE, this.state.customRgb);
+    else if (cmd === Cmd.KEYMAP_PAGE) {
+      const sub = (d[3]! >> 4) & 0x0f;
+      this.emitPages(ctx, Cmd.KEYMAP_PAGE, this.state.keymaps[sub === 1 ? 1 : 0], sub);
     }
   }
 }
@@ -123,7 +221,7 @@ export interface AulaBluetoothSimulatorOptions {
   page?: Uint8Array;
   battery?: number;
   /**
-   * Simulates real Bluetooth packet loss on multi-packet reads (0x44, 0x49):
+   * Simulates real Bluetooth packet loss on multi-packet reads (0x44, 0x49, 0x42, 0x41):
    * - `'none'`: every packet arrives on the first attempt.
    * - `'alternating'`: attempt 0 drops odd packets, attempt 1 drops even packets (recoverable).
    * - `'macos-stuck'`: packets 3..end are always dropped (unrecoverable, matching macOS BLE).
@@ -135,20 +233,20 @@ export interface AulaBluetoothSimulatorOptions {
  * Simulates an AULA-F99 5.0 (3554:FA07) over Bluetooth LE with the exact descriptors from
  * issue #18 (`openkey-diagnostics-3554-FA07.json`). Like real Bluetooth firmware, it does NOT
  * answer the 2.4 GHz dongle's 0x05 identity query or 0x0B version query; it answers CDev3632
- * 0x4A (profile/battery), 0x44 (LED/settings page) and 0x49 (palettes + 6-byte model tail).
+ * 0x4A (profile/battery), 0x44/0x04 (LED/settings), 0x49/0x09 (palettes + 6-byte model tail),
+ * 0x42/0x02 (per-key RGB), 0x41 (keymap read), and 0x88 (live preview).
  */
 export class AulaBluetoothSimulator {
   readonly device: MockHidDevice;
   readonly sent: number[] = [];
-  private readonly modelCode: Uint8Array;
-  private readonly page: Uint8Array;
+  readonly state: CDev3632State;
   private readonly battery: number;
   private readonly packetLoss: 'none' | 'alternating' | 'macos-stuck';
   private burstCounts = new Map<number, number>();
 
   constructor(opts: AulaBluetoothSimulatorOptions = {}) {
-    this.modelCode = opts.modelCode ?? F99_MODEL;
-    this.page = opts.page ?? F75_PAGE;
+    const modelCode = opts.modelCode ?? F99_MODEL;
+    this.state = new CDev3632State(modelCode, opts.page ?? F75_PAGE);
     this.battery = opts.battery ?? 92;
     this.packetLoss = opts.packetLoss ?? 'none';
 
@@ -187,29 +285,36 @@ export class AulaBluetoothSimulator {
     );
   }
 
-  private emitPages(ctx: MockContext, cmd: number, data: Uint8Array): void {
+  private emitPages(ctx: MockContext, cmd: number, data: Uint8Array, sub = 0): void {
     const attempt = this.burstCounts.get(cmd) ?? 0;
     this.burstCounts.set(cmd, attempt + 1);
     const total = Math.ceil(data.length / 14);
     for (let i = 0; i < total; i++) {
       if (this.packetLoss === 'alternating' && i % 2 !== attempt % 2) continue;
       if (this.packetLoss === 'macos-stuck' && i >= 3) continue;
-      ctx.emitInput(buildReplyFrame(cmd, total, i, data.subarray(i * 14, i * 14 + 14)));
+      ctx.emitInput(buildReplyFrame(cmd, total, i, data.subarray(i * 14, i * 14 + 14), sub));
     }
   }
 
   private on(d: Uint8Array, ctx: MockContext): void {
     const cmd = d[0]!;
     this.sent.push(cmd);
+    if (this.state.handleWrite(d, ctx)) return;
+    if (cmd === Cmd.LIVE) {
+      this.state.liveFrames++;
+      return;
+    }
     if (cmd === Cmd.PROFILE) {
       ctx.emitInput(buildReplyFrame(Cmd.PROFILE, 1, 0, Uint8Array.of(this.battery, 0x01)));
     } else if (cmd === Cmd.LED_PAGE) {
-      this.emitPages(ctx, Cmd.LED_PAGE, this.page);
+      this.emitPages(ctx, Cmd.LED_PAGE, this.state.page);
     } else if (cmd === Cmd.PALETTE_PAGE) {
-      const buf = new Uint8Array(490);
-      buf.set(this.modelCode, 483);
-      buf[489] = 0x01;
-      this.emitPages(ctx, Cmd.PALETTE_PAGE, buf);
+      this.emitPages(ctx, Cmd.PALETTE_PAGE, this.state.palette);
+    } else if (cmd === Cmd.CUSTOM_RGB_PAGE) {
+      this.emitPages(ctx, Cmd.CUSTOM_RGB_PAGE, this.state.customRgb);
+    } else if (cmd === Cmd.KEYMAP_PAGE) {
+      const sub = (d[3]! >> 4) & 0x0f;
+      this.emitPages(ctx, Cmd.KEYMAP_PAGE, this.state.keymaps[sub === 1 ? 1 : 0], sub);
     }
     // 0x05 and 0x0B intentionally get no reply over Bluetooth, matching real hardware.
   }

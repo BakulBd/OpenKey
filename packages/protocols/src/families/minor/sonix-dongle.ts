@@ -419,8 +419,8 @@ export const sonixDongleProtocol: ProtocolDefinition = {
   apiVersion: ADAPTER_API_VERSION,
   id: 'sonix-dongle',
   manifest: {
-    version: '0.1.0',
-    status: 'research',
+    version: '0.2.0',
+    status: 'experimental',
     transports: { input: ['2.4ghz'], configuration: ['2.4ghz'] },
     verification: 'Implemented from the official driver; no receiver was available for testing.',
     safety:

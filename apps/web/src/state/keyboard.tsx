@@ -154,6 +154,7 @@ export type DemoKind =
   | 'ak820'
   | 'ak680-max'
   | 'aula-f75'
+  | 'aula-f99-bt'
   | 'rk-r75'
   | 'via'
   | 'vial'
@@ -212,6 +213,7 @@ export const DEMO_KINDS: readonly DemoKind[] = [
   'aj139',
   'aj179',
   'aula-f75',
+  'aula-f99-bt',
   'aula-f87s',
   'rk-r75',
   'rk61',
@@ -927,6 +929,12 @@ export function KeyboardProvider({
       if (kind === 'alienware-aw410k') {
         const { alienwareRgb } = await import('@openkey/protocols');
         return void (await attach(new alienwareRgb.AlienwareSimulator().device.group(), true));
+      }
+      if (kind === 'aula-f99-bt') {
+        const { aulaReceiver } = await import('@openkey/protocols');
+        return void (await attach(new aulaReceiver.AulaBluetoothSimulator().device.group(), true, {
+          consent: ['aula-receiver'],
+        }));
       }
       if (kind === 'aula-f87s') {
         const { hubAa55 } = await import('@openkey/protocols');

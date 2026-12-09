@@ -1,15 +1,12 @@
 import { Evidence } from '@openkey/core';
-import type { HidCollection, HidDeviceGroup } from '@openkey/hid';
+import type { HidDeviceGroup } from '@openkey/hid';
 import type { CandidateMatch, PlannedAdapter } from '../registry.js';
 
 /**
- * Research-only adapters. Each has a descriptor signature so unknown-device mode can name a
- * *possible* family, and nothing else: no probe, no driver, no packets. Facts come from third-party
- * projects and are recorded in docs/RESEARCH_MATRIX.md; none is verified by OpenKey.
+ * Planned adapters for ecosystems tracked outside current WebHID support.
+ * Vial is already implemented inside `qmk-via` (tap dance, combos, key overrides, QMK settings,
+ * encoders, LZMA definitions, and security unlock), so only genuinely pending protocols stay here.
  */
-
-const anyCollection = (g: HidDeviceGroup, pred: (c: HidCollection) => boolean): boolean =>
-  g.interfaces.some((i) => i.collections.some(pred));
 
 function result(
   applicable: boolean,
@@ -20,26 +17,22 @@ function result(
   return { applicable, score, reasons, rejections };
 }
 
-/** VIA/Vial raw HID: usage page 0xFF60, usage 0x61, 32-byte reports (QMK documentation). */
-const RAW_HID_USAGE_PAGE = 0xff60;
-const RAW_HID_USAGE = 0x61;
-
-export const vialPlanned: PlannedAdapter = {
-  id: 'vial',
-  name: 'Vial extras (tap dance, combos, key overrides, QMK settings)',
-  family: 'vial',
+/** Keyboardio Kaleidoscope Focus serial protocol (Model 01 1209:2301, Model 100 3496:0006). */
+export const kaleidoscopePlanned: PlannedAdapter = {
+  id: 'kaleidoscope-focus',
+  name: 'Keyboardio Kaleidoscope Focus (Web Serial)',
+  family: 'kaleidoscope-focus',
   manifest: {
     version: '0.0.0',
     status: 'planned',
-    transports: { input: ['usb', 'bluetooth'], configuration: [] },
+    transports: { input: ['usb'], configuration: [] },
     verification:
-      'Vial boards are configured by the VIA adapter, which also reads their stored layout. The Vial-only features are planned; use Vial or Vialite for them meanwhile.',
-    safety:
-      'No packets are sent for these features. Vial protects dangerous operations with a physical unlock; OpenKey will honour it.',
+      'Descriptor/identity recognition only. Keyboardio boards configure over CDC-ACM serial (Focus protocol), tracked for a future Web Serial adapter.',
+    safety: 'No packets are sent.',
     provenance: [
       {
         source: 'public-specification',
-        reference: 'QMK raw HID documentation; vial-kb/vial-gui (GPL-2.0; facts only)',
+        reference: 'keyboardio/Kaleidoscope & keyboardio/Chrysalis (GPL-3.0; facts only)',
         status: Evidence.OBSERVED,
       },
     ],
@@ -48,16 +41,15 @@ export const vialPlanned: PlannedAdapter = {
     fixtures: [],
     verifiedIdentities: [],
   },
-  blockers: ['No Vial keyboard available to OpenKey for verification.'],
-  signature(g) {
-    const hit = anyCollection(
-      g,
-      (c) => c.usagePage === RAW_HID_USAGE_PAGE && c.usage === RAW_HID_USAGE,
-    );
+  blockers: ['Web Serial Focus text-command adapter not yet implemented; use Chrysalis meanwhile.'],
+  signature(g: HidDeviceGroup) {
+    const hit =
+      (g.identity.vendorId === 0x1209 && g.identity.productId === 0x2301) ||
+      (g.identity.vendorId === 0x3496 && g.identity.productId === 0x0006);
     return hit
-      ? result(true, 20, ['raw HID collection FF60:0061 (VIA/Vial signature)'], [])
-      : result(false, 0, [], ['no FF60:0061 raw HID collection']);
+      ? result(true, 20, ['Keyboardio Kaleidoscope USB ID (Model 01 / Model 100)'], [])
+      : result(false, 0, [], ['not a Keyboardio Kaleidoscope USB ID']);
   },
 };
 
-export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = [vialPlanned];
+export const PLANNED_ADAPTERS: readonly PlannedAdapter[] = [kaleidoscopePlanned];
