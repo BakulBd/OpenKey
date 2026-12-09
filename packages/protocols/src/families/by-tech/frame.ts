@@ -41,13 +41,34 @@ export function writeFrames(command: number, parameter: number, data: Uint8Array
   return out;
 }
 
-/** Validates a reply: it must echo the command. Returns `len` data bytes. */
-export function replyData(reply: Uint8Array, command: number, len: number): Uint8Array {
-  if (reply.length < HEADER_BYTES + len)
-    throw new ProtocolError(`reply of ${reply.length} bytes is shorter than ${HEADER_BYTES + len}`);
-  if (reply[0] !== command)
+/**
+ * Validates a reply: it must echo the command. Returns `len` data bytes.
+ *
+ * Defense-in-depth for macOS / short USB control transfers: if a transport ever passes through
+ * the leading HID `reportId` byte (`[reportId, command, ...]`), accept it only when `reply[0]`
+ * matches `reportId` AND `reply[1]` matches the expected `command`.
+ */
+export function replyData(
+  reply: Uint8Array,
+  command: number,
+  len: number,
+  reportId?: number,
+): Uint8Array {
+  const payload =
+    reportId !== undefined &&
+    reportId !== 0 &&
+    reply.length >= HEADER_BYTES + len + 1 &&
+    reply[0] === reportId &&
+    reply[1] === command
+      ? reply.subarray(1)
+      : reply;
+  if (payload.length < HEADER_BYTES + len)
     throw new ProtocolError(
-      `device answered command 0x${(reply[0] ?? 0).toString(16).padStart(2, '0')}, expected 0x${command.toString(16).padStart(2, '0')}`,
+      `reply of ${payload.length} bytes is shorter than ${HEADER_BYTES + len}`,
     );
-  return reply.slice(HEADER_BYTES, HEADER_BYTES + len);
+  if (payload[0] !== command)
+    throw new ProtocolError(
+      `device answered command 0x${(payload[0] ?? 0).toString(16).padStart(2, '0')}, expected 0x${command.toString(16).padStart(2, '0')}`,
+    );
+  return payload.slice(HEADER_BYTES, HEADER_BYTES + len);
 }

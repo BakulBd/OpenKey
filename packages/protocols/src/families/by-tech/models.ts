@@ -283,3 +283,12 @@ export const AULA_SLEEP: readonly SettingOption[] = [
   [900, 30],
   [1200, 40],
 ].map(([s, hw]) => ({ value: hw!, label: s! % 60 === 0 ? `${s! / 60} min` : `${s! / 60} min` }));
+
+/** Debounce levels stored at offset 0x03 on AULA Fw=24 boards (`ShowDebounce`, hardware 0–4). */
+export const AULA_DEBOUNCE: readonly SettingOption[] = [
+  { value: 0, label: 'Level 1 (fastest)' },
+  { value: 1, label: 'Level 2 (default)' },
+  { value: 2, label: 'Level 3' },
+  { value: 3, label: 'Level 4' },
+  { value: 4, label: 'Level 5 (most stable)' },
+];

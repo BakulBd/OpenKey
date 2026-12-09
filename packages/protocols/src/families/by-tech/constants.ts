@@ -39,6 +39,8 @@ export const Cmd = {
   GET_LED: 0x84,
   /** Lighting / settings page write (read-modify-write only). */
   SET_LED: 0x04,
+  /** Battery status read for tri-mode models (parameter 2 returns `[percent, status]`). */
+  GET_POWER: 0x87,
   /**
    * Screen parameters (`SetScreenParam`): volume, CPU, memory, date and time for the screen of RK's
    * screen boards; fire-and-forget over the cable (ElXreno/rk-m87-sync docs/PROTOCOL.md, MIT).
@@ -76,6 +78,8 @@ export function screenParams(d: Date): Uint8Array {
 
 export const INFO_IDENTITY = 0x01;
 export const IDENTITY_BYTES = 6;
+export const POWER_PARAM = 0x02;
+export const POWER_BYTES = 2;
 
 /** Settings page: 128 bytes ending in the firmware's own `5A A5` marker. */
 export const SETTINGS_PAGE_BYTES = 128;
@@ -84,6 +88,9 @@ export const PAGE_MARKER = [0x5a, 0xa5] as const;
 /** The vendor driver waits 20 ms around every transfer and retries a failed SET three times. */
 export const TRANSFER_DELAY_MS = 20;
 export const RETRY_DELAY_MS = 70;
+export const SETTLE_DELAY_MS = 60;
+export const PAGE_READ_RETRIES = 5;
+export const PAGE_RETRY_DELAY_MS = 100;
 export const SET_RETRIES = 3;
 
 /** USB vendor ID of the BY Tech / SinoWealth wired boards (shared by unrelated products). */

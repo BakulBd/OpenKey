@@ -16,16 +16,23 @@ export interface PageLayout {
   /** Null when the sleep byte is not known for the model. */
   sleep: number | null;
   effectTable: number;
+  /** Optional debounce level offset (0x03 on AULA Fw=24 boards, values 0–4 = Level 1–5). */
+  debounce?: number | null;
 }
 
-export const AULA_LAYOUT: PageLayout = { effect: 0x0a, sleep: 0x18, effectTable: 0x3a };
+export const AULA_LAYOUT: PageLayout = {
+  effect: 0x0a,
+  sleep: 0x18,
+  effectTable: 0x3a,
+  debounce: 0x03,
+};
 /**
  * The same layout, as RK's own web driver (drive.rkgaming.com, protocol `BeiYing`) names the profile
  * fields for its BY Tech boards (`Fw=1`, e.g. the M87): `LedMode` 0x0A, `SleepTime` 0x18, and two bytes
  * per effect from 0x38 + 2 × effect (effect 1 at 0x3A). Its default profile has the same `FF FF` at
  * 0x38 as the page an AULA F75 returned on hardware.
  */
-export const BY_TECH_LAYOUT: PageLayout = AULA_LAYOUT;
+export const BY_TECH_LAYOUT: PageLayout = { effect: 0x0a, sleep: 0x18, effectTable: 0x3a };
 export const EFFECT_STRIDE = 2;
 
 /** The fixed colours the firmware stores, in firmware order; 7 asks the firmware to cycle colours. */
@@ -101,7 +108,12 @@ export function readSlot(
 export function patchPage(
   page: Uint8Array,
   layout: PageLayout,
-  change: { effect?: number; slot?: { effect: number } & Partial<SlotSettings>; sleep?: number },
+  change: {
+    effect?: number;
+    slot?: { effect: number } & Partial<SlotSettings>;
+    sleep?: number;
+    debounce?: number;
+  },
 ): Uint8Array {
   assertValidPage(page);
   const out = page.slice();
@@ -110,6 +122,11 @@ export function patchPage(
     if (layout.sleep === null)
       throw new ProtocolError('the sleep byte is not known for this model');
     out[layout.sleep] = change.sleep & 0xff;
+  }
+  if (change.debounce !== undefined) {
+    if (layout.debounce === undefined || layout.debounce === null)
+      throw new ProtocolError('the debounce byte is not known for this model');
+    out[layout.debounce] = change.debounce & 0xff;
   }
   if (change.slot) {
     const at = slotOffset(layout, change.slot.effect);

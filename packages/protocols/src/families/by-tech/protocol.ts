@@ -112,7 +112,8 @@ async function probe(ctx: ProbeContext): Promise<ProbeResult> {
     return {
       status: 'fail',
       confidence: Evidence.HYPOTHESIS,
-      summary: 'No BY Tech answer to the identity read',
+      summary:
+        'No BY Tech answer to the identity read (on macOS, ensure the keyboard is switched to Windows mode via Fn+W and connected over USB cable)',
       steps,
       facts: { reportId: ch.reportId },
     };
@@ -160,6 +161,12 @@ export const byTechProtocol: ProtocolDefinition = {
         status: Evidence.INFERRED,
       },
       {
+        source: 'public-reverse-engineering',
+        reference:
+          'github.com/Roserrosie/f87pro-web-driver docs/PROTOCOL.md, driver/protocol.js (MIT; WebHID short feature-report framing, debounce 0x03 & 5A A5 retry verified on 258A:010C)',
+        status: Evidence.INFERRED,
+      },
+      {
         source: 'official-driver',
         reference:
           'RK driver configuration Dev/015E/KB.ini (R75 RGB wired: Psd, Fw), via github.com/vinc3m1/kludgeknight (GPL-3.0; facts only)',
@@ -182,8 +189,8 @@ export const byTechProtocol: ProtocolDefinition = {
     limitations: [
       'Key maps (normal, FN1 and FN2 layers) and per-key colours on models whose keys are numbered by the firmware matrix (RK R75, RK M87), from RK’s own web driver and key tables; read from the keyboard and read back after each write. Macros are not implemented.',
       'Unknown models: read-only until the settings-page layout is confirmed with the keyboard’s own lighting shortcuts.',
-      'USB cable only; the 2.4 GHz receiver and Bluetooth carry no settings.',
-      'The RK R75 has its own keyboard picture; other models use a generic 75 % layout.',
+      'USB cable only (use the AULA wireless adapter for 2.4 GHz / Bluetooth); on macOS, toggle the keyboard to Windows mode (Fn+W) if it ignores configuration commands.',
+      'The RK R75 and AULA F99 / F99 Pro have dedicated keyboard pictures; other AULA models use a generic 75 % layout.',
     ],
     fixtures: [],
     verifiedIdentities: [],

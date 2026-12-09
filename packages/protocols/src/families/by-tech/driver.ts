@@ -30,7 +30,7 @@ import type {
 import { getLayout } from '@openkey/devices';
 import type { HidDeviceGroup, HidInterfaceInfo, HidTransport } from '@openkey/hid';
 import { BY_TECH_PROTOCOL_ID, Cmd, screenParams } from './constants.js';
-import { AULA_SLEEP, SELF_DEFINE, effectCatalog, identityHex } from './models.js';
+import { AULA_DEBOUNCE, AULA_SLEEP, SELF_DEFINE, effectCatalog, identityHex } from './models.js';
 import {
   COLOR_BYTES,
   MATRIX_BYTES,
@@ -327,6 +327,18 @@ export class ByTechDriver extends BaseKeyboardDriver {
               source: 'settings page byte 0x18',
             })
           : feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, { confidence: Evidence.UNKNOWN });
+      if (this.model?.effects === 'aula-fw24') {
+        c.keyResponse = configurable('device', true, ev, {
+          safety: SafetyLevel.SAFE_PERSISTENT,
+          source: 'settings page byte 0x03 (hardware-verified on 258A:010C)',
+          note: 'Debounce level 1–5; read-modify-write with read-back verification.',
+        });
+        c.battery = feature(FeatureStatus.READ_ONLY, {
+          read: 'device',
+          confidence: Evidence.INFERRED,
+          source: 'GET_POWER 0x87/0x02 (on tri-mode models that report battery)',
+        });
+      }
     } else {
       c.rgb = feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
         read: 'none',
@@ -389,6 +401,7 @@ export class ByTechDriver extends BaseKeyboardDriver {
   async getDeviceInfo(): Promise<DeviceInfo> {
     const id = this.group.identity;
     const page = this.layout ? null : await this.readSettingsPage().catch(() => null);
+    const batteryLevel = this.model?.effects === 'aula-fw24' ? await this.s().readBattery() : null;
     return {
       model: this.displayName,
       profileId: this.model
@@ -405,7 +418,7 @@ export class ByTechDriver extends BaseKeyboardDriver {
         id: this.protocolId,
         name: 'BY Tech OEM protocol (feature report ' + this.reportId + ')',
       },
-      battery: null,
+      battery: batteryLevel !== null ? { level: batteryLevel, charging: false } : null,
       fields: [
         {
           key: 'modelCode',
@@ -547,21 +560,39 @@ export class ByTechDriver extends BaseKeyboardDriver {
   }
 
   override getSettingsSchema(): SettingsSchema {
-    return this.model?.effects === 'aula-fw24' ? { sleepTime: [...AULA_SLEEP] } : {};
+    return this.model?.effects === 'aula-fw24'
+      ? { sleepTime: [...AULA_SLEEP], keyResponseTime: [...AULA_DEBOUNCE] }
+      : {};
   }
 
   override async getSystemSettings(): Promise<SystemSettings> {
     const layout = this.requireLayout();
-    if (layout.sleep === null) return {};
+    const hasSleep = layout.sleep !== null;
+    const hasDebounce = layout.debounce !== undefined && layout.debounce !== null;
+    if (!hasSleep && !hasDebounce) return {};
     const page = await this.readSettingsPage();
     assertValidPage(page);
-    return { sleepTime: page[layout.sleep]! };
+    const out: SystemSettings = {};
+    if (hasSleep) out.sleepTime = page[layout.sleep!]!;
+    if (hasDebounce) out.keyResponseTime = page[layout.debounce!]!;
+    return out;
   }
 
   override async setSystemSettings(settings: SystemSettings): Promise<void> {
-    if (settings.sleepTime === undefined) return;
-    if (!AULA_SLEEP.some((o) => o.value === settings.sleepTime))
-      throw new ProtocolError(`sleep value ${settings.sleepTime} is not in the model’s list`);
-    await this.patch({ sleep: settings.sleepTime });
+    const change: { sleep?: number; debounce?: number } = {};
+    if (settings.sleepTime !== undefined) {
+      if (!AULA_SLEEP.some((o) => o.value === settings.sleepTime))
+        throw new ProtocolError(`sleep value ${settings.sleepTime} is not in the model’s list`);
+      change.sleep = settings.sleepTime;
+    }
+    if (settings.keyResponseTime !== undefined) {
+      if (!AULA_DEBOUNCE.some((o) => o.value === settings.keyResponseTime))
+        throw new ProtocolError(
+          `debounce value ${settings.keyResponseTime} is not in the model’s list`,
+        );
+      change.debounce = settings.keyResponseTime;
+    }
+    if (change.sleep === undefined && change.debounce === undefined) return;
+    await this.patch(change);
   }
 }

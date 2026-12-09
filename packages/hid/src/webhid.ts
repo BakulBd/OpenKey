@@ -154,9 +154,7 @@ export class WebHidTransport implements HidTransport {
       );
     }
     const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength).slice();
-    // Some platforms prefix the report ID even for unnumbered reports; normalise to payload only.
-    if (bytes.length === length + 1 && bytes[0] === reportId) return bytes.subarray(1);
-    return bytes;
+    return stripFeatureReportId(bytes, reportId, length);
   }
 
   readInputReport(timeoutMs: number): Promise<Uint8Array | null> {
@@ -173,6 +171,33 @@ export class WebHidTransport implements HidTransport {
       reportId,
     );
   }
+}
+
+/**
+ * Normalises a raw `receiveFeatureReport` buffer to payload bytes only (without the report ID).
+ *
+ * Per the WebHID spec, numbered feature reports (`reportId !== 0`) always carry `reportId` at
+ * byte 0. On macOS (`IOHIDDeviceGetReport`) and some Linux devices, short control transfers return
+ * fewer than `expectedLength + 1` bytes (e.g. BY Tech `GET_INFO` returns 14 B and `GET_LED`
+ * returns 136 B on a 519 B feature report), so byte 0 must be stripped whenever `reportId !== 0`
+ * and `bytes[0] === reportId`, regardless of total length.
+ *
+ * For unnumbered reports (`reportId === 0`), only strip a leading `0x00` when the platform
+ * returned `expectedLength + 1` bytes (Windows/hidapi prefix); never strip when `bytes.length <=
+ * expectedLength`, because payload byte 0 can legitimately be `0x00`.
+ */
+export function stripFeatureReportId(
+  bytes: Uint8Array,
+  reportId: number,
+  expectedLength: number,
+): Uint8Array {
+  if (reportId !== 0 && bytes.length > 0 && bytes[0] === reportId) {
+    return bytes.subarray(1);
+  }
+  if (reportId === 0 && bytes.length === expectedLength + 1 && bytes[0] === 0) {
+    return bytes.subarray(1);
+  }
+  return bytes;
 }
 
 /** Known identity hints. Bus type is authoritative when the platform reports it (Linux). */

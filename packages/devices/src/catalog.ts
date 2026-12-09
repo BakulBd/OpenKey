@@ -797,7 +797,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     status: 'community',
     hardware: { rgb: true, perKeyRgb: true },
     evidence:
-      'leisiji/AulaSofwareLinux (MIT, verified on an F75); cloudglides/aula-f75-linux-drivers; shares VID:PID with the AJAZZ "BY edition"',
+      'leisiji/AulaSofwareLinux (MIT, verified on an F75); Roserrosie/f87pro-web-driver (MIT, WebHID verified on 258A:010C); Issue #19 macOS AULA F99 descriptor; shares VID:PID with the AJAZZ "BY edition"',
   },
   {
     brand: 'RK',

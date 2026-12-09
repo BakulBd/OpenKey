@@ -9,11 +9,11 @@ import {
   toHex,
   writeDecision,
 } from '@openkey/core';
-import { MockHidDevice } from '@openkey/hid';
+import { MockHidDevice, stripFeatureReportId } from '@openkey/hid';
 import { byTech, createDefaultRegistry, openDriver } from '@openkey/protocols';
 import { noSleep } from '../helpers.js';
 
-const { ByTechSimulator, F75_PAGE, R75_IDENTITY } = byTech;
+const { ByTechSimulator, F75_PAGE, F99_IDENTITY, F99_PAGE, R75_IDENTITY } = byTech;
 const R75 = { vendorId: 0x258a, productId: 0x015e, productName: 'Gaming Keyboard' };
 const fast = { cmdDelayMs: 0, sleep: noSleep };
 
@@ -477,5 +477,118 @@ describe('BY Tech OEM protocol: RK screen boards', () => {
     const w = sim.matrixWrites.at(-1)!;
     expect(w.parameter).toBe(1);
     expect(new DataView(w.data.buffer).getUint32(slot * 4)).toBe(board.tables[1]![slot]);
+  });
+});
+
+describe('BY Tech OEM protocol: Issue #19 AULA F99 wired (258A:010C) & macOS WebHID framing', () => {
+  it('stripFeatureReportId strips numbered report IDs even on short macOS replies while preserving unnumbered 0x00 payloads', () => {
+    // macOS IOHIDDeviceGetReport short GET_INFO reply (14 B: 0x06 + 7-byte header + 6-byte F99 code)
+    const shortInfo = Uint8Array.from([
+      0x06, 0x82, 0x01, 0x00, 0x01, 0x00, 0x06, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0xa4,
+    ]);
+    const strippedInfo = stripFeatureReportId(shortInfo, 6, 519);
+    expect(strippedInfo.length).toBe(13);
+    expect(strippedInfo[0]).toBe(0x82);
+    expect(toHex(strippedInfo.subarray(7, 13))).toBe('03 00 00 00 00 a4');
+
+    // macOS short GET_LED reply (136 B: 0x06 + 7-byte header + 128-byte settings page)
+    const shortLed = new Uint8Array(136);
+    shortLed[0] = 0x06;
+    shortLed[1] = 0x84;
+    expect(stripFeatureReportId(shortLed, 6, 519).length).toBe(135);
+    expect(stripFeatureReportId(shortLed, 6, 519)[0]).toBe(0x84);
+
+    // Full 520-byte reply still strips report ID
+    const full = new Uint8Array(520);
+    full[0] = 0x06;
+    full[1] = 0x83;
+    expect(stripFeatureReportId(full, 6, 519).length).toBe(519);
+    expect(stripFeatureReportId(full, 6, 519)[0]).toBe(0x83);
+
+    // Already-stripped 519-byte reply is untouched
+    const raw = new Uint8Array(519);
+    raw[0] = 0x82;
+    expect(stripFeatureReportId(raw, 6, 519)).toEqual(raw);
+
+    // Unnumbered report (reportId=0): strips 65-byte Windows prefix, keeps 64-byte payload starting with 0x00
+    const winPadded = new Uint8Array(65);
+    winPadded[0] = 0x00;
+    winPadded[1] = 0xaa;
+    expect(stripFeatureReportId(winPadded, 0, 64).length).toBe(64);
+    expect(stripFeatureReportId(winPadded, 0, 64)[0]).toBe(0xaa);
+
+    const razerStatus = new Uint8Array(64);
+    razerStatus[0] = 0x00;
+    razerStatus[1] = 0x1f;
+    expect(stripFeatureReportId(razerStatus, 0, 64).length).toBe(64);
+    expect(stripFeatureReportId(razerStatus, 0, 64)[0]).toBe(0x00);
+  });
+
+  it('replyData defense-in-depth handles prefixed short replies and still rejects wrong commands', () => {
+    const prefixed = Uint8Array.from([
+      0x06, 0x82, 0x01, 0x00, 0x01, 0x00, 0x06, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0xa4,
+    ]);
+    expect(toHex(byTech.replyData(prefixed, 0x82, 6, 6))).toBe('03 00 00 00 00 a4');
+
+    const wrongCmd = Uint8Array.from([
+      0x06, 0x84, 0x01, 0x00, 0x01, 0x00, 0x06, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0xa4,
+    ]);
+    expect(() => byTech.replyData(wrongCmd, 0x82, 6, 6)).toThrow(/expected 0x82/);
+  });
+
+  it('identifies and configures AULA F99 wired (258A:010C) with short macOS report-ID-prefixed frames, debounce & battery', async () => {
+    const sim = new ByTechSimulator({
+      modelCode: F99_IDENTITY,
+      page: F99_PAGE,
+      battery: 88,
+      shortReplies: true,
+      prefixReportId: true,
+    });
+    const { driver } = await connect(sim);
+    expect(driver.displayName).toBe('AULA F99');
+    expect(driver.getLayout().id).toBe('aula-f99');
+    expect(driver.getLayout().keys).toHaveLength(99);
+
+    const info = await driver.getDeviceInfo();
+    expect(info.battery).toEqual({ level: 88, charging: false });
+
+    const caps = driver.getCapabilities();
+    expect(caps.rgb.write).toBe(true);
+    expect(caps.sleep.write).toBe(true);
+    expect(caps.keyResponse.write).toBe(true);
+    expect(caps.battery.read).toBe('device');
+
+    const cfg = await driver.getRgbConfig();
+    expect(cfg.brightness).toBe(4);
+    await driver.setRgbConfig({
+      ...cfg,
+      effect: 11,
+      brightness: 3,
+      speed: 2,
+      colorful: true,
+    });
+    expect(await driver.getRgbConfig()).toMatchObject({
+      effect: 11,
+      brightness: 3,
+      speed: 2,
+      colorful: true,
+    });
+
+    const sys = await driver.getSystemSettings();
+    expect(sys).toEqual({ sleepTime: 10, keyResponseTime: 1 });
+    await driver.setSystemSettings({ sleepTime: 20, keyResponseTime: 3 });
+    expect(sim.page[0x18]).toBe(20);
+    expect(sim.page[0x03]).toBe(3);
+    expect(await driver.getSystemSettings()).toEqual({ sleepTime: 20, keyResponseTime: 3 });
+    await expect(driver.setSystemSettings({ keyResponseTime: 9 })).rejects.toThrow(/debounce/);
+  });
+
+  it('retries GET_LED when a transient read lacks the 5A A5 marker', async () => {
+    const sim = new ByTechSimulator({ modelCode: F99_IDENTITY, page: F99_PAGE });
+    const { driver } = await connect(sim);
+    sim.transientBadLedReads = 2;
+    const cfg = await driver.getRgbConfig();
+    expect(cfg.effect).toBe(1);
+    expect(sim.transientBadLedReads).toBe(0);
   });
 });

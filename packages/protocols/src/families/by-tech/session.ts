@@ -5,13 +5,19 @@ import {
   IDENTITY_BYTES,
   INFO_IDENTITY,
   PAGE_BYTES,
+  PAGE_READ_RETRIES,
+  PAGE_RETRY_DELAY_MS,
+  POWER_BYTES,
+  POWER_PARAM,
   REPORT_BYTES,
   RETRY_DELAY_MS,
   SETTINGS_PAGE_BYTES,
+  SETTLE_DELAY_MS,
   SET_RETRIES,
   TRANSFER_DELAY_MS,
 } from './constants.js';
 import { frame, packageCount, replyData, writeFrames } from './frame.js';
+import { isValidPage } from './page.js';
 
 export interface ByTechSessionOptions {
   /** Delay before every transfer (vendor driver: 20 ms). Tests pass 0. */
@@ -72,7 +78,7 @@ export class ByTechSession {
       await this.setFeature(frame(command, parameter, n, index, undefined, chunk));
       await this.sleep(this.delay);
       const reply = await this.transport.receiveFeatureReport(this.reportId, REPORT_BYTES);
-      out.set(replyData(reply, command, chunk), got);
+      out.set(replyData(reply, command, chunk, this.reportId), got);
       got += chunk;
     }
     return out;
@@ -88,16 +94,42 @@ export class ByTechSession {
     });
   }
 
-  /** The six-byte model code the vendor driver matches against `Psd=`. */
+  /** The six-byte model code the vendor driver matches against `Psd=` (strictly one read). */
   identity(): Promise<Uint8Array> {
     return this.read(Cmd.GET_INFO, INFO_IDENTITY, IDENTITY_BYTES);
   }
 
-  readSettingsPage(): Promise<Uint8Array> {
-    return this.read(Cmd.GET_LED, 0, SETTINGS_PAGE_BYTES);
+  /**
+   * Reads the 128-byte settings page. Like the vendor driver, retries up to 5 times if the `5A A5`
+   * end marker is missing (e.g. while the SinoWealth MCU is still flushing flash).
+   */
+  async readSettingsPage(): Promise<Uint8Array> {
+    let last: Uint8Array = new Uint8Array(SETTINGS_PAGE_BYTES);
+    for (let attempt = 0; attempt < PAGE_READ_RETRIES; attempt++) {
+      last = await this.read(Cmd.GET_LED, 0, SETTINGS_PAGE_BYTES);
+      if (isValidPage(last)) return last;
+      if (attempt + 1 < PAGE_READ_RETRIES) {
+        await this.sleep(this.delay === 0 ? 0 : PAGE_RETRY_DELAY_MS);
+      }
+    }
+    return last;
   }
 
-  writeSettingsPage(page: Uint8Array): Promise<void> {
-    return this.write(Cmd.SET_LED, 0, page);
+  /** Writes the settings page with the vendor driver's 60 ms flash-commit settle window. */
+  async writeSettingsPage(page: Uint8Array): Promise<void> {
+    if (this.delay > 0) await this.sleep(SETTLE_DELAY_MS);
+    await this.write(Cmd.SET_LED, 0, page);
+    if (this.delay > 0) await this.sleep(SETTLE_DELAY_MS);
+  }
+
+  /** Reads battery percentage via `GET_POWER (0x87 / 0x02)` on tri-mode boards, or null if unsupported. */
+  async readBattery(): Promise<number | null> {
+    try {
+      const r = await this.read(Cmd.GET_POWER, POWER_PARAM, POWER_BYTES);
+      const pct = r[0] ?? 0;
+      return pct > 0 && pct <= 100 ? pct : null;
+    } catch {
+      return null;
+    }
   }
 }

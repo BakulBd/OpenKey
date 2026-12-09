@@ -138,6 +138,9 @@ export class NodeHidTransport implements HidTransport {
     try {
       const r = await this.device().getFeatureReport(reportId, length + 1);
       const bytes = new Uint8Array(r);
+      if (reportId !== 0 && bytes.length > 0 && bytes[0] === reportId) {
+        return bytes.subarray(1).slice();
+      }
       return bytes.length === length + 1 ? bytes.subarray(1).slice() : bytes;
     } catch (e) {
       throw new TransportError(

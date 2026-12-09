@@ -154,6 +154,7 @@ export type DemoKind =
   | 'ak820'
   | 'ak680-max'
   | 'aula-f75'
+  | 'aula-f99-usb'
   | 'aula-f99-bt'
   | 'rk-r75'
   | 'via'
@@ -213,6 +214,7 @@ export const DEMO_KINDS: readonly DemoKind[] = [
   'aj139',
   'aj179',
   'aula-f75',
+  'aula-f99-usb',
   'aula-f99-bt',
   'aula-f87s',
   'rk-r75',
@@ -982,16 +984,22 @@ export function KeyboardProvider({
       const sim =
         kind === 'aula-f75'
           ? new byTech.ByTechSimulator()
-          : new byTech.ByTechSimulator({
-              identity: {
-                vendorId: 0x258a,
-                productId: 0x015e,
-                productName: 'Gaming Keyboard',
-                manufacturer: 'BY Tech',
-              },
-              modelCode: byTech.R75_IDENTITY,
-            });
-      if (kind !== 'aula-f75') {
+          : kind === 'aula-f99-usb'
+            ? new byTech.ByTechSimulator({
+                modelCode: byTech.F99_IDENTITY,
+                page: byTech.F99_PAGE,
+                shortReplies: true,
+              })
+            : new byTech.ByTechSimulator({
+                identity: {
+                  vendorId: 0x258a,
+                  productId: 0x015e,
+                  productName: 'Gaming Keyboard',
+                  manufacturer: 'BY Tech',
+                },
+                modelCode: byTech.R75_IDENTITY,
+              });
+      if (kind !== 'aula-f75' && kind !== 'aula-f99-usb') {
         // The R75's factory key layers from RK's own table; FN-layer keys RK does not list keep
         // their normal-layer key, as a plausible picture for the demo.
         const keys = await byTech.rkByTechKeys('015e');

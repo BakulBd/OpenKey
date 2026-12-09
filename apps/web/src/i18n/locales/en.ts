@@ -1384,6 +1384,7 @@ export const en = {
   'demo.ak820': 'AJAZZ AK820 MAX (screen)',
   'demo.ak680-max': 'AJAZZ AK680 MAX (HE)',
   'demo.aula-f75': 'AULA F75',
+  'demo.aula-f99-usb': 'AULA F99 (USB Wired)',
   'demo.aula-f99-bt': 'AULA F99 5.0 (Bluetooth)',
   'demo.rk-r75': 'RK R75',
   'demo.rk-c87he': 'RK C87 HE (SparkLink)',
