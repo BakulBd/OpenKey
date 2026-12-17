@@ -1,3 +1,6 @@
+import { VIA_PROFILES } from '@openkey/devices/catalog';
+import { href } from '../../app/router.js';
+import { useKeyboard } from '../../state/keyboard.js';
 import { useEffect, useMemo, useState } from 'react';
 import type { ViaBoard } from '@openkey/devices/via-index';
 import { MODEL_GUIDE } from '@openkey/devices/guide';
@@ -41,7 +44,16 @@ const haystack = (e: GuideEntry) =>
 /** "Is my keyboard supported?" by model name, grouped by market, searchable. */
 export function ModelGuide() {
   const t = useT();
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(
+    () => new URLSearchParams(location.hash.split('?')[1]).get('model') ?? '',
+  );
+  const { conn, connectDemo } = useKeyboard();
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const builtins = VIA_PROFILES.filter((p) =>
+    words.every((w) =>
+      (p.name + ' ' + p.id + ' ' + p.id.replace(':', '')).toLowerCase().includes(w),
+    ),
+  );
   // The VIA index (~80 KB) loads with this page only, not with the app.
   const [viaBoards, setViaBoards] = useState<readonly ViaBoard[] | null>(null);
   useEffect(() => {
@@ -76,6 +88,38 @@ export function ModelGuide() {
           aria-label={t('guide.search')}
         />
       </label>
+      {builtins.length > 0 && (
+        <details className="revisions" key={String(!!words.length)} open={!!words.length}>
+          <summary>{t('guide.builtins', { n: builtins.length })}</summary>
+          <p className="small muted">{t('guide.builtinNote')}</p>
+          <ul className="guide-list">
+            {builtins.map((p) => (
+              <li key={p.id}>
+                <div className="guide-head">
+                  <strong>{p.name}</strong>
+                  {conn.status === 'DISCONNECTED' && (
+                    <button
+                      className="btn small"
+                      type="button"
+                      onClick={async () => {
+                        await connectDemo(`via:${p.id}`);
+                        location.hash = href('keymap');
+                      }}
+                    >
+                      {t('guide.simulate')}
+                    </button>
+                  )}
+                </div>
+                <p className="small muted">
+                  <code className="id-chip">{p.id}</code>{' '}
+                  {t('guide.specs', { keys: p.keys, layers: p.layers.length })}
+                  {p.encoderSlot !== null && ' · ' + t('guide.knob')}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {GROUPS.map((g) => {
         const list = hits.filter((e) => e.group === g);
         if (!list.length) return null;
@@ -170,7 +214,9 @@ export function ModelGuide() {
           )}
         </div>
       )}
-      {hits.length === 0 && viaHits.length === 0 && <p className="small">{t('guide.none')}</p>}
+      {hits.length === 0 && viaHits.length === 0 && builtins.length === 0 && (
+        <p className="small">{t('guide.none')}</p>
+      )}
       {viaBoards && (
         <p className="small muted">
           {t('guide.viaCount', { n: viaBoards.length.toLocaleString() })}

@@ -18,6 +18,7 @@ import layoutDareuCool68 from './layouts/dareu-cool68.json' with { type: 'json' 
 import layoutRkC60 from './layouts/rk-c60.json' with { type: 'json' };
 import layoutDrunkDeerA75 from './layouts/drunkdeer-a75.json' with { type: 'json' };
 import { ansiLayout } from './layouts/ansi.js';
+import { ak820CrsLayout } from './layouts/ak820-max-crs.js';
 
 export type ConfigurationSupport = 'supported' | 'partial' | 'unsupported' | 'unknown';
 
@@ -185,6 +186,7 @@ const F108_PRO_KEYS: Record<string, number> = {
 
 export const LAYOUTS: Record<string, KeyboardLayout> = {
   'ak820-max': layoutMax as KeyboardLayout,
+  'ak820-max-crs': ak820CrsLayout(),
   'ak820-pro': layoutPro as KeyboardLayout,
   'ak820-pro-online': layoutProOnline as KeyboardLayout,
   'aula-nova75': layoutNova75 as KeyboardLayout,

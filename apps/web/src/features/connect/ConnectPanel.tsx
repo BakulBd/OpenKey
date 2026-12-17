@@ -1,3 +1,5 @@
+import { VIA_PROFILES } from '@openkey/devices/catalog';
+import { useState } from 'react';
 import { DEMO_KINDS, useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
 import type { MessageKey } from '../../i18n/i18n.js';
@@ -34,27 +36,11 @@ export function ConnectPanel({ compact = false }: { compact?: boolean }) {
     inspect,
     conn,
     status,
-    authorized,
-    openAuthorized,
     accessProblem,
     connectZmk,
     serialAvailable,
   } = useKeyboard();
   const busy = conn.status !== 'DISCONNECTED';
-  const p = platform();
-  const checks: Check[] = [
-    {
-      ok: support.available,
-      label: support.available ? 'connect.check.webhid' : 'connect.check.noWebhid',
-      help: support.available ? undefined : p.mobile ? 'connect.check.mobile' : 'browser.useDemo',
-    },
-    {
-      ok: support.secureContext,
-      label: support.secureContext ? 'connect.check.secure' : 'connect.check.insecure',
-    },
-  ];
-  if (p.linux && support.available)
-    checks.push({ ok: null, label: 'connect.check.linux', help: 'connect.check.linuxHelp' });
   const failed =
     conn.status === 'DISCONNECTED' && conn.error && conn.error !== 'no device selected'
       ? conn.error
@@ -102,20 +88,7 @@ export function ConnectPanel({ compact = false }: { compact?: boolean }) {
           <Icon name="keymap" /> {t('action.connectZmk')}
         </button>
       )}
-      <div className="demo-picker" role="group" aria-label={t('demo.pick')}>
-        <span className="small muted">{t('demo.pick')}</span>
-        {DEMO_KINDS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            className="chip"
-            disabled={busy}
-            onClick={() => void connectDemo(k)}
-          >
-            {t(`demo.${k}` as MessageKey)}
-          </button>
-        ))}
-      </div>
+      {!compact && <DemoPicker />}
 
       {status.mode === 'connecting' && (
         <ol className="connect-steps" aria-label={t('connect.progress')}>
@@ -141,6 +114,31 @@ export function ConnectPanel({ compact = false }: { compact?: boolean }) {
         </div>
       )}
 
+      {!compact && <ConnectionHelp />}
+    </div>
+  );
+}
+
+export function ConnectionHelp({ compact = false }: { compact?: boolean }) {
+  const { support, accessProblem, authorized, openAuthorized, conn } = useKeyboard();
+  const t = useT();
+  const busy = conn.status !== 'DISCONNECTED';
+  const p = platform();
+  const checks: Check[] = [
+    {
+      ok: support.available,
+      label: support.available ? 'connect.check.webhid' : 'connect.check.noWebhid',
+      help: support.available ? undefined : p.mobile ? 'connect.check.mobile' : 'browser.useDemo',
+    },
+    {
+      ok: support.secureContext,
+      label: support.secureContext ? 'connect.check.secure' : 'connect.check.insecure',
+    },
+  ];
+  if (p.linux && support.available)
+    checks.push({ ok: null, label: 'connect.check.linux', help: 'connect.check.linuxHelp' });
+  return (
+    <div className="connection-help">
       <ul className="env-checks" aria-label={t('connect.environment')}>
         {checks.map((c) => (
           <li key={c.label} className={c.ok === false ? 'bad' : c.ok ? 'good' : 'note'}>
@@ -202,5 +200,136 @@ export function ConnectPanel({ compact = false }: { compact?: boolean }) {
         </a>
       </details>
     </div>
+  );
+}
+
+export function DemoPicker() {
+  const t = useT();
+  const { conn, connectDemo } = useKeyboard();
+  const [query, setQuery] = useState('');
+  const [brand, setBrand] = useState('');
+  const normalize = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const search = normalize(query.replace(/0x(?=[a-f0-9]{4})/gi, ''));
+  const reset = () => {
+    setQuery('');
+    setBrand('');
+  };
+  const demos = DEMO_KINDS.map((kind) => ({
+    kind,
+    label: t(`demo.${kind}` as MessageKey),
+    brand: kind.startsWith('aula-')
+      ? 'AULA'
+      : kind.startsWith('rk')
+        ? 'RK'
+        : kind.startsWith('ak') || kind.startsWith('aj')
+          ? 'AJAZZ'
+          : kind.startsWith('nuphy-')
+            ? 'NuPhy'
+            : kind === 'cool68' || kind === 'dareu-cool60'
+              ? 'Dareu'
+              : '',
+    id: kind === 'ak820-crs' ? '1A2C:8FFF' : kind,
+    detail:
+      kind === 'ak820-crs'
+        ? '1A2C:8FFF'
+        : kind === 'aj139' || kind === 'aj179'
+          ? t('demo.pointer')
+          : t('demo.keyboard'),
+  }));
+  const profiles = VIA_PROFILES.map((p) => ({
+    kind: `via:${p.id}` as const,
+    label: p.name,
+    brand: p.brand,
+    id: p.id,
+    detail: t('demo.layers', { count: p.layers.length }) + ' · ' + p.id,
+  }));
+  const matches = [...demos, ...profiles].filter(
+    (p) =>
+      normalize(p.label + p.id).includes(search) || normalize(p.brand + p.label).includes(search),
+  );
+  const options = matches.filter((p) => !brand || brand === p.brand);
+  const brands = [...new Set(['', ...demos.map((d) => d.brand), ...profiles.map((p) => p.brand)])];
+
+  return (
+    <section className="demo-picker" aria-label={t('demo.pick')}>
+      <div className="row wrap between">
+        <div>
+          <strong>{t('demo.pick')}</strong>
+          <p className="small muted">{t('demo.local')}</p>
+        </div>
+        <div className="demo-search">
+          <Icon name="search" size={16} />
+          <input
+            type="search"
+            aria-label={t('demo.search')}
+            placeholder={t('demo.search')}
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setBrand('');
+            }}
+          />
+        </div>
+      </div>
+      <div className="tabs small demo-brands" role="group" aria-label={t('demo.filter')}>
+        {brands.map((b) => {
+          const count = b ? matches.filter((p) => p.brand === b).length : matches.length;
+          return (
+            <button
+              type="button"
+              key={b}
+              className={brand === b ? 'tab on' : 'tab'}
+              hidden={!!b && !count}
+              aria-pressed={brand === b}
+              onClick={() => setBrand(b)}
+            >
+              {b || t('demo.all')} <span className="muted">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+      <span role="status" className="visually-hidden">
+        {t('demo.count', { count: options.length })}
+      </span>
+      <div className="demo-options" key={brand + ':' + query}>
+        {options.map(({ kind: k, label, id, brand: maker, detail }) => (
+          <button
+            key={k}
+            title={maker && k.startsWith('via:') ? id + ' · USB · ANSI RGB' : undefined}
+            type="button"
+            className="chip"
+            aria-label={label}
+            disabled={conn.status !== 'DISCONNECTED'}
+            onClick={() => void connectDemo(k)}
+          >
+            <span className="demo-icon">
+              <Icon
+                name={
+                  k === 'aj139' || k === 'aj179'
+                    ? 'mouse'
+                    : k === 'ak820' || k === 'gmk87'
+                      ? 'screen'
+                      : 'keymap'
+                }
+                size={19}
+              />
+            </span>
+            <span>
+              <strong>{label}</strong>
+              <small>{detail}</small>
+            </span>
+            <Icon name="play" size={14} />
+          </button>
+        ))}
+        {!options.length && (
+          <div className="demo-empty">
+            <p role="status">{t('demo.noMatches')}</p>
+            <button className="btn small" type="button" onClick={reset}>
+              {t('demo.reset')}
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

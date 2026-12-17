@@ -12,6 +12,7 @@ export function VerdictCard({
   verdict,
   onIdentify,
   busy = false,
+  readOnly = false,
   evidence,
 }: {
   verdict: DetectionVerdict;
@@ -20,6 +21,7 @@ export function VerdictCard({
   /** Offered only for a live device; offline analysis cannot run a handshake. */
   onIdentify?: (adapterId: string) => void;
   busy?: boolean;
+  readOnly?: boolean;
 }) {
   const t = useT();
   const k = verdict.kind;
@@ -34,8 +36,14 @@ export function VerdictCard({
             {t(`detect.${verdict.confidence}` as MessageKey)}
           </span>
         )}
-        <span className={`pill ${verdict.writeEligible ? 'wd-experimental' : 'wd-blocked'}`}>
-          {verdict.writeEligible ? t('verdict.configurable') : t('verdict.notConfigurable')}
+        <span
+          className={`pill ${verdict.writeEligible && !readOnly ? 'wd-experimental' : 'wd-blocked'}`}
+        >
+          {readOnly
+            ? t('status.READ_ONLY')
+            : verdict.writeEligible
+              ? t('verdict.configurable')
+              : t('verdict.notConfigurable')}
         </span>
       </div>
       <p>{t(`verdict.${k}.lead` as MessageKey)}</p>
@@ -90,7 +98,7 @@ export function VerdictCard({
       ) : next.kind === 'switch-transport' ? (
         <p>{t('verdict.next.transport', { links: next.transports.join(', ').toUpperCase() })}</p>
       ) : next.kind === 'configure' ? (
-        <p>{t('verdict.next.configure')}</p>
+        <p>{t(readOnly ? 'verdict.next.readOnly' : 'verdict.next.configure')}</p>
       ) : (
         <p>
           {t('verdict.next.contribute')}{' '}

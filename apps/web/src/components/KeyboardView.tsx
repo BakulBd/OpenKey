@@ -9,6 +9,8 @@ export interface KeyboardViewProps {
   selected?: number | null;
   /** Secondary legend per key (e.g. the remapped action). */
   legend?: (key: PhysicalKey) => string | undefined;
+  /** Optional cap-sized form. The accessible name and tooltip retain the full legend. */
+  shortLegend?: (key: PhysicalKey) => string | undefined;
   /** Key fill colour (per-key RGB). */
   fill?: (key: PhysicalKey) => string | undefined;
   /** Marks keys with a changed or staged value. */
@@ -24,6 +26,16 @@ export interface KeyboardViewProps {
 }
 
 const UNIT = 54;
+
+/** Choose the higher contrast ink for a painted key, including saturated blues and yellows. */
+function keyInk(hex: string): string {
+  const linear = (offset: number) => {
+    const c = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * linear(1) + 0.7152 * linear(3) + 0.0722 * linear(5);
+  return luminance > 0.179 ? '#000' : '#fff';
+}
 
 /** Nearest key in a direction, by key centres; used for arrow-key navigation. */
 function neighbour(
@@ -61,6 +73,7 @@ export function KeyboardView({
   label,
   selected,
   legend,
+  shortLegend,
   fill,
   highlight,
   pressed,
@@ -74,7 +87,10 @@ export function KeyboardView({
   const w = layout.width * UNIT;
   const h = layout.height * UNIT;
   const interactive = !!onKey;
-  const tabKey = focusId ?? layout.keys.find((k) => k.slot === selected)?.id ?? layout.keys[0]?.id;
+  const tabKey =
+    layout.keys.find((k) => k.id === focusId)?.id ??
+    layout.keys.find((k) => k.slot === selected)?.id ??
+    layout.keys[0]?.id;
 
   const onKeyDown = (k: PhysicalKey, e: KeyboardEvent) => {
     const dir: Record<string, [number, number]> = {
@@ -109,13 +125,14 @@ export function KeyboardView({
         {/* Only controls the layout declares are drawn; positions are never guessed. */}
         {layout.extras?.map((x) =>
           x.kind === 'knob' ? (
-            <circle
+            <g
               key={x.id}
-              cx={(x.x + x.w / 2) * UNIT}
-              cy={(x.y + x.h / 2) * UNIT}
-              r={(Math.min(x.w, x.h) * UNIT) / 2 - 3}
-              className="kb-knob"
-            />
+              transform={`translate(${(x.x + x.w / 2) * UNIT} ${(x.y + x.h / 2) * UNIT}) scale(${Math.min(x.w, x.h)})`}
+            >
+              <circle r="24" className="kb-knob" />
+              <circle r="19" className="kb-dial" />
+              <path d="M0 -16v6" className="kb-index" />
+            </g>
           ) : (
             <rect
               key={x.id}
@@ -134,10 +151,12 @@ export function KeyboardView({
           const kw = k.w * UNIT - 4;
           const kh = k.h * UNIT - 4;
           const color = fill?.(k);
+          const ink = color && /^#[0-9a-f]{6}$/i.test(color) ? keyInk(color) : undefined;
           const sub = legend?.(k);
           const isLocked = locked?.(k) ?? false;
           const cls = [
             'kb-key',
+            ink ? 'is-painted' : '',
             selected === k.slot ? 'is-selected' : '',
             highlight?.(k) ? 'is-staged' : '',
             pressed?.(k) ? 'is-pressed' : '',
@@ -146,7 +165,13 @@ export function KeyboardView({
           ].join(' ');
           // Long action names are shortened on the cap; the full text is in the accessible name and tooltip.
           const maxChars = Math.max(4, Math.floor(kw / 7));
-          const shown = sub && sub.length > maxChars ? `${sub.slice(0, maxChars - 1)}…` : sub;
+          const compact = shortLegend?.(k) ?? sub;
+          const shown =
+            k.w < 0.65
+              ? undefined
+              : compact && compact.length > maxChars
+                ? `${compact.slice(0, maxChars - 1)}…`
+                : compact;
           return (
             <g
               key={k.id}
@@ -161,16 +186,21 @@ export function KeyboardView({
               aria-disabled={interactive && isLocked ? true : undefined}
               aria-label={interactive ? `${k.label}${sub ? `: ${sub}` : ''}` : undefined}
               onFocus={() => setFocusId(k.id)}
-              onPointerDown={(e: PointerEvent) => {
+              onPointerDown={(e: PointerEvent<SVGGElement>) => {
+                if (!interactive || e.pointerType === 'touch' || e.button > 0) return;
                 e.preventDefault();
+                e.currentTarget.focus({ preventScroll: true });
                 onKey?.(k);
               }}
+              onPointerUp={(e) => {
+                if (e.pointerType === 'touch') onKey?.(k);
+              }}
               onPointerEnter={(e) => {
-                if (e.buttons === 1) onKeyDrag?.(k);
+                if (e.pointerType !== 'touch' && e.buttons === 1) onKeyDrag?.(k);
               }}
               onKeyDown={(e) => onKeyDown(k, e)}
             >
-              {sub && <title>{`${k.label} → ${sub}`}</title>}
+              {(sub || ink) && <title>{`${k.label} · ${sub ?? color}`}</title>}
               <rect
                 x={x}
                 y={y}
@@ -181,7 +211,18 @@ export function KeyboardView({
                 style={color ? { fill: color } : undefined}
               />
               <rect x={x + 4} y={y + 3} width={kw - 8} height={kh - 10} rx={5} className="kb-top" />
-              <text x={x + 9} y={y + 19} className={sub ? 'kb-label kb-label-small' : 'kb-label'}>
+              <text
+                x={x + (shown ? 8 : kw / 2)}
+                y={y + (shown ? 18 : kh / 2 + 2)}
+                textAnchor={shown ? 'start' : 'middle'}
+                style={{
+                  fill: ink,
+                  ...(k.label.length * 7 > kw - 6
+                    ? { fontSize: Math.max(8, ((kw - 6) / k.label.length) * 1.5) }
+                    : {}),
+                }}
+                className={shown ? 'kb-label kb-label-small' : 'kb-label'}
+              >
                 {k.label}
               </text>
               {shown && (

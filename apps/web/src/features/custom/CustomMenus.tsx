@@ -1,9 +1,10 @@
+import { useEditorRead } from '../shared/useEditorRead.js';
 import { useEffect, useMemo, useState } from 'react';
 import type { Transaction } from '@openkey/core';
 import type { via } from '@openkey/protocols';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
-import { Card, Field, Loading, PageHeader, SourceNote, Toggle } from '../../components/ui.js';
+import { Card, Field, PageHeader, SourceNote, Toggle } from '../../components/ui.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
 
@@ -33,7 +34,7 @@ const same = (a: number[] | undefined, b: number[] | undefined) =>
  */
 export default function CustomMenus() {
   const t = useT();
-  const { device, read, apply, gate } = useKeyboard();
+  const { device, apply, gate } = useKeyboard();
   const host = device?.driver as unknown as MenuHost | undefined;
   const [lib, setLib] = useState<Lib | null>(null);
   const [applied, setApplied] = useState<Values | null>(null);
@@ -43,20 +44,21 @@ export default function CustomMenus() {
   useEffect(() => {
     void import('@openkey/protocols').then((m) => setLib(m.via));
   }, []);
-  useEffect(() => {
-    if (!host?.readMenuValues || !menus.length) return;
-    void read(t('custom.read'), () => host.readMenuValues()).then((v) => {
-      if (!v) return;
+  const pending = useEditorRead(
+    t('custom.read'),
+    () => host!.readMenuValues(),
+    (v) => {
       setApplied(v);
       setValues(v);
-    });
-  }, [host, menus.length, read, t]);
+    },
+    !host?.readMenuValues || !menus.length || !!applied,
+  );
 
   const changedTokens =
     values && applied ? Object.keys(values).filter((k) => !same(values[k], applied[k])) : [];
   const track = useChangeTracking('custom', ['customMenus'], changedTokens.length);
   if (!device || !host) return null;
-  if (!menus.length || !values || !applied || !lib) return <Loading />;
+  if (!menus.length || !values || !applied || !lib) return pending;
 
   const numbers: Record<string, number> = {};
   for (const m of menus)

@@ -353,7 +353,7 @@ export function supportBundleToIssue(b: SupportBundle, notes: ResearchNote[] = [
   const lines = [
     `### Device`,
     d
-      ? `- ${d.manufacturer ?? '?'} ${d.productName} (${d.vendorId}:${d.productId})${d.transport ? `, ${d.transport}` : ''}`
+      ? `- ${d.manufacturer ? d.manufacturer + ' ' : ''}${d.productName || 'Unnamed device'} (${d.vendorId}:${d.productId})${d.transport ? `, ${d.transport}` : ''}`
       : '- none connected',
     ``,
     `### Interfaces`,
@@ -365,9 +365,12 @@ export function supportBundleToIssue(b: SupportBundle, notes: ResearchNote[] = [
     ) ?? []),
     ``,
     `### Detection`,
-    b.detection
-      ? `- ${b.detection.verdict ? `${b.detection.verdict}, ` : ''}${b.detection.confidence}: ${b.detection.reasons.join('; ')}`
-      : '- not run',
+    ...(b.detection
+      ? [
+          `- ${b.detection.verdict ? `${b.detection.verdict}, ` : ''}${b.detection.confidence}`,
+          ...b.detection.reasons.map((r) => (r.startsWith('• ') ? '  - ' + r.slice(2) : '- ' + r)),
+        ]
+      : ['- not run']),
     ``,
     ...analysisLines(b.analysis),
     ...(notes.length

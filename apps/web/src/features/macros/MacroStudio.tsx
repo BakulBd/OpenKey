@@ -1,9 +1,11 @@
+import { useStorageError } from '../../state/useStorageError.js';
+import { useEditorRead } from '../shared/useEditorRead.js';
 import { useEffect, useRef, useState } from 'react';
 import { deepEqual, domCodeToUsage, usageName, validateMacro } from '@openkey/core';
 import type { Macro, MacroEvent, MacroLimits, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
-import { Card, Empty, Loading, PageHeader, SourceNote } from '../../components/ui.js';
+import { Card, Empty, PageHeader, SourceNote } from '../../components/ui.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
 import { listRecords, newId, saveRecord } from '../../state/db.js';
@@ -40,8 +42,9 @@ function countChanged(draft: Macro[], applied: Macro[]): number {
  * focus; nothing is captured silently or outside this box.
  */
 export default function MacroStudio() {
+  const storageError = useStorageError();
   const t = useT();
-  const { device, read, apply, gate, notify } = useKeyboard();
+  const { device, apply, gate, notify } = useKeyboard();
   const [applied, setApplied] = useState<Macro[] | null>(null);
   const [macros, setMacros] = useState<Macro[]>([]);
   const [sel, setSel] = useState(0);
@@ -51,17 +54,20 @@ export default function MacroStudio() {
   const changedSlots = applied ? countChanged(macros, applied) : 0;
   const track = useChangeTracking('macros', ['macros'], changedSlots);
 
-  useEffect(() => {
-    void read(t('macros.read'), (d) => d.getMacros()).then((m) => {
-      setApplied(m ?? []);
-      setMacros(m ?? []);
-    });
-  }, [read, t]);
+  const pending = useEditorRead(
+    t('macros.read'),
+    (d) => d.getMacros(),
+    (m) => {
+      setApplied(m);
+      setMacros(m);
+    },
+    !!applied,
+  );
   // Stop recording when the page is left or the box loses focus: no background capture.
   useEffect(() => () => setRecording(false), []);
 
   if (!device) return null;
-  if (!applied) return <Loading />;
+  if (!applied) return pending;
   let limits: MacroLimits;
   try {
     limits = device.driver.getMacroLimits();
@@ -141,10 +147,18 @@ export default function MacroStudio() {
         lead={t('macros.lead')}
         actions={
           <>
-            <button type="button" className="btn ghost" onClick={() => void loadProject()}>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => void loadProject().catch(storageError)}
+            >
               {t('macros.loadProject')}
             </button>
-            <button type="button" className="btn ghost" onClick={() => void saveProject()}>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => void saveProject().catch(storageError)}
+            >
               {t('macros.saveProject')}
             </button>
           </>
@@ -155,10 +169,10 @@ export default function MacroStudio() {
       ) : (
         <WriteGateNote gate={gate('macros')} />
       )}
-      <p className="small muted">
+      <div className="small muted">
         <SourceNote source={device.caps.macros.read === 'device' ? 'device' : 'mirror'} />{' '}
         {t('macros.localNote')}
-      </p>
+      </div>
       <div className="grid-side">
         <Card title={t('macros.slots')}>
           <ul className="slot-list">

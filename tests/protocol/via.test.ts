@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   Evidence,
+  collectBackup,
+  planRestore,
   MemoryStateStore,
   PacketLog,
   guardWrites,
@@ -166,6 +168,17 @@ describe('VIA driver (firmware simulator)', () => {
     expect(driver.needsDefinition).toBe(true);
     expect(driver.getLayerIds()).toEqual(['base', 'fn', 'layer2', 'layer3']);
     await expect(driver.getKeymap('base')).rejects.toThrow(/definition/);
+    const partial = await collectBackup(driver);
+    expect(partial.keymap).toBeUndefined();
+    expect(partial.fnLayers).toBeUndefined();
+    expect(partial.macros).toBeDefined();
+    const plan = planRestore(
+      { ...partial, keymap: { layer: 'base', slots: {}, provenance: 'device' } },
+      await driver.getDeviceInfo(),
+      driver.getCapabilities(),
+    );
+    expect(plan.compatible).toBe(false);
+    expect(plan.blocked.join()).toMatch(/layout/);
   });
 
   it('reads and writes the keymap of any layer, changing only the edited keys, with read-back', async () => {

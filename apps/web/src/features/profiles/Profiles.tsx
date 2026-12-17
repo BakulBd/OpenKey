@@ -1,3 +1,4 @@
+import { useStorageError } from '../../state/useStorageError.js';
 import { useEffect, useState } from 'react';
 import {
   collectBackup,
@@ -59,7 +60,9 @@ export default function Profiles() {
   );
   const focusId = location.hash.split('?')[1];
 
-  const refresh = () => void listRecords<ProfileData>('profile').then(setRecords);
+  const storageError = useStorageError();
+  const refresh = () =>
+    void listRecords<ProfileData>('profile').then(setRecords).catch(storageError);
   useEffect(refresh, []);
 
   const capture = async () => {
@@ -68,12 +71,17 @@ export default function Profiles() {
       collectBackup(d, { createdBy: 'OpenKey profiles', appVersion: APP_VERSION }),
     );
     if (!b) return;
-    await saveRecord<ProfileData>({
-      id: newId(),
-      kind: 'profile',
-      name: name.trim() || t(`profiles.template.${template}`),
-      data: { template, model: device.info.model, profileId: device.info.profileId, backup: b },
-    });
+    try {
+      await saveRecord<ProfileData>({
+        id: newId(),
+        kind: 'profile',
+        name: name.trim() || t(`profiles.template.${template}`),
+        data: { template, model: device.info.model, profileId: device.info.profileId, backup: b },
+      });
+    } catch (err) {
+      storageError(err);
+      return;
+    }
     setName('');
     refresh();
     notify({ kind: 'ok', title: t('profiles.saved') });
@@ -83,6 +91,7 @@ export default function Profiles() {
     r: StoredRecord<ProfileData>;
     backup: Backup;
     plan: RestorePlan;
+    current: Backup;
     changes: BackupChange[];
   } | null>(null);
 
@@ -102,18 +111,22 @@ export default function Profiles() {
     const current = await read(t('backup.readCurrent'), (d) =>
       collectBackup(d, { createdBy: 'OpenKey profiles', appVersion: APP_VERSION }),
     );
+    if (!current) return;
     setReview({
       r,
       backup: v.backup,
       plan,
-      changes: current ? diffBackups(current, v.backup) : [],
+      current,
+      changes: diffBackups(current, v.backup).filter((c) =>
+        plan.sections.includes(c.section as BackupSection),
+      ),
     });
   };
 
   /** Step 2: after the review, each section passes the safety gate, then is written and verified where possible. */
   const activate = async () => {
     if (!review) return;
-    const { r, backup, plan } = review;
+    const { r, backup, plan, current } = review;
     setReview(null);
     for (const s of plan.sections)
       if (
@@ -122,7 +135,7 @@ export default function Profiles() {
       )
         return;
     const res = await writing(t('profiles.activate', { name: r.name }), (d) =>
-      restoreBackup(d, backup, plan),
+      restoreBackup(d, backup, plan, current),
     );
     if (res) setResults(res);
   };
@@ -132,6 +145,11 @@ export default function Profiles() {
   return (
     <div className="page">
       <PageHeader title={t('nav.profiles')} lead={t('profiles.lead')} />
+      {device?.caps.keymap.includeInBackup === false && (
+        <p className="callout warn">
+          {t('backup.layoutRequired')} <a href="#/keymap">{t('nav.keymap')}</a>
+        </p>
+      )}
       <div className="callout info small">
         {deviceProfiles && deviceProfiles.status !== 'UNKNOWN' && deviceProfiles.write
           ? t('profiles.hardware')
@@ -212,7 +230,7 @@ export default function Profiles() {
                 <button
                   type="button"
                   className="btn ghost tiny"
-                  onClick={() => void deleteRecord(r.id).then(refresh)}
+                  onClick={() => void deleteRecord(r.id).then(refresh).catch(storageError)}
                   aria-label={t('common.remove')}
                 >
                   ×
@@ -284,8 +302,8 @@ export default function Profiles() {
       {results.length > 0 && (
         <Card title={t('backup.results')}>
           <ul className="results">
-            {results.map((r) => (
-              <li key={r.section}>
+            {results.map((r, i) => (
+              <li key={r.section + i}>
                 <span className={`pill tx-${r.result.outcome.toLowerCase()}`}>
                   {t(`txshort.${r.result.outcome}`)}
                 </span>{' '}

@@ -1,3 +1,5 @@
+import { VIA_PROFILES } from '@openkey/devices/catalog';
+import { MemoryStateStore } from '@openkey/core';
 import {
   createContext,
   useCallback,
@@ -151,7 +153,9 @@ export interface AccessProblem {
 
 /** Simulated keyboards for the demo: one per protocol family OpenKey configures. */
 export type DemoKind =
+  | `via:${string}`
   | 'ak820'
+  | 'ak820-crs'
   | 'ak680-max'
   | 'aula-f75'
   | 'aula-f99-usb'
@@ -187,6 +191,7 @@ export type DemoKind =
   | 'rk61';
 export const DEMO_KINDS: readonly DemoKind[] = [
   'ak820',
+  'ak820-crs',
   'ak680-max',
   'rk-c87he',
   'mad68-he',
@@ -271,6 +276,7 @@ interface Ctx {
   connectDemo(kind?: DemoKind): Promise<void>;
   /** Unknown-device mode: run one adapter's identification handshake after the user allowed it. */
   identify(adapterId: string): Promise<void>;
+  confirmProfile(): Promise<void>;
   /** Re-identifies the connected keyboard with the consent it already has, refreshing capabilities. */
   reconnect(): Promise<void>;
   disconnect(): Promise<void>;
@@ -336,6 +342,9 @@ export function KeyboardProvider({
 }) {
   const support = useMemo(() => webHidSupport(), []);
   const store = useMemo(() => new IdbStateStore(), []);
+  // Demos use real USB IDs. Each simulated device keeps its own temporary state
+  // through re-identification, without reading or overwriting physical device settings.
+  const demoStores = useMemo(() => new WeakMap<HidDeviceGroup, MemoryStateStore>(), []);
   const [conn, dispatch] = useReducer(reducer, INITIAL_CONNECTION);
   const [session, setSession] = useState<Session | null>(null);
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -346,9 +355,13 @@ export function KeyboardProvider({
   const [revision, setRevision] = useState(0);
   const [accessProblem, setAccessProblem] = useState<AccessProblem | null>(null);
   // Experimental writes are a per-session opt-in on purpose: it is never remembered.
-  const [experimental, setExperimental] = useState(false);
+  const [experimental, setExperimentalState] = useState(false);
   const experimentalRef = useRef(experimental);
-  experimentalRef.current = experimental;
+  const setExperimental = useCallback((enabled: boolean) => {
+    // The dialog resolves before React necessarily commits the next render.
+    experimentalRef.current = enabled;
+    setExperimentalState(enabled);
+  }, []);
   const [pending, setPending] = useState<PendingConfirm | null>(null);
   const pendingRef = useRef<PendingConfirm | null>(null);
   pendingRef.current = pending;
@@ -403,11 +416,14 @@ export function KeyboardProvider({
     epoch.current.next();
     lock.abandon();
     pendingRef.current?.resolve(false);
+    pendingRef.current = null;
+    sessionRef.current = null;
     setPending(null);
     setSession(null);
+    setExperimental(false);
     confirmed.current.clear();
     setUnsavedMap({});
-  }, [lock]);
+  }, [lock, setExperimental]);
 
   const refreshAuthorized = useCallback(async () => {
     if (!support.available) return;
@@ -445,10 +461,18 @@ export function KeyboardProvider({
     ): Promise<boolean> => {
       const my = epoch.current.next();
       const stale = () => !epoch.current.isCurrent(my);
-      // The protocol stack is loaded on the first connection, not with the landing page.
-      const { buildFingerprint, createDefaultRegistry, detectionVerdict, openDriver } =
-        await import('@openkey/protocols');
+      const stack = await import('@openkey/protocols').catch((e: unknown) => {
+        if (!stale()) {
+          reportError(messages.connectLabel, e);
+          if (reidentify) endSession();
+          dispatch({ type: 'RESET' });
+        }
+        return null;
+      });
+      if (!stack || stale()) return false;
+      const { buildFingerprint, createDefaultRegistry, detectionVerdict, openDriver } = stack;
       const registry = createDefaultRegistry();
+
       if (!reidentify) {
         dispatch({ type: 'OPENED' });
         dispatch({ type: 'INSPECTED' });
@@ -476,6 +500,7 @@ export function KeyboardProvider({
         dispatch({ type: 'DETECTED', mode: 'unknown' });
         return true;
       };
+      let openedDriver: KeyboardDriver | undefined;
       try {
         detection = await registry.detect(group, { level: 'handshake', log, consent });
         // Disconnected (or another device picked) while identification ran: drop the result.
@@ -509,12 +534,14 @@ export function KeyboardProvider({
         const verdict = detectionVerdict(detection, registry);
         // Only a verdict whose family was identified by the device may open a driver.
         if (!verdict.writeEligible) return unknown(detection, verdict);
+        if (demo && !demoStores.has(group)) demoStores.set(group, new MemoryStateStore());
         const opened = await openDriver(group, detection, {
           registry,
           log,
-          store,
-          allowExperimental: experimental,
+          store: demo ? demoStores.get(group)! : store,
+          allowExperimental: () => demo || experimentalRef.current,
         });
+        openedDriver = opened.driver;
         // Defence in depth: the UI gates writes too, but the driver itself refuses anything the
         // policy would not allow, with the opt-in read live from the current session state.
         const res = {
@@ -538,6 +565,10 @@ export function KeyboardProvider({
         const def = registry.get(protocolId)!;
         // Same model name, different chips: name the revision the keyboard answered as.
         const { revisionsForId } = await import('@openkey/devices/guide');
+        if (stale()) {
+          await res.driver.disconnect().catch(() => undefined);
+          return false;
+        }
         const chips = new Set(
           revisionsForId(group.identity.vendorId, group.identity.productId)
             .filter((x) => x.revision.adapter === protocolId)
@@ -564,6 +595,7 @@ export function KeyboardProvider({
         dispatch({ type: 'READ_DONE' });
         return true;
       } catch (e) {
+        await openedDriver?.disconnect().catch(() => undefined);
         if (stale()) return false;
         if (!demo && isOpenKeyError(e) && isAccessFailure(e.code, e.message))
           noteAccess(group, e.message);
@@ -574,6 +606,7 @@ export function KeyboardProvider({
         )
           return unknown(detection, detectionVerdict(detection, registry), explainError(e));
         reportError(messages.connectLabel, e);
+        if (reidentify) endSession();
         dispatch({ type: 'FAIL', message: explainError(e).title, recoverable: false });
         dispatch({ type: 'RESET' });
         return false;
@@ -581,7 +614,7 @@ export function KeyboardProvider({
         void refreshAuthorized();
       }
     },
-    [experimental, messages, noteAccess, refreshAuthorized, reportError, store],
+    [demoStores, endSession, messages, noteAccess, refreshAuthorized, reportError, store],
   );
 
   const identify = useCallback(
@@ -600,6 +633,7 @@ export function KeyboardProvider({
     if (s?.kind !== 'device' || lock.current) return;
     const protocolId = s.detection.selected?.protocolId;
     await s.driver.disconnect().catch(() => undefined);
+    if (sessionRef.current !== s) return;
     dispatch({ type: 'REIDENTIFY' });
     await attach(s.group, s.demo, {
       consent: protocolId ? [protocolId] : [],
@@ -803,12 +837,17 @@ export function KeyboardProvider({
     await attachZmk(opened.channel, opened.usb, false);
   }, [attachZmk]);
 
-  const connectDemo = useCallback(
-    async (kind: DemoKind = 'ak820') => {
-      dispatch({ type: 'OPEN_DEMO' });
+  const startDemo = useCallback(
+    async (kind: DemoKind) => {
       const { sonixFeature, byTech, via } = await import('@openkey/protocols');
       if (kind === 'ak820')
         return void (await attach(new sonixFeature.SonixFeatureSimulator().device.group(), true));
+      if (kind === 'ak820-crs') {
+        const { crs } = await import('@openkey/protocols');
+        return void (await attach(new crs.CrsSimulator().device.group(), true, {
+          consent: [crs.crsProtocol.id],
+        }));
+      }
       if (kind === 'ak680-max') {
         const { sonixAa55 } = await import('@openkey/protocols');
         return void (await attach(
@@ -819,6 +858,12 @@ export function KeyboardProvider({
           ).device.group(),
           true,
         ));
+      }
+      if (kind.startsWith('via:')) {
+        const profile = VIA_PROFILES.find((p) => p.id === kind.slice(4));
+        if (!profile) return dispatch({ type: 'RESET' });
+        const sim = await via.ViaSimulator.forProfile(profile);
+        return void (await attach(sim.device.group(), true));
       }
       if (kind === 'via') return void (await attach(new via.ViaSimulator().device.group(), true));
       if (kind === 'aj139') {
@@ -1019,15 +1064,29 @@ export function KeyboardProvider({
     },
     [attach, attachZmk],
   );
+  const connectDemo = useCallback(
+    async (kind: DemoKind = 'ak820') => {
+      if (connRef.current.status !== 'DISCONNECTED' || sessionRef.current) return;
+      dispatch({ type: 'OPEN_DEMO' });
+      try {
+        await startDemo(kind);
+      } catch (e) {
+        reportError(messages.connectLabel, e);
+        dispatch({ type: 'RESET' });
+      }
+    },
+    [startDemo, messages.connectLabel, reportError],
+  );
 
   const disconnect = useCallback(async () => {
+    if (lock.current) return;
     dispatch({ type: 'DISCONNECT' });
     const s = sessionRef.current;
     endSession();
     if (s?.kind === 'device') await s.driver.disconnect().catch(() => undefined);
     dispatch({ type: 'CLOSED' });
     void refreshAuthorized();
-  }, [endSession, refreshAuthorized]);
+  }, [endSession, lock, refreshAuthorized]);
 
   // Unplug: drop the session. Re-plug: offer to reconnect; never reconnect or write on our own.
   useEffect(() => {
@@ -1044,6 +1103,7 @@ export function KeyboardProvider({
       ) {
         const running = lock.current;
         endSession();
+        if (s.kind === 'device') void s.driver.disconnect().catch(() => undefined);
         dispatch({ type: 'LOST', reason: 'unplugged' });
         notify(
           running
@@ -1079,11 +1139,11 @@ export function KeyboardProvider({
   // Leaving the page with local edits: the browser asks first.
   const unsavedCount = Object.values(unsaved).reduce((a, b) => a + b, 0);
   useEffect(() => {
-    if (!unsavedCount) return;
+    if (!unsavedCount && !operation) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
     addEventListener('beforeunload', h);
     return () => removeEventListener('beforeunload', h);
-  }, [unsavedCount]);
+  }, [unsavedCount, operation]);
   const setUnsaved = useCallback((owner: string, count: number) => {
     setUnsavedMap((m) => {
       if ((m[owner] ?? 0) === count) return m;
@@ -1109,6 +1169,7 @@ export function KeyboardProvider({
           reportError(label, e);
         if (isOpenKeyError(e) && e.code === 'TRANSPORT') {
           endSession();
+          void s.driver.disconnect().catch(() => undefined);
           dispatch({ type: 'LOST', reason: 'transport error' });
         }
         return undefined;
@@ -1116,6 +1177,21 @@ export function KeyboardProvider({
     },
     [endSession, reportError],
   );
+
+  const confirmProfile = useCallback(async () => {
+    const s = sessionRef.current;
+    if (s?.kind !== 'device' || lock.current || !s.info.profileChoice || !s.driver.confirmProfile)
+      return;
+    const choice = s.info.profileChoice;
+    const info = await read(choice.model, async (driver) => {
+      driver.confirmProfile!(choice.id);
+      return driver.getDeviceInfo();
+    });
+    if (info)
+      setSession((current) =>
+        current === s ? { ...s, info, caps: s.driver.getCapabilities() } : current,
+      );
+  }, [lock, read]);
 
   const safetyCtx = useCallback(
     () => ({
@@ -1138,7 +1214,10 @@ export function KeyboardProvider({
 
   const ask = useCallback(
     (feature: FeatureId, label: string, decision: WriteDecision, safety: SafetyLevel) =>
-      new Promise<boolean>((resolve) => setPending({ feature, label, decision, safety, resolve })),
+      new Promise<boolean>((resolve) => {
+        pendingRef.current = { feature, label, decision, safety, resolve };
+        setPending(pendingRef.current);
+      }),
     [],
   );
 
@@ -1170,6 +1249,7 @@ export function KeyboardProvider({
       if (needsAsk) {
         // For experimental writes the dialog only confirms after the user enabled the opt-in.
         if (!(await ask(feature, label, decision, safety))) return false;
+        if (sessionRef.current !== s) return false;
         confirmed.current.add(feature);
       }
       return true;
@@ -1231,7 +1311,8 @@ export function KeyboardProvider({
       const op = begin(tx.label, 'confirming', feature);
       if (!op) return undefined;
       try {
-        if (!(await confirmLocked(feature, tx.label))) return undefined;
+        if (!(await confirmLocked(feature, tx.label)) || !epoch.current.isCurrent(op.epoch))
+          return undefined;
         lock.phase(op, 'writing');
         dispatch({ type: 'APPLY' });
         const result = await runTransaction(tx, previous, next, (step) => {
@@ -1304,6 +1385,7 @@ export function KeyboardProvider({
     connectZmk,
     serialAvailable: !!webSerial(),
     identify,
+    confirmProfile,
     reconnect,
     disconnect,
     read,

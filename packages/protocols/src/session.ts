@@ -20,7 +20,8 @@ export interface ConnectOptions {
   protocolId?: string;
   /** Adapter ids whose handshake the user explicitly allowed for this device. */
   consent?: readonly string[];
-  allowExperimental?: boolean;
+  /** Front ends with a live opt-in can provide a function instead of a connection-time snapshot. */
+  allowExperimental?: boolean | (() => boolean);
   cmdDelayMs?: number;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -119,9 +120,20 @@ export async function openDriver(
       : {}),
     ...(opts.cmdDelayMs !== undefined ? { cmdDelayMs: opts.cmdDelayMs } : {}),
     ...(opts.sleep ? { sleep: opts.sleep } : {}),
-    ...(opts.allowExperimental ? { allowExperimental: true } : {}),
+    // A web session may opt in or revoke permission after connecting.
+    get allowExperimental() {
+      return typeof opts.allowExperimental === 'function'
+        ? opts.allowExperimental()
+        : opts.allowExperimental === true;
+    },
   };
   const driver = await def.createDriver(group, driverOpts);
-  await driver.connect();
-  return { driver, detection, log };
+  try {
+    await driver.connect();
+    return { driver, detection, log };
+  } catch (error) {
+    // A failed handshake can leave an open HID handle. Keep the original failure.
+    await driver.disconnect().catch(() => undefined);
+    throw error;
+  }
 }

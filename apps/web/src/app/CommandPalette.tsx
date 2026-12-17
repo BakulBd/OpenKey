@@ -1,3 +1,4 @@
+import { useStorageError } from '../state/useStorageError.js';
 import { useEffect, useMemo, useState } from 'react';
 import { searchKeycodes } from '@openkey/core';
 import { useKeyboard } from '../state/keyboard.js';
@@ -22,17 +23,26 @@ interface Command {
 export const KEYCODE_EVENT = 'openkey:keycode';
 
 /** Ctrl/Cmd+K: commands, pages, keycodes and profiles in one searchable list. */
-export function CommandPalette({ onClose, go }: { onClose: () => void; go: (r: string) => void }) {
+export function CommandPalette({
+  onClose,
+  go,
+  disconnect,
+}: {
+  disconnect: () => void;
+  onClose: () => void;
+  go: (r: string) => void;
+}) {
   const t = useT();
   const kb = useKeyboard();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
+  const storageError = useStorageError();
   const [profiles, setProfiles] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
-    void listRecords('profile').then((rs) =>
-      setProfiles(rs.map((r) => ({ id: r.id, name: r.name }))),
-    );
-  }, []);
+    void listRecords('profile')
+      .then((rs) => setProfiles(rs.map((r) => ({ id: r.id, name: r.name }))))
+      .catch(storageError);
+  }, [storageError]);
 
   const commands = useMemo<Command[]>(() => {
     const done = (fn: () => void) => () => {
@@ -69,7 +79,7 @@ export function CommandPalette({ onClose, go }: { onClose: () => void; go: (r: s
         label: t('action.disconnect'),
         icon: 'x',
         keywords: 'disconnect close',
-        run: done(() => void kb.disconnect()),
+        run: done(disconnect),
       });
       list.push({
         id: 'read',
@@ -114,7 +124,7 @@ export function CommandPalette({ onClose, go }: { onClose: () => void; go: (r: s
         run: done(() => go(`profiles?${p.id}`)),
       });
     return list;
-  }, [go, kb, onClose, profiles, t]);
+  }, [disconnect, go, kb, onClose, profiles, t]);
 
   const results = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -140,7 +150,11 @@ export function CommandPalette({ onClose, go }: { onClose: () => void; go: (r: s
     return [...cmds, ...keys];
   }, [commands, go, onClose, q, t]);
 
-  useEffect(() => setSel(0), [q]);
+  const selected = results[sel];
+  useEffect(() => {
+    if (selected)
+      document.getElementById('pc-' + selected.id)?.scrollIntoView({ block: 'nearest' });
+  }, [selected?.id]);
 
   return (
     <Dialog
@@ -154,23 +168,27 @@ export function CommandPalette({ onClose, go }: { onClose: () => void; go: (r: s
           <input
             autoFocus
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value);
+              // Reset in the same render so a quick Enter always uses the filtered list.
+              setSel(0);
+            }}
             placeholder={t('palette.placeholder')}
             aria-label={t('palette.placeholder')}
             role="combobox"
             aria-expanded="true"
             aria-controls="palette-list"
-            aria-activedescendant={results[sel] ? `pc-${results[sel].id}` : undefined}
+            aria-activedescendant={selected ? `pc-${selected.id}` : undefined}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
-                setSel((s) => Math.min(results.length - 1, s + 1));
+                setSel((s) => Math.max(0, Math.min(results.length - 1, s + 1)));
               } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
                 setSel((s) => Math.max(0, s - 1));
               } else if (e.key === 'Enter') {
                 e.preventDefault();
-                results[sel]?.run();
+                selected?.run();
               }
             }}
           />
@@ -183,7 +201,7 @@ export function CommandPalette({ onClose, go }: { onClose: () => void; go: (r: s
               role="option"
               aria-selected={i === sel}
               className={i === sel ? 'on' : ''}
-              onMouseEnter={() => setSel(i)}
+              onMouseMove={() => setSel(i)}
               onClick={() => c.run()}
             >
               <Icon name={c.icon} />

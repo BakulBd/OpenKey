@@ -37,7 +37,7 @@ export function webIdentity(
 }
 
 export async function loadWebBoard(id: [number, number, string]): Promise<WebBoard | null> {
-  const mod: { default: unknown } = await import('./web-boards.json', { with: { type: 'json' } });
+  const mod: { default: unknown } = await import('./web-boards-data.js');
   return (
     (mod.default as WebBoard[]).find(
       (b) => b.vendorId === id[0] && b.productId === id[1] && b.name === id[2],

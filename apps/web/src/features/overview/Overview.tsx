@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { ConnectionLimits } from '../shared/ConnectionLimits.js';
-import { FEATURES, writeDecision } from '@openkey/core';
+import { FEATURES, isMouseDriver, writeDecision } from '@openkey/core';
 import type { FeatureId } from '@openkey/core';
 import { describeCollections } from '@openkey/hid';
 import { useKeyboard } from '../../state/keyboard.js';
@@ -20,7 +21,7 @@ import { sessionSupportBundle, supportIssueUrl } from '../../lib/support.js';
 import { Icon } from '../../components/Icon.js';
 import { CollectionsTable } from '../shared/CollectionsTable.js';
 import { VerdictCard } from '../shared/VerdictCard.js';
-import { ROUTES } from '../../app/routes.js';
+import { ROUTES, routeVisibility } from '../../app/routes.js';
 import { href } from '../../app/router.js';
 import { bestUiState, isActionable } from '../../state/capability-ui.js';
 import type { UiState } from '../../state/capability-ui.js';
@@ -29,6 +30,52 @@ export default function Overview() {
   const { session } = useKeyboard();
   if (!session) return null;
   return session.kind === 'device' ? <DeviceOverview s={session} /> : <UnknownDevice s={session} />;
+}
+
+function Battery({ s }: { s: DeviceSession }) {
+  const t = useT();
+  const { read, operation } = useKeyboard();
+  const [battery, setBattery] = useState(s.info.battery);
+  const [reading, setReading] = useState(false);
+  const level = battery?.level;
+  const valid = level !== undefined && Number.isInteger(level) && level >= 0 && level <= 100;
+  const readable = s.caps.battery.read === 'device';
+  if (!valid && !readable) return null;
+  const refresh = async () => {
+    setReading(true);
+    setBattery(await read(t('mouse.battery'), (d) => d.getBattery()));
+    setReading(false);
+  };
+  return (
+    <div className="battery-meter">
+      <span role="status" aria-live="polite">
+        {t('feature.battery')} <strong>{valid ? level + '%' : '—'}</strong>
+        {battery?.charging && ' · ' + t('overview.charging')}
+      </span>
+      {valid && (
+        <meter
+          min={0}
+          max={100}
+          low={20}
+          optimum={100}
+          value={level}
+          aria-label={t('feature.battery')}
+        />
+      )}
+      {readable && (
+        <button
+          type="button"
+          className="btn small ghost icon-only"
+          aria-label={t('mouse.battery')}
+          title={t('mouse.battery')}
+          disabled={reading || !!operation}
+          onClick={() => void refresh()}
+        >
+          <Icon name="refresh" size={15} />
+        </button>
+      )}
+    </div>
+  );
 }
 
 /** Features behind each task; device settings has no route-level features because its page is always shown. */
@@ -47,14 +94,21 @@ function UiBadge({ state }: { state: UiState }) {
  */
 function DeviceOverview({ s }: { s: DeviceSession }) {
   const t = useT();
-  const { experimental, status } = useKeyboard();
+  const { experimental, status, confirmProfile, operation } = useKeyboard();
   const id = s.info.identity;
   const m = s.manifest;
+  const choice = s.info.profileChoice;
+  const readOnly = !FEATURES.some((f) => s.caps[f].write);
   // Always the real-hardware policy: the demo simulator allows everything, which says nothing about
   // what a physical keyboard would be allowed to do.
   const ctx = { simulated: false, experimentalEnabled: experimental };
   const tasks = ROUTES.filter(
-    (r) => r.section === 'device' && !r.hidden && (r.features ?? TASK_FEATURES[r.id]),
+    (r) =>
+      r.section === 'device' &&
+      !r.hidden &&
+      routeVisibility(r, s.caps, true, true, s.driver) !== 'hide' &&
+      !(r.id === 'settings-device' && isMouseDriver(s.driver)) &&
+      (r.features ?? TASK_FEATURES[r.id]),
   ).map((r) => ({ r, state: bestUiState(s.caps, (r.features ?? TASK_FEATURES[r.id])!, ctx) }));
   const doable = tasks.filter((x) => isActionable(x.state));
   const notHere = tasks.filter(
@@ -69,12 +123,13 @@ function DeviceOverview({ s }: { s: DeviceSession }) {
           <p className="eyebrow">
             {s.demo
               ? t('mode.simulated')
-              : `${id.manufacturer ?? t('common.unknown')} · ${s.info.transport.toUpperCase()}`}
+              : `${id.manufacturer ? id.manufacturer + ' · ' : ''}${s.info.transport === '2.4ghz' ? '2.4 GHz' : s.info.transport.toUpperCase()}`}
           </p>
           <h1>{s.info.model}</h1>
           <p className="lead">{t(status.headline)}</p>
         </div>
         <div className="hero-facts">
+          <Battery s={s} />
           <span className="pill">{`${hex4(id.vendorId)}:${hex4(id.productId)}`}</span>
           {s.info.firmware.version && (
             <span className="pill">{t('dev.fw', { v: s.info.firmware.version })}</span>
@@ -85,52 +140,72 @@ function DeviceOverview({ s }: { s: DeviceSession }) {
         </div>
       </header>
       {s.demo && <div className="callout info">{t('overview.demoNote')}</div>}
+      {choice && (
+        <section className="card receiver-profile" aria-labelledby="receiver-profile-title">
+          <Icon name="keymap" size={28} />
+          <div>
+            <h2 id="receiver-profile-title">{t('overview.sharedReceiver')}</h2>
+            <p>{t('overview.confirmHelp', { model: choice.model })}</p>
+          </div>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!!operation}
+            onClick={() => void confirmProfile()}
+          >
+            {t('overview.confirmProfile', { model: choice.model })}
+          </button>
+        </section>
+      )}
       <ConnectionLimits />
 
-      <section aria-labelledby="tasks-h" className="tasks-section">
-        <h2 id="tasks-h">{t('overview.canDo')}</h2>
-        <ul className="tasks">
-          {doable.map(({ r, state }) => (
-            <li key={r.id}>
-              <a className="task" href={href(r.id)}>
-                <Icon name={r.icon} size={22} />
-                <span className="task-body">
-                  <span className="task-title">
-                    <strong>{t(r.label)}</strong> <UiBadge state={state} />
+      {!choice && (
+        <section aria-labelledby="tasks-h" className="tasks-section">
+          <h2 id="tasks-h">{t('overview.canDo')}</h2>
+          <ul className="tasks">
+            {doable.map(({ r, state }) => (
+              <li key={r.id}>
+                <a className="task" href={href(r.id)}>
+                  <Icon name={r.icon} size={22} />
+                  <span className="task-body">
+                    <span className="task-title">
+                      <strong>{t(r.label)}</strong> <UiBadge state={state} />
+                    </span>
+                    <span className="small muted">{t(`task.${r.id}` as MessageKey)}</span>
                   </span>
-                  <span className="small muted">{t(`task.${r.id}` as MessageKey)}</span>
+                </a>
+              </li>
+            ))}
+            <li>
+              <a className="task" href={href('backup')}>
+                <Icon name="backup" size={22} />
+                <span className="task-body">
+                  <strong>{t('nav.backup')}</strong>
+                  <span className="small muted">{t('task.backup')}</span>
                 </span>
               </a>
             </li>
-          ))}
-          <li>
-            <a className="task" href={href('backup')}>
-              <Icon name="backup" size={22} />
-              <span className="task-body">
-                <strong>{t('nav.backup')}</strong>
-                <span className="small muted">{t('task.backup')}</span>
-              </span>
-            </a>
-          </li>
-        </ul>
-        {doable.some((x) => x.state === 'experimental') && (
-          <p className="small muted">{t('overview.experimentalExplain')}</p>
-        )}
-        {notHere.length > 0 && (
-          <div className="not-here">
-            <h3 className="h-sub">{t('overview.notHere')}</h3>
-            <ul className="small">
-              {notHere.map(({ r, state }) => (
-                <li key={r.id}>
-                  <strong>{t(r.label)}</strong> <UiBadge state={state} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </section>
+          </ul>
+          {doable.some((x) => x.state === 'experimental') && (
+            <p className="small muted">{t('overview.experimentalExplain')}</p>
+          )}
+          {notHere.length > 0 && (
+            <div className="not-here">
+              <h3 className="h-sub">{t('overview.notHere')}</h3>
+              <ul className="small">
+                {notHere.map(({ r, state }) => (
+                  <li key={r.id}>
+                    <strong>{t(r.label)}</strong> <UiBadge state={state} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
 
       <VerdictCard
+        readOnly={readOnly}
         verdict={s.verdict}
         evidence={[...s.fingerprint.explanation, ...s.detection.notes]}
       />

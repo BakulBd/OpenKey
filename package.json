@@ -34,7 +34,8 @@
     "dev": "pnpm --filter @openkey/web dev",
     "build": "pnpm build:cli && pnpm build:web",
     "build:cli": "node tools/cli/build.mjs",
-    "build:web": "pnpm --filter @openkey/web build && tsx tools/seo-pages/src/main.ts",
+    "build:web": "pnpm --filter @openkey/web build && tsx tools/seo-pages/src/main.ts && node tools/deploy/verify.mjs",
+    "check:release": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e && pnpm e2e:devices",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json --noEmit && pnpm --filter @openkey/web typecheck",
@@ -42,6 +43,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "e2e": "node tools/e2e/smoke.mjs",
+    "e2e:devices": "node tools/e2e/devices.mjs",
     "screenshots": "node tools/screenshots/readme.mjs"
   },
   "devDependencies": {

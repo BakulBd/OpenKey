@@ -128,6 +128,30 @@ const RULES: readonly HintRule[] = [
     ],
   },
   {
+    id: 'crs-aa55cc33',
+    title: 'CRS keyboard status and lighting',
+    channel: {
+      usagePage: 0xff02,
+      usage: 2,
+      input: { reportId: 0, size: 64 },
+      output: { reportId: 0, size: 64 },
+    },
+    vendorIds: [0x1a2c],
+    models: [
+      {
+        vendorId: 0x1a2c,
+        productId: 0x8fff,
+        name: 'Shared 2.4 GHz receiver (AK820 Max Plus or X98)',
+      },
+      { vendorId: 0x1a2c, productId: 0xa036, name: 'AJAZZ AK820 Max Plus (CRS)' },
+    ],
+    facts: [
+      'AA 55 CC 33 0E reads battery and active link after consent',
+      'Only the AK820 Max Plus profile has an LED map. The receiver cannot report the model.',
+    ],
+    sources: ['armoredvortex/ajazz-ak820-max-plus', 'BatteryHub semico.cpp'],
+  },
+  {
     id: 'aula-receiver',
     title: 'AULA / BY Tech wireless protocol (CDev3632: 2.4 GHz & Bluetooth)',
     channel: {

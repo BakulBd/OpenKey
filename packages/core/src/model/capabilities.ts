@@ -92,6 +92,10 @@ export interface FeatureSupport {
   confidence: Evidence;
   /** Risk class of the write operation; READ_ONLY when nothing is written. */
   safety?: SafetyLevel;
+  /** False for protocols that send the setting without an acknowledgement. */
+  acknowledged?: boolean;
+  /** False when the editor only has defaults or an inactive mode that cannot be restored. */
+  includeInBackup?: boolean;
   /** Short human value for fixed/read-only features, e.g. "Volume ±, Mute". */
   value?: string;
   note?: string;

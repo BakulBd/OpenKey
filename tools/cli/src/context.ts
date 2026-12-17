@@ -30,6 +30,7 @@ const VIA_PAGE = 0xff60;
 export interface GlobalFlags {
   device?: string;
   protocol?: string;
+  profile?: string;
   level?: ProbeLevel;
   /** Adapter ids whose identification handshake the user allowed (--allow-probe). */
   consent: string[];
@@ -107,6 +108,16 @@ export async function connect(flags: GlobalFlags): Promise<{
     consent: flags.consent,
     allowExperimental: flags.experimental,
   });
+  if (flags.profile) {
+    try {
+      if (!res.driver.confirmProfile)
+        throw new Error('This keyboard does not offer a profile choice.');
+      res.driver.confirmProfile(flags.profile);
+    } catch (e) {
+      await res.driver.disconnect().catch(() => undefined);
+      throw e;
+    }
+  }
   // The CLI applies the same write policy as the web app: unverified writes need --experimental.
   const driver = guardWrites(res.driver, () => ({
     simulated: false,

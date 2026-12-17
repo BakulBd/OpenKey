@@ -82,10 +82,10 @@ describe('CRS AK820 Max Plus', () => {
     expect(crs.nearestCrsColor({ r: 0, g: 0, b: 0 }, true)).toBe(7);
   });
 
-  it('never performs I/O during detection', async () => {
+  it('keeps a matching wired collection passive before consent', async () => {
     const coll = {
       usagePage: 0xff02,
-      usage: 0x01,
+      usage: 0x02,
       inputReports: [{ reportId: 0, size: 64 }],
       outputReports: [{ reportId: 0, size: 64 }],
       featureReports: [],

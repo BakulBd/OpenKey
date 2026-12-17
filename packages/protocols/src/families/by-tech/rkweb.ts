@@ -19,7 +19,7 @@ export interface RkWebBoard {
 
 /** Loaded only when an RK board connects. */
 export async function rkWebBoard(productId: number): Promise<RkWebBoard | null> {
-  const mod: { default: unknown } = await import('./rk-web.json', { with: { type: 'json' } });
+  const mod: { default: unknown } = await import('./rk-web-data.js');
   return (
     (mod.default as Record<string, RkWebBoard>)[productId.toString(16).padStart(4, '0')] ?? null
   );

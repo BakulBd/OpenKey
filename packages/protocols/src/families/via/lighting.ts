@@ -107,10 +107,13 @@ export const hasColor = (c: LightingChannel): boolean =>
   c === Channel.RGBLIGHT || c === Channel.RGB_MATRIX;
 export const hasSpeed = (c: LightingChannel): boolean => c !== Channel.BACKLIGHT;
 
-export function viaEffectCatalog(channel: LightingChannel): EffectCatalog {
+export function viaEffectCatalog(
+  channel: LightingChannel,
+  matrixEffects?: readonly string[],
+): EffectCatalog {
   const names =
     channel === Channel.RGB_MATRIX
-      ? RGB_MATRIX_EFFECTS
+      ? (matrixEffects ?? RGB_MATRIX_EFFECTS)
       : channel === Channel.RGBLIGHT
         ? RGBLIGHT_EFFECTS
         : channel === Channel.LED_MATRIX

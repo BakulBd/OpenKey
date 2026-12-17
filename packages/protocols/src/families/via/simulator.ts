@@ -1,3 +1,4 @@
+import type { ViaProfile } from '@openkey/devices/catalog';
 import type { DeviceIdentity } from '@openkey/core';
 import { MockHidDevice } from '@openkey/hid';
 import type { MockBehavior, MockContext } from '@openkey/hid';
@@ -15,6 +16,8 @@ import type { LightingChannel } from './constants.js';
 
 export interface ViaSimulatorOptions {
   identity?: DeviceIdentity;
+  /** Keychron's optional USB Launcher extension. Wireless timers are in seconds. */
+  launcher?: { defaultLayer: number; backlight: number; sleep: number };
   protocolVersion?: number;
   rows?: number;
   cols?: number;
@@ -72,6 +75,39 @@ export class ViaSimulator {
   readonly encoderMap = new Map<string, number>();
   /** Every command byte received, in order. */
   readonly commands: number[] = [];
+
+  /** Exercise the normal handshake and profile selection with a simulated ANSI keyboard.
+   * Ordinary legends seed the base layers. Fn layers start transparent. */
+  static async forProfile(p: ViaProfile) {
+    const { positions } = await import('./board-layouts.js');
+    const windows = p.layers.indexOf('Windows');
+    const sim = new ViaSimulator({
+      identity: { vendorId: p.vendorId, productId: p.productId, productName: p.name },
+      rows: p.rows,
+      cols: p.cols,
+      layers: p.layers.length,
+      encoders: p.encoderSlot === null ? 0 : 1,
+      launcher: p.launcher ? { defaultLayer: windows, backlight: 120, sleep: 600 } : undefined,
+    });
+    sim.keymap.fill(0, 0, p.rows * p.cols * 2);
+    for (const l of new Set([0, windows].filter((n) => n >= 0))) {
+      const fn = p.layers.findIndex(
+        (label) => label.startsWith(p.layers[l] + ' Fn') || label.startsWith('Fn'),
+      );
+      for (const [slot, legend] of positions(p)) {
+        const code =
+          typeof legend === 'number'
+            ? legend
+            : legend === 'Mute'
+              ? 0xa8
+              : legend === 'Fn' && fn >= 0
+                ? 0x5220 + fn
+                : 0;
+        sim.setCode(l, Math.floor(slot / p.cols), slot % p.cols, code);
+      }
+    }
+    return sim;
+  }
 
   constructor(private readonly opts: ViaSimulatorOptions = {}) {
     this.rows = opts.rows ?? 5;
@@ -214,6 +250,35 @@ export class ViaSimulator {
     this.commands.push(cmd);
     if (cmd === 0xfe) {
       ctx.emitInput(this.onVial(d, r));
+      return;
+    }
+    const launcher = this.opts.launcher;
+    if (launcher && cmd >= 0xa0) {
+      if (cmd === 0xa0) r.set([2, 0, 2], 1);
+      else if (cmd === 0xa2) r.set([0, 7], 1);
+      else if (cmd === 0xa3) r[1] = launcher.defaultLayer;
+      else if (cmd === 0xa7 && d[1] === 1) r.set([0, 2, 0, 0x10], 2);
+      else if (cmd === 0xa7 && d[1] === 0x0b)
+        r.set(
+          [
+            0,
+            launcher.backlight & 255,
+            launcher.backlight >> 8,
+            launcher.sleep & 255,
+            launcher.sleep >> 8,
+          ],
+          2,
+        );
+      else if (cmd === 0xa7 && d[1] === 0x0c) {
+        const backlight = d[2]! | (d[3]! << 8),
+          sleep = d[4]! | (d[5]! << 8);
+        if (backlight >= 5 && sleep >= 60) {
+          launcher.backlight = backlight;
+          launcher.sleep = sleep;
+          r[2] = 0;
+        } else r[2] = 1;
+      } else r[0] = UNHANDLED;
+      ctx.emitInput(r);
       return;
     }
     const channel = this.opts.channel === undefined ? Channel.RGB_MATRIX : this.opts.channel;

@@ -1,0 +1,54 @@
+{
+  "format": "openkey-support-bundle",
+  "version": 2,
+  "createdAt": "2026-12-16T16:44:02Z",
+  "fixture": {
+    "name": "2.4 Wireless Device (1A2C:8FFF)",
+    "description": "Reconstructed from the Linux WebHID summary in OpenKey issue #20. The timestamp is the issue creation time. No hardware replies were supplied.",
+    "source": "https://github.com/BakulBd/OpenKey/issues/20",
+    "expectation": "Fingerprint ae7a2a2f. Only FF02:0002 can be probed with consent. The receiver does not identify the paired model."
+  },
+  "device": {
+    "vendorId": "0x1A2C",
+    "productId": "0x8FFF",
+    "productName": "2.4 Wireless Device",
+    "transport": "2.4ghz",
+    "interfaces": [
+      {
+        "collections": [
+          {
+            "usagePage": "0x000C",
+            "usage": "0x0001",
+            "inputReports": [{ "reportId": 3, "size": 2 }],
+            "outputReports": [],
+            "featureReports": []
+          },
+          {
+            "usagePage": "0xFF01",
+            "usage": "0xFF01",
+            "inputReports": [{ "reportId": 6, "size": 3 }],
+            "outputReports": [],
+            "featureReports": []
+          }
+        ]
+      },
+      {
+        "collections": [
+          {
+            "usagePage": "0xFF02",
+            "usage": "0x0002",
+            "inputReports": [{ "reportId": 0, "size": 64 }],
+            "outputReports": [{ "reportId": 0, "size": 64 }],
+            "featureReports": []
+          }
+        ]
+      }
+    ]
+  },
+  "environment": { "appVersion": "0.2.0", "userAgent": "", "platform": "Linux", "webHid": true, "secureContext": true },
+  "adapter": null,
+  "detection": null,
+  "capabilities": {},
+  "connectionState": "FIXTURE",
+  "recentErrors": []
+}

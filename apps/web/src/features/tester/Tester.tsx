@@ -33,7 +33,8 @@ export default function Tester() {
   const [rows, setRows] = useState<Row[]>([]);
   const [layoutId, setLayoutId] = useState(Object.keys(LAYOUTS)[0]!);
   const lastEsc = useRef(0);
-  const layout: KeyboardLayout = device?.driver.getLayout() ?? LAYOUTS[layoutId]!;
+  const connected = device?.driver.getLayout();
+  const layout: KeyboardLayout = connected?.keys.length ? connected : LAYOUTS[layoutId]!;
 
   useEffect(() => {
     if (!active) return;
@@ -112,8 +113,8 @@ export default function Tester() {
 
   const durations = rows.filter((r) => r.upAt !== undefined).map((r) => r.upAt! - r.downAt);
   const avg = durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : NaN;
-  const coverage = layout.keys.filter((k) => k.usage != null && seen.has(k.usage)).length;
-  const testable = layout.keys.filter((k) => k.usage != null).length;
+  const coverage = layout.keys.filter((k) => k.usage > 0 && seen.has(k.usage)).length;
+  const testable = layout.keys.filter((k) => k.usage > 0).length;
 
   return (
     <div className="page">
@@ -146,7 +147,7 @@ export default function Tester() {
       <div className={`callout ${active ? 'warn' : 'info'} small`} role="status">
         {active ? t('tester.active') : t('tester.idle')}
       </div>
-      {!device && (
+      {!connected?.keys.length && (
         <label className="field inline">
           <span className="field-label">{t('tester.layout')}</span>
           <select value={layoutId} onChange={(e) => setLayoutId(e.target.value)}>
@@ -163,8 +164,8 @@ export default function Tester() {
           scrollHint={t('kb.scrollHint')}
           layout={layout}
           label={t('tester.boardLabel')}
-          pressed={(k) => k.usage != null && held.has(k.usage)}
-          fill={(k) => (k.usage != null && seen.has(k.usage) ? 'var(--tested)' : undefined)}
+          pressed={(k) => k.usage > 0 && held.has(k.usage)}
+          fill={(k) => (k.usage > 0 && seen.has(k.usage) ? 'var(--tested)' : undefined)}
         />
         <p className="small muted">{t('tester.coverage', { n: coverage, total: testable })}</p>
       </Card>

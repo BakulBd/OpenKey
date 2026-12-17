@@ -398,10 +398,16 @@ export class ByTechDriver extends BaseKeyboardDriver {
     return c;
   }
 
+  override async getBattery() {
+    if (this.model?.effects !== 'aula-fw24') return super.getBattery();
+    const level = await this.s().readBattery();
+    return level === null ? null : { level, charging: null };
+  }
+
   async getDeviceInfo(): Promise<DeviceInfo> {
     const id = this.group.identity;
     const page = this.layout ? null : await this.readSettingsPage().catch(() => null);
-    const batteryLevel = this.model?.effects === 'aula-fw24' ? await this.s().readBattery() : null;
+
     return {
       model: this.displayName,
       profileId: this.model
@@ -418,7 +424,7 @@ export class ByTechDriver extends BaseKeyboardDriver {
         id: this.protocolId,
         name: 'BY Tech OEM protocol (feature report ' + this.reportId + ')',
       },
-      battery: batteryLevel !== null ? { level: batteryLevel, charging: false } : null,
+      battery: this.model?.effects === 'aula-fw24' ? await this.getBattery() : null,
       fields: [
         {
           key: 'modelCode',

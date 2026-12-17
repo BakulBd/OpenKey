@@ -148,7 +148,7 @@ describe('rule 2: no probe is sent without evidence that it is harmless for this
 });
 
 describe('rule 3: descriptor similarity never creates a driver', () => {
-  it('the CRS family has no identification command, so it is never configurable', async () => {
+  it('a CRS output-only lookalike cannot be probed even with consent', async () => {
     const dev = new MockHidDevice(
       { vendorId: 0x1a2c, productId: 0x8fff, productName: 'AK820 Max Plus' },
       [
@@ -157,7 +157,7 @@ describe('rule 3: descriptor similarity never creates a driver', () => {
             collections: [
               {
                 usagePage: 0xff02,
-                usage: 1,
+                usage: 2,
                 inputReports: [],
                 outputReports: [{ reportId: 0, size: 64 }],
                 featureReports: [],
@@ -168,9 +168,9 @@ describe('rule 3: descriptor similarity never creates a driver', () => {
         },
       ],
     );
-    await expect(connect(dev, ['crs-aa55cc33'])).rejects.toSatisfy(
-      (e) => isOpenKeyError(e) && e.details.unconfirmed === true,
-    );
+    await expect(connect(dev, ['crs-aa55cc33'])).rejects.toMatchObject({
+      code: 'UNSUPPORTED_DEVICE',
+    });
     expect(sent(dev.traffic)).toEqual([]);
   });
 

@@ -46,6 +46,13 @@ Automated browser runs: `tools/e2e/smoke.mjs` (CI and against the live deploymen
 PASS results become VERIFIED in the capability model because the owner observed each result on the
 keyboard (the firmware cannot report these settings back). They apply to `0C45:8009` over USB only.
 
+### AJAZZ AK820 Max Plus (CRS) — `1A2C:8FFF` (receiver), `1A2C:A036` (USB)
+
+**EXPERIMENTAL** for battery, effects and live per-key RGB. The [issue #20](https://github.com/BakulBd/OpenKey/issues/20)
+report contains a Linux descriptor summary only. The shared receiver needs a confirmed model before
+lighting. Physical checks are still pending for both links, including the layout, frame timing and
+whether a selected effect survives a power cycle. No flash-save command is implemented.
+
 ### RK R75 RGB — `258A:015E`, "BY Tech Gaming Keyboard"
 
 Attached to the development machine on 2026-10-11. Only its report descriptors were read (sysfs); nothing

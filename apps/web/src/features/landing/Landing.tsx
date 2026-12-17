@@ -6,13 +6,15 @@ import { Icon } from '../../components/Icon.js';
 import type { IconName } from '../../components/Icon.js';
 import type { MessageKey } from '../../i18n/i18n.js';
 import { HeroVisual } from './HeroVisual.js';
-import { ConnectPanel } from '../connect/ConnectPanel.js';
+import { ConnectPanel, ConnectionHelp, DemoPicker } from '../connect/ConnectPanel.js';
+import { StatusBar } from '../../app/StatusBar.js';
 import { Logo } from '../../app/App.js';
 import { href } from '../../app/router.js';
 import { CONTRIBUTE_KEYBOARD_URL, REPO_URL } from '../../config.js';
 
 const PIPELINE = ['transport', 'discovery', 'detection', 'adapter', 'capabilities', 'ui'] as const;
 const BRANDS = [
+  'Keychron (V Max · Q Max · K Pro) · Lemokey · NuPhy',
   'AJAZZ (AK820 · AK680 MAX · AK980 · ALUX)',
   'Royal Kludge (RK C87 HE · 27 SparkLink HE · R75 · RK61)',
   'MADLIONS / FGG (26 MAD60/68 HE · FIRE68 · MAG68)',
@@ -41,7 +43,7 @@ const STATUS_ORDER: CatalogStatus[] = [
 
 export function Landing() {
   const t = useT();
-  const { support, inspect, conn } = useKeyboard();
+  const { support, inspect, conn, session, disconnect, operation } = useKeyboard();
   const busy = conn.status !== 'DISCONNECTED';
   const counts = STATUS_ORDER.map(
     (s) => [s, CATALOG.filter((e) => e.status === s).length] as const,
@@ -57,8 +59,8 @@ export function Landing() {
           <a href={href('compat')}>{t('nav.compat')}</a>
           <a href={href('tester')}>{t('nav.tester')}</a>
           <a href={href('lab')}>{t('nav.lab')}</a>
-          <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
-            GitHub
+          <a className="landing-repo" href={REPO_URL} target="_blank" rel="noopener noreferrer">
+            <Icon name="github" size={17} /> GitHub
           </a>
         </nav>
       </header>
@@ -68,11 +70,37 @@ export function Landing() {
           <p className="eyebrow">{t('landing.eyebrow')}</p>
           <h1>{t('landing.title')}</h1>
           <p className="lead">{t('landing.lead')}</p>
-          <ConnectPanel compact />
+          {session ? (
+            <div className="connect-panel compact">
+              <StatusBar />
+              <div className="hero-actions">
+                <a className="btn primary large" href={href('overview')}>
+                  {t('nav.overview')}
+                </a>
+                <button
+                  type="button"
+                  disabled={!!operation}
+                  className="btn large"
+                  onClick={() => void disconnect()}
+                >
+                  {t('action.disconnect')}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <ConnectPanel compact />
+          )}
           <p className="muted small honest">{t('landing.honest')}</p>
         </section>
         <HeroVisual />
       </div>
+
+      {!session && (
+        <>
+          <ConnectionHelp compact />
+          <DemoPicker />
+        </>
+      )}
 
       <section className="brand-strip" aria-labelledby="works-h">
         <h2 id="works-h" className="small muted">

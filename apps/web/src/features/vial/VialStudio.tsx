@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEditorRead } from '../shared/useEditorRead.js';
+import { useState } from 'react';
 import { describeAction, usageName } from '@openkey/core';
 import type { KeyAction, KeyActionKind, Transaction } from '@openkey/core';
 import type { via } from '@openkey/protocols';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
-import { Card, Field, Loading, PageHeader, SourceNote, Toggle } from '../../components/ui.js';
+import { Card, Field, PageHeader, SourceNote, Toggle } from '../../components/ui.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { KeyPicker } from '../keymap/KeyPicker.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
@@ -53,6 +54,7 @@ export default function VialStudio() {
     ...(counts?.keyOverrides ? (['keyOverride'] as const) : []),
   ];
   const [tab, setTab] = useState<Tab | null>(null);
+  const [visited, setVisited] = useState<Tab[]>(() => tabs.slice(0, 1));
   const active = tab && tabs.includes(tab) ? tab : (tabs[0] ?? null);
   if (!device || !host) return null;
   return (
@@ -66,14 +68,22 @@ export default function VialStudio() {
             role="tab"
             aria-selected={active === x}
             className={`tab ${active === x ? 'on' : ''}`}
-            onClick={() => setTab(x)}
+            aria-controls={'vial-' + x}
+            onClick={() => {
+              setTab(x);
+              if (!visited.includes(x)) setVisited([...visited, x]);
+            }}
           >
             {t(`vial.tab.${x}`)}
           </button>
         ))}
       </div>
-      {active === 'settings' && <QmkSettings host={host} />}
-      {active && active !== 'settings' && <Entries key={active} host={host} kind={active} />}
+      {tabs.map((x) => (
+        <div id={'vial-' + x} key={x} role="tabpanel" hidden={active !== x}>
+          {visited.includes(x) &&
+            (x === 'settings' ? <QmkSettings host={host} /> : <Entries host={host} kind={x} />)}
+        </div>
+      ))}
       {!active && <p className="muted">{t('vial.none')}</p>}
     </div>
   );
@@ -81,20 +91,22 @@ export default function VialStudio() {
 
 function QmkSettings({ host }: { host: VialHost }) {
   const t = useT();
-  const { read, apply, gate } = useKeyboard();
+  const { apply, gate } = useKeyboard();
   const [applied, setApplied] = useState<Record<number, number> | null>(null);
   const [values, setValues] = useState<Record<number, number> | null>(null);
-  useEffect(() => {
-    void read(t('vial.read'), () => host.readQmkSettings()).then((v) => {
-      if (!v) return;
+  const pending = useEditorRead(
+    t('vial.read'),
+    () => host.readQmkSettings(),
+    (v) => {
       setApplied(v);
       setValues(v);
-    });
-  }, [host, read, t]);
+    },
+    !!applied,
+  );
   const changed =
     values && applied ? Object.keys(values).filter((k) => values[+k] !== applied[+k]) : [];
   const track = useChangeTracking('vial-settings', ['firmwareSettings'], changed.length);
-  if (!values || !applied) return <Loading />;
+  if (!values || !applied) return pending;
   const fields = host.qmkSettingFields();
 
   const write = async () => {
@@ -214,29 +226,31 @@ function keyFields(
 
 function Entries({ host, kind }: { host: VialHost; kind: Exclude<Tab, 'settings'> }) {
   const t = useT();
-  const { read, apply, gate } = useKeyboard();
+  const { apply, gate } = useKeyboard();
   const [applied, setApplied] = useState<Entry[] | null>(null);
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [index, setIndex] = useState(0);
   const [field, setField] = useState(0);
   const [query, setQuery] = useState('');
-  useEffect(() => {
-    const load = (): Promise<Entry[]> =>
-      kind === 'tapDance'
-        ? host.readTapDances()
-        : kind === 'combo'
-          ? host.readCombos()
-          : host.readKeyOverrides();
-    void read(t('vial.read'), load).then((v) => {
-      if (!v) return;
+  const load = (): Promise<Entry[]> =>
+    kind === 'tapDance'
+      ? host.readTapDances()
+      : kind === 'combo'
+        ? host.readCombos()
+        : host.readKeyOverrides();
+  const pending = useEditorRead(
+    t('vial.read'),
+    load,
+    (v) => {
       setApplied(v);
       setEntries(v);
-    });
-  }, [host, kind, read, t]);
+    },
+    !!applied,
+  );
   const same = (a?: Entry, b?: Entry) => JSON.stringify(a) === JSON.stringify(b);
   const dirty = entries && applied ? entries.filter((e, i) => !same(e, applied[i])).length : 0;
   const track = useChangeTracking(`vial-${kind}`, ['advancedKeys'], dirty);
-  if (!entries || !applied) return <Loading />;
+  if (!entries || !applied) return pending;
   const entry = entries[index]!;
   const fields = keyFields(kind);
   const [, get, set] = fields[field] ?? fields[0]!;

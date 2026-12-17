@@ -48,6 +48,8 @@ export interface EffectDescriptor {
 
 export interface EffectCatalog {
   effects: EffectDescriptor[];
+  /** Hardware with indexed colours can offer its exact palette instead of a free-form picker. */
+  palette?: readonly Rgb[];
   brightness: { min: number; max: number };
   speed: { min: number; max: number };
   /** Effect id that turns the backlight off, if any. */

@@ -18,7 +18,7 @@ export interface RkByTechKeys {
 
 /** Loaded only when such a board connects. */
 export async function rkByTechKeys(folder: string): Promise<RkByTechKeys | null> {
-  const mod: { default: unknown } = await import('./rk-keys.json', { with: { type: 'json' } });
+  const mod: { default: unknown } = await import('./rk-keys-data.js');
   return (mod.default as Record<string, RkByTechKeys>)[folder] ?? null;
 }
 

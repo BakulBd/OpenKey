@@ -259,8 +259,12 @@ export function encodeKeycode(a: KeyAction, v: KeycodeVersion): number {
     }
     case 'macro':
       if (a.mode !== 'once') throw new UnencodableKeyError('VIA macros play once per press');
+      if (!Number.isInteger(a.index) || a.index < 0 || a.index >= (v === 2 ? 128 : 16))
+        throw new UnencodableKeyError('Invalid VIA macro index');
       return MACRO_BASE[v] + a.index;
     case 'special':
+      if (!Number.isInteger(a.code) || a.code < 0 || a.code > 0xffff)
+        throw new UnencodableKeyError('Invalid QMK keycode');
       if (DANGEROUS[v].has(a.code))
         throw new UnencodableKeyError('bootloader and erase keycodes are not assigned by OpenKey');
       return a.code & 0xffff;

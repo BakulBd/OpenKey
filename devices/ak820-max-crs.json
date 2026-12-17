@@ -8,10 +8,10 @@
   "productNames": [],
   "firmwareRange": { "min": null, "max": null, "tested": [] },
   "usagePages": ["0xFF02"],
-  "usages": {},
+  "usages": { "0xFF02": ["0x0002"] },
   "protocolFamily": "crs-aa55cc33",
   "variant": "ak820-max-crs",
-  "layout": "ak820-max",
+  "layout": "ak820-max-crs",
   "transportModes": {
     "usb": {
       "configuration": "partial",
@@ -19,14 +19,14 @@
     },
     "2.4ghz": {
       "configuration": "partial",
-      "evidence": "Community (dongle tested by arafatamim). Not verified by OpenKey."
+      "evidence": "Shared 8FFF receiver. Battery and link status, then experimental lighting after confirming the paired AK820 Max Plus."
     },
     "bluetooth": { "configuration": "unsupported", "evidence": "Community: not supported." }
   },
   "tft": null,
   "rgb": { "brightnessMax": 4, "speedMax": 4, "defaultEffect": 0, "perKey": true },
   "macros": null,
-  "knob": { "configurable": false, "note": "Unknown." },
+  "knob": { "configurable": false, "note": "Lighting protocol only." },
   "evidence": [
     "armoredvortex/ajazz-ak820-max-plus PROTOCOL.md",
     "arafatamim/OpenRGBAK820Plugin AK820Plugin.cpp"

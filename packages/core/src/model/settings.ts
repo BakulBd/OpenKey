@@ -3,7 +3,7 @@
  * the driver's capabilities describe which ones apply. Unknown fields are preserved in `extra`.
  */
 export interface SystemSettings {
-  /** Index into the driver's sleep-time option list. */
+  /** Value of the selected sleep-time option in the driver’s schema. */
   sleepTime?: number;
   /** Index into the driver's key-response (debounce) option list. */
   keyResponseTime?: number;

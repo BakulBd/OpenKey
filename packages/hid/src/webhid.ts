@@ -115,6 +115,7 @@ export class WebHidTransport implements HidTransport {
   async close(): Promise<void> {
     this.device.removeEventListener('inputreport', this.onInput);
     this.queue.clear();
+    this.queue.cancelAll();
     if (this.device.opened) await this.device.close().catch(() => undefined);
   }
 
@@ -207,6 +208,9 @@ export function transportHintFromIdentity(
   productName: string,
 ): TransportMode {
   if (/dongle|receiver|2\.4g?|slipstream|omni/i.test(productName)) return '2.4ghz';
+  if (vendorId === 0x1a2c && productId === 0x8fff) return '2.4ghz';
+  if (vendorId === 0x1a2c && productId === 0xa036 && /MAX\s*5\.0|bluetooth/i.test(productName))
+    return 'bluetooth';
   if (vendorId === 0x0c45 && (productId === 0xfdfd || productId === 0xfef9)) return '2.4ghz';
   if (vendorId === 0x05ac && productId === 0x024f) return '2.4ghz';
   if (vendorId === 0x0c45 && productId === 0xfefe) return 'bluetooth';

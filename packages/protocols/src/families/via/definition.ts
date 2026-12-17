@@ -18,7 +18,7 @@ export interface ViaDefinition {
   layout: KeyboardLayout;
   /** Lighting menu the definition declares ("qmk_rgb_matrix", "qmk_rgblight", "qmk_backlight" …). */
   lighting?: string;
-  format: 'via' | 'qmk' | 'grid';
+  format: 'via' | 'qmk' | 'grid' | 'builtin';
   /** Layout options the definition declares (ISO Enter, split Backspace …), when any. */
   options?: LayoutOption[];
   /** The chosen choice per option (0 = the definition's default). */
@@ -51,7 +51,7 @@ export function encoderOfSlot(
 }
 
 /** The keys of one knob at a key position. */
-function knob(
+export function knob(
   index: number,
   rows: number,
   cols: number,

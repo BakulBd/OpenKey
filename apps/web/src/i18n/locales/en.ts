@@ -44,6 +44,33 @@ export const en = {
   'guide.viaMatches': 'In VIA’s catalogue: {n} of {total}',
   'guide.viaNote': 'configurable through the VIA adapter; the layout downloads with one click.',
   'guide.viaMore': '{n} more: refine the search.',
+  'keymap.transparent': 'Transparent keys use the next active layer below.',
+  'guide.builtins': 'Built-in USB layouts ({n})',
+  'guide.builtinNote':
+    'ANSI RGB models with matching VIA firmware open directly in the editor over USB. Tested in simulation. Physical verification is pending.',
+  'guide.specs': '{keys} keys · {layers} layers',
+  'guide.knob': 'Knob',
+  'guide.simulate': 'Open demo',
+  'demo.filter': 'Filter demos by brand',
+  'demo.local':
+    'Explore the editors without connecting hardware. Demo settings reset on disconnect.',
+  'demo.keyboard': 'Keyboard',
+  'demo.pointer': 'Mouse',
+  'demo.layers': '{count} layers',
+  'demo.count': '{count} matching demos',
+  'demo.reset': 'Clear search',
+  'preview.lighting': 'Lighting preview',
+  'preview.colors': 'Preview colours',
+  'preview.aurora': 'Aurora',
+  'preview.sunset': 'Sunset',
+  'preview.mint': 'Mint',
+  'preview.ice': 'Ice',
+  'preview.pause': 'Pause preview',
+  'preview.play': 'Play preview',
+  'demo.all': 'All',
+  'device.wirelessSleep': 'Wireless sleep after',
+  'def.change': 'Change layout',
+  'def.forget': 'Remove saved layout and detect again',
   'guide.viaCount':
     'Search also covers {n} VIA keyboards by name, maker or USB ID (index of VIA’s public catalogue).',
   'def.options': 'Layout options (as on your keyboard)',
@@ -374,7 +401,7 @@ export const en = {
   'landing.eyebrow': 'Open source · Local-first · No account',
   'landing.title': 'Configure your keyboard in the browser.',
   'landing.lead':
-    'OpenKey talks to your keyboard directly over WebHID. No installer, no cloud, no telemetry — and it says plainly what it knows and what it has verified.',
+    'Remap keys, adjust lighting and save profiles. OpenKey connects directly over WebHID and keeps your data in this browser.',
   'landing.worksWith': 'Works with',
   'landing.featuresTitle': 'Everything in one place',
   'landing.feat.keymap': 'Keymap & layers',
@@ -392,7 +419,7 @@ export const en = {
   'landing.feat.tester': 'Tester & latency lab',
   'landing.feat.tester.d': 'Check every switch, find chatter and measure report timing.',
   'landing.honest':
-    'OpenKey is not universal yet: only keyboards with an OpenKey adapter can be configured. Any other keyboard can be inspected safely and reported.',
+    'Available features depend on your keyboard and firmware. You can inspect an unlisted device and share a support report.',
   'landing.devices': 'Supported devices',
   'landing.pipelineTitle': 'How OpenKey identifies a keyboard',
   'landing.pipe.transport': 'Transport',
@@ -573,10 +600,11 @@ export const en = {
   'safety.level.UNSAFE': 'Unsafe',
   'safety.level.UNVERIFIED': 'Risk unknown',
   'safety.explain.READ_ONLY': 'Nothing is written.',
-  'safety.explain.SAFE_VOLATILE': 'Changes the keyboard until it is replugged.',
+  'safety.explain.SAFE_VOLATILE':
+    'Temporary changes can end when the connection closes or the keyboard restarts.',
   'safety.explain.SAFE_PERSISTENT': 'Saved on the keyboard; it can be read back and changed again.',
   'safety.explain.CAUTION':
-    'Saved on the keyboard, which cannot report the previous value. Make a backup first if you want to return to it.',
+    'This change may persist. The keyboard cannot report its previous setting, so OpenKey may be unable to restore it.',
   'safety.explain.HIGH_RISK':
     'Replaces data the keyboard cannot export (for example the screen animation). It cannot be undone from OpenKey.',
   'safety.explain.UNSAFE': 'Not offered by OpenKey.',
@@ -674,7 +702,7 @@ export const en = {
   'rgb.dir.outwards': 'Outwards',
 
   'perkey.lead':
-    'Paint keys locally, then apply. Writes are rate-limited because the table is stored in flash.',
+    'Paint individual keys or start with a pattern. Apply sends the full colour layout.',
   'perkey.read': 'Read per-key colours',
   'perkey.readNow': 'Read from keyboard',
   'perkey.apply': 'Write per-key colours',
@@ -1008,6 +1036,14 @@ export const en = {
   'compat.status.unsupported': 'Unsupported',
   'compat.status.planned': 'Planned',
 
+  'backup.layoutRequired':
+    'Keymaps are excluded until you load a layout. Open Keymap to choose one.',
+  'settings.dataFailed': 'Could not complete the local data operation',
+  'settings.reviewImport': 'Review import',
+  'settings.importPreview':
+    'Import {records} records and {mirror} remembered settings? Matching entries will be replaced. Other saved data will stay in this browser.',
+  'settings.temporary':
+    'Browser storage is unavailable. Changes are held in memory for this session. Export a copy before leaving.',
   'settings.appearance': 'Appearance',
   'settings.language': 'Language',
   'settings.coverage': '{pct}% translated; the rest is shown in English.',
@@ -1085,15 +1121,14 @@ export const en = {
   'config.saving': 'Writing to the keyboard…',
   'config.verifying': 'Reading back to verify…',
   'config.verified': 'Saved and verified by read-back',
-  'config.saved-unverified': 'Saved · the keyboard cannot report it back',
+  'config.saved-unverified': 'Sent · the keyboard cannot report it back',
   'config.mismatch': 'Saved, but the keyboard reports different values',
   'config.failed': 'Write failed · the keyboard state is unknown',
   'config.reverted': 'Local changes discarded',
   'config.keptLocally': 'Your edits stay in this editor; nothing was sent to the keyboard.',
   'config.willVerify':
     'The keyboard reports this setting: the write will be checked by reading it back.',
-  'config.noVerify':
-    'The keyboard cannot report this setting: OpenKey keeps a record of what it writes.',
+  'config.noVerify': 'OpenKey can show what it sent. The keyboard cannot report this setting.',
   'config.failedMore': 'Your edits are still here. Check the cable, then apply again or discard.',
   'config.mismatchMore': 'Do not write again. Export a diagnostic package and report it.',
   'error.means': 'What it means:',
@@ -1316,7 +1351,7 @@ export const en = {
   'tft.clockOutcome.NO_CHANGES': 'Nothing to send.',
   'notice.notListedLinux':
     'If your keyboard was not in the list, Linux may need a one-time permission setup: see “Set up your computer” on the connect page.',
-  'connect.check.linuxHelp': 'A one-time setup lets the browser open it (see below).',
+  'connect.check.linuxHelp': 'Follow the Linux setup steps to grant access.',
   'setup.copy': 'Copy',
   'setup.retry': 'Retry connecting',
   'setup.otherCauses':
@@ -1380,7 +1415,22 @@ export const en = {
   'os.android': 'Android',
   'os.ios': 'iOS',
   'os.other': 'this system',
-  'demo.pick': 'Demo keyboards:',
+  'demo.pick': 'Try a simulated device',
+  'demo.search': 'Search demos by model, brand or USB ID',
+  'demo.noMatches': 'No matching demos. Try another model or brand.',
+  'lab.offline.sample.crs': '2.4 Wireless Device (1A2C:8FFF)',
+  'editor.readFailed':
+    '{section} failed. Check the connection and try again. Your device settings are unchanged.',
+  'rgb.readFailed': 'Could not read the lighting settings. Wake the keyboard and try again.',
+  'demo.ak820-crs': 'AK820 Max Plus (2.4 GHz CRS)',
+  'overview.charging': 'Charging',
+  'overview.sharedReceiver': 'Which keyboard is paired?',
+  'overview.confirmHelp':
+    'Several keyboards use this receiver. If yours is the 82-key {model}, confirm it to open lighting controls for this session. Otherwise, you can still check the battery.',
+  'overview.confirmProfile': 'I have the {model}',
+  'verdict.next.readOnly':
+    'You can check device information. Configuration is unavailable until a supported profile is active.',
+  'rgb.chooseEffect': 'Choose a hardware effect above to leave per-key mode.',
   'demo.ak820': 'AJAZZ AK820 MAX (screen)',
   'demo.ak680-max': 'AJAZZ AK680 MAX (HE)',
   'demo.aula-f75': 'AULA F75',

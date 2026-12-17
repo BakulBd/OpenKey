@@ -45,7 +45,7 @@ import type { RkModelKeys } from './keytable.js';
 
 /** RK's key table of a model (tools/rk-keys), loaded only when a classic RK board connects. */
 export async function rkModelKeys(productId: number): Promise<RkModelKeys | null> {
-  const mod: { default: unknown } = await import('./keys.json', { with: { type: 'json' } });
+  const mod: { default: unknown } = await import('./keys-data.js');
   const table = mod.default as Record<string, RkModelKeys>;
   return table[productId.toString(16).padStart(4, '0')] ?? null;
 }

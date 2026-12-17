@@ -1,10 +1,11 @@
+import { useEditorRead } from '../shared/useEditorRead.js';
 import { useEffect, useMemo, useState } from 'react';
 import { isMouseDriver } from '@openkey/core';
 import type { MouseSettings as Settings, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
 import type { MessageKey } from '../../i18n/i18n.js';
-import { Card, Field, KV, Loading, PageHeader, SourceNote, Toggle } from '../../components/ui.js';
+import { Card, Field, KV, PageHeader, SourceNote, Toggle } from '../../components/ui.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
 
@@ -42,13 +43,17 @@ export default function MouseSettings() {
   const [applied, setApplied] = useState<Settings | null>(null);
   const [c, setC] = useState<Settings | null>(null);
   const [battery, setBattery] = useState<number | null>(null);
-  useEffect(() => {
-    if (!host) return;
-    void read(t('mouse.read'), () => host.getMouseSettings()).then((v) => {
-      if (!v) return;
+  const pending = useEditorRead(
+    t('mouse.read'),
+    () => host!.getMouseSettings(),
+    (v) => {
       setApplied(v);
       setC(v);
-    });
+    },
+    !host || !!applied,
+  );
+  useEffect(() => {
+    if (!host) return;
     if (device?.caps.battery.read !== 'none')
       void read(t('mouse.battery'), (d) => d.getBattery(), { quiet: true }).then(
         (b) => b && setBattery(b.level),
@@ -58,7 +63,7 @@ export default function MouseSettings() {
     c && applied ? KEYS.filter((k) => JSON.stringify(c[k]) !== JSON.stringify(applied[k])) : [];
   const track = useChangeTracking('mouse', ['debounce', 'pollingRate'], changed.length);
   if (!device || !host || !schema) return null;
-  if (!c || !applied) return <Loading />;
+  if (!c || !applied) return pending;
   const set = (patch: Partial<Settings>) => setC({ ...c, ...patch });
 
   const write = async () => {

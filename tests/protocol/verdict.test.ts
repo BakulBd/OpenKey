@@ -5,6 +5,7 @@ import type { HidDeviceGroup } from '@openkey/hid';
 import {
   ProtocolRegistry,
   createDefaultRegistry,
+  crs,
   detectionVerdict,
   formatVerdict,
   sonixFeature,
@@ -100,27 +101,11 @@ describe('detection verdict', () => {
     expect(verdict.kind).toBe('FIRMWARE_UNVERIFIED');
   });
 
-  it('FAMILY_CANDIDATE: an adapter without an identification command never qualifies', async () => {
-    const dev = new MockHidDevice(
-      { vendorId: 0x1a2c, productId: 0x8fff, productName: 'AK820 Max Plus' },
-      [
-        {
-          info: {
-            collections: [
-              {
-                usagePage: 0xff02,
-                usage: 1,
-                inputReports: [],
-                outputReports: [{ reportId: 0, size: 64 }],
-                featureReports: [],
-              },
-            ],
-          },
-          behavior: {},
-        },
-      ],
-    );
-    const { verdict } = await verdictFor(physical(dev.group()));
+  it('FAMILY_CANDIDATE: an offline CRS receiver does not identify the family', async () => {
+    const sim = new crs.CrsSimulator();
+    sim.mode = 0;
+    const { verdict } = await verdictFor(physical(sim.device.group()), ['crs-aa55cc33']);
+    expect(verdict.conflicts.join(' ')).toMatch(/Wake the keyboard/);
     expect(verdict.kind).toBe('FAMILY_CANDIDATE');
     expect(verdict.writeEligible).toBe(false);
   });

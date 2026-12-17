@@ -2,6 +2,7 @@
  * Renders docs/MODEL_GUIDE.md and docs/RESEARCH_INVENTORY.md from packages/devices (the data the
  * app's Compatibility page shows), so the documents never drift from the app.
  */
+import { VIA_PROFILES } from '@openkey/devices/catalog';
 import { MODEL_GUIDE } from '@openkey/devices/guide';
 import type { GuideEntry, GuideLevel, ModelRevision } from '@openkey/devices/guide';
 import { VIA_BOARDS, VIA_INDEX_DATE, VIA_INDEX_SOURCE } from '@openkey/devices/via-index';
@@ -40,6 +41,8 @@ export function modelGuideMarkdown(): string {
     "Generated from `packages/devices/src/guide.ts` (the same data the app's Compatibility page shows). A model name often covers several hardware revisions, so OpenKey always decides from the keyboard it detects. Every keyboard works in the tester and the latency lab, and any keyboard can be inspected read-only and reported.",
     '',
     '"Vendor software only" means the keyboard uses a closed, model-specific protocol with no public documentation. OpenKey never sends guessed commands, so it does not configure them.',
+    '',
+    `OpenKey includes [${VIA_PROFILES.length} built-in ANSI RGB layouts](protocol/via-profiles.md) for Keychron, Lemokey and NuPhy. Connect a matching VIA build over USB to open its layout automatically. Each model has a demo. Physical verification is pending.`,
     '',
     `VIA keyboards: ${thousands(VIA_BOARDS.length)} are listed in [VIA's catalogue](https://caniusevia.com/docs/supported_keyboards/) (index of ${VIA_INDEX_DATE}). OpenKey configures any of them through its VIA adapter and can download the layout from usevia.app with one click.`,
     '',
@@ -108,7 +111,7 @@ export function researchInventoryMarkdown(): string {
     '',
     'Method: GitHub repository searches for each model of the owner-supplied list (October 2026), plus the sources already cited by the adapters. A source documents a protocol; it does not make the model supported. A model becomes configurable only when an adapter implements the protocol with read-back, and verified only after an owner test on hardware.',
     '',
-    `VIA boards are not listed one by one: ${thousands(VIA_BOARDS.length)} are indexed from ${VIA_INDEX_SOURCE} (${VIA_INDEX_DATE}).`,
+    `The [manufacturer firmware review](protocol/via-profiles.md) lists ${VIA_PROFILES.length} supported USB variants and their protocol sources. The separate VIA index contains ${thousands(VIA_BOARDS.length)} boards from ${VIA_INDEX_SOURCE} (${VIA_INDEX_DATE}).`,
   ];
   for (const brand of brands) {
     const list = MODEL_GUIDE.filter(

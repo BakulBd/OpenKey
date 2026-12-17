@@ -1,3 +1,4 @@
+import { useStorageError } from '../../state/useStorageError.js';
 import { useEffect, useRef, useState } from 'react';
 import type { TftFrame, TftInfo, Transaction, TxOutcome, UploadProgress } from '@openkey/core';
 import {
@@ -83,6 +84,7 @@ function Preview({ frame, info, label }: { frame: TftFrame; info: TftInfo; label
  * animation, which the firmware cannot export, so a TFT upload is always confirmed as high risk.
  */
 export default function TftStudio() {
+  const storageError = useStorageError();
   const t = useT();
   const { device, read, apply, gate, notify, operation } = useKeyboard();
   const [outcome, setOutcome] = useState<TxOutcome | null>(null);
@@ -537,7 +539,9 @@ export default function TftStudio() {
                               pixels: Array.from(f.pixels),
                             })),
                           },
-                        }).then(() => notify({ kind: 'ok', title: t('tft.projectSaved') }))
+                        })
+                          .then(() => notify({ kind: 'ok', title: t('tft.projectSaved') }))
+                          .catch(storageError)
                       }
                     >
                       {t('tft.saveProject')}

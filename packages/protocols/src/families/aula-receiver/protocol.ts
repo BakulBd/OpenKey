@@ -1,3 +1,4 @@
+import { Mutex } from '../common/mutex.js';
 import {
   BaseKeyboardDriver,
   Evidence,
@@ -300,6 +301,8 @@ export class AulaReceiverSession {
   private readonly defaultRetries: number;
   private readonly sleep: (ms: number) => Promise<void>;
   private lastWriteAt = 0;
+  // Entire bursts share a single input queue, including any retries.
+  private readonly mutex = new Mutex();
 
   constructor(
     readonly transport: HidTransport,
@@ -331,10 +334,18 @@ export class AulaReceiverSession {
    * BLE connection interval. Sending `attempt % 4` single-packet 0x4A probes + jitter shifts the
    * burst phase (lumen75 / aula-f75-hub), while stall tracking stops early if the link is stuck.
    */
-  async read(
+  read(
     cmd: number,
     reply = cmd,
     opts: { sub?: number; retries?: number } = {},
+  ): Promise<Uint8Array[]> {
+    return this.mutex.run(() => this.readPackets(cmd, reply, opts));
+  }
+
+  private async readPackets(
+    cmd: number,
+    reply: number,
+    opts: { sub?: number; retries?: number },
   ): Promise<Uint8Array[]> {
     const sub = opts.sub ?? 0;
     const maxAttempts = Math.max(1, opts.retries ?? this.defaultRetries);
@@ -409,7 +420,11 @@ export class AulaReceiverSession {
    * Sends a safe wireless write command in 14-byte chunks, requiring an exact checksummed echo ACK
    * from the keyboard for EVERY packet before advancing to the next chunk.
    */
-  async write(cmd: number, data: Uint8Array, sub = 0): Promise<void> {
+  write(cmd: number, data: Uint8Array, sub = 0): Promise<void> {
+    return this.mutex.run(() => this.writePackets(cmd, data, sub));
+  }
+
+  private async writePackets(cmd: number, data: Uint8Array, sub: number): Promise<void> {
     const packets = splitWritePackets(cmd, sub, data);
     await this.settleAfterWrite(300);
     const retries = this.bluetooth ? 8 : 5;
@@ -545,7 +560,9 @@ export class AulaReceiverSession {
 
   /** Sends one volatile (RAM-only) live solid color preview packet (0x88 sub 2). */
   async sendLiveSolid(rgb: Rgb): Promise<void> {
-    await this.transport.sendOutputReport(REPORT_ID, buildLiveSolidPacket(rgb));
+    await this.mutex.run(() =>
+      this.transport.sendOutputReport(REPORT_ID, buildLiveSolidPacket(rgb)),
+    );
   }
 }
 
@@ -950,10 +967,11 @@ export class AulaReceiverDriver extends BaseKeyboardDriver {
   override async setPerKeyRgb(colors: PerKeyRgb): Promise<void> {
     const layout = this.model?.pageLayout;
     if (!layout) throw new ProtocolError('The settings layout of this model is not known.');
-    const cur =
-      (await this.s()
-        .customRgbTable()
-        .catch(() => null)) ?? new Uint8Array(CUSTOM_RGB_LEN);
+    const cur = await this.s().customRgbTable();
+    if (!cur)
+      throw new ProtocolError(
+        'Incomplete per-key table. Wake the keyboard before applying colours.',
+      );
     const next = cur.slice(0, CUSTOM_RGB_LEN);
     for (const [k, rgb] of Object.entries(colors)) {
       const idx = Number(k);

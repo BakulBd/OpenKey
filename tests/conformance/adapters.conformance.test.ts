@@ -10,6 +10,7 @@ import { MockHidDevice } from '@openkey/hid';
 import type { HidDeviceGroup } from '@openkey/hid';
 import {
   ProtocolRegistry,
+  crs,
   checkManifest,
   checkMatchPurity,
   checkProbeTraffic,
@@ -142,13 +143,7 @@ const SAMPLES: Record<string, () => MockHidDevice> = {
       ],
       '2.4ghz',
     ),
-  'crs-aa55cc33': () =>
-    new MockHidDevice({ vendorId: 0x1a2c, productId: 0x8fff, productName: 'AK820 Max Plus' }, [
-      {
-        info: { collections: [{ ...rawHid(0xff02, 1, 64), inputReports: [] }] },
-        behavior: { onOutput: () => undefined },
-      },
-    ]),
+  'crs-aa55cc33': () => new crs.CrsSimulator().device,
 };
 
 /** Descriptor sets every matcher must handle purely: all diagnostic fixtures and all samples. */

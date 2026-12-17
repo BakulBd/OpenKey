@@ -66,6 +66,14 @@ describe('SEO, Open Graph & Programmatic Static Pages', () => {
     expect(sitemap).toContain(`<loc>${SITE}/guides/hall-effect-keyboards/</loc>`);
     expect(sitemap).toContain(`<loc>${SITE}/guides/linux-keyboard-configurator/</loc>`);
     expect(sitemap).toContain(`<loc>${SITE}/protocols/sparklink/</loc>`);
+    expect(sitemap).toContain(`<loc>${SITE}/protocols/zmk-studio/</loc>`);
+    expect(byName.get('protocols/zmk-studio/index.html')).toContain('Web Serial Protocol');
+    expect(byName.get('keyboards/keychron-v1-max/index.html')).toContain(
+      '/#/compat?model=3434%3A0913',
+    );
+    expect(byName.get('keyboards/nuphy-air75-v2/index.html')).toContain(
+      'Physical testing is pending.',
+    );
     expect(sitemap).not.toContain('404.html');
 
     const htmlPages = emitted.filter((f) => f.fileName.endsWith('.html'));

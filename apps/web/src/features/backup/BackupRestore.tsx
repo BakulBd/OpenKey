@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useStorageError } from '../../state/useStorageError.js';
+import { useEffect, useRef, useState } from 'react';
 import {
   collectBackup,
   diffBackups,
@@ -38,7 +39,7 @@ export default function BackupRestore() {
   const [incoming, setIncoming] = useState<Backup | null>(null);
   const [plan, setPlan] = useState<RestorePlan | null>(null);
   const [changes, setChanges] = useState<BackupChange[]>([]);
-  const [current, setCurrent] = useState<Backup | null>(null);
+  const loadId = useRef(0);
   const [messages, setMessages] = useState<{ kind: 'error' | 'warn'; text: string }[]>([]);
   const [confirm, setConfirm] = useState(false);
   const [results, setResults] = useState<{ section: BackupSection; result: TxResult<unknown> }[]>(
@@ -46,7 +47,8 @@ export default function BackupRestore() {
   );
   const [stored, setStored] = useState<StoredRecord<Backup>[]>([]);
 
-  const refresh = () => void listRecords<Backup>('backup').then(setStored);
+  const storageError = useStorageError();
+  const refresh = () => void listRecords<Backup>('backup').then(setStored).catch(storageError);
   useEffect(refresh, []);
   if (!device) return null;
 
@@ -65,49 +67,64 @@ export default function BackupRestore() {
     const b = await read(t('backup.create'), (d) => collectBackup(d, writer));
     if (!b) return null;
     if (keepLocal) {
-      await saveRecord({
-        id: newId(),
-        kind: 'backup',
-        name: `${b.device.model} — ${new Date(b.createdAt).toLocaleString()}`,
-        data: b,
-      });
+      try {
+        await saveRecord({
+          id: newId(),
+          kind: 'backup',
+          name: `${b.device.model} — ${new Date(b.createdAt).toLocaleString()}`,
+          data: b,
+        });
+      } catch (err) {
+        storageError(err);
+        return null;
+      }
       refresh();
     }
     return b;
   };
 
-  const load = async (doc: unknown) => {
+  const load = async (source: unknown) => {
+    const id = ++loadId.current;
     setResults([]);
+    setIncoming(null);
+    setPlan(null);
+    setChanges([]);
+    setMessages([]);
+    let doc: unknown;
+    try {
+      doc = source instanceof File ? JSON.parse(await source.text()) : source;
+    } catch {
+      if (id === loadId.current) setMessages([{ kind: 'error', text: t('backup.notJson') }]);
+      return;
+    }
+    if (id !== loadId.current) return;
     const v = validateBackup(doc);
     setMessages([
       ...v.errors.map((text) => ({ kind: 'error' as const, text })),
       ...v.warnings.map((text) => ({ kind: 'warn' as const, text })),
     ]);
-    if (!v.backup) {
-      setIncoming(null);
-      setPlan(null);
-      return;
-    }
+    if (!v.backup) return;
+    const cur = await read(t('backup.readCurrent'), (d) => collectBackup(d, writer));
+    if (!cur || id !== loadId.current) return;
     setIncoming(v.backup);
     setPlan(planRestore(v.backup, device.info, device.caps));
-    const cur = await read(t('backup.readCurrent'), (d) => collectBackup(d, writer));
-    setCurrent(cur ?? null);
-    setChanges(cur ? diffBackups(cur, v.backup) : []);
+    setChanges(diffBackups(cur, v.backup));
   };
 
   const restore = async () => {
     setConfirm(false);
     if (!incoming || !plan) return;
     // Pre-restore backup, kept locally, so a restore can itself be undone.
-    await create(true);
-    // Every section passes the same safety gate as a manual edit.
-    for (const s of plan.sections) {
+    const fresh = await create(true);
+    if (!fresh) return;
+    // Only apply the sections listed in the confirmation.
+    for (const s of sectionOk) {
       if (s === 'tft') continue;
       if (!(await confirmWrite(SECTION_FEATURE[s], t('backup.gate', { section: s }))))
         return notify({ kind: 'info', title: t('backup.cancelled') });
     }
     const r = await writing(t('backup.restore'), (d) =>
-      restoreBackup(d, incoming, plan, current ?? undefined),
+      restoreBackup(d, incoming, { ...plan, sections: sectionOk }, fresh),
     );
     if (r) setResults(r);
   };
@@ -117,9 +134,16 @@ export default function BackupRestore() {
       (s) => s !== 'tft' && gate(SECTION_FEATURE[s]).decision.kind !== 'blocked',
     ) ?? [];
 
+  const visibleChanges = changes.filter((c) => sectionOk.includes(c.section as BackupSection));
+
   return (
     <div className="page">
       <PageHeader title={t('nav.backup')} lead={t('backup.lead')} />
+      {device?.caps.keymap.includeInBackup === false && (
+        <p className="callout warn">
+          {t('backup.layoutRequired')} <a href="#/keymap">{t('nav.keymap')}</a>
+        </p>
+      )}
       <div className="grid2">
         <Card title={t('backup.export')}>
           <p>{t('backup.exportHelp')}</p>
@@ -154,13 +178,7 @@ export default function BackupRestore() {
           <FileButton
             label={t('backup.chooseFile')}
             accept="application/json,.json"
-            onFile={async (f) => {
-              try {
-                await load(JSON.parse(await f.text()));
-              } catch {
-                setMessages([{ kind: 'error', text: t('backup.notJson') }]);
-              }
-            }}
+            onFile={(f) => void load(f)}
           />
           <p className="small muted">{t('backup.importHelp')}</p>
           {stored.length > 0 && (
@@ -185,7 +203,7 @@ export default function BackupRestore() {
                   <button
                     type="button"
                     className="btn ghost tiny"
-                    onClick={() => void deleteRecord(r.id).then(refresh)}
+                    onClick={() => void deleteRecord(r.id).then(refresh).catch(storageError)}
                     aria-label={t('common.remove')}
                   >
                     ×
@@ -232,7 +250,7 @@ export default function BackupRestore() {
           <div className="table-wrap">
             <table className="tbl diff">
               <caption className="small muted">
-                {t('backup.changes', { n: changes.length })}
+                {t('backup.changes', { n: visibleChanges.length })}
               </caption>
               <thead>
                 <tr>
@@ -242,7 +260,7 @@ export default function BackupRestore() {
                 </tr>
               </thead>
               <tbody>
-                {changes.slice(0, 200).map((c, i) => (
+                {visibleChanges.slice(0, 200).map((c, i) => (
                   <tr key={i}>
                     <th scope="row" className="mono">
                       {c.path}
@@ -268,8 +286,8 @@ export default function BackupRestore() {
       {results.length > 0 && (
         <Card title={t('backup.results')}>
           <ul className="results">
-            {results.map((r) => (
-              <li key={r.section}>
+            {results.map((r, i) => (
+              <li key={r.section + i}>
                 <span className={`pill tx-${r.result.outcome.toLowerCase()}`}>
                   {t(`txshort.${r.result.outcome}`)}
                 </span>{' '}
@@ -296,7 +314,9 @@ export default function BackupRestore() {
             </>
           }
         >
-          <p>{t('backup.confirmBody', { n: changes.length, sections: sectionOk.join(', ') })}</p>
+          <p>
+            {t('backup.confirmBody', { n: visibleChanges.length, sections: sectionOk.join(', ') })}
+          </p>
           <p className="small muted">{t('backup.preRestore')}</p>
         </Dialog>
       )}

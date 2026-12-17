@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEditorRead } from '../shared/useEditorRead.js';
+import { useState } from 'react';
 import { deepEqual, hexToRgb, rgbToHex } from '@openkey/core';
 import type { LightZone, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
-import { Card, Field, Loading, SourceNote } from '../../components/ui.js';
+import { Card, Field, SourceNote } from '../../components/ui.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
 
@@ -13,24 +14,26 @@ import { WriteGateNote } from '../shared/WriteGateNote.js';
  */
 export function ZonesStudio() {
   const t = useT();
-  const { device, read, apply, gate, revision } = useKeyboard();
+  const { device, apply, gate, revision } = useKeyboard();
   const [applied, setApplied] = useState<LightZone[] | null>(null);
   const [draft, setDraft] = useState<LightZone[] | null>(null);
   const changedZones =
     draft && applied ? draft.filter((z, i) => !deepEqual(z.color, applied[i]?.color)) : [];
   const track = useChangeTracking('zones', ['lightZones'], changedZones.length);
 
-  useEffect(() => {
-    if (changedZones.length) return;
-    void read(t('zones.read'), (d) => d.getLightZones()).then((z) => {
-      if (!z) return;
-      setApplied(z);
-      setDraft(z);
-    });
-  }, [read, t, revision]);
+  const pending = useEditorRead(
+    t('zones.read'),
+    (d) => d.getLightZones(),
+    (value) => {
+      setApplied(value);
+      setDraft(value);
+    },
+    changedZones.length > 0,
+    revision,
+  );
 
   if (!device) return null;
-  if (!draft || !applied) return <Loading />;
+  if (!draft || !applied) return pending;
   const caps = device.caps.lightZones;
   const g = gate('lightZones');
 

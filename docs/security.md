@@ -34,8 +34,9 @@ and the tests that enforce them are listed in [SAFETY_INVARIANTS.md](SAFETY_INVA
   where they are known to be harmless** — the identities the vendor's own software sends them to, or a
   public-specification read on a reserved collection. Any other device is shown as a strong candidate
   and gets nothing until the user allows that one handshake, after seeing its exact bytes. Once one
-  family is identified, no other family's packets are sent. The CRS family and planned adapters are
-  never probed.
+  family is identified, no other family's packets are sent. CRS requires consent to check battery and link status. The
+  shared receiver also requires a model choice before lighting becomes available. Planned adapters
+  remain passive.
 - A driver (and so any write) exists only after the device answered a family-specific request.
 - Acknowledgements must echo the command; a stale echo is not accepted as success.
 - Writes are transactions: validated, diffed, sent, and read back from the device where the firmware can

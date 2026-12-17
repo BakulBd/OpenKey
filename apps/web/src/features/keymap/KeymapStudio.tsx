@@ -1,3 +1,4 @@
+import { useEditorRead } from '../shared/useEditorRead.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   actionsEqual,
@@ -25,7 +26,7 @@ import type {
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
 import { KeyboardView } from '../../components/KeyboardView.js';
-import { Card, Loading, PageHeader, SourceNote } from '../../components/ui.js';
+import { Card, PageHeader, SourceNote } from '../../components/ui.js';
 import { Dialog } from '../../components/Dialog.js';
 import { Icon } from '../../components/Icon.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
@@ -58,8 +59,8 @@ const needsDefinition = (d: unknown): boolean => !!(d as Partial<NeedsDefinition
 
 export default function KeymapStudio() {
   const t = useT();
-  const { device, read, apply, gate } = useKeyboard();
-  const [layer, setLayer] = useState<LayerId>('base');
+  const { device, apply, gate } = useKeyboard();
+  const [layer, setLayer] = useState<LayerId>(() => device?.driver.initialLayer ?? 'base');
   const [histories, setHistories] = useState<Partial<Record<LayerId, History<Slots>>>>({});
   const [provenance, setProvenance] = useState<KeymapState['provenance']>('mirror');
   const [selected, setSelected] = useState<number | null>(null);
@@ -80,14 +81,16 @@ export default function KeymapStudio() {
 
   // Read each layer once; local edits survive switching layers.
   const waiting = !!device && needsDefinition(device.driver);
-  useEffect(() => {
-    if (histories[layer] || waiting) return;
-    void read(t('keymap.read'), (d) => d.getKeymap(layer)).then((s) => {
-      if (!s) return;
+  const pending = useEditorRead(
+    t('keymap.read'),
+    (d) => d.getKeymap(layer),
+    (s) => {
       setProvenance(s.provenance);
       setHistories((x) => ({ ...x, [layer]: createHistory<Slots>({ ...s.slots }) }));
-    });
-  }, [layer, histories, read, t, waiting]);
+    },
+    !!h || waiting,
+    layer,
+  );
 
   // A keycode picked in the command palette fills the search box.
   useEffect(() => {
@@ -129,9 +132,16 @@ export default function KeymapStudio() {
         <DefinitionPanel />
       </div>
     );
-  if (!h) return <Loading />;
+  if (!h) return pending;
   const layout = device.driver.getLayout();
   const caps = device.caps;
+  const via = device.driver.protocolId === 'qmk-via';
+  const matchesLegend = (usage: number, action?: KeyAction) =>
+    via &&
+    usage !== 0 &&
+    action?.kind === 'keyboard' &&
+    action.usage === usage &&
+    action.modifiers === 0;
   const kinds = device.driver.getKeyActionKinds();
   const layers = device.driver.getLayerIds();
   const layerName = (l: LayerId) =>
@@ -165,7 +175,7 @@ export default function KeymapStudio() {
   const select = (slot: number) => {
     setSelected(slot);
     // On narrow screens the inspector is below the board: bring it into view.
-    if (matchMedia('(max-width: 1080px)').matches)
+    if (matchMedia('(max-width: 1250px)').matches)
       requestAnimationFrame(() =>
         inspector.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
       );
@@ -225,6 +235,14 @@ export default function KeymapStudio() {
   return (
     <div className="page">
       <PageHeader title={t('nav.keymap')} lead={t('keymap.lead')} />
+      {via && totalPending === 0 && !track.busy && (
+        <details className="small">
+          <summary>
+            {layout.source} · {t('def.change')}
+          </summary>
+          <DefinitionPanel />
+        </details>
+      )}
       <div className="editor-head">
         {layers.length > 1 && (
           <div className="tabs" role="tablist" aria-label={t('keymap.layers')}>
@@ -280,7 +298,18 @@ export default function KeymapStudio() {
             layout={layout}
             label={t('keymap.boardLabel', { name: layout.name })}
             selected={selected}
-            legend={(k) => (h.present[k.slot] ? describe(h.present[k.slot]!) : undefined)}
+            legend={(k) => {
+              const action = h.present[k.slot];
+              return action && !matchesLegend(k.usage, action) ? describe(action) : undefined;
+            }}
+            shortLegend={(k) => {
+              const action = h.present[k.slot];
+              if (!via) return undefined;
+              if (action?.kind === 'special' && action.code === 1) return '▽';
+              if (action?.kind === 'layer')
+                return (action.mode === 'momentary' ? 'MO' : 'TG') + '(' + action.layer + ')';
+              return undefined;
+            }}
             highlight={(k) =>
               !actionsEqual(h.present[k.slot] ?? DEFAULT, h.applied[k.slot] ?? DEFAULT)
             }
@@ -294,7 +323,10 @@ export default function KeymapStudio() {
             <span>
               <span className="swatch mapped" /> {t('keymap.mappedLegend')}
             </span>
-            {layer === 'fn' && (
+            {via && Object.values(h.present).some((a) => a.kind === 'special' && a.code === 1) && (
+              <span>▽ {t('keymap.transparent')}</span>
+            )}
+            {layer === 'fn' && layout.keys.some((k) => k.fnLocked) && (
               <span>
                 <span className="swatch locked" /> {t('keymap.lockedLegend')}
               </span>
@@ -335,6 +367,8 @@ export default function KeymapStudio() {
                     <span className="pill staged-pill">
                       {t('keymap.changedFrom', { was: describe(appliedAction) })}
                     </span>
+                  ) : via ? (
+                    <SourceNote source="device" />
                   ) : current.kind !== 'default' ? (
                     <span className="pill">{t('keymap.remapped')}</span>
                   ) : (
@@ -350,14 +384,16 @@ export default function KeymapStudio() {
                   >
                     {t('keymap.revertKey')}
                   </button>
-                  <button
-                    type="button"
-                    className="btn small ghost"
-                    disabled={current.kind === 'default'}
-                    onClick={() => setAction(DEFAULT)}
-                  >
-                    {t('keymap.resetKey')}
-                  </button>
+                  {!via && (
+                    <button
+                      type="button"
+                      className="btn small ghost"
+                      disabled={current.kind === 'default'}
+                      onClick={() => setAction(DEFAULT)}
+                    >
+                      {t('keymap.resetKey')}
+                    </button>
+                  )}
                 </div>
                 <KeyPicker
                   value={current}

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEditorRead } from '../shared/useEditorRead.js';
+import { useState } from 'react';
 import { deepEqual, hexToRgb, rgbToHex } from '@openkey/core';
-import type { Direction, RgbConfig, Transaction } from '@openkey/core';
+import type { Direction, Rgb, RgbConfig, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
-import { Card, Field, Loading, SourceNote } from '../../components/ui.js';
+import { Card, Field, SourceNote } from '../../components/ui.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
 
@@ -11,10 +12,55 @@ const FIELDS: (keyof RgbConfig)[] = [
   'effect',
   'color',
   'colorful',
+  'color2',
   'brightness',
   'speed',
   'direction',
 ];
+
+function EffectColor({
+  label,
+  value,
+  palette,
+  onChange,
+}: {
+  label: string;
+  value: Rgb;
+  palette: readonly Rgb[] | undefined;
+  onChange(color: Rgb): void;
+}) {
+  const hex = rgbToHex(value).toUpperCase();
+  if (!palette)
+    return (
+      <Field label={label} hint={hex}>
+        <input type="color" value={hex} onChange={(e) => onChange(hexToRgb(e.target.value))} />
+      </Field>
+    );
+  return (
+    <div className="field palette" role="group" aria-label={label}>
+      <span className="field-label">
+        {label} <code>{hex}</code>
+      </span>
+      <div className="row wrap">
+        {palette.map((c) => {
+          const swatch = rgbToHex(c).toUpperCase();
+          return (
+            <button
+              key={swatch}
+              type="button"
+              className="palette-color"
+              style={{ backgroundColor: swatch }}
+              aria-label={swatch}
+              title={swatch}
+              aria-pressed={swatch === hex}
+              onClick={() => onChange(c)}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 /**
  * Hardware lighting effects: they run on the keyboard's own controller. Controls change a local
@@ -23,7 +69,7 @@ const FIELDS: (keyof RgbConfig)[] = [
  */
 export function RgbStudio() {
   const t = useT();
-  const { device, read, apply, gate, revision } = useKeyboard();
+  const { device, apply, gate, revision } = useKeyboard();
   const [applied, setApplied] = useState<RgbConfig | null>(null);
   const [draft, setDraft] = useState<RgbConfig | null>(null);
   const changed =
@@ -32,23 +78,26 @@ export function RgbStudio() {
 
   // Read on open, and again after another editor wrote (per-key colours switch the effect), unless
   // the user has local edits that a re-read would overwrite.
-  useEffect(() => {
-    if (changed) return;
-    void read(t('rgb.read'), (d) => d.getRgbConfig()).then((c) => {
-      if (!c) return;
-      setApplied(c);
-      setDraft(c);
-    });
-  }, [read, t, revision]);
+  const pending = useEditorRead(
+    t('rgb.read'),
+    (d) => d.getRgbConfig(),
+    (value) => {
+      setApplied(value);
+      setDraft(value);
+    },
+    changed > 0,
+    revision,
+  );
 
   if (!device) return null;
-  if (!draft || !applied) return <Loading />;
+  if (!draft || !applied) return pending;
   const caps = device.caps.rgb;
   const cat = device.driver.getRgbEffects();
   const effect = cat.effects.find((e) => e.id === draft.effect);
   const ctl = effect?.controls;
   const set = (p: Partial<RgbConfig>) => setDraft({ ...draft, ...p });
   const g = gate('rgb');
+  const custom = cat.customEffect !== undefined && draft.effect === cat.customEffect && !effect;
   const leavingPerKey =
     cat.customEffect !== undefined &&
     applied.effect === cat.customEffect &&
@@ -57,7 +106,7 @@ export function RgbStudio() {
   const doApply = async () => {
     const tx: Transaction<RgbConfig> = {
       label: t('rgb.apply'),
-      acknowledged: true,
+      acknowledged: caps.acknowledged ?? true,
       apply: (c) => device.driver.setRgbConfig(c),
       ...(caps.read === 'device' ? { readbackFromDevice: () => device.driver.getRgbConfig() } : {}),
     };
@@ -82,7 +131,14 @@ export function RgbStudio() {
               role="radio"
               aria-checked={e.id === draft.effect}
               className={`chip ${e.id === draft.effect ? 'on' : ''}`}
-              onClick={() => set({ effect: e.id })}
+              onClick={() =>
+                set({
+                  effect: e.id,
+                  ...(e.controls.direction.length && !e.controls.direction.includes(draft.direction)
+                    ? { direction: e.controls.direction[0]! }
+                    : {}),
+                })
+              }
             >
               {e.name}
             </button>
@@ -95,80 +151,79 @@ export function RgbStudio() {
         </div>
         {leavingPerKey && <p className="callout warn small">{t('rgb.leavingPerKey')}</p>}
       </Card>
-      <Card title={t('rgb.parameters')}>
-        <div className="form-grid">
-          {(ctl?.color ?? true) && (
-            <Field label={t('rgb.color')} hint={rgbToHex(draft.color).toUpperCase()}>
-              <input
-                type="color"
-                value={rgbToHex(draft.color)}
-                onChange={(e) => set({ color: hexToRgb(e.target.value) })}
+      {custom ? (
+        <p className="callout info">{t('rgb.chooseEffect')}</p>
+      ) : (
+        <Card title={t('rgb.parameters')}>
+          <div className="form-grid">
+            {(ctl?.color ?? true) && (
+              <EffectColor
+                label={t('rgb.color')}
+                value={draft.color}
+                palette={cat.palette}
+                onChange={(color) => set({ color, ...(ctl?.colorful ? { colorful: false } : {}) })}
               />
-            </Field>
-          )}
-          {ctl?.color2 && (
-            <Field
-              label={t('rgb.color2')}
-              hint={rgbToHex(draft.color2 ?? draft.color).toUpperCase()}
-            >
-              <input
-                type="color"
-                value={rgbToHex(draft.color2 ?? draft.color)}
-                onChange={(e) => set({ color2: hexToRgb(e.target.value) })}
+            )}
+            {ctl?.color2 && (
+              <EffectColor
+                label={t('rgb.color2')}
+                value={draft.color2 ?? draft.color}
+                palette={cat.palette}
+                onChange={(color2) => set({ color2 })}
               />
-            </Field>
-          )}
-          {(ctl?.colorful ?? true) && (
-            <label className="check field-check">
-              <input
-                type="checkbox"
-                checked={draft.colorful}
-                onChange={(e) => set({ colorful: e.target.checked })}
-              />
-              {t('rgb.rainbow')}
-            </label>
-          )}
-          {(ctl?.brightness ?? true) && (
-            <Field label={t('rgb.brightness', { v: draft.brightness })}>
-              <input
-                type="range"
-                min={cat.brightness.min}
-                max={cat.brightness.max}
-                value={draft.brightness}
-                aria-valuetext={`${draft.brightness} / ${cat.brightness.max}`}
-                onChange={(e) => set({ brightness: Number(e.target.value) })}
-              />
-            </Field>
-          )}
-          {(ctl?.speed ?? true) && (
-            <Field label={t('rgb.speed', { v: draft.speed })}>
-              <input
-                type="range"
-                min={cat.speed.min}
-                max={cat.speed.max}
-                value={draft.speed}
-                aria-valuetext={`${draft.speed} / ${cat.speed.max}`}
-                onChange={(e) => set({ speed: Number(e.target.value) })}
-              />
-            </Field>
-          )}
-          {ctl && ctl.direction.length > 0 && (
-            <Field label={t('rgb.direction')}>
-              <select
-                value={draft.direction}
-                onChange={(e) => set({ direction: e.target.value as Direction })}
-              >
-                {ctl.direction.map((d) => (
-                  <option key={d} value={d}>
-                    {t(`rgb.dir.${d}`)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-        </div>
-        {caps.note && <p className="small muted">{caps.note}</p>}
-      </Card>
+            )}
+            {(ctl?.colorful ?? true) && (
+              <label className="check field-check">
+                <input
+                  type="checkbox"
+                  checked={draft.colorful}
+                  onChange={(e) => set({ colorful: e.target.checked })}
+                />
+                {t('rgb.rainbow')}
+              </label>
+            )}
+            {(ctl?.brightness ?? true) && (
+              <Field label={t('rgb.brightness', { v: draft.brightness })}>
+                <input
+                  type="range"
+                  min={cat.brightness.min}
+                  max={cat.brightness.max}
+                  value={draft.brightness}
+                  aria-valuetext={`${draft.brightness} / ${cat.brightness.max}`}
+                  onChange={(e) => set({ brightness: Number(e.target.value) })}
+                />
+              </Field>
+            )}
+            {(ctl?.speed ?? true) && (
+              <Field label={t('rgb.speed', { v: draft.speed })}>
+                <input
+                  type="range"
+                  min={cat.speed.min}
+                  max={cat.speed.max}
+                  value={draft.speed}
+                  aria-valuetext={`${draft.speed} / ${cat.speed.max}`}
+                  onChange={(e) => set({ speed: Number(e.target.value) })}
+                />
+              </Field>
+            )}
+            {ctl && ctl.direction.length > 0 && (
+              <Field label={t('rgb.direction')}>
+                <select
+                  value={draft.direction}
+                  onChange={(e) => set({ direction: e.target.value as Direction })}
+                >
+                  {ctl.direction.map((d) => (
+                    <option key={d} value={d}>
+                      {t(`rgb.dir.${d}`)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+          </div>
+          {caps.note && <p className="small muted">{caps.note}</p>}
+        </Card>
+      )}
       <ChangeBar
         status={track.status}
         count={changed}

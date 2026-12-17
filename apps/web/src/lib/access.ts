@@ -10,11 +10,16 @@ export function isAccessFailure(code: unknown, message: string): boolean {
 }
 
 /**
- * Opens and closes the device's first vendor interface (or its first interface) without sending a
+ * Prefers a vendor control channel over a sibling input-only interface. Never sends a
  * report. Returns the error message when the OS refuses access, null otherwise.
  */
 export async function openDenied(group: HidDeviceGroup): Promise<string | null> {
   const iface =
+    group.interfaces.find((i) =>
+      i.collections.some(
+        (c) => c.usagePage >= 0xff00 && (c.outputReports.length || c.featureReports.length),
+      ),
+    ) ??
     group.interfaces.find((i) => i.collections.some((c) => c.usagePage >= 0xff00)) ??
     group.interfaces[0];
   if (!iface) return null;

@@ -3,7 +3,14 @@
 > The searchable, always-current version is the **Compatibility** page in the app; device states come
 > from `packages/devices/src/catalog.ts`. This page documents per-transport details.
 
-Only verified information. Legend: ✅ confirmed on hardware · 🟦 implemented from official code, not yet
+The [41 built-in USB layouts](protocol/via-profiles.md) cover 33 Keychron, 2 Lemokey and 6 NuPhy
+ANSI RGB models. The table includes USB IDs, layer counts, encoder support and wireless sleep
+eligibility. These profiles are simulator-tested and await physical verification.
+
+For the [CRS receiver](protocol/other-families.md#crs-aa55cc33-on-the-ak820-max-plus), check the
+paired model before choosing the AK820 lighting profile. The receiver alone identifies no layout.
+
+Legend: ✅ confirmed on hardware · 🟦 implemented from official code, not yet
 hardware-tested · 🟨 community-documented / experimental · ⬜ not available on this model/link · ❔ unknown.
 "Read" columns say whether the keyboard can report the setting (the Windows-protocol firmware is write-only
 for most settings; OpenKey then shows what it last wrote).
@@ -15,7 +22,7 @@ for most settings; OpenKey then shows what it last wrote).
 | AK820 Pro, online-driver firmware ("AK820")    | 0x0C45          | 0x8009          | ❔ (reports its own) | sonix-aa55                    | 🟦                                    | ❔                                     | ⬜                           | 🟦 read            | 🟦 read/write           | 🟦 read/write   | 🟦 read/write      | 🟦 read/write | 🟨 experimental                       | 🟦 game mode, sleep                   |
 | AK820 MAX HE (NACODEX)                         | 0x0C45          | 0x80B1          | ❔                   | sonix-aa55 (descriptor match) | 🟨                                    | ❔                                     | ❔                           | 🟨                 | 🟨                      | 🟨              | 🟨                 | 🟨            | ❔                                    | 🟨                                    |
 | AK820 2.4 GHz receiver                         | 0x0C45 / 0x05AC | 0xFDFD / 0x024F | ❔                   | sonix-dongle                  | ⬜                                    | 🟨 detection + ping                    | ⬜                           | 🟨                 | ⬜                      | 🟨 experimental | ⬜                 | ⬜            | ⬜ (official: no screen over 2.4 GHz) | ⬜                                    |
-| AK820 Max Plus, CRS controller                 | 0x1A2C          | 0xA036 / 0x8FFF | ❔                   | crs-aa55cc33                  | 🟨                                    | 🟨                                     | ⬜                           | 🟨                 | ⬜                      | 🟨 experimental | 🟨 experimental    | ⬜            | ⬜                                    | ⬜                                    |
+| AK820 Max Plus, CRS controller                 | 0x1A2C          | 0xA036 / 0x8FFF | ❔                   | crs-aa55cc33                  | 🟨 A036                               | 🟨 8FFF shared                         | ⬜                           | 🟨 battery         | ⬜                      | 🟨 19 effects   | 🟨 live only       | ⬜            | ⬜                                    | ⬜                                    |
 | AK820 Pro with community QMK                   | 0x0C45          | 0x8009          | QMK                  | qmk-via                       | identification only (use VIA)         | ❔                                     | ❔                           | ✅ via VIA version | —                       | —               | —                  | —             | —                                     | —                                     |
 | AK820 MAX, SinoWealth MCU                      | 0x258A          | 0x010C          | ❔                   | not supported                 | ⬜                                    | ⬜                                     | ⬜                           | ⬜                 | ⬜                      | ⬜              | ⬜                 | ⬜            | ⬜                                    | ⬜                                    |
 

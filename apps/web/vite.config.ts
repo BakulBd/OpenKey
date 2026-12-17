@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { defineConfig } from 'vite';
+import { readdirSync, readFileSync } from 'node:fs';
+import { defineConfig, normalizePath } from 'vite';
 import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { headersFile } from '../../tools/deploy/src/headers.js';
@@ -10,10 +10,6 @@ const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.ur
   version: string;
 };
 
-/**
- * Emits sw.js with the list of build files to precache and a build id derived from their names, so
- * every deployment produces a byte-different worker and browsers notice the update.
- */
 /** Files copied from public/ (not part of the Rollup bundle). */
 const PUBLIC_FILES = [
   './manifest.webmanifest',
@@ -22,6 +18,12 @@ const PUBLIC_FILES = [
   './icon-512.png',
   './icon-maskable-512.png',
   './apple-touch-icon.png',
+  ...['gallery', 'contributors'].flatMap((dir) =>
+    readdirSync(new URL('./public/' + dir + '/', import.meta.url))
+      .sort()
+      .filter((name) => /\.(png|gif|webp|jpe?g)$/i.test(name))
+      .map((name) => './' + dir + '/' + name),
+  ),
 ];
 
 function serviceWorker(): Plugin {
@@ -31,6 +33,7 @@ function serviceWorker(): Plugin {
     generateBundle(_opts, bundle) {
       const files = Object.keys(bundle).filter(
         (f) =>
+          f !== '_headers' &&
           !f.endsWith('.map') &&
           !f.endsWith('.xml') &&
           !f.endsWith('.txt') &&
@@ -41,10 +44,26 @@ function serviceWorker(): Plugin {
           !f.startsWith('protocols/') &&
           !f.startsWith('guides/'),
       );
-      // Everything is precached (the whole app is a few hundred kB) so every page works offline.
-      const precache = ['./', './index.html', ...PUBLIC_FILES, ...files.map((f) => `./${f}`)];
-      const id = createHash('sha256').update(files.sort().join('|')).digest('hex').slice(0, 12);
+      const extras = Object.keys(STATIC_EXTRAS);
+      const precache = [
+        './index.html',
+        ...PUBLIC_FILES,
+        ...[...extras, ...files].sort().map((f) => `./${f}`),
+      ];
       const template = readFileSync(new URL('./src/sw-template.js', import.meta.url), 'utf8');
+      // Icons, rules and HTML can change without any hashed JS file changing.
+      const hash = createHash('sha256')
+        .update(template)
+        .update(SITE_URL)
+        .update(readFileSync(new URL('./index.html', import.meta.url)));
+      for (const f of PUBLIC_FILES)
+        hash.update(f).update(readFileSync(new URL('./public/' + f, import.meta.url)));
+      for (const f of extras) hash.update(f).update(readFileSync(STATIC_EXTRAS[f]!.file));
+      for (const f of files.sort()) {
+        const output = bundle[f]!;
+        hash.update(f).update(output.type === 'chunk' ? output.code : output.source);
+      }
+      const id = hash.digest('hex').slice(0, 12);
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',
@@ -114,5 +133,44 @@ export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   server: { host: 'localhost', port: 5173 },
-  build: { target: 'es2022', sourcemap: true },
+  build: {
+    target: 'es2022',
+    sourcemap: true,
+    // Cache the largest controller families as one chunk. Their shared driver classes must
+    // load before the adapters and stay independent of the module that registers them.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [
+            {
+              name: 'protocol-base',
+              test(id) {
+                const path = normalizePath(id);
+                return (
+                  path.includes('/protocols/src/families/common/') ||
+                  path.endsWith('/protocols/src/registry.ts') ||
+                  path.endsWith('/hid/src/logging.ts') ||
+                  /\/core\/src\/(driver|bytes|state-store|model\/(device|diagnostics))\.ts$/.test(
+                    path,
+                  )
+                );
+              },
+            },
+            {
+              name: 'protocols-ajazz-aula-rk',
+              test(id) {
+                const path = normalizePath(id);
+                if (path.endsWith('/hub-aa55/web-index.json')) return true;
+                if (path.endsWith('-data.ts')) return false;
+                return /\/families\/(sonix-feature|sonix-aa55|hub-aa55|aula-receiver|by-tech|rk-classic|sparklink|winbond)\/.+\.ts$/.test(
+                  path,
+                );
+              },
+            },
+          ],
+        },
+      },
+    },
+  },
 });

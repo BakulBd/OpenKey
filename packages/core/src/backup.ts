@@ -31,7 +31,8 @@ export interface Backup {
   adapter: { id: string; version: string; family: string };
   transport: TransportMode;
   keymap?: KeymapState;
-  fnLayers?: KeymapState;
+  // v2 originally held just Fn. Older documents leave any higher layers untouched.
+  fnLayers?: KeymapState & { additionalLayers?: KeymapState[] };
   rgb?: RgbConfig;
   perKeyRgb?: PerKeyRgb;
   macros?: Macro[];
@@ -77,6 +78,107 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
+function uint(n: unknown, max = 65535): n is number {
+  return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= max;
+}
+
+function validColor(c: unknown) {
+  return isObject(c) && uint(c.r, 255) && uint(c.g, 255) && uint(c.b, 255);
+}
+
+function validAction(a: unknown): boolean {
+  if (!isObject(a)) return false;
+  switch (a.kind) {
+    case 'default':
+    case 'disabled':
+      return true;
+    case 'keyboard':
+      return uint(a.usage) && uint(a.modifiers, 255);
+    case 'consumer':
+    case 'system':
+      return uint(a.usage);
+    case 'mouse':
+      return (
+        typeof a.action === 'string' &&
+        [
+          'left',
+          'right',
+          'middle',
+          'back',
+          'forward',
+          'wheel-up',
+          'wheel-down',
+          'left+right',
+        ].includes(a.action)
+      );
+    case 'macro':
+      return (
+        uint(a.index) &&
+        uint(a.repeat) &&
+        typeof a.mode === 'string' &&
+        ['once', 'repeat', 'toggle', 'while-held'].includes(a.mode)
+      );
+    case 'layer':
+      return uint(a.layer) && (a.mode === 'momentary' || a.mode === 'toggle');
+    case 'special':
+      return uint(a.code, 0xffffffff);
+    case 'raw':
+      return Array.isArray(a.bytes) && a.bytes.length > 0 && a.bytes.every((b) => uint(b, 255));
+    default:
+      return false;
+  }
+}
+
+function validSlots(slots: unknown, valid: (entry: unknown) => boolean) {
+  return (
+    isObject(slots) &&
+    Object.entries(slots).every(
+      ([k, v]) => /^(0|[1-9][0-9]*)$/.test(k) && uint(Number(k)) && valid(v),
+    )
+  );
+}
+
+export function validMacros(value: unknown): value is Macro[] {
+  if (!Array.isArray(value)) return false;
+  const seen = new Set<number>();
+  return value.every((m) => {
+    if (
+      !isObject(m) ||
+      !uint(m.index) ||
+      seen.has(m.index) ||
+      !Array.isArray(m.events) ||
+      (m.name !== undefined && typeof m.name !== 'string')
+    )
+      return false;
+    seen.add(m.index);
+    return m.events.every(
+      (e) =>
+        isObject(e) &&
+        (e.type === 'delay'
+          ? uint(e.ms, 0xffffffff)
+          : typeof e.down === 'boolean' &&
+            (e.type === 'key'
+              ? uint(e.usage)
+              : e.type === 'mouse' &&
+                typeof e.button === 'string' &&
+                ['left', 'right', 'middle'].includes(e.button))),
+    );
+  });
+}
+
+function validSettings(s: unknown) {
+  if (!isObject(s)) return false;
+  return (
+    ['sleepTime', 'keyResponseTime', 'fnSwitch', 'pollingRateHz'].every(
+      (k) => s[k] === undefined || Number.isFinite(s[k]),
+    ) &&
+    ['disableWinKey', 'disableAltTab', 'disableAltF4', 'gameMode'].every(
+      (k) => s[k] === undefined || typeof s[k] === 'boolean',
+    ) &&
+    (s.extra === undefined || (isObject(s.extra) && Object.values(s.extra).every(Number.isFinite)))
+  );
+}
+
 /** v1 (OpenAK820) → v2: adds appVersion and adapter; data sections are unchanged. */
 function migrateV1(v1: Record<string, unknown>): Record<string, unknown> {
   const protocol = isObject(v1.protocol) ? v1.protocol : {};
@@ -109,23 +211,84 @@ export function validateBackup(raw: unknown): ValidationResult {
   }
   if (!isObject(input.adapter) || typeof input.adapter.id !== 'string')
     errors.push('Missing adapter');
-  if (!isObject(input.device) || !isObject(input.device.identity))
+  if (
+    !isObject(input.device) ||
+    typeof input.device.model !== 'string' ||
+    typeof input.device.profileId !== 'string' ||
+    !isObject(input.device.identity) ||
+    !uint(input.device.identity.vendorId) ||
+    !uint(input.device.identity.productId)
+  )
     errors.push('Missing device identity');
   if (!isObject(input.protocol) || typeof input.protocol.id !== 'string')
     errors.push('Missing protocol id');
 
+  if (
+    !isObject(input.firmware) ||
+    (input.firmware.version !== null && typeof input.firmware.version !== 'string')
+  )
+    errors.push('Missing firmware version');
   for (const section of ['keymap', 'fnLayers'] as const) {
     const s = input[section];
-    if (s !== undefined && (!isObject(s) || !isObject(s.slots)))
+    if (s === undefined) continue;
+    if (
+      !isObject(s) ||
+      s.layer !== (section === 'keymap' ? 'base' : 'fn') ||
+      !validSlots(s.slots, validAction)
+    ) {
       errors.push(`${section} is malformed`);
+      continue;
+    }
+    if (s.additionalLayers !== undefined) {
+      const layers = new Set<string>();
+      if (
+        section !== 'fnLayers' ||
+        !Array.isArray(s.additionalLayers) ||
+        !s.additionalLayers.every((l) => {
+          if (
+            !isObject(l) ||
+            typeof l.layer !== 'string' ||
+            !/^layer([2-9]|[1-9][0-9]+)$/.test(l.layer) ||
+            layers.has(l.layer)
+          )
+            return false;
+          layers.add(l.layer);
+          return validSlots(l.slots, validAction);
+        })
+      )
+        errors.push('Invalid or duplicate additional keymap layer');
+    }
   }
-  if (input.macros !== undefined && !Array.isArray(input.macros))
-    errors.push('macros must be an array');
+  if (input.macros !== undefined && !validMacros(input.macros)) errors.push('macros is malformed');
   if (input.rgb !== undefined) {
     const rgb = input.rgb;
-    if (!isObject(rgb) || typeof rgb.effect !== 'number' || !isObject(rgb.color))
+    if (
+      !isObject(rgb) ||
+      !Number.isFinite(rgb.effect) ||
+      !validColor(rgb.color) ||
+      (rgb.color2 !== undefined && !validColor(rgb.color2)) ||
+      (rgb.colorful !== undefined && typeof rgb.colorful !== 'boolean') ||
+      (rgb.direction !== undefined &&
+        (typeof rgb.direction !== 'string' ||
+          ![
+            'left',
+            'right',
+            'up',
+            'down',
+            'clockwise',
+            'anticlockwise',
+            'inwards',
+            'outwards',
+          ].includes(rgb.direction))) ||
+      !Number.isFinite(rgb.speed) ||
+      !Number.isFinite(rgb.brightness)
+    )
       errors.push('rgb is malformed');
   }
+  if (input.perKeyRgb !== undefined && !validSlots(input.perKeyRgb, validColor))
+    errors.push('perKeyRgb is malformed');
+  if (input.settings !== undefined && !validSettings(input.settings))
+    errors.push('settings is malformed');
 
   const unknown: Record<string, unknown> = isObject(input.unknown) ? { ...input.unknown } : {};
   for (const k of Object.keys(input)) {
@@ -203,6 +366,10 @@ export function planRestore(
     if (otherModel && !opts.allowOtherModel && SLOT_SECTIONS.includes(s)) continue;
     const feature = SECTION_FEATURE[s];
     const support = caps[feature];
+    if ((s === 'keymap' || s === 'fnLayers') && support.includeInBackup === false) {
+      blocked.push(`Cannot restore ${s} until the keyboard layout is loaded.`);
+      continue;
+    }
     if (!isAvailable(support) || !support.write) {
       warnings.push(`Section "${s}" skipped: the keyboard does not support writing ${feature}.`);
       continue;
@@ -234,7 +401,15 @@ export function diffBackups(current: Partial<Backup>, incoming: Partial<Backup>)
     changes.push({ section, path, before: a, after: b });
   };
   for (const s of ['keymap', 'fnLayers', 'rgb', 'perKeyRgb', 'macros', 'settings'] as const) {
-    walk(s, s, current[s], incoming[s]);
+    if (incoming[s] === undefined) continue;
+    if (s === 'keymap' || s === 'fnLayers') {
+      walk(s, s + '.slots', current[s]?.slots, incoming[s].slots);
+      if (s === 'fnLayers')
+        for (const layer of incoming.fnLayers?.additionalLayers ?? []) {
+          const before = current.fnLayers?.additionalLayers?.find((l) => l.layer === layer.layer);
+          walk(s, s + '.' + layer.layer + '.slots', before?.slots, layer.slots);
+        }
+    } else walk(s, s, current[s], incoming[s]);
   }
   return changes;
 }

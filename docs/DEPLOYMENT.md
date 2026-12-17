@@ -111,8 +111,43 @@ plugged in" and opens it without the chooser.
   outbound requests are user-initiated: GitHub links (issues, source) and, for VIA keyboards, the
   "Get the layout from VIA" button (`https://usevia.app/definitions/…`). Remove `https://usevia.app`
   from `connect-src` in `vercel.json` (and regenerate the nginx snippet) to disable it.
-- After the first visit the service worker serves the whole app offline.
+- After installation completes the service worker keeps the app shell, editor code, built-in layouts,
+  gallery and Linux downloads together for offline use. Static guides, external links and new VIA
+  definition downloads still need network access.
+- The active worker uses its own release cache. The update button appears when a newer worker is
+  waiting and there are no unapplied edits or active device operations. Publish the complete build
+  together and keep old hashed assets available during the rollout.
 - Diagnostic packages, backups and profiles are files the user downloads; nothing is uploaded.
+
+## Release checks
+
+Use the pinned pnpm version from `package.json` and Node 24 as in the container build. After
+`pnpm install --frozen-lockfile`, run `pnpm check:release`. The browser checks use installed desktop
+Chrome or Chromium. Set `CHROME` to the browser executable if it lives outside the usual locations.
+
+- Formatting, lint, TypeScript and unit tests run before the CLI and site build.
+- Every `pnpm build:web` verifies the static output, including precached files, Linux downloads,
+  manifest icons, headers, sitemap URLs and local directory links.
+- `pnpm e2e` exercises the production build with its HTTP headers. It covers connection flows,
+  edit recovery, invalid imports, IndexedDB transaction rollback and offline use.
+- `pnpm e2e:devices` opens each simulator in an isolated browser context, checks editor pages at
+  desktop and phone widths, saves a backup and loads the restore preview. It sends no hardware writes.
+- Check the container separately. The CI container job verifies response headers, the static
+  keyboard directory and a model page, download handling and the hidden hosting configuration.
+- Record hardware results separately in the [hardware test matrix](HARDWARE_TEST_MATRIX.md).
+  A simulated read-back does not qualify a model for hardware-verified status.
+
+## User data during upgrades
+
+Settings exports merge into the current browser after a preview. Existing entries with matching
+IDs or settings keys are replaced in a single transaction. Save an export before a migration.
+When IndexedDB is unavailable, local records are temporary. Demo device settings are isolated from
+physical devices and reset on disconnect. Explicitly saved backups and profiles stay in the browser.
+
+A v2 backup can include extra keymaps under `fnLayers.additionalLayers`. Restoring an older file
+leaves unlisted layers alone. Generic VIA and Vial devices need a layout to include keymaps. A
+hardware restore stops on a write error or mismatch. Earlier sections may already have changed.
+Keep the pre-restore copy until the result has been checked.
 
 ## Operations checklist
 

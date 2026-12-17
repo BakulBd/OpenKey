@@ -1,3 +1,4 @@
+import { persistentStorageAvailable } from '../state/db.js';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TxOutcome } from '@openkey/core';
 import { I18nProvider, useT } from '../i18n/i18n.js';
@@ -84,8 +85,16 @@ function useNarrow(): boolean {
 
 function App() {
   const t = useT();
-  const [route, goRaw] = useRoute();
-  const { session, device, disconnect, unsavedCount } = useKeyboard();
+  const { session, device, disconnect, unsavedCount, operation, notify } = useKeyboard();
+  useEffect(() => {
+    let active = true;
+    void persistentStorageAvailable().then((ok) => {
+      if (!ok && active) notify({ kind: 'warn', title: t('settings.temporary') });
+    });
+    return () => {
+      active = false;
+    };
+  }, [notify, t]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
@@ -97,10 +106,35 @@ function App() {
   // Local edits are lost when their page closes: ask before navigating away or disconnecting.
   const guarded = useCallback(
     (action: () => void) => {
-      if (unsavedCount > 0) setLeaving(() => action);
-      else action();
+      if (operation) {
+        notify({ kind: 'info', title: t('notice.busy', { label: operation.label }) });
+        return false;
+      }
+      if (unsavedCount > 0) {
+        setLeaving(() => action);
+        return false;
+      }
+      action();
+      return true;
     },
-    [unsavedCount],
+    [unsavedCount, operation, notify, t],
+  );
+  const [route, goRaw] = useRoute(guarded);
+  const disconnectSafely = useCallback(
+    () => guarded(() => void disconnect()),
+    [guarded, disconnect],
+  );
+  const skipToContent = (
+    <a
+      className="skip"
+      href="#main"
+      onClick={(event) => {
+        event.preventDefault();
+        document.getElementById('main')?.focus();
+      }}
+    >
+      {t('a11y.skip')}
+    </a>
   );
   const go = useCallback(
     (r: string) => (r === route ? undefined : guarded(() => goRaw(r))),
@@ -127,6 +161,7 @@ function App() {
   }, [session, route, goRaw]);
 
   useEffect(() => setNavOpen(false), [route]);
+  useEffect(() => setLeaving(null), [session?.id]);
   // Moving focus into the opened navigation, and back to its toggle when it closes.
   useEffect(() => {
     if (navOpen) navRef.current?.querySelector<HTMLElement>('a, button')?.focus();
@@ -150,7 +185,9 @@ function App() {
       : 'OpenKey — Open-Source WebHID Keyboard Configurator (Hall Effect, RGB, VIA, Vial & TFT)';
   }, [pageTitle]);
 
-  const palette = paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} go={go} />;
+  const palette = paletteOpen && (
+    <CommandPalette disconnect={disconnectSafely} onClose={() => setPaletteOpen(false)} go={go} />
+  );
   const leaveDialog = leaving && (
     <Dialog
       title={t('leave.title', { n: unsavedCount })}
@@ -182,9 +219,7 @@ function App() {
   if (route === 'home' || !active) {
     return (
       <>
-        <a className="skip" href="#main">
-          {t('a11y.skip')}
-        </a>
+        {skipToContent}
         <Landing />
         <Footer />
         <Notices />
@@ -202,14 +237,15 @@ function App() {
   const Page = active.component;
   const needsConnect = active.section === 'device' && activeVis === 'hide';
   // Device pages hold device-specific state: a new session (another device, or a reconnect) remounts them.
-  const pageKey = active.section === 'device' ? `${active.id}:${session?.id ?? 0}` : active.id;
+  const pageKey =
+    active.section === 'device' || active.id === 'profiles'
+      ? `${active.id}:${session?.id ?? 0}`
+      : active.id;
   const navHidden = narrow && !navOpen;
 
   return (
     <div className={`shell ${navOpen ? 'nav-open' : ''}`}>
-      <a className="skip" href="#main">
-        {t('a11y.skip')}
-      </a>
+      {skipToContent}
       {narrow && navOpen && (
         <div className="nav-scrim" aria-hidden="true" onClick={() => setNavOpen(false)} />
       )}
@@ -268,7 +304,8 @@ function App() {
             <button
               type="button"
               className="btn ghost small"
-              onClick={() => guarded(() => void disconnect())}
+              disabled={!!operation}
+              onClick={disconnectSafely}
             >
               {t('action.disconnect')}
             </button>

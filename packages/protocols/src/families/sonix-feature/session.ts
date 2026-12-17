@@ -1,3 +1,4 @@
+import { Mutex } from '../common/mutex.js';
 import { ProtocolError, TimeoutError, sleep as realSleep, toHex } from '@openkey/core';
 import type { HidTransport } from '@openkey/hid';
 import {
@@ -22,19 +23,6 @@ export interface SessionOptions {
   dataReportId?: number;
   /** Injected for tests so they do not sleep in real time. */
   sleep?: (ms: number) => Promise<void>;
-}
-
-/** Simple async mutex: one transaction at a time per keyboard. */
-class Mutex {
-  private tail: Promise<void> = Promise.resolve();
-  run<T>(fn: () => Promise<T>): Promise<T> {
-    const result = this.tail.then(fn, fn);
-    this.tail = result.then(
-      () => undefined,
-      () => undefined,
-    );
-    return result;
-  }
 }
 
 /**

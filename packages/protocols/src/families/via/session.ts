@@ -1,4 +1,5 @@
 import { ProtocolError, TimeoutError } from '@openkey/core';
+import { allowedLauncherCommand } from './keychron.js';
 import type { HidTransport } from '@openkey/hid';
 import {
   CHUNK,
@@ -10,6 +11,7 @@ import {
   UNHANDLED,
 } from './constants.js';
 
+const VIA_IDS = new Set<number>(Object.values(Cmd));
 const FORBIDDEN_IDS = new Set<number>(Object.values(FORBIDDEN));
 
 /** One VIA command channel. Commands run one at a time; every reply must echo its command. */
@@ -30,12 +32,15 @@ export class ViaSession {
         throw new ProtocolError(
           `VIA command 0x${id.toString(16)} resets or reflashes the keyboard; OpenKey never sends it.`,
         );
+      if (!VIA_IDS.has(id) && !allowedLauncherCommand(bytes))
+        throw new ProtocolError('Unrecognized VIA or vendor command.');
       const report = new Uint8Array(this.reportSize);
       report.set(bytes.slice(0, this.reportSize));
       this.transport.drainInput();
       await this.transport.sendOutputReport(0, report);
       const reply = await this.transport.readInputReport(this.timeoutMs);
       if (!reply) throw new TimeoutError(`No VIA reply to command 0x${id.toString(16)}`);
+      if (reply.length !== this.reportSize) throw new ProtocolError('Wrong VIA reply length.');
       if (reply[0] === UNHANDLED && id !== UNHANDLED) return null;
       if (reply[0] !== id)
         throw new ProtocolError(
@@ -104,7 +109,10 @@ export class ViaSession {
 
   async protocolVersion(): Promise<number> {
     const r = await this.must([Cmd.GET_PROTOCOL_VERSION]);
-    return (r[1]! << 8) | r[2]!;
+    const version = (r[1]! << 8) | r[2]!;
+    if (version < 9 || version > 0xff)
+      throw new ProtocolError('Invalid or unsupported VIA protocol version.');
+    return version;
   }
 
   /** A 32-bit keyboard value (firmware version, layout options …); null when unhandled. */
@@ -119,11 +127,15 @@ export class ViaSession {
   }
 
   async layerCount(): Promise<number> {
-    return (await this.must([Cmd.KEYMAP_GET_LAYER_COUNT]))[1]!;
+    const count = (await this.must([Cmd.KEYMAP_GET_LAYER_COUNT]))[1]!;
+    if (count < 1 || count > 32) throw new ProtocolError('Invalid VIA layer count.');
+    return count;
   }
 
   async getKeycode(layer: number, row: number, col: number): Promise<number> {
     const r = await this.must([Cmd.KEYMAP_GET_KEYCODE, layer, row, col]);
+    if (r[1] !== layer || r[2] !== row || r[3] !== col)
+      throw new ProtocolError('Wrong VIA key address.');
     return (r[4]! << 8) | r[5]!;
   }
 
@@ -134,6 +146,8 @@ export class ViaSession {
   /** Keycode of one encoder direction (clockwise = 1); null when the firmware has no encoder map. */
   async getEncoder(layer: number, id: number, clockwise: boolean): Promise<number | null> {
     const r = await this.command([Cmd.KEYMAP_GET_ENCODER, layer, id, clockwise ? 1 : 0]);
+    if (r && (r[1] !== layer || r[2] !== id || r[3] !== Number(clockwise)))
+      throw new ProtocolError('Wrong VIA encoder address.');
     return r ? (r[4]! << 8) | r[5]! : null;
   }
 
@@ -201,6 +215,8 @@ export class ViaSession {
       const n = Math.min(CHUNK, size - i);
       const offset = start + i;
       const r = await this.must([cmd, offset >> 8, offset & 0xff, n]);
+      if (((r[1]! << 8) | r[2]!) !== offset || r[3] !== n)
+        throw new ProtocolError('Wrong VIA buffer offset or length.');
       out.set(r.subarray(4, 4 + n), i);
     }
     return out;

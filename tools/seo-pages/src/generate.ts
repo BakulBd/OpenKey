@@ -16,10 +16,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CATALOG } from '@openkey/devices/catalog';
+import { CATALOG, VIA_PROFILES } from '@openkey/devices/catalog';
 import { MODEL_GUIDE } from '@openkey/devices/guide';
 import type { GuideEntry } from '@openkey/devices/guide';
-import { createDefaultRegistry } from '@openkey/protocols';
+import { createDefaultRegistry, zmk } from '@openkey/protocols';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -343,7 +343,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
   const lastmod = new Date().toISOString().slice(0, 10);
   const registry = createDefaultRegistry();
   const adapters = registry.list();
-  const adapterById = new Map(adapters.map((a) => [a.id, a]));
+  const protocols = [...adapters, zmk.zmkStudioProtocol];
   const viaRaw = JSON.parse(
     readFileSync(path.join(ROOT, 'packages/devices/src/via-index.json'), 'utf8'),
   ) as { boards?: unknown[] };
@@ -575,7 +575,25 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
 
   // 2. Group MODEL_GUIDE by brand
   const byBrand = new Map<string, GuideEntry[]>();
-  for (const entry of MODEL_GUIDE) {
+  const profiles = VIA_PROFILES.map((p): GuideEntry => ({
+    brand: p.brand,
+    model: p.model,
+    group: 'via',
+    level: 'via',
+    adapters: ['qmk-via'],
+    note: `The built-in ANSI RGB layout for ${p.name} has ${p.keys} keys and ${p.layers.length} layers. Connect by USB cable and check for ID ${p.id}. ${p.encoderSlot === null ? '' : 'The knob supports turn assignments when firmware reports both directions. '}${p.launcher ? 'Wireless sleep settings appear when firmware confirms support. ' : ''}This community profile has simulator coverage. Physical testing is pending.`,
+    revisions: [
+      {
+        name: 'ANSI RGB · USB',
+        chip: 'QMK firmware',
+        adapter: 'qmk-via',
+        ids: [p.id],
+        status: 'community',
+        tell: 'Confirm the layout and USB ID before enabling experimental writes.',
+      },
+    ],
+  }));
+  for (const entry of [...MODEL_GUIDE, ...profiles]) {
     const list = byBrand.get(entry.brand) ?? [];
     list.push(entry);
     byBrand.set(entry.brand, list);
@@ -587,7 +605,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
     renderLayout({
       siteUrl: base,
       canonicalPath: '/brands/',
-      title: 'Supported Keyboard Brands Directory (41 Protocols, 2,500+ Devices) · OpenKey',
+      title: `Supported Keyboard Brands Directory (${protocols.length} Protocols) · OpenKey`,
       description: `Browse ${sortedBrands.length} keyboard brands supported by OpenKey over WebHID and Web Serial — including AJAZZ, Royal Kludge, MADLIONS, AULA, Dareu, Akko, MonsGeek, Keychron, Corsair, Razer, Logitech, and Wooting.`,
       breadcrumbs: [
         { name: 'Home', path: '/' },
@@ -595,7 +613,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
       ],
       bodyHtml: `
         <h1>Keyboard Brands Directory</h1>
-        <p class="lead">Every brand below links to honest, revision-level compatibility details drawn directly from OpenKey's hardware guide (${MODEL_GUIDE.length} model families, ${CATALOG.length} cataloged USB IDs, and ${viaCount.toLocaleString('en-US')} indexed VIA keyboards).</p>
+        <p class="lead">Every brand below links to honest, revision-level compatibility details drawn directly from OpenKey's hardware guide (${MODEL_GUIDE.length} model families, ${profiles.length} built-in VIA layouts, ${CATALOG.length} cataloged USB IDs, and ${viaCount.toLocaleString('en-US')} indexed VIA keyboards).</p>
         <div class="grid">
           ${sortedBrands
             .map(([brand, entries]) => {
@@ -632,6 +650,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
         const lvl = LEVEL_META[entry.level];
         const allIds = [...new Set((entry.revisions ?? []).flatMap((r) => r.ids))];
         const kbPath = `/keyboards/${kbSlug}/`;
+        const builtIn = profiles.includes(entry);
         keyboardListHtml.push(
           `<a class="item-card" href="${kbPath}"><strong>${esc(entry.brand)} ${esc(entry.model)}</strong><p>${esc(lvl.label)}${allIds.length ? ` · ${allIds.slice(0, 3).join(', ')}` : ''}</p></a>`,
         );
@@ -686,6 +705,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
               <p class="lead">${esc(entry.note)}</p>
               <div class="actions">
                 <a class="cta" href="/">Connect in OpenKey</a>
+                ${builtIn ? `<a class="btn-ghost" href="/#/compat?model=${encodeURIComponent(allIds[0]!)}">View layout and demo</a>` : ''}
                 ${adapterLinks}
                 <a class="btn-ghost" href="/brands/${bSlug}/">All ${esc(entry.brand)} Keyboards</a>
               </div>
@@ -807,7 +827,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
     renderLayout({
       siteUrl: base,
       canonicalPath: '/protocols/',
-      title: `41 Keyboard Protocol Adapters (WebHID & Web Serial) · OpenKey`,
+      title: `${protocols.length} Keyboard Protocol Adapters (WebHID & Web Serial) · OpenKey`,
       description: `Technical reference for all ${adapters.length} WebHID adapters plus ZMK Studio Web Serial in OpenKey — safety models, probe plans, supported hardware, and provenance.`,
       breadcrumbs: [
         { name: 'Home', path: '/' },
@@ -818,7 +838,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
         <p class="lead">Every keyboard protocol in OpenKey is implemented as a standalone, MIT-licensed adapter with explicit descriptor matching, safe identification handshakes, and honest verification metadata.</p>
         <div class="grid">
           ${protoCards}
-          <a class="item-card" href="/guides/via-vial-qmk-zmk/">
+          <a class="item-card" href="/protocols/zmk-studio/">
             <strong>ZMK Studio (Web Serial RPC)</strong>
             <p><code>zmk</code> · Wireless &amp; split keyboards over USB Web Serial with hardware unlock</p>
           </a>
@@ -828,7 +848,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
     { priority: '0.8', freq: 'weekly' },
   );
 
-  for (const a of adapters) {
+  for (const a of protocols) {
     const pPath = `/protocols/${a.id}/`;
     const familyCatalog = CATALOG.filter((c) => c.family === a.id);
     const badgeClass =
@@ -843,7 +863,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
       renderLayout({
         siteUrl: base,
         canonicalPath: pPath,
-        title: `${a.name} (${a.id}) WebHID Protocol · OpenKey`,
+        title: `${a.name} (${a.id}) ${a === zmk.zmkStudioProtocol ? 'Web Serial' : 'WebHID'} Protocol · OpenKey`,
         description: `${a.name}: ${a.supportedDevices}. Verification status: ${a.manifest.status}. ${a.manifest.safety.slice(0, 140)}`,
         breadcrumbs: [
           { name: 'Home', path: '/' },
@@ -909,9 +929,6 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
       { priority: '0.7', freq: 'monthly' },
     );
   }
-
-  // Silence unused map lint warning if any while keeping lookup ready
-  void adapterById.size;
 
   // 4. Genuine static 404.html (served with real HTTP 404 by Vercel & Nginx)
   emitHtml(

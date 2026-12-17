@@ -52,6 +52,9 @@ jobs:
       # WebHID devices in the runner's preinstalled Chrome, with the production security headers.
       - name: Browser smoke test
         run: node tools/e2e/smoke.mjs
+      - name: Simulator editor and backup coverage
+        if: matrix.os == 'ubuntu-latest'
+        run: pnpm e2e:devices
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest'
         with:
@@ -72,6 +75,9 @@ jobs:
           grep -qi '^content-security-policy:' headers.txt
           grep -qi '^permissions-policy: hid=(self)' headers.txt
           grep -qi '^x-content-type-options: nosniff' headers.txt
+          curl -fsSI http://localhost:8080/sw.js | grep -qi '^cache-control: no-cache'
+          curl -fsS http://localhost:8080/keyboards/ >/dev/null
+          curl -fsS http://localhost:8080/keyboards/ajazz-ak820-max-plus/ >/dev/null
           curl -fsSI http://localhost:8080/linux/install-openkey-udev.sh | grep -qi 'content-disposition: attachment'
           curl -fsS http://localhost:8080/linux/70-openkey.rules | grep -q 'SUBSYSTEM=="hidraw"'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/_headers)" = 404

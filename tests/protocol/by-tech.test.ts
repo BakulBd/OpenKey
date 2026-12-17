@@ -550,7 +550,8 @@ describe('BY Tech OEM protocol: Issue #19 AULA F99 wired (258A:010C) & macOS Web
     expect(driver.getLayout().keys).toHaveLength(99);
 
     const info = await driver.getDeviceInfo();
-    expect(info.battery).toEqual({ level: 88, charging: false });
+    expect(info.battery).toEqual({ level: 88, charging: null });
+    expect(await driver.getBattery()).toEqual(info.battery);
 
     const caps = driver.getCapabilities();
     expect(caps.rgb.write).toBe(true);

@@ -8,6 +8,8 @@ import { Icon } from '../../components/Icon.js';
 
 type Definition = via.ViaDefinition;
 interface DefinitionHost {
+  definition: Definition | null;
+  forgetDefinition(): Promise<void>;
   setDefinition(def: Definition): Promise<void>;
   readVialDefinition(): Promise<Definition>;
   useGrid(rows: number, cols: number): Promise<void>;
@@ -106,6 +108,16 @@ export function DefinitionPanel() {
 
   return (
     <Card title={t('def.title')}>
+      {host.definition && host.definition.format !== 'builtin' && (
+        <button
+          type="button"
+          className="btn small"
+          disabled={busy}
+          onClick={() => void use(() => host.forgetDefinition())}
+        >
+          {t('def.forget')}
+        </button>
+      )}
       <p>{t('def.lead', { id: `${hex4(id.vendorId)}:${hex4(id.productId)}` })}</p>
       <ul className="small">
         <li>

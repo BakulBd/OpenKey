@@ -1,3 +1,4 @@
+import { useStorageError } from '../../state/useStorageError.js';
 import { useEffect, useMemo, useState } from 'react';
 import {
   cadenceStats,
@@ -252,6 +253,7 @@ function Inspector() {
 }
 
 function Trace() {
+  const storageError = useStorageError();
   const t = useT();
   const { session, notify } = useKeyboard();
   const [packets, setPackets] = useState<readonly PacketRecord[]>([]);
@@ -288,7 +290,11 @@ function Trace() {
           <button type="button" className="btn small ghost" onClick={() => session.log.clear()}>
             {t('lab.clear')}
           </button>
-          <button type="button" className="btn small ghost" onClick={() => void save()}>
+          <button
+            type="button"
+            className="btn small ghost"
+            onClick={() => void save().catch(storageError)}
+          >
             {t('lab.saveLocal')}
           </button>
           <button
@@ -565,6 +571,7 @@ const NOTE_KINDS: ResearchNote['evidence'][] = [
  * Notes leave the browser only when the user ticks the box, because they are free text.
  */
 function ExportPanel() {
+  const storageError = useStorageError();
   const t = useT();
   const { session, device, conn, recentErrors } = useKeyboard();
   const [checksRun, setChecksRun] = useState(0);
@@ -580,9 +587,11 @@ function ExportPanel() {
   const [include, setInclude] = useState(false);
   const [copied, setCopied] = useState(false);
   const refresh = () =>
-    void listRecords<ResearchNote>('research-note').then((rs) =>
-      setNotes(rs.filter((r) => r.name === key).map((r) => ({ id: r.id, note: r.data }))),
-    );
+    void listRecords<ResearchNote>('research-note')
+      .then((rs) =>
+        setNotes(rs.filter((r) => r.name === key).map((r) => ({ id: r.id, note: r.data }))),
+      )
+      .catch(storageError);
   useEffect(refresh, [key]);
   const shared = include ? notes.map((n) => n.note) : [];
   const issue = supportBundleToIssue(bundle, shared).split('<details>')[0]!.trim();
@@ -666,7 +675,7 @@ function ExportPanel() {
               type="button"
               className="btn"
               disabled={!draft.trim()}
-              onClick={() => void add()}
+              onClick={() => void add().catch(storageError)}
             >
               {t('lab.report.addNote')}
             </button>
@@ -686,7 +695,7 @@ function ExportPanel() {
                   type="button"
                   className="btn ghost tiny"
                   aria-label={t('common.remove')}
-                  onClick={() => void deleteRecord(n.id).then(refresh)}
+                  onClick={() => void deleteRecord(n.id).then(refresh).catch(storageError)}
                 >
                   ×
                 </button>
@@ -745,6 +754,12 @@ function ExportPanel() {
 
 /** Sanitized samples from fixtures/diagnostics, loaded only when picked. */
 const SAMPLES = [
+  {
+    id: 'crs',
+    label: 'lab.offline.sample.crs',
+    file: 'crs-1a2c-8fff.json',
+    load: () => import('../../../../../fixtures/diagnostics/crs-1a2c-8fff.json?raw'),
+  },
   {
     id: 'ak820',
     label: 'lab.offline.sample.ak820',

@@ -1,3 +1,4 @@
+import { useEditorRead } from '../shared/useEditorRead.js';
 import { useEffect, useRef, useState } from 'react';
 import {
   PER_KEY_PATTERNS,
@@ -16,7 +17,7 @@ import {
 import type { History, PerKeyPatternId, PerKeyRgb, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
-import { Card, Field, Loading, SourceNote } from '../../components/ui.js';
+import { Card, Field, SourceNote } from '../../components/ui.js';
 import { KeyboardView } from '../../components/KeyboardView.js';
 import { Icon } from '../../components/Icon.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
@@ -24,6 +25,8 @@ import { WriteGateNote } from '../shared/WriteGateNote.js';
 
 /** Minimum time between per-key writes: each one rewrites a table in the keyboard's flash. */
 const WRITE_COOLDOWN_MS = 3000;
+
+const onBoard = (colors: PerKeyRgb, index: number) => colors[index] ?? { r: 0, g: 0, b: 0 };
 
 export function PerKeyStudio() {
   const t = useT();
@@ -33,30 +36,29 @@ export function PerKeyStudio() {
   const [accent, setAccent] = useState('#ff3b81');
   const [cooling, setCooling] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const readable = device?.caps.perKeyRgb.read !== 'none';
+  const source = device?.caps.perKeyRgb.read;
+  const readable = source !== 'none';
   const layout = device?.driver.getLayout();
   const lights = layout
     ? layout.keys.map((k) => k.light).filter((n): n is number => n !== null)
     : [];
   // Compare only LEDs that exist on this layout: the firmware table has spare entries.
-  const onLayout = (c: PerKeyRgb) =>
-    Object.fromEntries(lights.map((l) => [l, c[l] ?? { r: 0, g: 0, b: 0 }]));
+  const onLayout = (c: PerKeyRgb) => Object.fromEntries(lights.map((l) => [l, onBoard(c, l)]));
   const changed = h
-    ? lights.filter(
-        (l) =>
-          !deepEqual(h.present[l] ?? { r: 0, g: 0, b: 0 }, h.applied[l] ?? { r: 0, g: 0, b: 0 }),
-      ).length
+    ? lights.filter((l) => !deepEqual(onBoard(h.present, l), onBoard(h.applied, l))).length
     : 0;
   const track = useChangeTracking('perkey', ['perKeyRgb'], changed);
 
-  useEffect(() => {
-    if (!readable) return setH(createHistory<PerKeyRgb>({}));
-    void read(t('perkey.read'), (d) => d.getPerKeyRgb()).then((c) => setH(createHistory(c ?? {})));
-  }, [read, readable, t]);
+  const pending = useEditorRead<PerKeyRgb>(
+    t('perkey.read'),
+    (d) => (readable ? d.getPerKeyRgb() : Promise.resolve({})),
+    (colors) => setH(createHistory(colors)),
+    changed > 0,
+  );
   useEffect(() => () => clearTimeout(timer.current), []);
 
   if (!device || !layout) return null;
-  if (!h) return <Loading />;
+  if (!h) return pending;
   const caps = device.caps.perKeyRgb;
   const g = gate('perKeyRgb');
 
@@ -75,7 +77,7 @@ export function PerKeyStudio() {
   const doApply = async () => {
     const tx: Transaction<PerKeyRgb> = {
       label: t('perkey.apply'),
-      acknowledged: true,
+      acknowledged: caps.acknowledged ?? true,
       apply: (c) => device.driver.setPerKeyRgb(c),
       normalize: onLayout,
       ...(caps.read === 'device' ? { readbackFromDevice: () => device.driver.getPerKeyRgb() } : {}),
@@ -83,7 +85,7 @@ export function PerKeyStudio() {
     const r = await apply('perKeyRgb', tx, h.applied, h.present);
     track.record(r);
     if (r && (r.outcome === 'VERIFIED' || r.outcome === 'SENT_UNVERIFIED')) setH(markApplied(h));
-    if (r) {
+    if (r && caps.safety !== 'SAFE_VOLATILE') {
       setCooling(true);
       timer.current = setTimeout(() => setCooling(false), WRITE_COOLDOWN_MS);
     }
@@ -150,7 +152,7 @@ export function PerKeyStudio() {
           >
             <Icon name="redo" />
           </button>
-          {readable && (
+          {source === 'device' && (
             <button
               type="button"
               className="btn ghost small"
@@ -175,11 +177,17 @@ export function PerKeyStudio() {
               className="btn small ghost"
               onClick={() => applyPattern(p)}
             >
+              <span
+                className={`pattern-sample sample-${p}`}
+                aria-hidden="true"
+                style={{ color: brush, backgroundColor: accent }}
+              />
               {t(`perkey.pattern.${p}`)}
             </button>
           ))}
         </div>
         <p className="small muted">{t('perkey.help')}</p>
+        {caps.note && <p className="small muted">{caps.note}</p>}
         <KeyboardView
           scrollHint={t('kb.scrollHint')}
           layout={layout}
@@ -187,7 +195,10 @@ export function PerKeyStudio() {
           fill={(k) =>
             k.light !== null && h.present[k.light] ? rgbToHex(h.present[k.light]!) : undefined
           }
-          highlight={(k) => k.light !== null && !deepEqual(h.present[k.light], h.applied[k.light])}
+          locked={(k) => k.light === null}
+          highlight={(k) =>
+            k.light !== null && !deepEqual(onBoard(h.present, k.light), onBoard(h.applied, k.light))
+          }
           onKey={(k) => paint(k.light)}
           onKeyDrag={(k) => paint(k.light)}
         />

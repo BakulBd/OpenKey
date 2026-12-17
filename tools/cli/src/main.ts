@@ -15,12 +15,13 @@ import {
   rgbToHex,
   parseSupportBundle,
   validateBackup,
+  validMacros,
+  validateMacro,
 } from '@openkey/core';
 import type {
   Direction,
   KeyboardDriver,
   KeymapState,
-  LayerId,
   Macro,
   MacroEvent,
   PerKeyRgb,
@@ -46,6 +47,7 @@ import {
   writeJsonFile,
 } from './context.js';
 import type { GlobalFlags } from './context.js';
+import { integerOption, resolveLayer, settingsChange } from './inputs.js';
 import { loadFrames, savePng } from './images.js';
 import { inspectText } from './inspect.js';
 import { doctorReport, formatDoctor } from './doctor.js';
@@ -65,15 +67,16 @@ Discovery
   analyze <diagnostic.json>    Offline analysis of an exported diagnostic package (no device, no I/O)
 
 Configuration (writes ask for confirmation unless --yes)
-  keymap get [--layer base|fn]
-  keymap set <key>=<action>... [--layer fn]     e.g. Caps=key:ctrl  F12=consumer:mute
-  keymap reset [--layer base|fn]                Restore firmware defaults for a layer
+  keymap get [--layer base|fn|layer2|…]
+  keymap set <key>=<action>... [--layer ID|label]     e.g. Caps=key:ctrl  F12=consumer:mute
+  keymap reset [--layer base|fn|layer2|…]                Restore firmware defaults for a layer
   rgb get | rgb effects
-  rgb set [--effect N|name] [--color #rrggbb] [--brightness N] [--speed N] [--direction left|right|up|down] [--colorful]
+  rgb set [--effect N|name] [--color #rrggbb] [--color2 #rrggbb] [--brightness N] [--speed N] [--direction left|right|up|down] [--colorful]
   perkey get | perkey set --all #rrggbb | perkey set <key>=#rrggbb...
   macro list | macro set <slot> "<events>" | macro clear
         events: "down:a,wait:20,up:a"  (key/mouse:left, wait in ms)
-  settings get | settings set [--sleep 0-3] [--key-response 1-5] [--win-lock on|off] [--alt-tab-lock on|off] [--alt-f4-lock on|off]
+  settings get | settings set [--sleep N] [--key-response N] [--win-lock on|off] [--alt-tab-lock on|off] [--alt-f4-lock on|off]
+      Use settings get for supported values. For Keychron wireless sleep, N is in seconds.
   clock sync                                    Set the screen clock to the host time
   tft info
   tft upload <file.png|jpg|gif|pattern:NAME> [--fit cover|contain|stretch] [--dither] [--preview out.png]
@@ -87,6 +90,7 @@ Hardware verification (owner-run, one operation at a time; see docs/AK820_INVEST
 Global options
   --device <index|key>  --protocol <id>  --allow-probe <adapter-id>  --json  --verbose  --yes
   --experimental  --debug
+  --profile ak820-max-crs   Confirm the AK820 Max Plus paired with a shared 1A2C:8FFF receiver
   OPENKEY_DEBUG=1 prints every HID report.
 `;
 
@@ -99,6 +103,7 @@ function parse(argv: string[]) {
       help: { type: 'boolean', short: 'h' },
       device: { type: 'string' },
       protocol: { type: 'string' },
+      profile: { type: 'string' },
       level: { type: 'string' },
       'allow-probe': { type: 'string', multiple: true, default: [] },
       json: { type: 'boolean', default: false },
@@ -109,6 +114,7 @@ function parse(argv: string[]) {
       layer: { type: 'string', default: 'base' },
       effect: { type: 'string' },
       color: { type: 'string' },
+      color2: { type: 'string' },
       brightness: { type: 'string' },
       speed: { type: 'string' },
       direction: { type: 'string' },
@@ -135,6 +141,7 @@ function flagsOf(p: Parsed): GlobalFlags {
   return {
     ...(v.device ? { device: v.device } : {}),
     ...(v.protocol ? { protocol: v.protocol } : {}),
+    ...(v.profile ? { profile: v.profile } : {}),
     ...(v.level ? { level: v.level as ProbeLevel } : {}),
     consent: v['allow-probe'] ?? [],
     json: !!v.json,
@@ -253,6 +260,12 @@ async function cmdInfo(flags: GlobalFlags, p: Parsed): Promise<void> {
           `Firmware: ${info.firmware.version ?? 'unknown'} (${info.firmware.source}; ${info.firmware.confidence})`,
           `Protocol: ${info.protocol.name} [${info.protocol.id}]`,
           `Transport: ${info.transport}`,
+          ...(info.battery ? [`Battery: ${info.battery.level}%`] : []),
+          ...(info.profileChoice
+            ? [
+                `For lighting, confirm ${info.profileChoice.model} with --profile ${info.profileChoice.id}.`,
+              ]
+            : []),
           `Evidence: ${detection.selected?.confidence ?? 'n/a'}`,
           '',
           'Capabilities:',
@@ -311,8 +324,8 @@ async function cmdKeymap(
   sub: string | undefined,
   args: string[],
 ): Promise<void> {
-  const layer = (p.values.layer === 'fn' ? 'fn' : 'base') as LayerId;
   await withDriver(flags, async (d) => {
+    const layer = resolveLayer(d, p.values.layer);
     const layout = d.getLayout();
     if (sub === 'get' || !sub) {
       const km = await d.getKeymap(layer);
@@ -328,6 +341,11 @@ async function cmdKeymap(
       return;
     }
     if (sub === 'set' || sub === 'reset') {
+      if (sub === 'set' && !args.length) throw new Error('Specify at least one key assignment.');
+      if (sub === 'reset' && !d.getKeyActionKinds().includes('default'))
+        throw new Error(
+          'This keyboard cannot restore factory assignments. Restore a saved keymap instead.',
+        );
       const current = await d.getKeymap(layer);
       const next: KeymapState =
         sub === 'reset'
@@ -338,6 +356,8 @@ async function cmdKeymap(
         if (!keyName || !spec) throw new Error(`Expected <key>=<action>, got "${a}"`);
         const key = findKey(layout, keyName);
         const action = parseActionSpec(spec);
+        if (!d.getKeyActionKinds().includes(action.kind))
+          throw new Error(`Unsupported key action: ${action.kind}`);
         if (action.kind === 'default') delete next.slots[key.slot];
         else next.slots[key.slot] = action;
         console.log(`  ${key.label} (#${key.slot}) → ${formatAction(action)}`);
@@ -373,10 +393,11 @@ async function cmdRgb(flags: GlobalFlags, p: Parsed, sub: string | undefined): P
         flags,
         cur,
         () =>
-          `effect=${cur.effect} (${cat.effects.find((e) => e.id === cur.effect)?.name ?? 'custom'}) color=${rgbToHex(cur.color)} colorful=${cur.colorful} brightness=${cur.brightness} speed=${cur.speed} direction=${cur.direction}  [source: OpenKey mirror]`,
+          `effect=${cur.effect} (${cat.effects.find((e) => e.id === cur.effect)?.name ?? 'custom'}) color=${rgbToHex(cur.color)} colorful=${cur.colorful} brightness=${cur.brightness} speed=${cur.speed} direction=${cur.direction}  [source: ${d.getCapabilities().rgb.read}]`,
       );
       return;
     }
+    if (sub !== 'set') throw new Error('Usage: openkey rgb get | effects | set');
     const v = p.values;
     const effect =
       v.effect === undefined
@@ -384,19 +405,28 @@ async function cmdRgb(flags: GlobalFlags, p: Parsed, sub: string | undefined): P
         : Number.isNaN(Number(v.effect))
           ? cat.effects.find((e) => e.name.toLowerCase() === v.effect!.toLowerCase())?.id
           : Number(v.effect);
-    if (effect === undefined)
+    if (effect === undefined || !cat.effects.some((e) => e.id === effect))
       throw new Error(`Unknown effect ${v.effect}; see "openkey rgb effects"`);
+    const controls = cat.effects.find((e) => e.id === effect)!.controls;
+    if (v.direction !== undefined && !controls.direction.includes(v.direction as Direction))
+      throw new Error('Unsupported direction for this effect.');
     const next: RgbConfig = {
+      ...cur,
       effect,
       color: v.color ? hexToRgb(v.color) : cur.color,
-      colorful: v.colorful ?? cur.colorful,
-      brightness: v.brightness !== undefined ? Number(v.brightness) : cur.brightness,
-      speed: v.speed !== undefined ? Number(v.speed) : cur.speed,
+      ...(v.color2 ? { color2: hexToRgb(v.color2) } : {}),
+      colorful: v.colorful ?? (v.color ? false : cur.colorful),
+      brightness:
+        v.brightness !== undefined
+          ? integerOption(v.brightness, 'brightness', cat.brightness)
+          : cur.brightness,
+      speed: v.speed !== undefined ? integerOption(v.speed, 'speed', cat.speed) : cur.speed,
       direction: (v.direction as Direction) ?? cur.direction,
     };
     if (!(await confirm(flags, `Set lighting to ${JSON.stringify(next)}?`))) return;
+    console.log(`Backup: ${await autoBackup(d)}`);
     await d.setRgbConfig(next);
-    console.log('Lighting written.');
+    console.log('Lighting sent.');
   });
 }
 
@@ -421,6 +451,8 @@ async function cmdPerKey(
       );
       return;
     }
+    if (sub !== 'set' || (!p.values.all && !args.length))
+      throw new Error('Usage: openkey perkey set --all #rrggbb | <key>=#rrggbb...');
     const colors: PerKeyRgb = {};
     if (p.values.all)
       for (const k of layout.keys) if (k.light !== null) colors[k.light] = hexToRgb(p.values.all);
@@ -437,14 +469,20 @@ async function cmdPerKey(
       ))
     )
       return;
+    console.log(`Backup: ${await autoBackup(d)}`);
     await d.setPerKeyRgb(colors);
-    console.log('Per-key colours written.');
+    console.log('Per-key colours sent.');
+    if (d.getCapabilities().perKeyRgb.safety === 'SAFE_VOLATILE')
+      console.log(
+        'Temporary colours may revert after disconnect. Use the web editor to keep the session open.',
+      );
   });
 }
 
 function parseMacroEvents(text: string): MacroEvent[] {
   return text.split(',').map((tok) => {
-    const [kind, arg] = tok.trim().split(':');
+    const [kind, arg, ...extra] = tok.trim().split(':');
+    if (!arg || extra.length) throw new Error(`Bad macro token "${tok}"`);
     switch (kind) {
       case 'wait':
         return { type: 'delay' as const, ms: Number(arg) };
@@ -456,7 +494,7 @@ function parseMacroEvents(text: string): MacroEvent[] {
             button: arg.slice(6) as 'left' | 'right' | 'middle',
             down: kind === 'down',
           };
-        return { type: 'key' as const, usage: parseKeyName(arg!), down: kind === 'down' };
+        return { type: 'key' as const, usage: parseKeyName(arg), down: kind === 'down' };
       default:
         throw new Error(`Bad macro token "${tok}"`);
     }
@@ -485,6 +523,10 @@ async function cmdMacro(
     else if (sub === 'set') {
       const slot = Number(args[0]);
       const events = parseMacroEvents(args[1] ?? '');
+      const macro = { index: slot, events };
+      if (!validMacros([macro])) throw new Error('Invalid macro index, delay or input.');
+      const problems = validateMacro(macro, d.getMacroLimits());
+      if (problems.length) throw new Error(problems.join(', '));
       next = [...macros.filter((m) => m.index !== slot), { index: slot, events }];
     } else throw new Error(`Unknown macro subcommand ${sub}`);
     if (!(await confirm(flags, `Write ${next.length} macro(s) (replaces all on-device macros)?`)))
@@ -495,36 +537,39 @@ async function cmdMacro(
   });
 }
 
-const onOff = (v: string | undefined) =>
-  v === undefined ? undefined : /^(on|yes|1|true)$/i.test(v);
-
 async function cmdSettings(flags: GlobalFlags, p: Parsed, sub: string | undefined): Promise<void> {
   await withDriver(flags, async (d) => {
     const cur = await d.getSystemSettings();
     const schema = d.getSettingsSchema();
     if (sub === 'get' || !sub) {
-      out(flags, { settings: cur, schema }, () =>
+      const caps = d.getCapabilities();
+      const source =
         [
-          `sleep: ${schema.sleepTime?.find((o) => o.value === cur.sleepTime)?.label ?? cur.sleepTime}`,
-          `key response: ${schema.keyResponseTime?.find((o) => o.value === cur.keyResponseTime)?.label ?? cur.keyResponseTime}`,
-          `win key disabled: ${cur.disableWinKey}  alt+tab disabled: ${cur.disableAltTab}  alt+f4 disabled: ${cur.disableAltF4}`,
-          '[source: OpenKey mirror – the firmware does not report settings]',
+          caps.sleep,
+          caps.keyResponse,
+          caps.winLock,
+          caps.altLocks,
+          caps.pollingRate,
+          caps.gameMode,
+        ].find((f) => f.read !== 'none')?.read ?? 'none';
+      out(flags, { settings: cur, schema, source }, () =>
+        [
+          ...Object.entries(cur).map(([key, value]) => `${key}: ${JSON.stringify(value)}`),
+          ...Object.entries(schema)
+            .filter(([, options]) => options?.length)
+            .map(
+              ([key, options]) =>
+                `${key} options: ${options.map((o: { value: number; label: string }) => o.value + ' (' + o.label + ')').join(', ')}`,
+            ),
+          `[source: ${source}]`,
         ].join('\n'),
       );
       return;
     }
-    const v = p.values;
-    const next = {
-      ...cur,
-      ...(v.sleep !== undefined ? { sleepTime: Number(v.sleep) } : {}),
-      ...(v['key-response'] !== undefined ? { keyResponseTime: Number(v['key-response']) } : {}),
-      ...(onOff(v['win-lock']) !== undefined ? { disableWinKey: onOff(v['win-lock'])! } : {}),
-      ...(onOff(v['alt-tab-lock']) !== undefined
-        ? { disableAltTab: onOff(v['alt-tab-lock'])! }
-        : {}),
-      ...(onOff(v['alt-f4-lock']) !== undefined ? { disableAltF4: onOff(v['alt-f4-lock'])! } : {}),
-    };
+    if (sub !== 'set') throw new Error('Usage: openkey settings get | set');
+    const next = settingsChange(cur, schema, p.values);
     if (!(await confirm(flags, `Write settings ${JSON.stringify(next)}?`))) return;
+    console.log(`Backup: ${await autoBackup(d)}`);
     await d.setSystemSettings(next);
     console.log('Settings written.');
   });
@@ -683,7 +728,9 @@ async function cmdRestore(flags: GlobalFlags, p: Parsed, args: string[]): Promis
     for (const w of plan.warnings) console.log(`warning: ${w}`);
     if (!plan.compatible) throw new Error(plan.blocked.join(' '));
     const current = await collectBackup(d);
-    const changes = diffBackups(current, v.backup!);
+    const changes = diffBackups(current, v.backup!).filter((c) =>
+      plan.sections.some((section) => section === c.section),
+    );
     console.log(
       `Sections to restore: ${plan.sections.join(', ') || 'none'}; ${changes.length} change(s):`,
     );

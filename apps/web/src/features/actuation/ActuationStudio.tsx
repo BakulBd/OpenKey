@@ -1,9 +1,10 @@
+import { useEditorRead } from '../shared/useEditorRead.js';
 import { useEffect, useState } from 'react';
 import type { KeyboardLayout, Transaction } from '@openkey/core';
 import type { hmk } from '@openkey/protocols';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
-import { Card, Field, Loading, PageHeader, SourceNote, Toggle } from '../../components/ui.js';
+import { Card, Field, PageHeader, SourceNote, Toggle } from '../../components/ui.js';
 import { KeyboardView } from '../../components/KeyboardView.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
@@ -81,7 +82,7 @@ const ACTUATION_PRESETS: readonly {
  */
 export default function ActuationStudio() {
   const t = useT();
-  const { device, read, apply, gate, notify } = useKeyboard();
+  const { device, apply, gate, notify } = useKeyboard();
   const host = device?.driver as unknown as ActuationHost | undefined;
   const [applied, setApplied] = useState<Actuation[] | null>(null);
   const [values, setValues] = useState<Actuation[] | null>(null);
@@ -100,20 +101,24 @@ export default function ActuationStudio() {
   const profile = SWITCH_PROFILES.find((p) => p.id === switchProfileId) ?? SWITCH_PROFILES[0]!;
   const mm = (v: number) => mmFor(v, profile.maxMm);
 
-  useEffect(() => {
-    if (!host?.getActuations) return;
-    void read(t('act.read'), () => host.getActuations()).then((v) => {
-      if (!v) return;
+  const pending = useEditorRead(
+    t('act.read'),
+    () => host!.getActuations(),
+    (v) => {
       setApplied(v);
       setValues(v);
-    });
+    },
+    !host?.getActuations || !!applied,
+  );
+  useEffect(() => {
+    if (!host) return;
     if (host.getGlobalDb) {
       void host
         .getGlobalDb()
         .then((db) => setGlobalDb(db))
         .catch(() => undefined);
     }
-  }, [host, read, t]);
+  }, [host]);
 
   // Live sensitivity / tap-duration tester (100% local, zero network).
   useEffect(() => {
@@ -144,7 +149,7 @@ export default function ActuationStudio() {
   const changed = values && applied ? values.filter((v, i) => !same(v, applied[i])).length : 0;
   const track = useChangeTracking('actuation', ['actuation', 'rapidTrigger'], changed);
   if (!device || !host?.getActuations) return null;
-  if (!values || !applied) return <Loading />;
+  if (!values || !applied) return pending;
   const layout = host.getLayout();
   const picked = [...selected];
   const first = values[picked[0] ?? -1];

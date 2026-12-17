@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { configStatus } from '@openkey/core';
 import type { ConfigStatus, FeatureId, TxOutcome, TxResult } from '@openkey/core';
@@ -16,11 +16,11 @@ export function useChangeTracking(owner: string, features: FeatureId[], dirtyCou
   const { operation, setUnsaved } = useKeyboard();
   const [last, setLast] = useState<TxOutcome | null>(null);
   const [reverted, setReverted] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setUnsaved(owner, dirtyCount);
     if (dirtyCount) setReverted(false);
   }, [owner, dirtyCount, setUnsaved]);
-  useEffect(() => () => setUnsaved(owner, 0), [owner, setUnsaved]);
+  useLayoutEffect(() => () => setUnsaved(owner, 0), [owner, setUnsaved]);
   const mine =
     operation && operation.feature && features.includes(operation.feature) ? operation : null;
   const status: ConfigStatus = configStatus({

@@ -1,3 +1,6 @@
+import { VIA_PROFILES } from './via-profiles.js';
+export { VIA_PROFILES, viaProfileFor, type ViaProfile } from './via-profiles.js';
+
 /**
  * Every keyboard identity found in official software or credible public research, used to name a
  * device and to build the compatibility center. Detection never relies on this table to pick a
@@ -559,6 +562,18 @@ const AJAZZ_WEB_BOARDS: readonly [number, string, boolean, boolean][] = [
 ];
 
 export const CATALOG: readonly CatalogEntry[] = [
+  ...VIA_PROFILES.map((p): CatalogEntry => ({
+    brand: p.brand,
+    vendorId: p.vendorId,
+    productId: p.productId,
+    model: p.model,
+    link: 'usb',
+    mcu: 'QMK',
+    family: 'qmk-via',
+    status: 'community',
+    hardware: { rgb: true, encoder: p.encoderSlot !== null },
+    evidence: 'Manufacturer QMK matrix, VIA keymap and ANSI RGB definition (tools/via-profiles).',
+  })),
   {
     brand: 'AJAZZ',
     vendorId: 0x0c45,
@@ -764,8 +779,8 @@ export const CATALOG: readonly CatalogEntry[] = [
     brand: 'AJAZZ',
     vendorId: 0x1a2c,
     productId: 0x8fff,
-    model: 'AK820 Max Plus (CRS)',
-    link: 'usb',
+    model: 'AK820 Max Plus (CRS receiver)',
+    link: '2.4ghz',
     mcu: 'CRS',
     family: 'crs-aa55cc33',
     status: 'community',
@@ -774,11 +789,23 @@ export const CATALOG: readonly CatalogEntry[] = [
     evidence: 'armoredvortex/ajazz-ak820-max-plus',
   },
   {
+    brand: 'Attack Shark',
+    vendorId: 0x1a2c,
+    productId: 0x8fff,
+    model: 'X98 (shared receiver, battery only)',
+    link: '2.4ghz',
+    mcu: 'CRS',
+    family: 'crs-aa55cc33',
+    status: 'community',
+    hardware: {},
+    evidence: 'BatteryHub semico.cpp, X98 receiver tested by the source',
+  },
+  {
     brand: 'AJAZZ',
     vendorId: 0x1a2c,
     productId: 0xa036,
     model: 'AK820 Max Plus (CRS)',
-    link: '2.4ghz',
+    link: 'usb',
     mcu: 'CRS',
     family: 'crs-aa55cc33',
     status: 'community',

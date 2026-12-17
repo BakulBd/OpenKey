@@ -1,10 +1,45 @@
 import type { Messages } from './en.js';
 
 const m: Partial<Messages> = {
+  'demo.ak820-crs': 'AK820 Max Plus (২.৪ গিগাহার্টজ CRS)',
+  'overview.charging': 'চার্জ হচ্ছে',
+  'overview.sharedReceiver': 'কোন কিবোর্ডটি যুক্ত আছে?',
+  'overview.confirmHelp':
+    'একাধিক কিবোর্ড এই রিসিভার ব্যবহার করে। আপনারটি ৮২ কীর {model} হলে নিশ্চিত করুন। এই সেশনে আলোর সেটিংস খুলবে। অন্য কিবোর্ড হলেও ব্যাটারির মাত্রা দেখতে পারবেন।',
+  'overview.confirmProfile': 'আমার কিবোর্ড {model}',
+  'verdict.next.readOnly':
+    'ডিভাইসের তথ্য দেখতে পারবেন। সেটিংস বদলাতে একটি সমর্থিত প্রোফাইল প্রয়োজন।',
+  'rgb.chooseEffect': 'প্রতি কীর রঙের মোড থেকে বেরোতে উপরে একটি ইফেক্ট বাছুন।',
   'nav.doctor': 'সংযোগ ডাক্তার',
   'guide.viaMatches': 'VIA-এর তালিকায়: {total}টির মধ্যে {n}টি',
   'guide.viaNote': 'VIA অ্যাডাপ্টার দিয়ে কনফিগারযোগ্য; লেআউট এক ক্লিকে ডাউনলোড হয়।',
   'guide.viaMore': 'আরও {n}টি: খোঁজ আরও নির্দিষ্ট করুন।',
+  'keymap.transparent': 'স্বচ্ছ কীগুলো নিচের সক্রিয় লেয়ারের কাজ করে।',
+  'guide.builtins': 'বিল্ট-ইন ইউএসবি লেআউট ({n})',
+  'guide.builtinNote':
+    'উপযুক্ত VIA ফার্মওয়্যারসহ ANSI RGB মডেলগুলো ইউএসবি দিয়ে সরাসরি এডিটরে খুলবে। সিমুলেশনে পরীক্ষিত। আসল কিবোর্ডে পরীক্ষা বাকি।',
+  'guide.specs': '{keys}টি কী · {layers}টি লেয়ার',
+  'guide.knob': 'নব',
+  'guide.simulate': 'ডেমো খুলুন',
+  'demo.filter': 'ব্র্যান্ড অনুযায়ী ডেমো বাছুন',
+  'demo.local': 'ডিভাইস ছাড়াই এডিটর ব্যবহার করুন। সংযোগ বিচ্ছিন্ন করলে ডেমোর সেটিংস রিসেট হবে।',
+  'demo.keyboard': 'কিবোর্ড',
+  'demo.pointer': 'মাউস',
+  'demo.layers': '{count}টি লেয়ার',
+  'demo.count': '{count}টি ডেমো পাওয়া গেছে',
+  'demo.reset': 'অনুসন্ধান মুছুন',
+  'preview.lighting': 'আলোর প্রিভিউ',
+  'preview.colors': 'প্রিভিউয়ের রং',
+  'preview.aurora': 'অরোরা',
+  'preview.sunset': 'সূর্যাস্ত',
+  'preview.mint': 'মিন্ট',
+  'preview.ice': 'বরফ',
+  'preview.pause': 'প্রিভিউ থামান',
+  'preview.play': 'প্রিভিউ চালান',
+  'demo.all': 'সব',
+  'device.wirelessSleep': 'ওয়্যারলেসে স্লিপের সময়',
+  'def.change': 'লেআউট বদলান',
+  'def.forget': 'সংরক্ষিত লেআউট সরিয়ে আবার শনাক্ত করুন',
   'guide.viaCount':
     'খোঁজে VIA-এর {n}টি কিবোর্ডও নাম, নির্মাতা বা USB আইডি দিয়ে পাওয়া যায় (VIA-এর পাবলিক তালিকার সূচি)।',
   'def.options': 'লেআউট বিকল্প (আপনার কিবোর্ডের মতো)',
@@ -371,6 +406,14 @@ const m: Partial<Messages> = {
   'detect.MEDIUM': 'মাঝারি আস্থা (শুধু ডেসক্রিপ্টর)',
   'detect.HIGH': 'উচ্চ আস্থা (প্রোটোকল সাড়া দিয়েছে)',
   'detect.VERIFIED': 'যাচাইকৃত (হার্ডওয়্যারে যাচাইকৃত হ্যান্ডশেক)',
+  'backup.layoutRequired':
+    'লেআউট লোড করার আগে কিম্যাপ সংরক্ষিত হবে না। লেআউট নির্বাচন করতে কিম্যাপ খুলুন।',
+  'settings.dataFailed': 'স্থানীয় ডেটা প্রক্রিয়া করা যায়নি',
+  'settings.reviewImport': 'আমদানি পর্যালোচনা',
+  'settings.importPreview':
+    '{records}টি রেকর্ড এবং {mirror}টি সেটিংস আমদানি করবেন? মিলে যাওয়া তথ্য প্রতিস্থাপিত হবে। অন্য তথ্য অপরিবর্তিত থাকবে।',
+  'settings.temporary':
+    'ব্রাউজারে তথ্য সংরক্ষণ করা যাচ্ছে না। এই সেশনের পরিবর্তনগুলো রাখতে বের হওয়ার আগে একটি কপি রপ্তানি করুন।',
   'settings.appearance': 'চেহারা',
   'settings.language': 'ভাষা',
   'settings.coverage': '{pct}% অনূদিত; বাকিটা ইংরেজিতে দেখানো হয়।',
@@ -421,7 +464,7 @@ const m: Partial<Messages> = {
   'config.saving': 'কিবোর্ডে লেখা হচ্ছে…',
   'config.verifying': 'যাচাইয়ের জন্য আবার পড়া হচ্ছে…',
   'config.verified': 'সংরক্ষিত ও রিড-ব্যাকে যাচাইকৃত',
-  'config.saved-unverified': 'সংরক্ষিত · কিবোর্ড এটি ফেরত জানাতে পারে না',
+  'config.saved-unverified': 'পাঠানো হয়েছে · কিবোর্ড এটি ফেরত জানাতে পারে না',
   'config.mismatch': 'সংরক্ষিত, কিন্তু কিবোর্ড ভিন্ন মান জানাচ্ছে',
   'config.failed': 'লেখা ব্যর্থ · কিবোর্ডের অবস্থা অজানা',
   'config.reverted': 'স্থানীয় পরিবর্তন বাতিল হয়েছে',
@@ -633,7 +676,7 @@ const m: Partial<Messages> = {
   'tft.clockOutcome.NO_CHANGES': 'পাঠানোর কিছু নেই।',
   'notice.notListedLinux':
     'আপনার কিবোর্ড তালিকায় না থাকলে লিনাক্সে একবারের অনুমতি সেটআপ লাগতে পারে: সংযোগ পেজে “আপনার কম্পিউটার সেট আপ করুন” দেখুন।',
-  'connect.check.linuxHelp': 'একবারের সেটআপে ব্রাউজার এটি খুলতে পারবে (নিচে দেখুন)।',
+  'connect.check.linuxHelp': 'অনুমতি দিতে লিনাক্স সেটআপের ধাপগুলো অনুসরণ করুন।',
   'setup.copy': 'কপি',
   'setup.retry': 'আবার সংযোগের চেষ্টা করুন',
   'setup.otherCauses':
@@ -641,7 +684,13 @@ const m: Partial<Messages> = {
   'setup.linux.title': 'লিনাক্স সেটআপ প্রয়োজন',
   'setup.linux.lead':
     'ব্রাউজার “{name}” দেখাচ্ছে, কিন্তু লিনাক্স এখনো এটিকে কিবোর্ড খুলতে দিচ্ছে না। এটি একবারের অনুমতি সেটআপ; কিবোর্ডে কিছুই বদলায় না।',
-  'demo.pick': 'ডেমো কীবোর্ড:',
+  'demo.pick': 'সিমুলেটেড ডিভাইস ব্যবহার করে দেখুন',
+  'demo.search': 'মডেল বা ব্র্যান্ড দিয়ে ডেমো খুঁজুন',
+  'demo.noMatches': 'কোনো ডেমো মেলেনি। অন্য মডেল বা ব্র্যান্ড দিয়ে খুঁজুন।',
+  'lab.offline.sample.crs': '2.4 Wireless Device (1A2C:8FFF)',
+  'editor.readFailed':
+    '{section} ব্যর্থ হয়েছে। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন। ডিভাইসের সেটিংস অপরিবর্তিত আছে।',
+  'rgb.readFailed': 'আলোর সেটিংস পড়া যায়নি। কীবোর্ড জাগিয়ে আবার চেষ্টা করুন।',
   'gallery.tab.made': 'OpenKey-এর তৈরি',
   'gallery.tab.public': 'পাবলিক-ডোমেইন GIF',
   'gallery.tab.name': 'নাম স্টুডিও',

@@ -1,3 +1,4 @@
+import { validateBackup, validMacros } from '@openkey/core';
 import type { StateStore } from '@openkey/core';
 
 /**
@@ -12,15 +13,17 @@ const DB_VERSION = 1;
 const MIRROR = 'mirror';
 const RECORDS = 'records';
 
-export type RecordKind =
-  | 'profile'
-  | 'backup'
-  | 'macro-project'
-  | 'rgb-project'
-  | 'tft-project'
-  | 'trace'
-  | 'definition'
-  | 'research-note';
+const RECORD_KINDS = [
+  'profile',
+  'backup',
+  'macro-project',
+  'rgb-project',
+  'tft-project',
+  'trace',
+  'definition',
+  'research-note',
+] as const;
+export type RecordKind = (typeof RECORD_KINDS)[number];
 
 export interface StoredRecord<T = unknown> {
   id: string;
@@ -47,9 +50,21 @@ function openDb(): Promise<IDBDatabase | null> {
           s.createIndex('kind', 'kind');
         }
       };
-      req.onsuccess = () => resolve(req.result);
+      let blocked = false;
+      req.onsuccess = () => {
+        const db = req.result;
+        if (blocked) return db.close();
+        db.onversionchange = () => {
+          db.close();
+          dbPromise = null;
+        };
+        resolve(db);
+      };
       req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
+      req.onblocked = () => {
+        blocked = true;
+        resolve(null);
+      };
     } catch {
       resolve(null);
     }
@@ -57,7 +72,20 @@ function openDb(): Promise<IDBDatabase | null> {
   return dbPromise;
 }
 
+export async function persistentStorageAvailable() {
+  return (await openDb()) !== null;
+}
+
+function committed(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new Error('Storage transaction aborted'));
+  });
+}
+
 function wrap<T>(req: IDBRequest<T>): Promise<T> {
+  const tx = req.transaction;
+  if (tx?.mode === 'readwrite') return committed(tx).then(() => req.result);
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -69,12 +97,7 @@ async function store(
   mode: IDBTransactionMode,
 ): Promise<IDBObjectStore | null> {
   const db = await openDb();
-  if (!db) return null;
-  try {
-    return db.transaction(name, mode).objectStore(name);
-  } catch {
-    return null;
-  }
+  return db ? db.transaction(name, mode).objectStore(name) : null;
 }
 
 /** Driver StateStore backed by IndexedDB; migrates OpenAK820 localStorage mirrors on first use. */
@@ -161,44 +184,154 @@ export function newId(): string {
 
 export const LOCAL_EXPORT_FORMAT = 'openkey-local-data';
 
-/** Everything OpenKey stores in this browser, as one JSON document. */
-export async function exportAll(): Promise<unknown> {
-  const m = await store(MIRROR, 'readonly');
-  // Both requests are issued in the same tick so they share one live transaction.
-  const [keys, values] = m
-    ? await Promise.all([wrap(m.getAllKeys()), wrap(m.getAll())])
-    : [[...memory[MIRROR].keys()], [...memory[MIRROR].values()]];
-  const mirror: Record<string, unknown> = {};
-  (keys as IDBValidKey[]).forEach((k, i) => (mirror[String(k)] = values[i]));
-  const r = await store(RECORDS, 'readonly');
-  const records = r ? await wrap(r.getAll()) : [...memory[RECORDS].values()];
+function object(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function validData(kind: RecordKind, data: unknown): boolean {
+  switch (kind) {
+    case 'backup':
+      return validateBackup(data).ok;
+    case 'profile':
+      return (
+        object(data) &&
+        typeof data.model === 'string' &&
+        typeof data.profileId === 'string' &&
+        typeof data.template === 'string' &&
+        validateBackup(data.backup).ok
+      );
+    case 'macro-project':
+      return validMacros(data);
+    case 'trace':
+      return Array.isArray(data) && data.every(object);
+    case 'research-note':
+      return object(data) && typeof data.text === 'string';
+    case 'tft-project':
+      return (
+        object(data) &&
+        Array.isArray(data.frames) &&
+        data.frames.every(
+          (f) =>
+            object(f) &&
+            Number.isFinite(f.delayMs) &&
+            Array.isArray(f.pixels) &&
+            f.pixels.every(Number.isFinite),
+        )
+      );
+    default:
+      return object(data);
+  }
+}
+
+function validKey(k: unknown): k is string {
+  return (
+    typeof k === 'string' &&
+    k.trim().length > 0 &&
+    !['__proto__', 'constructor', 'prototype'].includes(k)
+  );
+}
+
+function timestamp(v: unknown) {
+  return typeof v === 'string' && Number.isFinite(Date.parse(v));
+}
+
+/** Validate the entire document before showing the confirmation or opening a write transaction. */
+export function inspectLocalData(doc: unknown) {
+  if (
+    !object(doc) ||
+    doc.format !== LOCAL_EXPORT_FORMAT ||
+    doc.version !== 1 ||
+    !object(doc.mirror) ||
+    !Array.isArray(doc.records)
+  )
+    throw new Error('Expected an OpenKey local-data export (version 1).');
+  const mirror = Object.entries(doc.mirror);
+  if (mirror.some(([k]) => !validKey(k))) throw new Error('Invalid settings key.');
+  const ids = new Set<string>();
+  const records = doc.records.map((r: unknown, i): StoredRecord => {
+    if (
+      !object(r) ||
+      !validKey(r.id) ||
+      ids.has(r.id) ||
+      !RECORD_KINDS.includes(r.kind as RecordKind) ||
+      typeof r.name !== 'string' ||
+      !timestamp(r.createdAt) ||
+      !timestamp(r.updatedAt) ||
+      !validData(r.kind as RecordKind, r.data)
+    )
+      throw new Error(`Invalid or duplicate record at position ${i + 1}.`);
+    ids.add(r.id);
+    return r as unknown as StoredRecord;
+  });
+  return { mirror, records };
+}
+
+/** Read both stores at one point in time, even if another tab is making changes. */
+export async function exportAll() {
+  const db = await openDb();
+  const tx = db?.transaction([MIRROR, RECORDS], 'readonly');
+  const m = tx?.objectStore(MIRROR);
+  const [keys, values, records] =
+    tx && m
+      ? await Promise.all([
+          wrap(m.getAllKeys()),
+          wrap(m.getAll()),
+          wrap(tx.objectStore(RECORDS).getAll()),
+        ])
+      : structuredClone([
+          [...memory[MIRROR].keys()],
+          [...memory[MIRROR].values()],
+          [...memory[RECORDS].values()],
+        ] as const);
   return {
     format: LOCAL_EXPORT_FORMAT,
     version: 1,
     exportedAt: new Date().toISOString(),
-    mirror,
-    records,
+    mirror: Object.fromEntries(keys.map((k, i) => [String(k), values[i]])),
+    records: records as StoredRecord[],
   };
 }
 
-export async function importAll(doc: unknown): Promise<{ records: number; mirror: number }> {
-  const d = doc as { format?: string; mirror?: Record<string, unknown>; records?: StoredRecord[] };
-  if (d?.format !== LOCAL_EXPORT_FORMAT) throw new Error('Not an OpenKey local-data export');
-  const st = new IdbStateStore();
-  const mirror = Object.entries(d.mirror ?? {});
-  for (const [k, v] of mirror) await st.set(k, v);
-  const records = Array.isArray(d.records) ? d.records : [];
-  for (const rec of records) if (rec && typeof rec.id === 'string') await saveRecord({ ...rec });
-  return { records: records.length, mirror: mirror.length };
+async function changeAll(batch: ReturnType<typeof inspectLocalData> | null) {
+  const db = await openDb();
+  if (!db) {
+    if (!batch) {
+      memory[MIRROR].clear();
+      memory[RECORDS].clear();
+      return;
+    }
+    const { mirror, records } = structuredClone(batch);
+    for (const [k, v] of mirror) memory[MIRROR].set(k, v);
+    for (const r of records) memory[RECORDS].set(r.id, r);
+    return;
+  }
+  const tx = db.transaction([MIRROR, RECORDS], 'readwrite');
+  const m = tx.objectStore(MIRROR);
+  const r = tx.objectStore(RECORDS);
+  try {
+    if (batch) {
+      for (const [key, value] of batch.mirror) m.put(value, key);
+      for (const record of batch.records) r.put(record);
+    } else {
+      m.clear();
+      r.clear();
+    }
+  } catch (err) {
+    // Synchronous errors (e.g. an uncloneable value) must also roll back earlier requests.
+    tx.abort();
+    throw err;
+  }
+  await committed(tx);
+}
+
+export async function importAll(doc: unknown) {
+  const batch = inspectLocalData(doc);
+  await changeAll(batch);
+  return { mirror: batch.mirror.length, records: batch.records.length };
 }
 
 export async function clearAll(): Promise<void> {
-  memory[MIRROR].clear();
-  memory[RECORDS].clear();
-  for (const name of [MIRROR, RECORDS] as const) {
-    const s = await store(name, 'readwrite');
-    if (s) await wrap(s.clear());
-  }
+  await changeAll(null);
   try {
     const ls = globalThis.localStorage;
     for (let i = (ls?.length ?? 0) - 1; i >= 0; i--) {

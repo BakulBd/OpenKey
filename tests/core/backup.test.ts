@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   BACKUP_FORMAT,
   BACKUP_VERSION,
@@ -71,7 +71,8 @@ describe('backup format', () => {
     const r = validateBackup({
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
-      device: { identity: {} },
+      device: { model: 'Example', profileId: 'example', identity: { vendorId: 1, productId: 2 } },
+      firmware: { version: null },
       protocol: { id: 'x' },
       adapter: { id: 'x' },
       futureField: 1,
@@ -113,5 +114,37 @@ describe('restore across models', () => {
       allowOtherModel: true,
     });
     expect(forced.sections).toContain('perKeyRgb');
+  });
+});
+
+describe('restore safety', () => {
+  it('rejects incomplete identity, firmware and malformed sections', async () => {
+    const { driver } = await setup();
+    const b = await collectBackup(driver);
+    for (const change of [
+      { firmware: null },
+      { device: { identity: {} } },
+      { keymap: { layer: 'base', slots: { 1: { kind: 'raw' } } } },
+      { macros: [{ index: 1, events: [{ type: 'delay', ms: -1 }] }] },
+      { perKeyRgb: { 1: { r: 999 } } },
+      { settings: { disableWinKey: 0 } },
+    ]) {
+      expect(validateBackup({ ...b, ...change }).ok).toBe(false);
+    }
+  });
+  it('stops after a readback mismatch', async () => {
+    const { driver } = await setup();
+    const b = await collectBackup(driver);
+    b.perKeyRgb = { 1: { r: 2, g: 3, b: 4 } };
+    vi.spyOn(driver, 'setPerKeyRgb').mockResolvedValue();
+    vi.spyOn(driver, 'getPerKeyRgb').mockResolvedValue({});
+    const write = vi.spyOn(driver, 'setMacros');
+    const result = await restoreBackup(
+      driver,
+      { ...b, macros: [] },
+      { compatible: true, blocked: [], warnings: [], sections: ['perKeyRgb', 'macros'] },
+    );
+    expect(result.map((r) => r.result.outcome)).toEqual(['MISMATCH']);
+    expect(write).not.toHaveBeenCalled();
   });
 });

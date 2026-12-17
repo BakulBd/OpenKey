@@ -1,4 +1,4 @@
-9# Source review (2026-10-11)
+# Source review
 
 What OpenKey took from each open-source project on the owner's list, what it deliberately did not take,
 and how carefully each was read. Licences are GitHub's SPDX detection on 2026-10-11 (re-check before any
@@ -10,6 +10,29 @@ resemblance never unlocks a write: every adapter still identifies the keyboard f
 
 Depth: **read** = source read for this review and cross-checked against OpenKey; **skimmed** = layout and
 key files looked at; **licence only** = licence and activity checked, not read in depth this session.
+
+## CRS wireless receiver review (2026-12-17)
+
+[Issue #20](https://github.com/BakulBd/OpenKey/issues/20) supplied the Linux descriptor summary.
+The diagnostic sample reconstructs the reported interfaces. The status replies in tests are synthetic.
+
+- [armoredvortex protocol notes](https://github.com/armoredvortex/ajazz-ak820-max-plus/blob/main/PROTOCOL.md)
+  document the status response, link modes, effect parameters, RGB slots and timing.
+- [arafatamim OpenRGB plugin](https://github.com/arafatamim/OpenRGBAK820Plugin)
+  provides a second reference for the command channel, keyboard geometry and LED order.
+- [BatteryHub's Semico driver](https://github.com/maoleng/Wireless-Device-Battery-Monitor/blob/main/src/drivers/semico.cpp)
+  lists the Attack Shark X98 on the same receiver ID. Battery status cannot identify the paired layout.
+
+OpenKey implements these protocol facts independently. The [command ledger](protocol/other-families.md#command-ledger)
+describes the consent check and lighting limits.
+
+## Manufacturer VIA firmware review (2026-12-17)
+
+OpenKey uses hardware and packet facts from the [Keychron and Lemokey firmware](https://github.com/Keychron/qmk_firmware/tree/666862cb8123b64a6b96718d739c6203ad99031f/keyboards)
+and [NuPhy firmware](https://github.com/nuphy-src/qmk_firmware/tree/f1856912d603800eaca227ae2e1c5c8548fdf261/keyboards/nuphy).
+The review covered QMK pin matrices, VIA definitions, layer order, knob assignments, lighting menus,
+and the firmware handlers for keyboard-specific functions. The [profile list and command ledger](protocol/via-profiles.md)
+document the exact variants, rejected mismatches, read-back requirements and simulator limits.
 
 ## Configurators and firmware ecosystems
 

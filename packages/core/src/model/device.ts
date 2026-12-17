@@ -23,7 +23,15 @@ export interface InfoField {
   source: string;
 }
 
+export interface BatteryStatus {
+  level: number;
+  /** null when the protocol reports only the level. */
+  charging: boolean | null;
+}
+
 export interface DeviceInfo {
+  /** A shared receiver needs the user to identify the paired model for this session. */
+  profileChoice?: { id: string; model: string };
   /** Display name, e.g. "AJAZZ AK820 MAX / MAX PLUS". */
   model: string;
   /** Profile id the detector resolved to, e.g. "ak820-max-plus". */
@@ -32,7 +40,7 @@ export interface DeviceInfo {
   firmware: { version: string | null; source: string; confidence: Evidence };
   transport: TransportMode;
   protocol: { id: string; name: string; revision?: string };
-  battery?: { level: number; charging: boolean } | null;
+  battery?: BatteryStatus | null;
   fields: InfoField[];
   /** Raw bytes of any device-info response, hex encoded, preserved for fixtures. */
   raw?: Record<string, string>;

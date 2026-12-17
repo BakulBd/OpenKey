@@ -1,0 +1,119 @@
+/** Exercise each simulator on the production build in its own browser context, with no hardware. */
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { CHROME, serve } from './server.mjs';
+
+const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+const { server, url } = await serve();
+const desktop = { width: 1250, height: 860 };
+const phone = { width: 375, height: 812 };
+const problems = [];
+let pages = 0;
+async function fits(page, viewport) {
+  await page.setViewportSize(viewport);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  assert(overflow <= 1, `page exceeds ${viewport.width}px by ${overflow}px`);
+}
+
+async function checkDemo(name) {
+  const page = await browser.newPage({ viewport: desktop, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(7000);
+  const report = (reason) => problems.push(`${name} ${page.url()}: ${reason}`);
+  page.on('pageerror', (error) => report(error.message));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') report(msg.text());
+  });
+  try {
+    await page.goto(url);
+    await page.locator('.demo-picker').getByRole('button', { name, exact: true }).click();
+    await page.waitForURL(/#\/overview/);
+    await page.locator('.device-hero').waitFor();
+    const profile = page.getByRole('button', { name: /I have the/ });
+    if (await profile.count()) await profile.first().click();
+    const routes = await page
+      .locator('nav .nav-item')
+      .evaluateAll((links) =>
+        links
+          .map((a) => a.getAttribute('href'))
+          .filter((h) =>
+            /^#\/(rgb|keymap|macros|actuation|settings-device|mouse|overview|advanced|screen|vial|custom)$/.test(
+              h,
+            ),
+          ),
+      );
+    assert(routes.includes('#/overview'), 'missing overview');
+    for (const route of routes) {
+      await page.goto(url + route);
+      // Adjacent research pages reuse their heading element. Observe the active route instead.
+      await page
+        .locator(`nav [aria-current="page"][href="${route}"]`)
+        .waitFor({ state: 'attached' });
+      await page.locator('main h1').first().waitFor();
+      await page
+        .locator('#main .loading:visible, .status-op:visible')
+        .first()
+        .waitFor({ state: 'hidden' });
+      const errors = await page
+        .locator(
+          '.n-error:visible, #main .callout.warn[role=alert]:visible, #main .card[role=alert]:visible',
+        )
+        .allTextContents();
+      assert.equal(errors.length, 0, errors.join(' '));
+      if (route === '#/rgb' && (await page.locator('#tab-perkey').count())) {
+        await page.locator('#tab-perkey').click();
+        await page.locator('.kb-key:visible').first().waitFor();
+      }
+      if (route === '#/keymap' && /^(Keychron|Lemokey|NuPhy (?!Air60 HE))/.test(name)) {
+        await page.locator('.kb-key').first().waitFor();
+        const clip = await page
+          .locator('.studio .kb-wrap')
+          .first()
+          .evaluate((el) => el.scrollWidth - el.clientWidth);
+        assert(clip <= 1, `keymap clipped by ${clip}px`);
+      }
+      await fits(page, phone);
+      await fits(page, desktop);
+      pages++;
+    }
+    // Round-trip the actual document through IndexedDB and the restore validator. No writes.
+    await page.goto(url + '#/backup');
+    await page.getByRole('button', { name: 'Keep in this browser' }).click();
+    await page.getByRole('button', { name: 'Use', exact: true }).click();
+    await page.getByRole('button', { name: 'Restore', exact: true }).waitFor();
+    await fits(page, desktop);
+    await fits(page, phone);
+    pages++;
+  } catch (e) {
+    report(e.message);
+  } finally {
+    await page.close();
+  }
+}
+
+try {
+  const landing = await browser.newPage({ viewport: desktop, reducedMotion: 'reduce' });
+  await landing.goto(url);
+  await landing.locator('.demo-options .chip').first().waitFor();
+  await landing.getByRole('button', { name: 'Play preview' }).waitFor();
+  const names = await landing
+    .locator('.demo-options .chip')
+    .evaluateAll((options) => options.map((n) => n.getAttribute('aria-label')));
+  assert(names.length >= 76 && new Set(names).size === names.length, 'Missing or duplicate demos');
+  await fits(landing, phone);
+  await landing.close();
+  let next = 0;
+  const run = async () => {
+    while (next < names.length) await checkDemo(names[next++]);
+  };
+  await Promise.all([run(), run(), run()]);
+  console.log(`Checked ${pages} pages across ${names.length} demos at desktop and phone widths.`);
+  if (problems.length) {
+    console.error(problems.join('\n'));
+    process.exitCode = 1;
+  }
+} finally {
+  await browser.close();
+  server.close();
+}

@@ -87,7 +87,11 @@ export function buildFingerprint(report: DetectionReport): DeviceFingerprint {
   const confidence = detectionConfidence(report);
   const explanation: string[] = [];
   if (sel && cand) {
-    explanation.push(`Detected as ${cand.protocol.name} because:`);
+    explanation.push(
+      sel.identification === 'identified'
+        ? `Identified as ${cand.protocol.name}`
+        : `Possible match for ${cand.protocol.name}`,
+    );
     explanation.push(...cand.match.reasons.map((r) => `• ${r}`));
     if (cand.probe) explanation.push(`• ${cand.probe.summary}`);
   } else if (report.ambiguous) {

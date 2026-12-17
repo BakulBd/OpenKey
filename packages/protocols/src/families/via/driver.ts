@@ -1,3 +1,5 @@
+import { viaProfileFor, type ViaProfile } from '@openkey/devices/catalog';
+import { inspectLauncher, readTimers, setWirelessSleep, SLEEP_PRESETS } from './keychron.js';
 import {
   BaseKeyboardDriver,
   Evidence,
@@ -23,6 +25,8 @@ import type {
   Macro,
   MacroLimits,
   RgbConfig,
+  SettingsSchema,
+  SystemSettings,
   StateStore,
   TransportMode,
 } from '@openkey/core';
@@ -92,8 +96,8 @@ export interface ViaDriverOptions {
 
 /**
  * VIA driver: QMK keyboards with VIA (and Vial) firmware. Keymaps, macros and lighting are read from
- * the keyboard, so every write is checked by reading it back. The physical layout comes from a
- * definition file the user loads once per keyboard model (kept in the browser), or a matrix grid.
+ * the keyboard. Layouts come from local overrides, Vial firmware, a matched manufacturer profile
+ * or a user-supplied matrix grid.
  */
 export class ViaDriver extends BaseKeyboardDriver {
   readonly protocolId = VIA_PROTOCOL_ID;
@@ -108,6 +112,10 @@ export class ViaDriver extends BaseKeyboardDriver {
   vial: VialInfo | null = null;
   /** Vial extras the firmware has: QMK setting ids and dynamic-entry counts. */
   vialFeatures: { settings: number[]; counts: VialCounts } | null = null;
+  profile: ViaProfile | null = null;
+  private vendorKeys: { code: number; label: string }[] = [];
+  private effects?: readonly string[];
+  private launcher: Awaited<ReturnType<typeof inspectLauncher>> = null;
   private macroCount = 0;
   private macroSize = 0;
 
@@ -149,6 +157,33 @@ export class ViaDriver extends BaseKeyboardDriver {
       await this.readVialDefinition()
         .then((d) => (this.definition = d))
         .catch(() => undefined);
+    this.profile = null;
+    this.effects = undefined;
+    this.vendorKeys = [];
+    this.launcher = null;
+    this.channel = null;
+    // Manufacturer presets never override user definitions or a Vial keyboard. The
+    // identity narrows down a layout only after the standard VIA exchange succeeded.
+    const profile = viaProfileFor(id);
+    if (
+      !this.definition &&
+      !id.serialNumber?.includes(VIAL_SERIAL_MAGIC) &&
+      this.transport === 'usb' &&
+      this.protocolVersion === 0x0c &&
+      profile &&
+      this.layers === profile.layers.length
+    ) {
+      const { loadBoard } = await import('./board-layouts.js');
+      const board = await loadBoard(profile, s).catch(() => null);
+      if (board) {
+        this.definition = board.definition;
+        this.profile = profile;
+        this.effects = board.effects;
+        this.vendorKeys = board.vendorKeys;
+        if (profile.launcher)
+          this.launcher = await inspectLauncher(s, profile.layers).catch(() => null);
+      }
+    }
     // Layout options the user did not choose here come from the keyboard's own stored value.
     const def = this.definition;
     if (def?.options?.length && !def.choices?.length) {
@@ -281,11 +316,21 @@ export class ViaDriver extends BaseKeyboardDriver {
 
   /** QMK keycode ↔ key action, for editors that store keycodes (Vial entries). */
   decodeKey(code: number): KeyAction {
-    return decodeKeycode(code, this.keycodeVersion);
+    const key = this.vendorKeys.find((k) => k.code === code);
+    return key ? { kind: 'special', ...key } : decodeKeycode(code, this.keycodeVersion);
   }
 
   encodeKey(action: KeyAction): number {
-    return encodeKeycode(action, this.keycodeVersion);
+    const code = encodeKeycode(action, this.keycodeVersion);
+    // A different firmware may put a reset or radio updater at the same numeric offset.
+    if (
+      code >= 0x7e00 &&
+      code <= 0x7fff &&
+      viaProfileFor(this.group.identity) &&
+      !this.vendorKeys.some((k) => k.code === code)
+    )
+      throw new ProtocolError('This vendor key is not available for assignment on this firmware.');
+    return code;
   }
 
   /** The custom menus of the loaded definition. */
@@ -362,6 +407,40 @@ export class ViaDriver extends BaseKeyboardDriver {
     );
   }
 
+  get initialLayer(): LayerId {
+    return layerIdAt(this.launcher?.defaultLayer ?? 0);
+  }
+
+  override getLayerLabel(layer: LayerId): string | undefined {
+    return this.profile?.layers[layerIndex(layer)];
+  }
+
+  override getSettingsSchema(): SettingsSchema {
+    if (!this.launcher) return {};
+    const choices = [...new Set([...SLEEP_PRESETS, this.launcher.timers.sleep])].sort(
+      (a, b) => a - b,
+    );
+    return {
+      sleepTime: choices.map((value) => ({
+        value,
+        label: value % 60 === 0 ? value / 60 + ' min' : value + ' s',
+      })),
+    };
+  }
+
+  override async getSystemSettings(): Promise<SystemSettings> {
+    if (!this.launcher) return super.getSystemSettings();
+    this.launcher.timers = await readTimers(this.s());
+    return { sleepTime: this.launcher.timers.sleep };
+  }
+
+  override async setSystemSettings(settings: SystemSettings): Promise<void> {
+    if (!this.launcher) return super.setSystemSettings(settings);
+    if (settings.sleepTime === undefined || Object.keys(settings).some((k) => k !== 'sleepTime'))
+      throw new ProtocolError('This profile only supports wireless sleep time.');
+    this.launcher.timers = await setWirelessSleep(this.s(), settings.sleepTime);
+  }
+
   override getLayerIds(): readonly LayerId[] {
     return Array.from({ length: Math.max(1, this.layers) }, (_, i) => layerIdAt(i));
   }
@@ -387,7 +466,7 @@ export class ViaDriver extends BaseKeyboardDriver {
             label: `Tap dance ${i}`,
           }))
         : [];
-    return [...offeredSpecials(this.keycodeVersion), ...tapDances];
+    return [...offeredSpecials(this.keycodeVersion), ...this.vendorKeys, ...tapDances];
   }
 
   getCapabilities(): Capabilities {
@@ -406,6 +485,7 @@ export class ViaDriver extends BaseKeyboardDriver {
       safety: SafetyLevel.SAFE_PERSISTENT,
       source: src,
       note: keymapNote,
+      includeInBackup: !this.needsDefinition,
     });
     c.fnLayer =
       this.layers > 1
@@ -413,6 +493,7 @@ export class ViaDriver extends BaseKeyboardDriver {
             safety: SafetyLevel.SAFE_PERSISTENT,
             source: src,
             value: `${this.layers} layers`,
+            includeInBackup: !this.needsDefinition,
           })
         : feature(FeatureStatus.NOT_SUPPORTED, {
             confidence: Evidence.VERIFIED,
@@ -438,6 +519,12 @@ export class ViaDriver extends BaseKeyboardDriver {
           confidence: Evidence.OBSERVED,
           note: 'No QMK lighting channel answered.',
         });
+    if (this.launcher)
+      c.sleep = configurable('device', true, S, {
+        safety: SafetyLevel.SAFE_PERSISTENT,
+        source: 'Keychron Launcher v2 wireless LPM',
+        note: 'Wireless sleep timeout in seconds, configured over USB. The separate backlight timer is preserved.',
+      });
     if (this.definition?.encoders)
       c.encoder = configurable('device', true, S, {
         safety: SafetyLevel.SAFE_PERSISTENT,
@@ -500,6 +587,28 @@ export class ViaDriver extends BaseKeyboardDriver {
       },
       battery: null,
       fields: [
+        ...(this.profile
+          ? [
+              {
+                key: 'builtin',
+                label: 'Built-in layout',
+                value: this.profile.name + ' · ANSI RGB',
+                confidence: Evidence.OBSERVED,
+                source: this.getLayout().source,
+              },
+            ]
+          : []),
+        ...(this.launcher && this.profile
+          ? [
+              {
+                key: 'defaultLayer',
+                label: 'OS switch at connection',
+                value: this.profile.layers[this.launcher.defaultLayer]!,
+                confidence: Evidence.VERIFIED,
+                source: 'Keychron GET_DEFAULT_LAYER',
+              },
+            ]
+          : []),
         {
           key: 'viaProtocol',
           label: 'VIA protocol',
@@ -552,7 +661,7 @@ export class ViaDriver extends BaseKeyboardDriver {
   private async readLayer(layer: number): Promise<Uint16Array> {
     const d = this.requireMatrix();
     const n = d.rows * d.cols;
-    if (layer < 0 || layer >= this.layers)
+    if (!Number.isInteger(layer) || layer < 0 || layer >= this.layers)
       throw new ProtocolError(`Layer ${layer} does not exist (the keyboard has ${this.layers}).`);
     // The bulk read takes an absolute offset into the whole keymap buffer.
     const out = new Uint16Array(n);
@@ -582,7 +691,7 @@ export class ViaDriver extends BaseKeyboardDriver {
     const slots: Record<number, KeyAction> = {};
     for (const k of d.layout.keys) {
       const code = encoderOfSlot(d.rows, d.cols, k.slot) ? enc.get(k.slot) : codes[k.slot];
-      if (code !== undefined) slots[k.slot] = decodeKeycode(code, this.keycodeVersion);
+      if (code !== undefined) slots[k.slot] = this.decodeKey(code);
     }
     return { layer, slots, provenance: 'device', updatedAt: new Date().toISOString() };
   }
@@ -593,13 +702,19 @@ export class ViaDriver extends BaseKeyboardDriver {
     const before = await this.readLayer(L);
     const encBefore = d.encoders ? await this.readEncoders(L) : new Map<number, number>();
     const s = this.s();
+    const validSlots = new Set(d.layout.keys.map((k) => k.slot));
     const changes: [number, number][] = [];
     for (const [slotStr, action] of Object.entries(state.slots)) {
       const slot = Number(slotStr);
       if (action.kind === 'default') continue;
-      const code = encodeKeycode(action, this.keycodeVersion);
       const was = encoderOfSlot(d.rows, d.cols, slot) ? encBefore.get(slot) : before[slot];
-      if (was !== undefined && was !== code) changes.push([slot, code]);
+      if (!validSlots.has(slot) || was === undefined)
+        throw new ProtocolError('This VIA layout has no editable key at slot ' + slot + '.');
+      // Factory Fn layers may already contain bootloader or erase keys. Leave them
+      // untouched while editing another key, and never encode one for assignment.
+      if (action.kind === 'special' && action.code === was) continue;
+      const code = this.encodeKey(action);
+      if (was !== code) changes.push([slot, code]);
     }
     for (const [slot, code] of changes) {
       const e = encoderOfSlot(d.rows, d.cols, slot);
@@ -661,7 +776,7 @@ export class ViaDriver extends BaseKeyboardDriver {
   }
 
   override getRgbEffects(): EffectCatalog {
-    return viaEffectCatalog(this.requireChannel());
+    return viaEffectCatalog(this.requireChannel(), this.effects);
   }
 
   override async getRgbConfig(): Promise<RgbConfig> {
@@ -684,6 +799,12 @@ export class ViaDriver extends BaseKeyboardDriver {
   override async setRgbConfig(config: RgbConfig): Promise<void> {
     const c = this.requireChannel();
     const s = this.s();
+    if (
+      this.effects &&
+      c === Channel.RGB_MATRIX &&
+      (!Number.isInteger(config.effect) || !this.effects[config.effect])
+    )
+      throw new ProtocolError('This lighting effect is absent from the built-in VIA definition.');
     const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
     await s.setValue(c, LightValue.EFFECT, [clamp(config.effect)]);
     await s.setValue(c, LightValue.BRIGHTNESS, [clamp(config.brightness)]);

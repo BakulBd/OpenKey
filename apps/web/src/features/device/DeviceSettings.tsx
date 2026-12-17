@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { deepEqual } from '@openkey/core';
+import { useEditorRead } from '../shared/useEditorRead.js';
+import { useState } from 'react';
+import { deepEqual, isMouseDriver } from '@openkey/core';
 import type { FeatureId, SystemSettings, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
@@ -29,20 +30,24 @@ const SETTINGS_FEATURES: FeatureId[] = [
 
 export default function DeviceSettings() {
   const t = useT();
-  const { device, read, apply, gate } = useKeyboard();
+  const { device, apply, gate } = useKeyboard();
   const [applied, setApplied] = useState<SystemSettings | null>(null);
   const [s, setS] = useState<SystemSettings | null>(null);
-  const writable = device ? SETTINGS_FEATURES.filter((f) => device.caps[f].write) : [];
+  const writable =
+    device && !isMouseDriver(device.driver)
+      ? SETTINGS_FEATURES.filter((f) => device.caps[f].write)
+      : [];
   const changed = s && applied ? KEYS.filter((k) => !deepEqual(s[k], applied[k])).length : 0;
   const track = useChangeTracking('settings', writable, changed);
-  useEffect(() => {
-    if (!writable.length) return;
-    void read(t('device.read'), (d) => d.getSystemSettings()).then((x) => {
-      if (!x) return;
-      setApplied(x);
-      setS(x);
-    });
-  }, [read, t, writable.length]);
+  const pending = useEditorRead(
+    t('device.read'),
+    (d) => d.getSystemSettings(),
+    (v) => {
+      setApplied(v);
+      setS(v);
+    },
+    !writable.length || !!applied,
+  );
   if (!device) return null;
   const schema = device.driver.getSettingsSchema();
   const caps = device.caps;
@@ -79,6 +84,7 @@ export default function DeviceSettings() {
           </ul>
         </details>
       </Card>
+      {governing && !applied && pending}
       {governing && s && applied && (
         <Card title={t('device.settings')}>
           <div className="row wrap between">
@@ -87,7 +93,11 @@ export default function DeviceSettings() {
           </div>
           <div className="form-grid">
             {schema.sleepTime && caps.sleep.write && (
-              <Field label={t('device.sleep')}>
+              <Field
+                label={t(
+                  device.driver.protocolId === 'qmk-via' ? 'device.wirelessSleep' : 'device.sleep',
+                )}
+              >
                 <select
                   value={s.sleepTime ?? 0}
                   onChange={(e) => setS({ ...s, sleepTime: Number(e.target.value) })}

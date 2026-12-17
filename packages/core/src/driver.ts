@@ -1,6 +1,6 @@
 import { UnsupportedFeatureError } from './errors.js';
 import type { Capabilities, FeatureId } from './model/capabilities.js';
-import type { DeviceInfo, TransportMode } from './model/device.js';
+import type { BatteryStatus, DeviceInfo, TransportMode } from './model/device.js';
 import type { KeyActionKind, KeymapState, LayerId } from './model/keymap.js';
 import type { KeyboardLayout } from './model/layout.js';
 import type { EffectCatalog, LightZone, PerKeyRgb, RgbConfig } from './model/lighting.js';
@@ -37,6 +37,8 @@ export interface KeyboardDriver {
   connect(): Promise<void>;
   disconnect(): Promise<void>;
 
+  /** Select the offered profile locally. Never sends a report or grants write consent. */
+  confirmProfile?(id: string): void;
   getDeviceInfo(): Promise<DeviceInfo>;
   getCapabilities(): Capabilities;
   getLayout(): KeyboardLayout;
@@ -46,6 +48,8 @@ export interface KeyboardDriver {
    * would fail at write time. `raw` is never offered: it only preserves encodings read from the device.
    */
   getKeyActionKinds(): readonly KeyActionKind[];
+  /** Layer selected on connection when the keyboard reports an OS switch position. */
+  readonly initialLayer?: LayerId;
   /** Layers the editor offers, in order. Two-layer boards return `base` and `fn`. */
   getLayerIds(): readonly LayerId[];
   /** The keyboard's own name for a layer, when it differs from the generic one. */
@@ -94,7 +98,7 @@ export interface KeyboardDriver {
   getTftStatus(): Promise<TftStatus>;
   syncClock(date?: Date): Promise<void>;
 
-  getBattery(): Promise<{ level: number; charging: boolean } | null>;
+  getBattery(): Promise<BatteryStatus | null>;
   getPollingRate(): Promise<number>;
   setPollingRate(hz: number): Promise<void>;
 
@@ -228,7 +232,7 @@ export abstract class BaseKeyboardDriver implements KeyboardDriver {
   async syncClock(_date?: Date): Promise<void> {
     unsupported('tftClock');
   }
-  async getBattery(): Promise<{ level: number; charging: boolean } | null> {
+  async getBattery(): Promise<BatteryStatus | null> {
     return unsupported('battery');
   }
   async getPollingRate(): Promise<number> {

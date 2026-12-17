@@ -1,5 +1,6 @@
 import { BACKUP_FORMAT, BACKUP_VERSION, planRestore } from './backup.js';
 import type { Backup, BackupSection, RestorePlan } from './backup.js';
+import type { KeymapState, LayerId } from './model/keymap.js';
 import type { KeyboardDriver } from './driver.js';
 import { isOpenKeyError } from './errors.js';
 import type { Capabilities, FeatureId } from './model/capabilities.js';
@@ -50,13 +51,13 @@ export async function collectBackup(
     provenance,
     unknown: {},
   };
-  const take = async <K extends BackupSection>(
+  const take = async <K extends Exclude<BackupSection, 'tft'>>(
     section: K,
     readable: boolean,
     source: 'device' | 'mirror' | 'none',
     fn: () => Promise<Backup[K]>,
   ) => {
-    if (!readable) return;
+    if (!readable || caps[SECTION_FEATURE[section]].includeInBackup === false) return;
     const v = await attempt(fn);
     if (v !== undefined) {
       (backup as unknown as Record<string, unknown>)[section] = v;
@@ -69,6 +70,12 @@ export async function collectBackup(
   await take('fnLayers', caps.fnLayer.read !== 'none', caps.fnLayer.read, () =>
     driver.getKeymap('fn'),
   );
+  if (backup.fnLayers) {
+    for (const id of driver.getLayerIds()) {
+      if (id !== 'base' && id !== 'fn')
+        (backup.fnLayers.additionalLayers ??= []).push(await driver.getKeymap(id));
+    }
+  }
   await take('rgb', caps.rgb.read !== 'none', caps.rgb.read, () => driver.getRgbConfig());
   await take('perKeyRgb', caps.perKeyRgb.read !== 'none', caps.perKeyRgb.read, () =>
     driver.getPerKeyRgb(),
@@ -93,11 +100,12 @@ const SECTION_FEATURE: Record<Exclude<BackupSection, 'tft'>, FeatureId> = {
   settings: 'sleep',
 };
 
-/** One transaction per backup section; read-back only where the device itself reports the value. */
+/** One transaction per section or keymap layer; read-back only where the device itself reports the value. */
 function sectionTransaction(
   driver: KeyboardDriver,
   caps: Capabilities,
   section: Exclude<BackupSection, 'tft'>,
+  layer: LayerId,
 ): Transaction<unknown> {
   const fromDevice = caps[SECTION_FEATURE[section]].read === 'device';
   const io: Record<
@@ -109,8 +117,8 @@ function sectionTransaction(
       read: () => driver.getKeymap('base'),
     },
     fnLayers: {
-      write: (v) => driver.setKeymap({ ...(v as NonNullable<Backup['fnLayers']>), layer: 'fn' }),
-      read: () => driver.getKeymap('fn'),
+      write: (v) => driver.setKeymap({ ...(v as KeymapState), layer }),
+      read: () => driver.getKeymap(layer),
     },
     rgb: {
       write: (v) => driver.setRgbConfig(v as NonNullable<Backup['rgb']>),
@@ -130,9 +138,11 @@ function sectionTransaction(
     },
   };
   return {
-    label: `Restore ${section}`,
-    // Drivers throw when a protocol acknowledgement is missing, so resolving means acknowledged.
-    acknowledged: true,
+    label: `Restore ${section === 'fnLayers' ? layer : section}`,
+    ...(section === 'keymap' || section === 'fnLayers'
+      ? { normalize: (v: unknown) => (v as KeymapState).slots }
+      : {}),
+    acknowledged: caps[SECTION_FEATURE[section]].acknowledged ?? true,
     apply: io[section].write,
     ...(fromDevice ? { readbackFromDevice: io[section].read } : {}),
   };
@@ -152,16 +162,32 @@ export async function restoreBackup(
   const caps = driver.getCapabilities();
   const p = plan ?? planRestore(backup, await driver.getDeviceInfo(), caps);
   if (!p.compatible) throw new Error(`Backup is not compatible: ${p.blocked.join(' ')}`);
+  const extra = p.sections.includes('fnLayers') ? (backup.fnLayers?.additionalLayers ?? []) : [];
+  for (const { layer } of extra) {
+    if (!driver.getLayerIds().includes(layer))
+      throw new Error(`This keyboard has no ${layer}. No changes sent.`);
+  }
   const results: { section: BackupSection; result: TxResult<unknown> }[] = [];
   for (const s of p.sections) {
     if (s === 'tft' || backup[s] === undefined) continue;
-    const result = await runTransaction(
-      sectionTransaction(driver, caps, s),
-      current?.[s],
-      backup[s],
-    );
-    results.push({ section: s, result });
-    if (result.outcome === 'FAILED') break;
+    const jobs: { layer: LayerId; before: unknown; next: unknown }[] = [
+      { layer: s === 'fnLayers' ? 'fn' : 'base', before: current?.[s], next: backup[s] },
+    ];
+    if (s === 'fnLayers') {
+      const { additionalLayers, ...fn } = backup.fnLayers!;
+      jobs[0]!.next = fn;
+      for (const l of additionalLayers ?? [])
+        jobs.push({
+          layer: l.layer,
+          before: current?.fnLayers?.additionalLayers?.find((v) => v.layer === l.layer),
+          next: l,
+        });
+    }
+    for (const { layer, before, next } of jobs) {
+      const result = await runTransaction(sectionTransaction(driver, caps, s, layer), before, next);
+      results.push({ section: s, result });
+      if (['FAILED', 'MISMATCH', 'REJECTED'].includes(result.outcome)) return results;
+    }
   }
   return results;
 }
@@ -173,7 +199,9 @@ export async function applyBackup(
   plan?: RestorePlan,
 ): Promise<BackupSection[]> {
   const results = await restoreBackup(driver, backup, plan);
-  const failed = results.find((r) => r.result.outcome === 'FAILED');
+  const failed = results.find((r) => ['FAILED', 'MISMATCH', 'REJECTED'].includes(r.result.outcome));
   if (failed) throw new Error(failed.result.message);
-  return results.filter((r) => r.result.outcome !== 'REJECTED').map((r) => r.section);
+  return [
+    ...new Set(results.filter((r) => r.result.outcome !== 'NO_CHANGES').map((r) => r.section)),
+  ];
 }

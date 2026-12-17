@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useKeyboard } from '../state/keyboard.js';
 import { useT } from '../i18n/i18n.js';
 import { onUpdateReady, applyUpdate } from '../pwa.js';
 
@@ -7,7 +8,8 @@ export function UpdateBanner() {
   const t = useT();
   const [ready, setReady] = useState(false);
   useEffect(() => onUpdateReady(() => setReady(true)), []);
-  if (!ready) return null;
+  const { operation, unsavedCount } = useKeyboard();
+  if (!ready || operation || unsavedCount) return null;
   return (
     <div className="update-banner" role="status">
       {t('pwa.updateReady')}

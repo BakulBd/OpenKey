@@ -18,7 +18,7 @@ export function ConnectionLimits({ compact = false }: { compact?: boolean }) {
   const link = device ? device.info.transport : session.group.transportHint;
   // Inspection-only sessions: say why the cable matters, without a capability summary.
   if (!device) {
-    if (!isWireless(link)) return null;
+    if (!isWireless(link) || session.verdict.next.kind === 'consent-probe') return null;
     return (
       <div className="callout warn limits" role="note">
         <Icon name="warn" /> <strong>{t('limits.unknownWireless.title')}</strong>{' '}
@@ -27,7 +27,7 @@ export function ConnectionLimits({ compact = false }: { compact?: boolean }) {
       </div>
     );
   }
-  if (device.demo) return null;
+  if (device.demo || device.info.profileChoice) return null;
   const s = linkSummary(device.caps, link, { simulated: false, experimentalEnabled: experimental });
   if (!s.limits.length) return null;
   const tone = (l: LinkLimit) => (l === 'experimental-only' ? 'info' : 'warn');

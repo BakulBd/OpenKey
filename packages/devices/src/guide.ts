@@ -70,7 +70,7 @@ export interface GuideEntry {
 }
 
 const VIA_NOTE =
-  'QMK/VIA firmware: keymaps on every layer, macros and lighting through the VIA adapter. Load the VIA definition once.';
+  'QMK/VIA firmware supports keymaps, macros and lighting. If the layout does not load automatically, import the matching VIA definition.';
 const VENDOR = (sw: string) =>
   `Closed, model-specific protocol (${sw}) with no public documentation; OpenKey does not send guessed commands. Typing works everywhere; use the tester, or inspect and report it.`;
 
@@ -263,6 +263,7 @@ export const MODEL_GUIDE: readonly GuideEntry[] = [
         chip: 'CRS',
         adapter: 'crs-aa55cc33',
         ids: ['1A2C:8FFF', '1A2C:A036'],
+        tell: '8FFF is the shared 2.4 GHz receiver. A036 is wired USB.',
         status: 'community',
       },
       {
@@ -328,7 +329,7 @@ export const MODEL_GUIDE: readonly GuideEntry[] = [
     group: 'bangladesh',
     level: 'verified',
     adapters: ['sonix-feature', 'royuan', 'crs-aa55cc33', 'by-tech'],
-    note: 'Sonix revision (0C45:8009): everything verified on hardware over USB. Magnetic YiChip revision: lighting and key maps (ROYUAN). CRS and "BY edition" revisions: community adapters.',
+    note: 'Sonix revision (0C45:8009): everything verified on hardware over USB. Magnetic YiChip revision: lighting and key maps (ROYUAN). CRS has a battery check, 19 experimental effects and live per-key colours. Confirm the paired model on the shared receiver. The "BY edition" has a community adapter.',
     revisions: [
       {
         name: 'Sonix, wired (screen)',
@@ -380,6 +381,7 @@ export const MODEL_GUIDE: readonly GuideEntry[] = [
         chip: 'CRS',
         adapter: 'crs-aa55cc33',
         ids: ['1A2C:8FFF', '1A2C:A036'],
+        tell: '8FFF is the shared 2.4 GHz receiver. A036 is wired USB.',
         status: 'community',
       },
     ],
@@ -2103,7 +2105,7 @@ export const MODEL_GUIDE: readonly GuideEntry[] = [
     group: 'via',
     level: 'via',
     adapters: ['qmk-via'],
-    note: 'VIA firmware: keymaps on every layer, macros and lighting. OpenKey downloads the layout from VIA with one click (or load the file).',
+    note: VIA_NOTE,
   },
   {
     brand: 'Keychron',
@@ -2111,7 +2113,7 @@ export const MODEL_GUIDE: readonly GuideEntry[] = [
     group: 'via',
     level: 'via',
     adapters: ['qmk-via'],
-    note: 'VIA firmware: keymaps on every layer, macros and lighting. OpenKey downloads the layout from VIA with one click (or load the file).',
+    note: VIA_NOTE,
   },
   {
     brand: 'Keychron',

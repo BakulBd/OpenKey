@@ -46,6 +46,26 @@ async function connect(
 }
 
 describe('AULA receiver & Bluetooth protocol (CDev3632 report 0x13)', () => {
+  it('keeps concurrent lighting and battery requests on the same Bluetooth channel separate', async () => {
+    const { driver } = await connect(new AulaBluetoothSimulator());
+    const [rgb, perKey, battery] = await Promise.all([
+      driver.getRgbConfig(),
+      driver.getPerKeyRgb(),
+      driver.getBattery(),
+    ]);
+    expect(rgb).toMatchObject({ effect: 1, brightness: 9, speed: 4 });
+    expect(perKey[0]).toBeDefined();
+    expect(battery?.level).toBe(92);
+  });
+
+  it('never overwrites other LEDs if the prerequisite read fails', async () => {
+    const sim = new AulaBluetoothSimulator();
+    const { driver } = await connect(sim);
+    sim.device.inject({ kind: 'disconnect' });
+    await expect(driver.setPerKeyRgb({ 0: { r: 1, g: 2, b: 3 } })).rejects.toThrow();
+    expect(sim.sent).not.toContain(Cmd.SET_CUSTOM);
+  });
+
   it('builds the identity request as published (13 05 01 00 … checksum)', () => {
     const r = request(0x05);
     expect(r.length).toBe(19);
