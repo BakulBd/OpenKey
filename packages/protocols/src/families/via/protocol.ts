@@ -1,4 +1,4 @@
-import { Evidence, hex16, toHex } from '@openkey/core';
+import { Evidence, hex16, toHex, ProtocolError, TimeoutError } from '@openkey/core';
 import { lookupCatalogAll } from '@openkey/devices/catalog';
 import { LoggingTransport } from '@openkey/hid';
 import type { HidDeviceGroupInfo, HidReportInfo } from '@openkey/hid';
@@ -10,6 +10,7 @@ import type {
 } from '../../registry.js';
 import { ADAPTER_API_VERSION } from '../../registry.js';
 import { RAW_USAGE, RAW_USAGE_PAGE, REPORT_SIZE, VIA_PROTOCOL_ID } from './constants.js';
+import { inspectHe, isK8He } from './keychron-he.js';
 import { ViaDriver } from './driver.js';
 import { ViaSession } from './session.js';
 
@@ -31,13 +32,13 @@ export const viaProtocol: ProtocolDefinition = {
   apiVersion: ADAPTER_API_VERSION,
   id: VIA_PROTOCOL_ID,
   manifest: {
-    version: '1.1.0',
+    version: '1.2.0',
     status: 'community',
     transports: { input: ['usb', 'bluetooth', '2.4ghz'], configuration: ['usb'] },
     verification:
       'Implemented from the VIA protocol in QMK (quantum/via.c). Tested against a firmware simulator; not yet run by OpenKey on a physical VIA keyboard.',
     safety:
-      'Keymaps, macros and lighting are read back after every write. The keymap reset, EEPROM reset, macro reset and bootloader commands are never sent, and bootloader/erase keycodes are never offered for assignment.',
+      'Keymaps, macros, lighting and K8 HE travel settings are read back after every write. The keymap reset, EEPROM reset, macro reset and bootloader commands are never sent, and bootloader/erase keycodes are never offered for assignment.',
     provenance: [
       {
         source: 'public-specification',
@@ -64,11 +65,12 @@ export const viaProtocol: ProtocolDefinition = {
     ],
     license: 'MIT',
     limitations: [
+      'K8 HE magnetic settings require the USB ANSI variant and Launcher analog format 4. Keymaps, macros and lighting require a separate VIA reply.',
       'Built-in ANSI RGB layouts require USB and matching VIA firmware. Other builds can load a VIA or QMK definition, use Vial, or specify a matrix grid.',
       'Generic QMK lighting names can vary by firmware. Built-in USB profiles use manufacturer effect lists.',
       'Knob rotation requires an encoder map. Keychron wireless sleep requires a compatible Max profile and Launcher v2 over USB.',
     ],
-    fixtures: [],
+    fixtures: ['fixtures/diagnostics/keychron-k8-he-3434-0e80.json'],
     verifiedIdentities: [],
   },
   name: 'VIA (QMK raw HID): any keyboard with VIA or Vial firmware',
@@ -93,13 +95,27 @@ export const viaProtocol: ProtocolDefinition = {
         effect: 'none',
         evidence: Evidence.OBSERVED,
       },
+      ...['A0', 'A2', 'A3', 'A9 01', 'A9 10'].map(
+        (payloadPrefix) =>
+          ({
+            level: 'handshake',
+            op: 'output',
+            collection: 'FF60:0061',
+            reportId: 0,
+            payloadPrefix,
+            purpose:
+              'K8 HE USB only, after VIA timeout or refusal. Read Launcher version, flags, OS switch, analog version and profile dimensions.',
+            effect: 'none',
+            evidence: Evidence.OBSERVED,
+          }) as const,
+      ),
       {
         level: 'handshake',
         op: 'input-read',
         collection: 'FF60:0061',
         reportId: 0,
         payloadPrefix: '',
-        purpose: 'Answer echoes 01 followed by the 16-bit protocol version.',
+        purpose: 'Answer echoes the command and returns its version or capabilities.',
         effect: 'none',
         evidence: Evidence.OBSERVED,
       },
@@ -116,7 +132,9 @@ export const viaProtocol: ProtocolDefinition = {
           }
         : {
             auto: true,
-            reason: 'public specification: FF60:0061 is QMK raw HID and the query is read-only',
+            reason: isK8He(group)
+              ? 'K8 HE USB supports read-only VIA and Keychron Launcher identification.'
+              : 'public specification: FF60:0061 is QMK raw HID and the query is read-only',
           };
     },
   },
@@ -129,7 +147,11 @@ export const viaProtocol: ProtocolDefinition = {
       ? {
           applicable: true,
           score: 70,
-          reasons: ['QMK raw HID collection FF60:0061 (VIA)'],
+          reasons: [
+            isK8He(group)
+              ? 'Keychron K8 HE USB raw HID collection FF60:0061 (VIA or Launcher)'
+              : 'QMK raw HID collection FF60:0061 (VIA)',
+          ],
           rejections: [],
         }
       : {
@@ -149,30 +171,75 @@ export const viaProtocol: ProtocolDefinition = {
         facts: {},
       };
     const iface = rawInterface(ctx.group)!;
-    const s = new ViaSession(await ctx.open(iface));
-    const version = await s.protocolVersion().catch(() => null);
-    const ok = version !== null;
-    return {
-      status: ok ? 'pass' : 'fail',
-      confidence: ok ? Evidence.VERIFIED : Evidence.HYPOTHESIS,
-      summary: ok ? `VIA protocol version ${hex16(version!)}` : 'No VIA answer',
-      steps: [
-        {
-          name: 'VIA id_get_protocol_version',
-          status: ok ? 'pass' : 'fail',
-          detail: ok ? 'answered' : 'no answer',
-          ...(ok ? { raw: toHex(Uint8Array.of(version! >> 8, version! & 0xff)) } : {}),
-        },
-      ],
-      facts: { viaVersion: version },
-      identified: ok,
-    };
+    const s = ViaSession.forDevice(await ctx.open(iface), ctx.group);
+    const steps: ProbeResult['steps'] = [];
+    const name = 'VIA id_get_protocol_version';
+    try {
+      const version = await s.protocolVersion(() =>
+        steps.push({ name, status: 'info', detail: 'Timed out. Retrying once.' }),
+      );
+      steps.push({
+        name,
+        status: 'pass',
+        detail: 'answered',
+        raw: toHex(Uint8Array.of(version >> 8, version & 0xff)),
+      });
+      return {
+        status: 'pass',
+        confidence: Evidence.VERIFIED,
+        summary: `VIA protocol version ${hex16(version)}`,
+        steps,
+        facts: { viaVersion: version },
+        identified: true,
+      };
+    } catch (error) {
+      // Preserve transport and permission failures so the connection screen can explain them.
+      if (!(error instanceof TimeoutError || error instanceof ProtocolError)) throw error;
+      steps.push({ name, status: 'fail', detail: error.message });
+      let summary = error.message;
+      if (s.k8He && (error instanceof TimeoutError || error.details.unhandled)) {
+        const launcher = 'Keychron Launcher v2 and analog matrix v4';
+        try {
+          const info = await inspectHe(s);
+          steps.push({
+            name: launcher,
+            status: 'pass',
+            detail: `Active HE profile ${info.profile + 1} of 3`,
+          });
+          return {
+            status: 'pass',
+            confidence: Evidence.VERIFIED,
+            summary:
+              'K8 HE confirmed magnetic settings over Launcher. VIA features are unavailable.',
+            steps,
+            facts: { viaVersion: null, launcherOnly: true, ...info },
+            identified: true,
+          };
+        } catch (e) {
+          if (!(e instanceof TimeoutError || e instanceof ProtocolError)) throw e;
+          steps.push({ name: launcher, status: 'fail', detail: e.message });
+          summary += ' ' + e.message;
+        }
+      }
+      if (s.k8He)
+        summary +=
+          ' Set the K8 HE to Cable, wake it, close other Launcher or VIA tabs and reconnect.';
+      return {
+        status: 'fail',
+        confidence: Evidence.HYPOTHESIS,
+        summary,
+        steps,
+        facts: { viaVersion: null, errorCode: error.code },
+        identified: false,
+      };
+    }
   },
   async createDriver(group, opts) {
     const iface = rawInterface(group);
     if (!iface) throw new Error('VIA raw HID interface missing');
     return new ViaDriver(group, iface, {
       store: opts.store,
+      launcherOnly: opts.probe?.facts.launcherOnly === true,
       open: async (i) => new LoggingTransport(await group.openInterface(i), opts.log),
     });
   },

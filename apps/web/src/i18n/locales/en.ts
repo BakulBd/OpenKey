@@ -183,6 +183,9 @@ export const en = {
   'nav.actuation': 'Actuation',
   'act.lead':
     'Magnetic (Hall-effect) keys: choose where each key actuates and how Rapid Trigger reacts. Values come from the keyboard and every change is read back.',
+  'act.keychron':
+    'K8 HE profile {n} of 3 · 0.1 mm steps. Keys with advanced bindings are locked. Reconnect after switching profiles on the keyboard.',
+  'act.locked': 'Locked',
   'act.read': 'Read actuation settings',
   'act.apply': 'Apply actuation settings',
   'act.keys': 'Keys',

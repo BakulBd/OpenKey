@@ -114,6 +114,7 @@ export function ModelGuide() {
                   <code className="id-chip">{p.id}</code>{' '}
                   {t('guide.specs', { keys: p.keys, layers: p.layers.length })}
                   {p.encoderSlot !== null && ' · ' + t('guide.knob')}
+                  {p.hallEffect && ' · ' + t('nav.actuation') + ' · ' + t('act.rt')}
                 </p>
               </li>
             ))}

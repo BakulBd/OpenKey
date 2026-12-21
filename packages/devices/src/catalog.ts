@@ -568,10 +568,14 @@ export const CATALOG: readonly CatalogEntry[] = [
     productId: p.productId,
     model: p.model,
     link: 'usb',
-    mcu: 'QMK',
+    mcu: p.hallEffect ? 'STM32F401' : 'QMK',
     family: 'qmk-via',
     status: 'community',
-    hardware: { rgb: true, encoder: p.encoderSlot !== null },
+    hardware: {
+      rgb: true,
+      encoder: p.encoderSlot !== null,
+      ...(p.hallEffect ? { hallEffect: true } : {}),
+    },
     evidence: 'Manufacturer QMK matrix, VIA keymap and ANSI RGB definition (tools/via-profiles).',
   })),
   {

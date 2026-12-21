@@ -1,4 +1,5 @@
 import { viaProfileFor, type ViaProfile } from '@openkey/devices/catalog';
+import { inspectHe, k8Travel, KeychronHe } from './keychron-he.js';
 import { inspectLauncher, readTimers, setWirelessSleep, SLEEP_PRESETS } from './keychron.js';
 import {
   BaseKeyboardDriver,
@@ -91,6 +92,7 @@ export const definitionKey = (vendorId: number, productId: number): string =>
 
 export interface ViaDriverOptions {
   store: StateStore;
+  launcherOnly?: boolean;
   open: (iface: HidInterfaceInfo) => Promise<HidTransport>;
 }
 
@@ -116,6 +118,7 @@ export class ViaDriver extends BaseKeyboardDriver {
   private vendorKeys: { code: number; label: string }[] = [];
   private effects?: readonly string[];
   private launcher: Awaited<ReturnType<typeof inspectLauncher>> = null;
+  private he: KeychronHe | null = null;
   private macroCount = 0;
   private macroSize = 0;
 
@@ -139,16 +142,33 @@ export class ViaDriver extends BaseKeyboardDriver {
 
   private s(): ViaSession {
     if (!this.session) throw new ProtocolError('Not connected');
+    if (this.opts.launcherOnly) throw new ProtocolError('The keyboard did not confirm VIA.');
     return this.session;
   }
 
+  private async connectHe(s: ViaSession) {
+    const info = await inspectHe(s);
+    this.he = new KeychronHe(s, info, new Set(this.getLayout().keys.map((k) => k.slot)));
+    return info;
+  }
+
   async connect(): Promise<void> {
-    this.session = new ViaSession(await this.opts.open(this.iface));
+    this.session = ViaSession.forDevice(await this.opts.open(this.iface), this.group);
     const s = this.session;
+    const id = this.group.identity;
+    const profile = viaProfileFor(id);
+    this.he = null;
+    if (this.opts.launcherOnly) {
+      if (!s.k8He || !profile) throw new ProtocolError('K8 HE USB interface required.');
+      const { buildBoard } = await import('./board-layouts.js');
+      this.profile = profile;
+      this.definition = buildBoard(profile).definition;
+      await this.connectHe(s);
+      return;
+    }
     this.protocolVersion = await s.protocolVersion();
     this.firmwareVersion = await s.firmwareVersion().catch(() => null);
     this.layers = await s.layerCount();
-    const id = this.group.identity;
     this.definition =
       (await this.opts.store.get<ViaDefinition>(definitionKey(id.vendorId, id.productId))) ?? null;
     // Vial boards carry their own definition. The USB serial marks them, where the platform shows
@@ -164,7 +184,6 @@ export class ViaDriver extends BaseKeyboardDriver {
     this.channel = null;
     // Manufacturer presets never override user definitions or a Vial keyboard. The
     // identity narrows down a layout only after the standard VIA exchange succeeded.
-    const profile = viaProfileFor(id);
     if (
       !this.definition &&
       !id.serialNumber?.includes(VIAL_SERIAL_MAGIC) &&
@@ -180,6 +199,11 @@ export class ViaDriver extends BaseKeyboardDriver {
         this.profile = profile;
         this.effects = board.effects;
         this.vendorKeys = board.vendorKeys;
+        if (s.k8He) {
+          const info = await this.connectHe(s).catch(() => undefined);
+          // The first K8 HE builds only include the 23 standard effects.
+          if (!info?.extendedRgb) this.effects = board.effects.slice(0, 23);
+        }
         if (profile.launcher)
           this.launcher = await inspectLauncher(s, profile.layers).catch(() => null);
       }
@@ -211,6 +235,7 @@ export class ViaDriver extends BaseKeyboardDriver {
   async disconnect(): Promise<void> {
     const s = this.session;
     this.session = null;
+    this.he = null;
     await s?.transport.close().catch(() => undefined);
   }
 
@@ -407,8 +432,26 @@ export class ViaDriver extends BaseKeyboardDriver {
     );
   }
 
+  get analogTravel() {
+    return this.he ? k8Travel : undefined;
+  }
+
+  get analogProfile(): number | undefined {
+    return this.he ? this.he.info.profile + 1 : undefined;
+  }
+
+  async getActuations() {
+    if (!this.he) throw new ProtocolError('No confirmed K8 HE profile.');
+    return this.he.read();
+  }
+
+  async setActuations(changes: Parameters<KeychronHe['write']>[0]) {
+    if (!this.he) throw new ProtocolError('No confirmed K8 HE profile.');
+    return this.he.write(changes);
+  }
+
   get initialLayer(): LayerId {
-    return layerIdAt(this.launcher?.defaultLayer ?? 0);
+    return layerIdAt(this.launcher?.defaultLayer ?? this.he?.info.defaultLayer ?? 0);
   }
 
   override getLayerLabel(layer: LayerId): string | undefined {
@@ -476,8 +519,18 @@ export class ViaDriver extends BaseKeyboardDriver {
     c.deviceInfo = feature(FeatureStatus.READ_ONLY, {
       read: 'device',
       confidence: Evidence.VERIFIED,
-      source: 'VIA protocol and firmware version',
+      source: this.opts.launcherOnly ? 'Keychron Launcher v2' : 'VIA protocol and firmware version',
     });
+    if (this.he) {
+      for (const key of ['actuation', 'rapidTrigger'] as const)
+        c[key] = configurable('device', true, S, {
+          safety: SafetyLevel.SAFE_PERSISTENT,
+          includeInBackup: false,
+          source: 'Keychron analog matrix v4',
+          note: 'Active HE profile only. Export a copy in Actuation before editing.',
+        });
+    }
+    if (this.opts.launcherOnly) return c;
     const keymapNote = this.definition
       ? 'Read from the keyboard; every change is read back.'
       : 'Load the keyboard’s VIA definition (or choose a matrix grid) to edit the keymap.';
@@ -567,6 +620,53 @@ export class ViaDriver extends BaseKeyboardDriver {
   async getDeviceInfo(): Promise<DeviceInfo> {
     const id = this.group.identity;
     const v = this.protocolVersion;
+    const layer = this.launcher?.defaultLayer ?? this.he?.info.defaultLayer;
+    const fields: DeviceInfo['fields'] = [];
+    if (this.he)
+      fields.push({
+        key: 'analogProfile',
+        label: 'Active HE profile',
+        value: `${this.analogProfile} / 3`,
+        confidence: Evidence.VERIFIED,
+        source: 'Keychron analog matrix v4',
+      });
+    if (this.profile) {
+      fields.push({
+        key: 'builtin',
+        label: 'Built-in layout',
+        value: this.profile.name + ' · ANSI RGB',
+        confidence: Evidence.OBSERVED,
+        source: this.getLayout().source,
+      });
+      if (layer !== undefined)
+        fields.push({
+          key: 'defaultLayer',
+          label: 'OS switch at connection',
+          value: this.profile.layers[layer]!,
+          confidence: Evidence.VERIFIED,
+          source: 'Keychron GET_DEFAULT_LAYER',
+        });
+    }
+    if (this.opts.launcherOnly)
+      return {
+        model: this.profile!.name,
+        profileId: 'keychron-he-3434-0e80',
+        identity: id,
+        transport: this.transport,
+        firmware: { version: null, source: 'VIA unavailable', confidence: Evidence.UNKNOWN },
+        protocol: { id: this.protocolId, name: 'Keychron Launcher', revision: 'v2 · analog v4' },
+        battery: null,
+        fields: [
+          ...fields,
+          {
+            key: 'viaProtocol',
+            label: 'VIA',
+            value: 'Only magnetic settings are available.',
+            confidence: Evidence.OBSERVED,
+            source: 'USB handshake',
+          },
+        ],
+      };
     return {
       model:
         this.definition && this.definition.format !== 'grid'
@@ -587,28 +687,7 @@ export class ViaDriver extends BaseKeyboardDriver {
       },
       battery: null,
       fields: [
-        ...(this.profile
-          ? [
-              {
-                key: 'builtin',
-                label: 'Built-in layout',
-                value: this.profile.name + ' · ANSI RGB',
-                confidence: Evidence.OBSERVED,
-                source: this.getLayout().source,
-              },
-            ]
-          : []),
-        ...(this.launcher && this.profile
-          ? [
-              {
-                key: 'defaultLayer',
-                label: 'OS switch at connection',
-                value: this.profile.layers[this.launcher.defaultLayer]!,
-                confidence: Evidence.VERIFIED,
-                source: 'Keychron GET_DEFAULT_LAYER',
-              },
-            ]
-          : []),
+        ...fields,
         {
           key: 'viaProtocol',
           label: 'VIA protocol',

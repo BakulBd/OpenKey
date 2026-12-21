@@ -581,7 +581,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
     group: 'via',
     level: 'via',
     adapters: ['qmk-via'],
-    note: `The built-in ANSI RGB layout for ${p.name} has ${p.keys} keys and ${p.layers.length} layers. Connect by USB cable and check for ID ${p.id}. ${p.encoderSlot === null ? '' : 'The knob supports turn assignments when firmware reports both directions. '}${p.launcher ? 'Wireless sleep settings appear when firmware confirms support. ' : ''}This community profile has simulator coverage. Physical testing is pending.`,
+    note: `The built-in ANSI RGB layout for ${p.name} has ${p.keys} keys and ${p.layers.length} layers. Connect by USB cable and check for ID ${p.id}. ${p.encoderSlot === null ? '' : 'The knob supports turn assignments when firmware reports both directions. '}${p.launcher ? 'Wireless sleep settings appear when firmware confirms support. ' : ''}${p.hallEffect ? 'The active profile supports actuation and Rapid Trigger when the keyboard confirms Keychron analog matrix v4. ' : ''}This community profile has simulator coverage. Physical testing is pending.`,
     revisions: [
       {
         name: 'ANSI RGB · USB',

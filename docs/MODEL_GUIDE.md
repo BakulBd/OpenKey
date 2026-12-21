@@ -4,7 +4,7 @@ Generated from `packages/devices/src/guide.ts` (the same data the app's Compatib
 
 "Vendor software only" means the keyboard uses a closed, model-specific protocol with no public documentation. OpenKey never sends guessed commands, so it does not configure them.
 
-OpenKey includes [41 built-in ANSI RGB layouts](protocol/via-profiles.md) for Keychron, Lemokey and NuPhy. Connect a matching VIA build over USB to open its layout automatically. Each model has a demo. Physical verification is pending.
+OpenKey includes [42 built-in ANSI RGB layouts](protocol/via-profiles.md) for Keychron, Lemokey and NuPhy. Connect a matching VIA build over USB to open its layout automatically. Each model has a demo. Physical verification is pending.
 
 VIA keyboards: 2,021 are listed in [VIA's catalogue](https://caniusevia.com/docs/supported_keyboards/) (index of 2026-10-16). OpenKey configures any of them through its VIA adapter and can download the layout from usevia.app with one click.
 

@@ -18,6 +18,13 @@ export interface ViaSimulatorOptions {
   identity?: DeviceIdentity;
   /** Keychron's optional USB Launcher extension. Wireless timers are in seconds. */
   launcher?: { defaultLayer: number; backlight: number; sleep: number };
+  he?: {
+    profile: number;
+    defaultLayer: number;
+    launcherOnly?: boolean;
+    version?: number;
+    commandSet?: number;
+  };
   protocolVersion?: number;
   rows?: number;
   cols?: number;
@@ -68,6 +75,8 @@ export class ViaSimulator {
     [LightValue.COLOR, [170, 255]],
   ]);
   saved = 0;
+  heSaves = 0;
+  readonly heRecords = new Uint8Array(388);
   /** Vial dynamic entries: key `${kind},${index}` → 10 bytes. Every Vial sub-command received. */
   readonly vialEntries = new Map<string, number[]>();
   readonly vialCommands: number[][] = [];
@@ -87,6 +96,7 @@ export class ViaSimulator {
       cols: p.cols,
       layers: p.layers.length,
       encoders: p.encoderSlot === null ? 0 : 1,
+      he: p.hallEffect ? { profile: 0, defaultLayer: windows } : undefined,
       launcher: p.launcher ? { defaultLayer: windows, backlight: 120, sleep: 600 } : undefined,
     });
     sim.keymap.fill(0, 0, p.rows * p.cols * 2);
@@ -114,6 +124,7 @@ export class ViaSimulator {
     this.cols = opts.cols ?? 15;
     this.layers = opts.layers ?? 4;
     this.macroCount = opts.macroCount ?? 16;
+    if (opts.he) this.heRecords.set([81, 4, 1, 0]); // Regular, 2.0 mm, 0.4 mm press/release.
     this.keymap = new Uint8Array(this.layers * this.rows * this.cols * 2);
     this.macros = new Uint8Array(opts.macroSize ?? 512);
     const base = [
@@ -250,6 +261,39 @@ export class ViaSimulator {
     this.commands.push(cmd);
     if (cmd === 0xfe) {
       ctx.emitInput(this.onVial(d, r));
+      return;
+    }
+    const he = this.opts.he;
+    if (he && (cmd >= 0xa0 || he.launcherOnly)) {
+      if (cmd === 0xa0) r.set([2, 0, he.commandSet ?? 2], 1);
+      else if (cmd === 0xa2) r.set([0, he.commandSet === 0 ? 15 : 0x8f], 1);
+      else if (cmd === 0xa3) r[1] = he.defaultLayer;
+      else if (cmd !== 0xa9) r[0] = UNHANDLED;
+      else if (d[1] === 1) r[2] = he.version ?? 4;
+      else if (d[1] === 0x10) r.set([he.profile, 3, 0x5c, 3, 20, 20], 2);
+      else if (d[2] !== he.profile) r[2] = 1;
+      else if (d[1] === 0x12) {
+        const offset = d[3]! + d[4]! * 256;
+        r.set(this.heRecords.subarray(offset, offset + d[5]!), 6);
+      } else if (d[1] === 0x14 && d[7] === 0) {
+        for (let row = 0; row < 6; row++) {
+          const mask = d[8 + 3 * row]! | (d[9 + 3 * row]! << 8);
+          for (let col = 0; col < 16; col++) {
+            if (!(mask & (1 << col))) continue;
+            const pos = (1 + row * 16 + col) * 4;
+            const payload = d[3]! + 4 * d[4]! + 256 * d[5]! + 16384 * d[6]!;
+            this.heRecords.set(
+              [payload, payload >> 8, (this.heRecords[pos + 2]! & 0xf0) | (payload >> 16)],
+              pos,
+            );
+          }
+        }
+        r[2] = 0;
+      } else if (d[1] === 0x1f) {
+        this.heSaves++;
+        r[2] = 0;
+      } else r[0] = UNHANDLED;
+      ctx.emitInput(r);
       return;
     }
     const launcher = this.opts.launcher;

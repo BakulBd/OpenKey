@@ -4,7 +4,7 @@ Generated from `packages/devices/src/guide.ts`. One row per model: every known h
 
 Method: GitHub repository searches for each model of the owner-supplied list (October 2026), plus the sources already cited by the adapters. A source documents a protocol; it does not make the model supported. A model becomes configurable only when an adapter implements the protocol with read-back, and verified only after an owner test on hardware.
 
-The [manufacturer firmware review](protocol/via-profiles.md) lists 41 supported USB variants and their protocol sources. The separate VIA index contains 2,021 boards from the-via/keyboards@9e3e9f4aa9f5 (2026-10-16).
+The [manufacturer firmware review](protocol/via-profiles.md) lists 42 supported USB variants and their protocol sources. The separate VIA index contains 2,021 boards from the-via/keyboards@9e3e9f4aa9f5 (2026-10-16).
 
 ## Redragon
 

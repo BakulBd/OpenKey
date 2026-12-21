@@ -1228,6 +1228,14 @@ legend {
   gap: 6px;
   margin-bottom: 10px;
 }
+.actuation-studio .kb-key.is-staged .kb-cap {
+  stroke-width: 3;
+}
+
+.actuation-studio .kb-key.is-locked {
+  cursor: not-allowed;
+}
+
 .act-presets {
   align-items: center;
   gap: 8px;

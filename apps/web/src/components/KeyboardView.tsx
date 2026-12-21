@@ -226,7 +226,13 @@ export function KeyboardView({
                 {k.label}
               </text>
               {shown && (
-                <text x={x + kw / 2} y={y + kh - 11} className="kb-sub" textAnchor="middle">
+                <text
+                  x={x + kw / 2}
+                  y={y + kh - 11}
+                  className="kb-sub"
+                  textAnchor="middle"
+                  style={{ fill: ink }}
+                >
                   {shown}
                 </text>
               )}

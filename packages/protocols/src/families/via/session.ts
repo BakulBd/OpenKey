@@ -1,6 +1,7 @@
 import { ProtocolError, TimeoutError } from '@openkey/core';
+import { allowedAnalogCommand, isK8He } from './keychron-he.js';
 import { allowedLauncherCommand } from './keychron.js';
-import type { HidTransport } from '@openkey/hid';
+import type { HidTransport, HidDeviceGroupInfo } from '@openkey/hid';
 import {
   CHUNK,
   Cmd,
@@ -18,10 +19,15 @@ const FORBIDDEN_IDS = new Set<number>(Object.values(FORBIDDEN));
 export class ViaSession {
   private queue: Promise<unknown> = Promise.resolve();
 
+  static forDevice(transport: HidTransport, group: HidDeviceGroupInfo) {
+    return new ViaSession(transport, REPORT_SIZE, REPLY_TIMEOUT_MS, isK8He(group));
+  }
+
   constructor(
     readonly transport: HidTransport,
     private readonly reportSize = REPORT_SIZE,
     private readonly timeoutMs = REPLY_TIMEOUT_MS,
+    readonly k8He = false,
   ) {}
 
   /** Sends `bytes` (command first) and returns the 32-byte reply. `null` when the firmware says unhandled. */
@@ -32,15 +38,30 @@ export class ViaSession {
         throw new ProtocolError(
           `VIA command 0x${id.toString(16)} resets or reflashes the keyboard; OpenKey never sends it.`,
         );
-      if (!VIA_IDS.has(id) && !allowedLauncherCommand(bytes))
+      if (
+        !VIA_IDS.has(id) &&
+        !allowedLauncherCommand(bytes) &&
+        !(this.k8He && allowedAnalogCommand(bytes))
+      )
         throw new ProtocolError('Unrecognized VIA or vendor command.');
       const report = new Uint8Array(this.reportSize);
       report.set(bytes.slice(0, this.reportSize));
       this.transport.drainInput();
       await this.transport.sendOutputReport(0, report);
-      const reply = await this.transport.readInputReport(this.timeoutMs);
-      if (!reply) throw new TimeoutError(`No VIA reply to command 0x${id.toString(16)}`);
-      if (reply.length !== this.reportSize) throw new ProtocolError('Wrong VIA reply length.');
+      const frame = await this.transport.readInputReport(this.timeoutMs);
+      if (!frame)
+        throw new TimeoutError(
+          `No ${this.k8He && id >= 0xa0 ? 'Keychron' : 'VIA'} reply to command 0x${id.toString(16)}. Timed out after ${this.timeoutMs} ms.`,
+        );
+      // Accept a retained unnumbered report ID only on this exact 32-byte channel.
+      const reply =
+        this.k8He && frame.length === this.reportSize + 1 && frame[0] === 0
+          ? frame.subarray(1)
+          : frame;
+      if (reply.length !== this.reportSize)
+        throw new ProtocolError(
+          `Wrong VIA reply length. Expected ${this.reportSize} bytes, received ${reply.length}.`,
+        );
       if (reply[0] === UNHANDLED && id !== UNHANDLED) return null;
       if (reply[0] !== id)
         throw new ProtocolError(
@@ -107,8 +128,16 @@ export class ViaSession {
     return r;
   }
 
-  async protocolVersion(): Promise<number> {
-    const r = await this.must([Cmd.GET_PROTOCOL_VERSION]);
+  async protocolVersion(onRetry?: () => void): Promise<number> {
+    const read = () => this.command([Cmd.GET_PROTOCOL_VERSION]);
+    // Give a sleeping K8 HE one more chance. Never retry a write or a malformed reply.
+    const r = await read().catch((error: unknown) => {
+      if (!this.k8He || !(error instanceof TimeoutError)) throw error;
+      onRetry?.();
+      return read();
+    });
+    if (!r)
+      throw new ProtocolError('Firmware declined the VIA version query.', { unhandled: true });
     const version = (r[1]! << 8) | r[2]!;
     if (version < 9 || version > 0xff)
       throw new ProtocolError('Invalid or unsupported VIA protocol version.');

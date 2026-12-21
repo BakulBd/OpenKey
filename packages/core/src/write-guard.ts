@@ -10,6 +10,7 @@ import type { SafetyContext } from './safety.js';
  * Adapter-specific extras (e.g. `streamRealtime`) are listed too; unknown methods are not writes.
  */
 export const WRITE_METHODS: Readonly<Record<string, readonly FeatureId[]>> = {
+  setActuations: ['actuation', 'rapidTrigger'],
   setKeymap: ['keymap'],
   setFnLayer: ['fnLayer'],
   setFnLayers: ['fnLayer'],

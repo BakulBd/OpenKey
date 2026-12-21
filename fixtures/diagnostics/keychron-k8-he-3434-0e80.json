@@ -1,0 +1,71 @@
+{
+  "format": "openkey-support-bundle",
+  "version": 2,
+  "createdAt": "2026-12-20T00:09:58.994Z",
+  "device": {
+    "vendorId": "0x3434",
+    "productId": "0x0E80",
+    "productName": "Keychron K8 HE",
+    "transport": "usb",
+    "interfaces": [
+      {
+        "collections": [
+          {
+            "usagePage": "0x0001",
+            "usage": "0x0004",
+            "inputReports": [
+              {
+                "reportId": 0,
+                "size": 8
+              }
+            ],
+            "outputReports": [],
+            "featureReports": []
+          }
+        ]
+      },
+      {
+        "collections": [
+          {
+            "usagePage": "0xFF60",
+            "usage": "0x0061",
+            "inputReports": [
+              {
+                "reportId": 0,
+                "size": 32
+              }
+            ],
+            "outputReports": [
+              {
+                "reportId": 0,
+                "size": 32
+              }
+            ],
+            "featureReports": []
+          }
+        ]
+      },
+      {
+        "collections": [
+          {
+            "usagePage": "0x000C",
+            "usage": "0x0001",
+            "inputReports": [
+              {
+                "reportId": 4,
+                "size": 2
+              }
+            ],
+            "outputReports": [],
+            "featureReports": []
+          }
+        ]
+      }
+    ]
+  },
+  "fixture": {
+    "name": "Keychron K8 HE ANSI USB (3434:0E80)",
+    "description": "Descriptor excerpt from an OpenKey 0.2.0 macOS WebHID export. The VIA probe failed with no reply data. No successful hardware exchange was recorded.",
+    "expectation": "Fingerprint 0b8be206. FF60:0061 is the only configuration interface. Descriptors alone never identify a protocol."
+  }
+}

@@ -39,5 +39,6 @@
 {"actions":6,"brand":"NuPhy","model":"Air96 V2","vendorId":6645,"productId":12902,"rows":6,"cols":21,"keys":100,"encoderSlot":null,"layers":["Mac","Mac Fn","Windows","Windows Fn","L4","L5","L6","L7"],"layout":34,"effects":2,"launcher":false},
 {"actions":8,"brand":"NuPhy","model":"Gem80","vendorId":6645,"productId":12917,"rows":6,"cols":17,"keys":88,"encoderSlot":null,"layers":["Mac","Mac Fn","Windows","Windows Fn","L4","L5","L6","L7"],"layout":35,"effects":3,"launcher":false},
 {"actions":9,"brand":"NuPhy","model":"Halo65 V2","vendorId":6645,"productId":13077,"rows":5,"cols":17,"keys":67,"encoderSlot":null,"layers":["Mac","Mac Fn1","Mac Fn2","Windows","Windows Fn1","Windows Fn2","L6","L7"],"layout":36,"effects":3,"launcher":false},
-{"actions":9,"brand":"NuPhy","model":"Halo96 V2","vendorId":6645,"productId":13058,"rows":6,"cols":21,"keys":99,"encoderSlot":null,"layers":["Mac","Mac Fn","Windows","Windows Fn","L4","L5","L6","L7"],"layout":37,"effects":3,"launcher":false}
+{"actions":9,"brand":"NuPhy","model":"Halo96 V2","vendorId":6645,"productId":13058,"rows":6,"cols":21,"keys":99,"encoderSlot":null,"layers":["Mac","Mac Fn","Windows","Windows Fn","L4","L5","L6","L7"],"layout":37,"effects":3,"launcher":false},
+{"actions":0,"brand":"Keychron","model":"K8 HE","vendorId":13364,"productId":3712,"rows":6,"cols":16,"keys":87,"encoderSlot":null,"layers":["Mac","Mac Fn","Windows","Windows Fn"],"layout":38,"effects":4,"launcher":false}
 ]

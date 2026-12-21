@@ -36,7 +36,7 @@ function corrupt(sim: Simulator, mutate: (bytes: Uint8Array) => Uint8Array) {
 describe('Manufacturer ANSI VIA profiles', () => {
   it('adds distinct USB identities with dedicated Linux access and no collision with VIA index entries', () => {
     const rules = readFileSync('udev/70-openkey.rules', 'utf8');
-    expect(new Set(VIA_PROFILES.map((p) => p.name)).size).toBe(41);
+    expect(new Set(VIA_PROFILES.map((p) => p.name)).size).toBe(42);
     expect(new Set(VIA_PROFILES.map((p) => p.id)).size).toBe(VIA_PROFILES.length);
     for (const p of VIA_PROFILES) {
       const [vid, pid] = p.id.toLowerCase().split(':');
@@ -56,7 +56,7 @@ describe('Manufacturer ANSI VIA profiles', () => {
     expect((await driver.getDeviceInfo()).model).toBe(p.name);
     expect(driver.getLayerIds().map((l) => driver.getLayerLabel(l))).toEqual(p.layers);
     expect(driver.getCapabilities().sleep.write).toBe(p.launcher);
-    expect(sim.commands.includes(0xa0)).toBe(p.launcher);
+    expect(sim.commands.includes(0xa0)).toBe(p.launcher || p.hallEffect);
     const keys = driver.getLayout().keys;
     expect(keys.length).toBe(p.keys + (p.encoderSlot === null ? 0 : 2));
     expect(new Set(keys.map((k) => k.slot)).size).toBe(keys.length);
@@ -67,7 +67,22 @@ describe('Manufacturer ANSI VIA profiles', () => {
     expect(Object.keys(state.slots)).toHaveLength(keys.length);
     expect(
       sim.commands.every((cmd) =>
-        [1, 2, 4, 8, 12, 13, 17, 18, 20, 0xa0, 0xa2, 0xa3, 0xa7].includes(cmd),
+        [
+          1,
+          2,
+          4,
+          8,
+          12,
+          13,
+          17,
+          18,
+          20,
+          0xa0,
+          0xa2,
+          0xa3,
+          0xa7,
+          ...(p.hallEffect ? [0xa9] : []),
+        ].includes(cmd),
       ),
     ).toBe(true);
     expect(sim.device.traffic.some((t) => t.data[0] === 0xa7 && t.data[1] === 12)).toBe(false);
@@ -85,7 +100,13 @@ describe('Manufacturer ANSI VIA profiles', () => {
     );
     const { effects } = driver.getRgbEffects();
     const modes =
-      p.brand === 'NuPhy' ? (p.model.startsWith('Air') ? 41 : 43) : p.model === 'V3 Max' ? 25 : 23;
+      p.brand === 'NuPhy'
+        ? p.model.startsWith('Air')
+          ? 41
+          : 43
+        : p.model === 'V3 Max' || p.hallEffect
+          ? 25
+          : 23;
     expect(effects).toHaveLength(modes);
     const rgb = await driver.getRgbConfig();
     await driver.setRgbConfig({ ...rgb, effect: modes - 1 });
@@ -109,6 +130,7 @@ describe('Manufacturer ANSI VIA profiles', () => {
     await driver.disconnect();
   });
   it.each([
+    ['Keychron K8 HE', 0x3434, 0x0e80, 49, 86],
     ['Keychron K2 Pro', 0x3434, 0x0220, 49, 86],
     ['Keychron Q1 Max', 0x3434, 0x0810, 46, 81],
     ['Keychron V1 Max', 0x3434, 0x0913, 49, 86],

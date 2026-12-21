@@ -26,6 +26,15 @@ The diagnostic sample reconstructs the reported interfaces. The status replies i
 OpenKey implements these protocol facts independently. The [command ledger](protocol/other-families.md#command-ledger)
 describes the consent check and lighting limits.
 
+## Keychron K8 HE (2026-12-21)
+
+[Keychron’s HE downloads](https://www.keychron.com/pages/firmware-and-json-files-of-the-keychron-he-series-keyboards)
+identify 3434:0E80 as the K8 HE ANSI RGB. The [K8 HE firmware](https://github.com/Keychron/qmk_firmware/tree/57e682caa0a821e6de1b589e6f983f266151ab02/keyboards/keychron/k8_he)
+and [shared firmware handlers](https://github.com/Keychron/qmk_firmware/tree/57e682caa0a821e6de1b589e6f983f266151ab02/keyboards/keychron/common)
+supply matrix positions, lighting modes, Launcher capabilities and the packed analog profile format.
+OpenKey implements these facts independently. The [K8 HE guide](protocol/via-profiles.md#keychron-k8-he-ansi-rgb)
+records the failed macOS handshake and the scope of simulator coverage.
+
 ## Manufacturer VIA firmware review (2026-12-17)
 
 OpenKey uses hardware and packet facts from the [Keychron and Lemokey firmware](https://github.com/Keychron/qmk_firmware/tree/666862cb8123b64a6b96718d739c6203ad99031f/keyboards)

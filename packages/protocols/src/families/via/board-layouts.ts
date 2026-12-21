@@ -38,7 +38,7 @@ function legendFor(code: number | string): string {
 /** Cross-check the stride on populated rows and on another layer. A custom build
  * can reuse the USB ID with different dimensions. Never assume factory keycodes. */
 export async function loadBoard(profile: ViaProfile, s: ViaSession) {
-  const { name, vendorId, productId, rows, cols, encoderSlot } = profile;
+  const { rows, cols, encoderSlot } = profile;
   const positionsForBoard = positions(profile);
   for (const [layer, usage] of [
     [0, 4],
@@ -54,7 +54,13 @@ export async function loadBoard(profile: ViaProfile, s: ViaSession) {
     encoderSlot !== null &&
     (await s.getEncoder(0, 0, false)) !== null &&
     (await s.getEncoder(0, 0, true)) !== null;
-  const keys = positionsForBoard.flatMap(([slot, code, x, y, w, h]): PhysicalKey[] => {
+  return buildBoard(profile, encoder);
+}
+
+/** Launcher uses the same physical positions as VIA, without a dynamic keymap. */
+export function buildBoard(profile: ViaProfile, encoder = false) {
+  const { name, vendorId, productId, rows, cols, encoderSlot } = profile;
+  const keys = positions(profile).flatMap(([slot, code, x, y, w, h]): PhysicalKey[] => {
     const row = Math.floor(slot / cols),
       col = slot % cols;
     if (encoder && encoderSlot === slot) return knob(0, rows, cols, x, y, w, h, { row, col });

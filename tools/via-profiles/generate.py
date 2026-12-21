@@ -1,6 +1,6 @@
-"""Extract hardware facts from two pinned, local manufacturer QMK checkouts.
+"""Extract hardware facts from three pinned, local manufacturer QMK checkouts.
 
-python3 tools/via-profiles/generate.py /path/to/keychron-qmk /path/to/nuphy-qmk
+python3 tools/via-profiles/generate.py /path/to/keychron-qmk /path/to/nuphy-qmk /path/to/keychron-he
 Only the reviewed ANSI RGB variants below may participate in auto-configuration.
 """
 import json
@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 KC_REV = "666862cb8123b64a6b96718d739c6203ad99031f"
+HE_REV = "57e682caa0a821e6de1b589e6f983f266151ab02"
 NU_REV = "f1856912d603800eaca227ae2e1c5c8548fdf261"
 KEYCHRON = """
 k1_max/ansi/rgb k1_pro/ansi/rgb k2_max/ansi/rgb k2_pro/ansi/rgb k3_pro/ansi/rgb
@@ -41,7 +42,7 @@ for start, names in [
     USAGES.update({f"KC_{n}": i for i, n in enumerate(names, start)})
 for alias, target in dict(RIGHT="RGHT", PAUSE="PAUS", LCMD="LGUI", LWIN="LGUI", RWIN="RGUI").items():
     USAGES["KC_" + alias] = USAGES["KC_" + target]
-USAGES.update(KC_MUTE="Mute", RGB_MOD="RGB", WIN_LOCK="Lock", KC_CTANA="Voice",
+USAGES.update(KC_MUTE="Mute", RGB_MOD="RGB", UG_NEXT="RGB", WIN_LOCK="Lock", KC_CTANA="Voice",
               WIN_PRTA="Print", MAC_PRTA="Print", _______="▽")
 USAGES.update({f"MC_{i}": f"M{i+1}" for i in range(6)})
 
@@ -52,9 +53,9 @@ def read(path):
     return json.loads(re.sub(r",\s*(?=[]}])", "", text))
 
 
-def layers(brand, name, source, variant, info):
+def layers(brand, name, source, variant, info, keymap):
     count = info.get("dynamic_keymap", {}).get("layer_count", 4)
-    for path in [variant / "config.h", variant / "keymaps/via/rules.mk"]:
+    for path in [variant / "config.h", keymap / "rules.mk"]:
         if path.is_file():
             m = re.search(r"DYNAMIC_KEYMAP_LAYER_COUNT[=\s]+(\d+)", path.read_text())
             if m:
@@ -109,7 +110,7 @@ def vendor_keys(brand, model, variant, via):
     else:
         if brand == "Lemokey":
             modifiers, task, battery = 5, 0, 13
-        elif model.name.endswith("_max"):
+        elif model.name.endswith("_max") or model.name == "k8_he":
             modifiers, task, battery = 0, 6, 15
         else:
             header = (model / (model.name + ".h")).read_text()
@@ -146,8 +147,11 @@ def extract(root, path, brand, layouts, effects, actions):
     assert int(via["vendorId"], 16) == vid
     rows, cols = [via["matrix"][k] for k in ("rows", "cols")]
     assert [len(info["matrix_pins"][k]) for k in ("rows", "cols")] == [rows, cols]
-    source = re.sub(r"//.*", "", (variant / "keymaps/via/keymap.c").read_text())
-    base, labels = layers(brand, model.name, source, variant, info)
+    keymap = variant / "keymaps" / ("keychron" if model.name == "k8_he" else "via")
+    if model.name == "k8_he":
+        assert "VIA_ENABLE = yes" in (keymap / "rules.mk").read_text()
+    source = re.sub(r"//.*", "", (keymap / "keymap.c").read_text())
+    base, labels = layers(brand, model.name, source, variant, info, keymap)
     m = re.search(r"\[" + base + r"\]\s*=\s*(LAYOUT\w*)\s*\(((?:[^()]|\([^()]*\))*)\)", source)
     layout = info["layouts"][m[1]]["layout"]
     codes = [s.strip() for s in m[2].split(",") if s.strip()]
@@ -178,7 +182,7 @@ def extract(root, path, brand, layouts, effects, actions):
         assert w > 0 and h > 0
         for _, _, a, b, u, v in keys:
             assert x + w <= a + .001 or a + u <= x + .001 or y + h <= b + .001 or b + v <= y + .001
-        legend = "Fn" if code.startswith("MO(") else USAGES[code]
+        legend = "Fn" if code.startswith("MO(") or code == "FN_WIN" else USAGES[code]
         keys.append([r * cols + c, legend, x, y, w, h])
     assert {4, 44} <= {key[1] for key in keys}
     options, = [it["options"] for menu in via["menus"] if isinstance(menu, dict)
@@ -226,13 +230,18 @@ def write_rules(profiles):
     rule_path.write_text(rules)
 
 
-def generate(kc, nu):
-    for repo, rev in [(kc, KC_REV), (nu, NU_REV)]:
+def generate(kc, nu, he):
+    for repo, rev in [(kc, KC_REV), (nu, NU_REV), (he, HE_REV)]:
         assert subprocess.check_output(["git", "-C", repo, "rev-parse", "HEAD"], text=True).strip() == rev
     layouts, effects, profiles, actions = [], [], [], []
-    for root, brand, variants in [(kc, "Keychron", KEYCHRON), (kc, "Lemokey", LEMOKEY), (nu, "NuPhy", NUPHY)]:
+    for root, brand, variants in [(kc, "Keychron", KEYCHRON), (kc, "Lemokey", LEMOKEY), (nu, "NuPhy", NUPHY),
+                                  (he, "Keychron", ["k8_he/ansi"])]:
         for path in variants:
             profiles.append(extract(root / "keyboards" / brand.lower(), path, brand, layouts, effects, actions))
+    write_tables(profiles, layouts, effects, actions)
+
+
+def write_tables(profiles, layouts, effects, actions):
     assert len({(p["vendorId"], p["productId"]) for p in profiles}) == len(profiles)
     write_rules(profiles)
     for filename, records in [("packages/devices/src/via-profiles.json", profiles),
@@ -245,6 +254,6 @@ def generate(kc, nu):
 
 
 if __name__ == "__main__":
-    if not __debug__ or len(sys.argv) != 3:
+    if not __debug__ or len(sys.argv) != 4:
         raise SystemExit(__doc__)
     generate(*map(Path, sys.argv[1:]))

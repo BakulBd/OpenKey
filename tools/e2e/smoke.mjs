@@ -23,6 +23,10 @@ const UA = {
     'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
     'Linux',
   ],
+  mac: [
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36',
+    'macOS',
+  ],
   windows: [
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
     'Windows',
@@ -113,6 +117,88 @@ async function expectVerifiedDemoWrite(page) {
   await confirm.or(verified).first().waitFor();
   if (await confirm.isVisible()) await confirm.click();
   await verified.waitFor();
+}
+
+// Use the exported report descriptors with synthetic firmware replies.
+async function installFixture(page, file) {
+  const fixture = JSON.parse(
+    await readFile(path.resolve(import.meta.dirname, '../../fixtures/diagnostics', file), 'utf8'),
+  );
+  await page.addInitScript((device) => {
+    const k8 = Number(device.vendorId) === 0x3434;
+    const sent = (window.__hidSends = []);
+    const reports = (list) =>
+      list.map(({ reportId, size }) => ({
+        reportId,
+        items: [{ reportSize: 8, reportCount: size }],
+      }));
+    const devices = device.interfaces.map((iface, index) =>
+      Object.assign(new window.EventTarget(), {
+        vendorId: Number(device.vendorId),
+        productId: Number(device.productId),
+        productName: device.productName,
+        opened: false,
+        collections: iface.collections.map((c) => ({
+          usagePage: Number(c.usagePage),
+          usage: Number(c.usage),
+          children: [],
+          inputReports: reports(c.inputReports),
+          outputReports: reports(c.outputReports),
+          featureReports: [],
+        })),
+        async open() {
+          if (index !== 1) throw new Error('Opened the input-only sibling');
+          this.opened = true;
+        },
+        async close() {
+          this.opened = false;
+        },
+        async sendReport(id, data) {
+          sent.push([...data]);
+          if (k8) {
+            if (!this.opened || index !== 1 || id !== 0 || data.length !== 32)
+              throw new Error('Wrong K8 HE interface');
+            // A sleeping VIA endpoint, followed by a Launcher-only response.
+            if (data[0] === 1) return;
+            const frame = new Uint8Array(32);
+            if (data[0] === 0xa0) frame.set([0xa0, 2, 0, 2]);
+            else if (data[0] === 0xa2) frame.set([0xa2, 0, 15]);
+            else if (data[0] === 0xa3) frame.set([0xa3, 0]);
+            else if (data[0] === 0xa9 && data[1] === 1) frame.set([0xa9, 1, 4]);
+            else if (data[0] === 0xa9 && data[1] === 16) frame.set([0xa9, 16, 0, 3, 92, 3, 20, 20]);
+            else if (data[0] === 0xa9 && data[1] === 18) {
+              frame.set(data.subarray(0, 6));
+              if (data[3] === 0 && data[4] === 0) frame.set([81, 4, 1, 0], 6);
+            } else throw new Error('Unexpected K8 HE command');
+            this.dispatchEvent(
+              Object.assign(new window.Event('inputreport'), {
+                data: new DataView(frame.buffer),
+                reportId: 0,
+              }),
+            );
+            return;
+          }
+          if (!this.opened || !index || id !== 0 || data.length !== 64)
+            throw new Error('Wrong CRS command interface');
+          if (data[4] === 0x0e) {
+            const r = new Uint8Array(64);
+            r.set([0xaa, 0x55, 0xcc, 0x33, 0x0e, 65, 1]);
+            this.dispatchEvent(
+              Object.assign(new window.Event('inputreport'), {
+                data: new DataView(r.buffer),
+                reportId: 0,
+              }),
+            );
+          }
+        },
+      }),
+    );
+    const hid = Object.assign(new window.EventTarget(), {
+      getDevices: async () => devices,
+      requestDevice: async () => [devices[k8 ? 0 : 1]],
+    });
+    Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
+  }, fixture.device);
 }
 
 const failures = [];
@@ -941,6 +1027,33 @@ try {
     await ctx.close();
   }
 
+  // K8 HE uses native increments and separate press/release settings.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 840 } });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => failures.push(`[K8 HE] pageerror: ${e.message}`));
+    await page.goto(base, { waitUntil: 'networkidle' });
+    await page.getByRole('searchbox', { name: /Search demos/ }).fill('3434:0E80');
+    await page.getByRole('button', { name: 'Keychron K8 HE', exact: true }).click();
+    await page.waitForURL(/#\/overview/);
+    await page.goto(base + '#/actuation');
+    await page.getByText(/K8 HE profile 1 of 3/).waitFor();
+    await page.getByRole('button', { name: 'Select WASD' }).click();
+    await page.getByRole('button', { name: /FPS \/ Rapid/ }).click();
+    if (await page.getByLabel('Continuous Rapid Trigger').count())
+      failures.push('Invalid continuous RT option on K8 HE');
+    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expectVerifiedDemoWrite(page);
+    await page.goto(base + '#/overview');
+    await page.locator('.device-hero').waitFor();
+    await page.goto(base + '#/actuation');
+    await page.locator('.kb-key').first().waitFor();
+    const count = await page.locator('.kb-key .kb-sub').filter({ hasText: '0.4 RT' }).count();
+    if (count !== 4) failures.push(`K8 HE read back ${count} WASD settings, expected four`);
+    results.push('K8 HE demo: verified WASD actuation and Rapid Trigger on profile 1');
+    await ctx.close();
+  }
+
   // libhmk (magnetic) demo: layout from the keyboard's metadata, per-key Rapid Trigger written and read back.
   {
     const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
@@ -954,7 +1067,7 @@ try {
     await page.getByLabel('Rapid Trigger').check();
     await page.getByRole('button', { name: 'Apply', exact: true }).click();
     await expectVerifiedDemoWrite(page);
-    const rt = await page.locator('.kb-key').filter({ hasText: 'RT' }).count();
+    const rt = await page.locator('.kb-key .kb-sub').filter({ hasText: 'RT' }).count();
     if (rt !== 12) failures.push(`HMK: ${rt} keys show Rapid Trigger after applying, expected 12`);
     if (shots) await page.screenshot({ path: `${shots}/hmk-actuation.png`, fullPage: true });
     results.push(`hmk demo: Rapid Trigger on ${rt} keys, written and verified`);
@@ -1366,6 +1479,33 @@ try {
     await ctx.close();
   }
 
+  // Replay the K8 HE macOS descriptor with a chooser returning the joystick sibling.
+  {
+    const ctx = await osContext('mac');
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => failures.push(`[K8 HE WebHID] ${e.message}`));
+    await installFixture(page, 'keychron-k8-he-3434-0e80.json');
+    await page.goto(base, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
+    await page.locator('nav a[href="#/actuation"]').first().click();
+    await page.getByText(/K8 HE profile 1 of 3/).waitFor();
+    if (await page.locator('nav a:is([href="#/keymap"],[href="#/macros"],[href="#/rgb"])').count())
+      failures.push('K8 HE enabled VIA features without VIA');
+    const sent = await page.evaluate(() => window.__hidSends);
+    if (
+      sent
+        .slice(0, 3)
+        .map((row) => row[0])
+        .join() !== '1,1,160' ||
+      sent.some((row) => row[0] === 0xa9 && ![1, 16, 18].includes(row[1]))
+    )
+      failures.push('Unexpected K8 HE probe or write');
+    results.push(
+      'macOS (emulated): K8 HE on FF60:0061 opened magnetic settings after two VIA timeouts',
+    );
+    await ctx.close();
+  }
+
   // Issue #20. The consumer/FF01 sibling must stay closed and receiver consent alone must
   // never enable lighting. Exercise the real provider, WebHID transport and write dialog.
   {
@@ -1373,63 +1513,7 @@ try {
     const page = await ctx.newPage();
     page.setDefaultTimeout(7000);
     page.on('pageerror', (e) => failures.push(`[crs] pageerror: ${e.message}`));
-    const fixture = JSON.parse(
-      await readFile(
-        path.resolve(import.meta.dirname, '../../fixtures/diagnostics/crs-1a2c-8fff.json'),
-        'utf8',
-      ),
-    );
-    await page.addInitScript((device) => {
-      const sent = (window.__hidSends = []);
-      const reports = (list) =>
-        list.map(({ reportId, size }) => ({
-          reportId,
-          items: [{ reportSize: 8, reportCount: size }],
-        }));
-      const devices = device.interfaces.map((iface, index) =>
-        Object.assign(new window.EventTarget(), {
-          vendorId: Number(device.vendorId),
-          productId: Number(device.productId),
-          productName: device.productName,
-          opened: false,
-          collections: iface.collections.map((c) => ({
-            usagePage: Number(c.usagePage),
-            usage: Number(c.usage),
-            children: [],
-            inputReports: reports(c.inputReports),
-            outputReports: reports(c.outputReports),
-            featureReports: [],
-          })),
-          async open() {
-            if (!index) throw new Error('Opened the input-only sibling');
-            this.opened = true;
-          },
-          async close() {
-            this.opened = false;
-          },
-          async sendReport(id, data) {
-            sent.push([...data]);
-            if (!this.opened || !index || id !== 0 || data.length !== 64)
-              throw new Error('Wrong CRS command interface');
-            if (data[4] === 0x0e) {
-              const r = new Uint8Array(64);
-              r.set([0xaa, 0x55, 0xcc, 0x33, 0x0e, 65, 1]);
-              this.dispatchEvent(
-                Object.assign(new window.Event('inputreport'), {
-                  data: new DataView(r.buffer),
-                  reportId: 0,
-                }),
-              );
-            }
-          },
-        }),
-      );
-      const hid = Object.assign(new window.EventTarget(), {
-        getDevices: async () => devices,
-        requestDevice: async () => [devices[1]],
-      });
-      Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
-    }, fixture.device);
+    await installFixture(page, 'crs-1a2c-8fff.json');
     await page.goto(base, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
     const allow = page.getByRole('button', { name: 'Allow crs-aa55cc33 identification' });

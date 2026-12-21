@@ -1,7 +1,7 @@
 import { useEditorRead } from '../shared/useEditorRead.js';
 import { useEffect, useState } from 'react';
 import type { KeyboardLayout, Transaction } from '@openkey/core';
-import type { hmk } from '@openkey/protocols';
+import type { hmk, via } from '@openkey/protocols';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
 import { Card, Field, PageHeader, SourceNote, Toggle } from '../../components/ui.js';
@@ -9,7 +9,7 @@ import { KeyboardView } from '../../components/KeyboardView.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
 
-type Actuation = hmk.HmkActuation;
+type Actuation = hmk.HmkActuation & { locked?: boolean };
 
 interface GlobalDeadzoneConfig {
   globalTouchTravelMm: number;
@@ -18,6 +18,8 @@ interface GlobalDeadzoneConfig {
 }
 
 interface ActuationHost {
+  readonly analogProfile?: number;
+  readonly analogTravel?: via.ViaDriver['analogTravel'];
   getActuations(): Promise<Actuation[]>;
   setActuations(changes: Record<number, Actuation>): Promise<void>;
   getLayout(): KeyboardLayout;
@@ -51,6 +53,19 @@ const pct = (v: number) => Math.round((v / 255) * 100);
 const mmFor = (v: number, maxMm: number) => ((v / 255) * maxMm).toFixed(2);
 const same = (a?: Actuation, b?: Actuation) => JSON.stringify(a) === JSON.stringify(b);
 
+// Hex colours let KeyboardView choose contrasting text on both light and dark keys.
+const DEPTH_COLORS = [
+  '#e0f2fe',
+  '#bae6fd',
+  '#7dd3fc',
+  '#56c4f5',
+  '#38bdf8',
+  '#0ea5e9',
+  '#0284c7',
+  '#0369a1',
+  '#075985',
+  '#0c4a6e',
+];
 const WASD_LABELS = new Set(['W', 'A', 'S', 'D', 'w', 'a', 's', 'd']);
 
 const ACTUATION_PRESETS: readonly {
@@ -99,7 +114,10 @@ export default function ActuationStudio() {
   );
 
   const profile = SWITCH_PROFILES.find((p) => p.id === switchProfileId) ?? SWITCH_PROFILES[0]!;
-  const mm = (v: number) => mmFor(v, profile.maxMm);
+  const he = host?.analogTravel;
+  const toStep = (v: number) => he?.toStep(v) ?? v;
+  const fromStep = (n: number) => he?.fromStep(n) ?? n;
+  const mm = (v: number) => (he ? (toStep(v) / 10).toFixed(1) : mmFor(v, profile.maxMm));
 
   const pending = useEditorRead(
     t('act.read'),
@@ -155,7 +173,18 @@ export default function ActuationStudio() {
   const first = values[picked[0] ?? -1];
 
   const update = (patch: Partial<Actuation>) =>
-    setValues(values.map((v, i) => (selected.has(i) ? { ...v, ...patch } : v)));
+    setValues(
+      values.map((v, i) => {
+        if (!selected.has(i) || v.locked) return v;
+        const next = { ...v, ...patch };
+        if (he) {
+          next.continuous = false;
+          for (const key of ['actuationPoint', 'rtDown', 'rtUp'] as const)
+            next[key] = fromStep(toStep(next[key]));
+        }
+        return next;
+      }),
+    );
 
   const write = async () => {
     const tx: Transaction<Actuation[]> = {
@@ -180,6 +209,7 @@ export default function ActuationStudio() {
     const payload = JSON.stringify(
       {
         schema: 'openkey-actuation-v1',
+        ...(he ? { model: device.info.profileId, analogProfile: host.analogProfile } : {}),
         switchProfile: profile.id,
         globalDeadzone: globalDb,
         actuations: values,
@@ -200,6 +230,9 @@ export default function ActuationStudio() {
     void file.text().then((txt) => {
       try {
         const parsed = JSON.parse(txt) as {
+          schema?: string;
+          model?: string;
+          analogProfile?: number;
           actuations?: Actuation[];
           globalDeadzone?: GlobalDeadzoneConfig | null;
           switchProfile?: string;
@@ -211,8 +244,27 @@ export default function ActuationStudio() {
           });
           return;
         }
-        setValues(parsed.actuations);
-        if (parsed.switchProfile) setSwitchProfileId(parsed.switchProfile);
+        if (he || parsed.analogProfile !== undefined) {
+          if (
+            parsed.schema !== 'openkey-actuation-v1' ||
+            !he ||
+            parsed.model !== device.info.profileId ||
+            parsed.analogProfile !== host.analogProfile
+          )
+            throw new Error('Profile mismatch');
+          const restored = parsed.actuations.map((a, i) => {
+            if (applied[i]?.locked) return applied[i]!;
+            if (!he.valid(a)) throw new Error('Invalid HE settings');
+            return {
+              actuationPoint: a.actuationPoint,
+              rtDown: a.rtDown,
+              rtUp: a.rtUp,
+              continuous: false,
+            };
+          });
+          setValues(restored);
+        } else setValues(parsed.actuations);
+        if (!he && parsed.switchProfile) setSwitchProfileId(parsed.switchProfile);
         if (parsed.globalDeadzone && globalDb) setGlobalDb(parsed.globalDeadzone);
         notify({
           kind: 'ok',
@@ -225,7 +277,7 @@ export default function ActuationStudio() {
   };
 
   return (
-    <div className="page">
+    <div className="page actuation-studio">
       <PageHeader title={t('nav.actuation')} lead={t('act.lead')} />
       <div className="row wrap between">
         <SourceNote source="device" />
@@ -240,7 +292,10 @@ export default function ActuationStudio() {
               className="btn small"
               onClick={() => {
                 const slots = layout.keys
-                  .filter((k) => k.slot >= 0 && WASD_LABELS.has(k.label.trim()))
+                  .filter(
+                    (k) =>
+                      k.slot >= 0 && !values[k.slot]?.locked && WASD_LABELS.has(k.label.trim()),
+                  )
                   .map((k) => k.slot);
                 if (slots.length) setSelected(new Set(slots));
               }}
@@ -251,7 +306,13 @@ export default function ActuationStudio() {
               type="button"
               className="btn small"
               onClick={() =>
-                setSelected(new Set(layout.keys.filter((k) => k.slot >= 0).map((k) => k.slot)))
+                setSelected(
+                  new Set(
+                    layout.keys
+                      .filter((k) => k.slot >= 0 && !values[k.slot]?.locked)
+                      .map((k) => k.slot),
+                  ),
+                )
               }
             >
               {t('act.all')}
@@ -282,33 +343,47 @@ export default function ActuationStudio() {
           </div>
         }
       >
-        <div className="form-grid">
-          <Field label="Switch travel profile">
-            <select value={switchProfileId} onChange={(e) => setSwitchProfileId(e.target.value)}>
-              {SWITCH_PROFILES.map((sp) => (
-                <option key={sp.id} value={sp.id}>
-                  {sp.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
+        {he ? (
+          <p className="small">{t('act.keychron', { n: host.analogProfile! })}</p>
+        ) : (
+          <div className="form-grid">
+            <Field label="Switch travel profile">
+              <select value={switchProfileId} onChange={(e) => setSwitchProfileId(e.target.value)}>
+                {SWITCH_PROFILES.map((sp) => (
+                  <option key={sp.id} value={sp.id}>
+                    {sp.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        )}
         <KeyboardView
           layout={layout}
           label={t('act.keys')}
           selected={null}
           highlight={(k) => selected.has(k.slot)}
+          locked={(k) => !!values[k.slot]?.locked}
+          shortLegend={(k) => {
+            const v = values[k.slot];
+            if (!v || v.locked) return undefined;
+            return `${mm(v.actuationPoint)} ${v.rtDown ? 'RT' : 'mm'}`;
+          }}
           legend={(k) => {
             const v = values[k.slot];
+            if (v?.locked) return t('act.locked');
             return v ? `${mm(v.actuationPoint)}mm${v.rtDown ? ' RT' : ''}` : undefined;
           }}
           fill={(k) => {
             const v = values[k.slot];
             // Shallow (light) to deep (dark) actuation, as a quick visual map.
-            return v ? `hsl(200 70% ${85 - pct(v.actuationPoint) * 0.5}%)` : undefined;
+            return v && !v.locked
+              ? DEPTH_COLORS[Math.round((v.actuationPoint / 255) * (DEPTH_COLORS.length - 1))]
+              : undefined;
           }}
           onKey={(k) =>
             setSelected((s) => {
+              if (values[k.slot]?.locked) return s;
               const n = new Set(s);
               if (!n.delete(k.slot)) n.add(k.slot);
               return n;
@@ -335,10 +410,10 @@ export default function ActuationStudio() {
             >
               <input
                 type="range"
-                min={1}
-                max={255}
-                value={first.actuationPoint}
-                onChange={(e) => update({ actuationPoint: Number(e.target.value) })}
+                min={he?.min ?? 1}
+                max={he?.max ?? 255}
+                value={toStep(first.actuationPoint)}
+                onChange={(e) => update({ actuationPoint: fromStep(Number(e.target.value)) })}
               />
             </Field>
           </div>
@@ -362,9 +437,9 @@ export default function ActuationStudio() {
                 <input
                   type="range"
                   min={1}
-                  max={128}
-                  value={first.rtDown}
-                  onChange={(e) => update({ rtDown: Number(e.target.value) })}
+                  max={he ? 39 : 128}
+                  value={toStep(first.rtDown)}
+                  onChange={(e) => update({ rtDown: fromStep(Number(e.target.value)) })}
                 />
               </Field>
               <Field
@@ -374,18 +449,20 @@ export default function ActuationStudio() {
               >
                 <input
                   type="range"
-                  min={0}
-                  max={128}
-                  value={first.rtUp}
-                  onChange={(e) => update({ rtUp: Number(e.target.value) })}
+                  min={he ? 1 : 0}
+                  max={he ? 39 : 128}
+                  value={toStep(first.rtUp)}
+                  onChange={(e) => update({ rtUp: fromStep(Number(e.target.value)) })}
                 />
               </Field>
-              <Toggle
-                label={t('act.continuous')}
-                hint={t('act.continuousHint')}
-                checked={first.continuous}
-                onChange={(on) => update({ continuous: on })}
-              />
+              {!he && (
+                <Toggle
+                  label={t('act.continuous')}
+                  hint={t('act.continuousHint')}
+                  checked={first.continuous}
+                  onChange={(on) => update({ continuous: on })}
+                />
+              )}
             </div>
           )}
         </Card>
@@ -500,38 +577,40 @@ export default function ActuationStudio() {
         <p className="small muted">
           {testerActive
             ? lastTap
-              ? `Last tap: ${lastTap.key} — held for ${lastTap.holdMs} ms (lower hold duration indicates faster Rapid Trigger release).`
-              : 'Press and release any key to measure real tap-to-release sensitivity.'
-            : 'Verify your actuation point and Rapid Trigger feel immediately with local key-event timing (nothing leaves your browser).'}
+              ? `Last tap: ${lastTap.key} — held for ${lastTap.holdMs} ms.`
+              : 'Press and release a key to measure how long it was held.'
+            : 'This local timer measures the interval between browser key events. It cannot measure physical travel or switch latency.'}
         </p>
       </Card>
-      <Card title="Guided Calibration & Safety Checklist">
-        <details>
-          <summary className="small">
-            How to calibrate magnetic switches safely without risking firmware corruption
-          </summary>
-          <ol className="steps small">
-            <li>
-              <strong>Export a backup first:</strong> Use <em>Export JSON</em> above before tuning
-              aggressive 0.1–0.2 mm actuation points.
-            </li>
-            <li>
-              <strong>Avoid destructive raw flash commands:</strong> OpenKey intentionally blocks
-              unverified bootloader, EEPROM-erase, and raw factory-calibration opcodes unless
-              independently hardware-verified for your controller.
-            </li>
-            <li>
-              <strong>If a switch drifts after swapping switches:</strong> Set a conservative
-              0.15–0.20 mm top &amp; bottom deadzone and test every switch in the Live Sensitivity
-              Tester or <a href="#tester">Keyboard Tester</a>.
-            </li>
-            <li>
-              <strong>Power-cycle check:</strong> Unplug and reconnect your USB cable after applying
-              changes to verify onboard flash persistence.
-            </li>
-          </ol>
-        </details>
-      </Card>
+      {!he && (
+        <Card title="Guided Calibration & Safety Checklist">
+          <details>
+            <summary className="small">
+              How to calibrate magnetic switches safely without risking firmware corruption
+            </summary>
+            <ol className="steps small">
+              <li>
+                <strong>Export a backup first:</strong> Use <em>Export JSON</em> above before tuning
+                aggressive 0.1–0.2 mm actuation points.
+              </li>
+              <li>
+                <strong>Avoid destructive raw flash commands:</strong> OpenKey intentionally blocks
+                unverified bootloader, EEPROM-erase, and raw factory-calibration opcodes unless
+                independently hardware-verified for your controller.
+              </li>
+              <li>
+                <strong>If a switch drifts after swapping switches:</strong> Set a conservative
+                0.15–0.20 mm top &amp; bottom deadzone and test every switch in the Live Sensitivity
+                Tester or <a href="#tester">Keyboard Tester</a>.
+              </li>
+              <li>
+                <strong>Power-cycle check:</strong> Unplug and reconnect your USB cable after
+                applying changes to verify onboard flash persistence.
+              </li>
+            </ol>
+          </details>
+        </Card>
+      )}
       <ChangeBar
         status={track.status}
         count={changed}

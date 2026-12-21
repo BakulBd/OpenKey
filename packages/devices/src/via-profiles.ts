@@ -5,7 +5,13 @@ import profiles from './via-profiles.json' with { type: 'json' };
  */
 export const VIA_PROFILES = profiles.map((p) => {
   const hex = (n: number) => n.toString(16).padStart(4, '0').toUpperCase();
-  return { ...p, id: hex(p.vendorId) + ':' + hex(p.productId), name: p.brand + ' ' + p.model };
+  const hallEffect = p.vendorId === 0x3434 && p.productId === 0x0e80;
+  return {
+    ...p,
+    hallEffect,
+    id: hex(p.vendorId) + ':' + hex(p.productId),
+    name: p.brand + ' ' + p.model,
+  };
 });
 export type ViaProfile = Readonly<(typeof VIA_PROFILES)[number]>;
 

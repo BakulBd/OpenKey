@@ -66,7 +66,7 @@ openkey rgb set --effect Static --color '#00ff00' --allow-probe crs-aa55cc33 --p
 
 OpenKey identifies VIA firmware on FF60:0061 with a 32-byte version request (01). It edits
 keymaps, encoder turns, macros and lighting where supported. See the [built-in USB layouts and
-Keychron command ledger](via-profiles.md) for the 41 manufacturer profiles. Other keyboards can use
+Keychron command ledger](via-profiles.md) for the 42 manufacturer profiles. Other keyboards can use
 a VIA definition, a QMK layout, a matrix grid or an on-device Vial definition.
 
 ## Not supported

@@ -3,9 +3,13 @@
 > The searchable, always-current version is the **Compatibility** page in the app; device states come
 > from `packages/devices/src/catalog.ts`. This page documents per-transport details.
 
-The [41 built-in USB layouts](protocol/via-profiles.md) cover 33 Keychron, 2 Lemokey and 6 NuPhy
+The [42 built-in USB layouts](protocol/via-profiles.md) cover 34 Keychron, 2 Lemokey and 6 NuPhy
 ANSI RGB models. The table includes USB IDs, layer counts, encoder support and wireless sleep
 eligibility. These profiles are simulator-tested and await physical verification.
+
+The [Keychron K8 HE ANSI RGB](protocol/via-profiles.md#keychron-k8-he-ansi-rgb) (`3434:0E80`) uses
+VIA for standard editing and Keychron Launcher analog v4 for per-key actuation and Rapid Trigger.
+Each protocol must answer independently over USB.
 
 For the [CRS receiver](protocol/other-families.md#crs-aa55cc33-on-the-ak820-max-plus), check the
 paired model before choosing the AK820 lighting profile. The receiver alone identifies no layout.
