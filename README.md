@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://openkey-lovat.vercel.app"><img alt="Open the app" src="https://img.shields.io/badge/open-the%20app-6c7cff?style=for-the-badge"></a>
+  <a href="https://openkey-alpha.vercel.app"><img alt="Open the app" src="https://img.shields.io/badge/open-the%20app-6c7cff?style=for-the-badge"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-2ea44f?style=for-the-badge"></a>
   <img alt="WebHID" src="https://img.shields.io/badge/WebHID-no%20installer-333?style=for-the-badge">
   <img alt="No telemetry" src="https://img.shields.io/badge/telemetry-none-333?style=for-the-badge">
@@ -19,7 +19,7 @@ OpenKey talks to a keyboard directly over WebHID. There is no installer, no acco
 telemetry: the deployment is static files, and everything you create stays in your browser. Keyboards
 are supported through protocol adapters, and OpenKey says exactly what it has verified for each one.
 
-**Live app:** https://openkey-lovat.vercel.app · **Source:** https://github.com/BakulBd/openkey ·
+**Live app:** https://openkey-alpha.vercel.app · **Source:** https://github.com/BakulBd/openkey ·
 **Try it without hardware:** open the app and click _Try demo_.
 
 > OpenKey configures the AJAZZ AK820 family & FL Esports MK870 (verified on hardware) and supports

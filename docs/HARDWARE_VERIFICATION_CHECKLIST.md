@@ -11,7 +11,7 @@ physical unit and submits a sanitized diagnostic bundle.
 
 - [ ] **Close vendor software** (AJAZZ / RK / AULA / Synapse / iCUE / G HUB / Armoury Crate / SteelSeries GG) so the HID interface is not locked.
 - [ ] **Use a direct USB data cable** (avoid passive USB hubs for initial verification).
-- [ ] **Linux only**: Install OpenKey's scoped `hidraw` udev rules (`curl -fsSL https://openkey-lovat.vercel.app/linux/install-openkey-udev.sh | sudo sh`) and replug the keyboard.
+- [ ] **Linux only**: Install OpenKey's scoped `hidraw` udev rules (`curl -fsSL https://openkey-alpha.vercel.app/linux/install-openkey-udev.sh | sudo sh`) and replug the keyboard.
 - [ ] **Confirm zero speculative writes**: Open **Device Lab → Inspect** first if your model revision is unlisted.
 
 ---

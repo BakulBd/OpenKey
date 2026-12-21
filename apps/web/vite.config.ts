@@ -114,7 +114,7 @@ function deployExtras(): Plugin {
 }
 
 /** Public URL of the deployment, for canonical links, social previews and the sitemap. */
-const SITE_URL = (process.env.OPENKEY_SITE_URL ?? 'https://openkey-lovat.vercel.app').replace(
+const SITE_URL = (process.env.OPENKEY_SITE_URL ?? 'https://openkey-alpha.vercel.app').replace(
   /\/+$/,
   '',
 );

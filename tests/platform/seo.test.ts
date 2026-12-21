@@ -15,7 +15,7 @@ function pngDimensions(filePath: string): { width: number; height: number } {
 }
 
 describe('SEO, Open Graph & Programmatic Static Pages', () => {
-  const SITE = 'https://openkey-lovat.vercel.app';
+  const SITE = 'https://openkey-alpha.vercel.app';
   const emitted = generateSeoFiles(SITE);
   const byName = new Map(emitted.map((f) => [f.fileName, f.source]));
 

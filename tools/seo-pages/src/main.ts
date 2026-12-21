@@ -9,7 +9,7 @@ import { generateSeoFiles } from './generate.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const DIST = path.join(ROOT, 'apps/web/dist');
-const SITE_URL = (process.env.OPENKEY_SITE_URL ?? 'https://openkey-lovat.vercel.app').replace(
+const SITE_URL = (process.env.OPENKEY_SITE_URL ?? 'https://openkey-alpha.vercel.app').replace(
   /\/+$/,
   '',
 );
