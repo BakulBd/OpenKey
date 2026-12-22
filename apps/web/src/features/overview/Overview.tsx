@@ -4,6 +4,7 @@ import { FEATURES, isMouseDriver, writeDecision } from '@openkey/core';
 import type { FeatureId } from '@openkey/core';
 import { describeCollections } from '@openkey/hid';
 import { useKeyboard } from '../../state/keyboard.js';
+import { useNamedLayout } from '../../state/useNamedLayout.js';
 import type { DeviceSession, UnknownSession } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
 import type { MessageKey } from '../../i18n/i18n.js';
@@ -19,6 +20,7 @@ import {
 } from '../../components/ui.js';
 import { sessionSupportBundle, supportIssueUrl } from '../../lib/support.js';
 import { Icon } from '../../components/Icon.js';
+import { KeyboardView } from '../../components/KeyboardView.js';
 import { CollectionsTable } from '../shared/CollectionsTable.js';
 import { VerdictCard } from '../shared/VerdictCard.js';
 import { ROUTES, routeVisibility } from '../../app/routes.js';
@@ -89,6 +91,38 @@ function UiBadge({ state }: { state: UiState }) {
 }
 
 /**
+ * A keyboard that only reports a generic USB name can be any of several models. Naming it is the
+ * owner's call: it is remembered in this browser and nothing is sent to the keyboard.
+ */
+function ModelChoice({ s }: { s: DeviceSession }) {
+  const t = useT();
+  const { chooseModel, operation } = useKeyboard();
+  const chosen = s.info.chosenModel ?? '';
+  return (
+    <section className="card receiver-profile" aria-labelledby="model-choice-title">
+      <Icon name="keymap" size={28} />
+      <div>
+        <h2 id="model-choice-title">{t('overview.modelChoice')}</h2>
+        <p>{t('overview.modelChoiceHelp', { name: s.info.identity.productName })}</p>
+      </div>
+      <select
+        aria-labelledby="model-choice-title"
+        value={chosen}
+        disabled={!!operation}
+        onChange={(e) => void chooseModel(e.target.value || null)}
+      >
+        <option value="">{t('overview.modelNone')}</option>
+        {s.info.modelChoices!.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.model}
+          </option>
+        ))}
+      </select>
+    </section>
+  );
+}
+
+/**
  * Device home: what this keyboard is, what can be done with it (derived from its capabilities, never
  * from a fixed feature list), how sure OpenKey is, then the technical detail for those who want it.
  */
@@ -115,29 +149,37 @@ function DeviceOverview({ s }: { s: DeviceSession }) {
     (x) => !isActionable(x.state) && x.state !== 'unknown' && x.state !== 'unsupported',
   );
   const shown = FEATURES.filter((f) => s.caps[f].status !== 'UNKNOWN');
+  const board = useNamedLayout() ?? s.driver.getLayout();
 
   return (
     <div className="page">
       <header className="device-hero">
-        <div>
-          <p className="eyebrow">
-            {s.demo
-              ? t('mode.simulated')
-              : `${id.manufacturer ? id.manufacturer + ' · ' : ''}${s.info.transport === '2.4ghz' ? '2.4 GHz' : s.info.transport.toUpperCase()}`}
-          </p>
-          <h1>{s.info.model}</h1>
-          <p className="lead">{t(status.headline)}</p>
+        <div className="device-title">
+          <div>
+            <h1>{s.info.model}</h1>
+            <p className="lead">{t(status.headline)}</p>
+          </div>
+          <div className="hero-facts">
+            <span className="pill">
+              {s.demo
+                ? t('mode.simulated')
+                : `${id.manufacturer ? id.manufacturer + ' · ' : ''}${s.info.transport === '2.4ghz' ? '2.4 GHz' : s.info.transport.toUpperCase()}`}
+            </span>
+            <code className="pill">{`${hex4(id.vendorId)}:${hex4(id.productId)}`}</code>
+            {s.info.firmware.version && (
+              <span className="pill">{t('dev.fw', { v: s.info.firmware.version })}</span>
+            )}
+            <span className={`pill cs-${m.status}`}>
+              {t('overview.adapterIs', { status: t(`compat.status.${m.status}`) })}
+            </span>
+            <Battery s={s} />
+          </div>
         </div>
-        <div className="hero-facts">
-          <Battery s={s} />
-          <span className="pill">{`${hex4(id.vendorId)}:${hex4(id.productId)}`}</span>
-          {s.info.firmware.version && (
-            <span className="pill">{t('dev.fw', { v: s.info.firmware.version })}</span>
-          )}
-          <span className={`pill cs-${m.status}`}>
-            {t('overview.adapterIs', { status: t(`compat.status.${m.status}`) })}
-          </span>
-        </div>
+        {board.keys.length > 0 && !isMouseDriver(s.driver) && (
+          <div className="device-board">
+            <KeyboardView layout={board} label={s.info.model} />
+          </div>
+        )}
       </header>
       {s.demo && <div className="callout info">{t('overview.demoNote')}</div>}
       {choice && (
@@ -157,6 +199,7 @@ function DeviceOverview({ s }: { s: DeviceSession }) {
           </button>
         </section>
       )}
+      {s.info.modelChoices && <ModelChoice s={s} />}
       <ConnectionLimits />
 
       {!choice && (
@@ -168,11 +211,10 @@ function DeviceOverview({ s }: { s: DeviceSession }) {
                 <a className="task" href={href(r.id)}>
                   <Icon name={r.icon} size={22} />
                   <span className="task-body">
-                    <span className="task-title">
-                      <strong>{t(r.label)}</strong> <UiBadge state={state} />
-                    </span>
+                    <strong>{t(r.label)}</strong>
                     <span className="small muted">{t(`task.${r.id}` as MessageKey)}</span>
                   </span>
+                  <UiBadge state={state} />
                 </a>
               </li>
             ))}

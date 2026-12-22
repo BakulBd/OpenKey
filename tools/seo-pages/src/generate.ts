@@ -19,13 +19,13 @@ import { fileURLToPath } from 'node:url';
 import { CATALOG, VIA_PROFILES } from '@openkey/devices/catalog';
 import { MODEL_GUIDE } from '@openkey/devices/guide';
 import type { GuideEntry } from '@openkey/devices/guide';
-import { createDefaultRegistry, zmk } from '@openkey/protocols';
+import { SERIAL_PROTOCOLS, createDefaultRegistry } from '@openkey/protocols';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 export interface EmittedSeoFile {
   fileName: string;
-  source: string;
+  source: string | Uint8Array;
 }
 
 export function slugify(input: string): string {
@@ -97,148 +97,155 @@ const LEVEL_META: Record<
   },
 };
 
-const SEO_CSS = `:root {
-  color-scheme: light dark;
-  --bg: #0d0f13;
-  --surface: #151922;
-  --border: rgba(255, 255, 255, 0.11);
-  --fg: #eef1f7;
-  --muted: #9da7be;
-  --accent: #869dff;
-  --ok: #3cd070;
-  --warn: #f4b740;
+/** The app's look (apps/web/src/styles.css) for pages that load no script. */
+const SEO_CSS = `@font-face {
+  font-family: 'National Park';
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/fonts/national-park.woff2') format('woff2');
 }
-@media (prefers-color-scheme: light) {
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/fonts/atkinson-hyperlegible-next.woff2') format('woff2');
+}
+:root {
+  color-scheme: light dark;
+  --bg: #e6e8e6;
+  --raised: #f7f8f6;
+  --line: #c9cecb;
+  --line-strong: #a4aca8;
+  --fg: #171b1a;
+  --muted: #404846;
+  --accent: #0a5a62;
+  --accent-side: #063b41;
+  --accent-text: #ffffff;
+  --ok: #1a7440;
+  --warn: #d98a00;
+  --off: #535b58;
+  --legend: 'National Park', 'Segoe UI', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
   :root {
-    --bg: #f6f7f9;
-    --surface: #ffffff;
-    --border: rgba(15, 23, 42, 0.12);
-    --fg: #111827;
-    --muted: #4b5563;
-    --accent: #3d56e5;
-    --ok: #15803d;
-    --warn: #b45309;
+    --bg: #151817;
+    --raised: #1e2220;
+    --line: #2f3633;
+    --line-strong: #4a524f;
+    --fg: #e8ebe9;
+    --muted: #b8bfbc;
+    --accent: #72c5c3;
+    --accent-side: #3f8785;
+    --accent-text: #06201f;
+    --ok: #5fc98a;
+    --warn: #e8a33a;
+    --off: #929a97;
   }
 }
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  font: 17px/1.6 'Atkinson Hyperlegible Next', 'Segoe UI', system-ui, sans-serif;
   background: var(--bg);
   color: var(--fg);
-  line-height: 1.62;
 }
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
-.wrap { max-width: 1040px; margin: 0 auto; padding: 24px 20px 64px; }
+a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 20px 20px 64px; }
 header.top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 28px;
+  gap: 14px 24px;
+  margin-bottom: 40px;
 }
 .brand-link {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-weight: 800;
-  font-size: 1.15rem;
+  font: 700 22px/1 var(--legend);
   color: var(--fg);
+  text-decoration: none;
 }
-.brand-link img { width: 28px; height: 28px; border-radius: 7px; }
-nav.top-nav { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.94rem; font-weight: 600; }
-.cta {
+.brand-link img { width: 32px; height: 32px; }
+nav.top-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+nav.top-nav a:not(.cta) { color: var(--fg); text-decoration: none; }
+nav.top-nav a:not(.cta):hover { text-decoration: underline; }
+/* Buttons are keycaps: a face with a thicker lower edge, pressed down when active. */
+.cta, .btn-ghost {
   display: inline-block;
-  padding: 10px 18px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: #ffffff;
-  font-weight: 700;
+  padding: 10px 16px 13px;
+  border-radius: 7px;
+  font: 600 17px/1.2 var(--legend);
+  text-decoration: none;
 }
-.cta:hover { text-decoration: none; opacity: 0.92; }
-.crumbs { font-size: 0.86rem; color: var(--muted); margin-bottom: 14px; }
-.crumbs span { margin: 0 6px; }
-h1 { font-size: clamp(1.75rem, 3.2vw, 2.5rem); line-height: 1.15; margin: 0 0 12px; letter-spacing: -0.025em; }
-h2 { font-size: 1.3rem; margin: 28px 0 10px; letter-spacing: -0.015em; }
-h3 { font-size: 1.05rem; margin: 18px 0 6px; }
-.lead { font-size: 1.08rem; color: var(--muted); max-width: 78ch; margin: 0 0 20px; }
-.badge {
-  display: inline-block;
-  font-size: 0.82rem;
-  font-weight: 700;
-  padding: 4px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  margin: 0 8px 12px 0;
-}
-.badge-ok { color: var(--ok); border-color: var(--ok); }
-.badge-warn { color: var(--warn); border-color: var(--warn); }
-.badge-muted { color: var(--muted); }
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 18px 20px;
-  margin-bottom: 18px;
-}
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-  gap: 14px;
-  margin: 16px 0;
-}
+.cta { background: var(--accent); color: var(--accent-text); box-shadow: inset 0 -4px 0 var(--accent-side); }
+.btn-ghost { background: var(--raised); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line-strong), inset 0 -4px 0 var(--line-strong); }
+.cta:active, .btn-ghost:active { transform: translateY(2px); }
+.crumbs { font-size: 0.88rem; color: var(--muted); margin-bottom: 10px; }
+.crumbs a { color: inherit; }
+.crumbs a + span { margin: 0 7px; }
+h1, h2, h3 { font-family: var(--legend); line-height: 1.15; text-wrap: balance; }
+h1 { font-size: clamp(2.1rem, 5vw, 3.3rem); font-weight: 750; line-height: 1.02; margin: 0 0 14px; letter-spacing: -0.01em; }
+h2 { font-size: 1.5rem; margin: 48px 0 8px; }
+h3 { font-size: 1.1rem; margin: 22px 0 4px; }
+.lead { font-size: 1.12rem; color: var(--muted); max-width: 68ch; margin: 0 0 22px; }
+p, ul.clean, ol { max-width: 76ch; }
+/* A state is a small lamp and a word. */
+.badge { display: inline-flex; align-items: center; gap: 7px; margin: 0 20px 12px 0; }
+.badge::before { content: ''; width: 9px; height: 9px; border-radius: 2px; background: var(--off); }
+.badge-ok::before { background: var(--ok); }
+.badge-warn::before { background: var(--warn); }
+td .badge { margin: 0; white-space: nowrap; }
+.card { border-top: 1px solid var(--line-strong); padding: 4px 0 8px; margin-top: 28px; }
+.card > h2:first-child { margin-top: 14px; }
+.grid { border-top: 1px solid var(--line-strong); margin: 16px 0; }
 .item-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 15px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  gap: 2px 28px;
+  align-items: baseline;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--fg);
+  text-decoration: none;
 }
-.item-card strong { font-size: 1rem; color: var(--fg); }
-.item-card p { margin: 0; font-size: 0.9rem; color: var(--muted); }
-code, pre {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.88em;
-}
-pre {
-  background: rgba(127, 127, 127, 0.12);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 12px 14px;
-  overflow-x: auto;
-}
-table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.93rem; }
-th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-th { color: var(--muted); font-weight: 700; }
+.item-card strong { font: 600 1.05rem/1.35 var(--legend); overflow-wrap: anywhere; }
+.item-card:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.item-card p { margin: 0; font-size: 0.94rem; color: var(--muted); }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; }
+pre { background: var(--raised); border-radius: 7px; padding: 12px 14px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.95rem; }
+th, td { text-align: left; padding: 9px 16px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; border-bottom-color: var(--line-strong); }
 ul.clean { padding-left: 20px; margin: 8px 0; }
 ul.clean li { margin: 5px 0; }
-.actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 18px 0; }
-.btn-ghost {
-  display: inline-block;
-  padding: 9px 16px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  color: var(--fg);
-  font-weight: 600;
-}
+.actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 20px 0; }
 footer.foot {
-  margin-top: 44px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
-  font-size: 0.88rem;
+  margin-top: 64px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line-strong);
+  font-size: 0.92rem;
   color: var(--muted);
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 12px 32px;
+}
+footer.foot span:first-child { max-width: 52ch; }
+@media (max-width: 640px) {
+  .item-card { grid-template-columns: minmax(0, 1fr); }
+  table { display: block; overflow-x: auto; }
 }
 `;
+
+/** Fonts are served from the site itself, as in the app (SIL OFL 1.1, apps/web/src/fonts/OFL.txt). */
+const FONTS: [served: string, file: string][] = [
+  ['national-park', 'national-park-latin-wght-normal'],
+  ['atkinson-hyperlegible-next', 'atkinson-hyperlegible-next-latin-wght-normal'],
+];
 
 interface PageOpts {
   siteUrl: string;
@@ -283,8 +290,8 @@ function renderLayout(opts: PageOpts): string {
   <title>${esc(opts.title)}</title>
   <meta name="description" content="${esc(opts.description)}" />
   <meta name="robots" content="${opts.noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1'}" />
-  <meta name="theme-color" content="#0d0f13" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#151817" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#e6e8e6" media="(prefers-color-scheme: light)" />
   <link rel="canonical" href="${esc(canonical)}" />
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="OpenKey" />
@@ -323,7 +330,7 @@ function renderLayout(opts: PageOpts): string {
       ${opts.bodyHtml}
     </main>
     <footer class="foot">
-      <span>OpenKey — MIT-licensed, local-first WebHID keyboard configurator. Zero accounts, zero telemetry.</span>
+      <span>OpenKey — MIT-licensed, local-first WebHID keyboard configurator. No account, no telemetry.</span>
       <span>
         <a href="/">Configurator</a> ·
         <a href="/brands/">Brands</a> ·
@@ -343,7 +350,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
   const lastmod = new Date().toISOString().slice(0, 10);
   const registry = createDefaultRegistry();
   const adapters = registry.list();
-  const protocols = [...adapters, zmk.zmkStudioProtocol];
+  const protocols = [...adapters, ...SERIAL_PROTOCOLS];
   const viaRaw = JSON.parse(
     readFileSync(path.join(ROOT, 'packages/devices/src/via-index.json'), 'utf8'),
   ) as { boards?: unknown[] };
@@ -372,6 +379,16 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
   };
 
   files.push({ fileName: 'seo.css', source: SEO_CSS });
+  for (const [served, file] of FONTS)
+    files.push({
+      fileName: `fonts/${served}.woff2`,
+      source: readFileSync(path.join(ROOT, `apps/web/src/fonts/${file}.woff2`)),
+    });
+  // The font licence asks for its text next to every copy of the fonts.
+  files.push({
+    fileName: 'fonts/OFL.txt',
+    source: readFileSync(path.join(ROOT, 'apps/web/src/fonts/OFL.txt'), 'utf8'),
+  });
 
   // 1. Pillar Guides
   const guides: {
@@ -386,7 +403,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
       title: 'Hall Effect Keyboard WebHID Configurator Guide (Rapid Trigger & Actuation) · OpenKey',
       h1: 'Hall Effect & Magnetic Keyboard Configuration in the Browser',
       description:
-        'Configure per-key actuation (0.05–4.0 mm), Rapid Trigger, Continuous RT, SOCD, deadzones, and 8000 Hz polling on Linux, macOS, and Windows over WebHID — no vendor bloatware.',
+        'Configure per-key actuation (0.05–4.0 mm), Rapid Trigger, Continuous RT, SOCD, deadzones, and 8000 Hz polling on Linux, macOS, and Windows over WebHID, without the vendor’s software.',
       bodyHtml: `
         <h1>Hall Effect &amp; Magnetic Keyboard Configuration in the Browser</h1>
         <p class="lead">Adjust magnetic switch actuation distance, Rapid Trigger sensitivity, Continuous RT, SOCD / Snap Tap, and top/bottom deadzones directly in Chromium browsers on Linux, Windows, and macOS.</p>
@@ -450,7 +467,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
       title: 'VIA, Vial, QMK & ZMK Browser Keyboard Configurator Guide · OpenKey',
       h1: 'VIA, Vial, QMK & ZMK Studio in One Local-First Browser App',
       description:
-        'Remap layers, encoders, macros, tap dance, combos, key overrides, QMK settings, and ZMK Studio wireless split layouts across 2,021+ VIA keyboards with zero cloud accounts.',
+        'Remap layers, encoders, macros, tap dance, combos, key overrides, QMK settings, and ZMK Studio wireless split layouts across 2,021+ VIA keyboards without an account.',
       bodyHtml: `
         <h1>VIA, Vial, QMK &amp; ZMK Studio in One Local-First Browser App</h1>
         <p class="lead">OpenKey natively speaks VIA (v9–v12), Vial (LZMA dynamic definitions), QMK Raw HID (<code>0xFF60/0x61</code>), and ZMK Studio RPC over Web Serial — covering ${viaCount.toLocaleString('en-US')}+ indexed VIA boards and custom split keyboards.</p>
@@ -473,7 +490,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
       title: 'Online Keyboard Tester, Switch Chatter Detector & Polling Latency Lab · OpenKey',
       h1: 'Online Keyboard Tester, Switch Chatter & 8000 Hz Polling Lab',
       description:
-        'Test every key switch, N-key rollover (NKRO), double-click switch chatter, and real USB polling rate (125–8000 Hz) locally in your browser with zero tracking.',
+        'Test every key switch, N-key rollover (NKRO), double-click switch chatter, and real USB polling rate (125–8000 Hz) locally in your browser without tracking.',
       bodyHtml: `
         <h1>Online Keyboard Tester, Switch Chatter &amp; 8000 Hz Polling Lab</h1>
         <p class="lead">Diagnose faulty hot-swap switches, verify N-key rollover, detect sub-20 ms mechanical switch chatter, and measure real key event intervals directly in your browser — works with any keyboard on any OS.</p>
@@ -531,7 +548,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
       ],
       bodyHtml: `
         <h1>OpenKey Keyboard Guides</h1>
-        <p class="lead">Practical, honest guides for configuring mechanical and Hall-effect keyboards directly in the browser over WebHID and Web Serial.</p>
+        <p class="lead">How to configure mechanical and Hall-effect keyboards directly in the browser over WebHID and Web Serial.</p>
         <div class="grid">
           ${guides
             .map(
@@ -581,10 +598,10 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
     group: 'via',
     level: 'via',
     adapters: ['qmk-via'],
-    note: `The built-in ANSI RGB layout for ${p.name} has ${p.keys} keys and ${p.layers.length} layers. Connect by USB cable and check for ID ${p.id}. ${p.encoderSlot === null ? '' : 'The knob supports turn assignments when firmware reports both directions. '}${p.launcher ? 'Wireless sleep settings appear when firmware confirms support. ' : ''}${p.hallEffect ? 'The active profile supports actuation and Rapid Trigger when the keyboard confirms Keychron analog matrix v4. ' : ''}This community profile has simulator coverage. Physical testing is pending.`,
+    note: `The built-in layout for ${p.name} has ${p.keys} keys and ${p.layers.length} layers. Connect by USB cable and check for ID ${p.id}. ${p.encoderSlot === null ? '' : 'The knob supports turn assignments when firmware reports both directions. '}${p.launcher ? 'Wireless sleep settings appear when firmware confirms support. ' : ''}${p.magnetic ? 'The active profile supports actuation and Rapid Trigger when the keyboard confirms Keychron analog matrix v4. ' : ''}This community profile has simulator coverage. Physical testing is pending.`,
     revisions: [
       {
-        name: 'ANSI RGB · USB',
+        name: 'RGB · USB',
         chip: 'QMK firmware',
         adapter: 'qmk-via',
         ids: [p.id],
@@ -613,7 +630,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
       ],
       bodyHtml: `
         <h1>Keyboard Brands Directory</h1>
-        <p class="lead">Every brand below links to honest, revision-level compatibility details drawn directly from OpenKey's hardware guide (${MODEL_GUIDE.length} model families, ${profiles.length} built-in VIA layouts, ${CATALOG.length} cataloged USB IDs, and ${viaCount.toLocaleString('en-US')} indexed VIA keyboards).</p>
+        <p class="lead">Every brand below links to what works on each hardware revision, taken from OpenKey's hardware guide (${MODEL_GUIDE.length} model families, ${profiles.length} built-in VIA layouts, ${CATALOG.length} cataloged USB IDs, and ${viaCount.toLocaleString('en-US')} indexed VIA keyboards).</p>
         <div class="grid">
           ${sortedBrands
             .map(([brand, entries]) => {
@@ -754,7 +771,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
         siteUrl: base,
         canonicalPath: `/brands/${bSlug}/`,
         title: `${brand} Keyboard WebHID Configurator & Compatibility List · OpenKey`,
-        description: `Configure ${brand} keyboards directly in the browser on Linux, Windows & macOS with OpenKey: ${entries.length} listed models, ${brandCatalog.length} cataloged USB IDs, zero install or accounts.`,
+        description: `Configure ${brand} keyboards directly in the browser on Linux, Windows & macOS with OpenKey: ${entries.length} listed models, ${brandCatalog.length} cataloged USB IDs, no install, no account.`,
         ogImage: ogImg,
         breadcrumbs: [
           { name: 'Home', path: '/' },
@@ -766,8 +783,8 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
           <p class="lead">Open-source, local-first browser configuration for ${esc(brand)} keyboards over WebHID. ${entries.length} model famil${entries.length === 1 ? 'y' : 'ies'} documented${brandCatalog.length ? ` and ${brandCatalog.length} cataloged USB IDs` : ''}.</p>
           <div class="actions">
             <a class="cta" href="/">Connect ${esc(brand)} Keyboard</a>
-            ${brandAdapterIds.map((id) => `<a class="btn-ghost" href="/protocols/${esc(id)}/">Adapter: ${esc(id)}</a>`).join('')}
           </div>
+          ${brandAdapterIds.length ? `<p>Protocols: ${brandAdapterIds.map((id) => `<a href="/protocols/${esc(id)}/">${esc(id)}</a>`).join(', ')}.</p>` : ''}
           <div class="card">
             <h2>Model Compatibility Matrix</h2>
             <table>
@@ -798,7 +815,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
       siteUrl: base,
       canonicalPath: '/keyboards/',
       title: `Keyboard Compatibility Index (${MODEL_GUIDE.length} Models) · OpenKey`,
-      description: `Searchable directory of ${MODEL_GUIDE.length} mechanical and Hall-effect keyboard families supported or researched by OpenKey, with exact USB IDs and honest verification statuses.`,
+      description: `Searchable directory of ${MODEL_GUIDE.length} mechanical and Hall-effect keyboard families supported or researched by OpenKey, with exact USB IDs and what has been tested on hardware.`,
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Keyboards', path: '/keyboards/' },
@@ -812,8 +829,8 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
     { priority: '0.8', freq: 'weekly' },
   );
 
-  // 3. Protocol Family Pages (all 40 WebHID + ZMK Web Serial = 41)
-  const protoCards = adapters
+  // 3. Protocol family pages: every WebHID adapter and the USB serial ones.
+  const protoCards = protocols
     .map(
       (a) => `<a class="item-card" href="/protocols/${esc(a.id)}/">
         <strong>${esc(a.name)}</strong>
@@ -828,20 +845,16 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
       siteUrl: base,
       canonicalPath: '/protocols/',
       title: `${protocols.length} Keyboard Protocol Adapters (WebHID & Web Serial) · OpenKey`,
-      description: `Technical reference for all ${adapters.length} WebHID adapters plus ZMK Studio Web Serial in OpenKey — safety models, probe plans, supported hardware, and provenance.`,
+      description: `Technical reference for all ${adapters.length} WebHID adapters plus ZMK Studio and Kaleidoscope over Web Serial in OpenKey — safety models, probe plans, supported hardware, and provenance.`,
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Protocols', path: '/protocols/' },
       ],
       bodyHtml: `
-        <h1>OpenKey Protocol Families (${adapters.length} WebHID + ZMK Studio)</h1>
-        <p class="lead">Every keyboard protocol in OpenKey is implemented as a standalone, MIT-licensed adapter with explicit descriptor matching, safe identification handshakes, and honest verification metadata.</p>
+        <h1>OpenKey Protocol Families (${adapters.length} WebHID + ${SERIAL_PROTOCOLS.length} Web Serial)</h1>
+        <p class="lead">Every keyboard protocol in OpenKey is implemented as a standalone, MIT-licensed adapter with explicit descriptor matching, safe identification and a record of what was tested.</p>
         <div class="grid">
           ${protoCards}
-          <a class="item-card" href="/protocols/zmk-studio/">
-            <strong>ZMK Studio (Web Serial RPC)</strong>
-            <p><code>zmk</code> · Wireless &amp; split keyboards over USB Web Serial with hardware unlock</p>
-          </a>
         </div>
       `,
     }),
@@ -863,7 +876,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
       renderLayout({
         siteUrl: base,
         canonicalPath: pPath,
-        title: `${a.name} (${a.id}) ${a === zmk.zmkStudioProtocol ? 'Web Serial' : 'WebHID'} Protocol · OpenKey`,
+        title: `${a.name} (${a.id}) ${SERIAL_PROTOCOLS.includes(a) ? 'Web Serial' : 'WebHID'} Protocol · OpenKey`,
         description: `${a.name}: ${a.supportedDevices}. Verification status: ${a.manifest.status}. ${a.manifest.safety.slice(0, 140)}`,
         breadcrumbs: [
           { name: 'Home', path: '/' },

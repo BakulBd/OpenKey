@@ -3,6 +3,7 @@ import { GALLERY, GALLERY_CATEGORIES, decodeGif, renderGallery } from '@openkey/
 import type { AnimationFrame, GalleryAnimation, GalleryCategory } from '@openkey/tft';
 import { useT } from '../../i18n/i18n.js';
 import type { MessageKey } from '../../i18n/i18n.js';
+import { useReducedMotion } from '../../state/useReducedMotion.js';
 import { readPref, writePref } from '../../state/prefs.js';
 import { Icon } from '../../components/Icon.js';
 import { PUBLIC_GIFS, gifUrl } from './public-gifs.js';
@@ -11,9 +12,6 @@ import type { PublicGif } from './public-gifs.js';
 
 /** Thumbnails are rendered small; "Use" renders at the panel's real size. */
 const THUMB = 64;
-
-const reducedMotion = () =>
-  typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function Thumb({ a, label, order }: { a: GalleryAnimation; label: string; order: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -41,6 +39,7 @@ function Thumb({ a, label, order }: { a: GalleryAnimation; label: string; order:
     return () => clearTimeout(id);
   }, [visible, frames, a.id, order]);
 
+  const still = useReducedMotion();
   // Animate only while visible, and not at all for reduced-motion users.
   useEffect(() => {
     const ctx = ref.current?.getContext('2d');
@@ -53,13 +52,13 @@ function Thumb({ a, label, order }: { a: GalleryAnimation; label: string; order:
         0,
       );
     draw();
-    if (!visible || reducedMotion()) return;
+    if (!visible || still) return;
     const timer = setInterval(() => {
       i = (i + 1) % frames.length;
       draw();
     }, a.delayMs);
     return () => clearInterval(timer);
-  }, [frames, visible, a.delayMs]);
+  }, [frames, visible, still, a.delayMs]);
 
   return (
     <canvas
@@ -75,7 +74,7 @@ function Thumb({ a, label, order }: { a: GalleryAnimation; label: string; order:
 
 /** A public-domain GIF: the browser animates the file itself; reduced motion shows it paused. */
 function GifThumb({ g, label }: { g: PublicGif; label: string }) {
-  const still = reducedMotion();
+  const still = useReducedMotion();
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!still) return;
@@ -254,20 +253,22 @@ export function Gallery({
         <>
           <p className="small muted">{t(tab === 'made' ? 'gallery.lead' : 'gallery.publicLead')}</p>
           <div className="gallery-tools">
-            <label className="search">
-              <Icon name="search" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t('gallery.search')}
-                aria-label={t('gallery.search')}
-              />
-            </label>
-            {tab === 'made' && (
-              <button type="button" className="btn small" onClick={surprise}>
-                <Icon name="sparkle" size={14} /> {t('gallery.surprise')}
-              </button>
-            )}
+            <div className="gallery-find">
+              <label className="search">
+                <Icon name="search" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t('gallery.search')}
+                  aria-label={t('gallery.search')}
+                />
+              </label>
+              {tab === 'made' && (
+                <button type="button" className="btn" onClick={surprise}>
+                  {t('gallery.surprise')}
+                </button>
+              )}
+            </div>
             <div className="chips wrap" role="group" aria-label={t('gallery.categories')}>
               {(['all', 'favourites', ...GALLERY_CATEGORIES] as Filter[]).map((c) => (
                 <button

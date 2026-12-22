@@ -87,6 +87,7 @@ export class CorsairCueDriver extends DirectLightingDriver {
         source: SOURCE,
         evidence: Evidence.INFERRED,
         canRelease: true,
+        releaseOnDisconnect: true,
       },
       opts,
     );
@@ -105,11 +106,6 @@ export class CorsairCueDriver extends DirectLightingDriver {
     } catch {
       this.firmware = null;
     }
-  }
-
-  override async disconnect(): Promise<void> {
-    if (this.t) await this.releaseControl().catch(() => undefined);
-    await super.disconnect();
   }
 
   override async getDeviceInfo(): Promise<DeviceInfo> {

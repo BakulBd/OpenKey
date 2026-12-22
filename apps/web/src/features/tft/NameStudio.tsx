@@ -4,15 +4,15 @@ import type { AnimationFrame } from '@openkey/tft';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
 import type { MessageKey } from '../../i18n/i18n.js';
+import { useReducedMotion } from '../../state/useReducedMotion.js';
 import { DEFAULT_NAME, NAME_STYLES, renderNameArt } from './nameArt.js';
 import type { NameStyle } from './nameArt.js';
 
 const THUMB = 64;
-const reducedMotion = () =>
-  typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function StyleThumb({ style, text, label }: { style: NameStyle; text: string; label: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const still = useReducedMotion();
   useEffect(() => {
     const ctx = ref.current?.getContext('2d');
     if (!ctx) return;
@@ -25,7 +25,7 @@ function StyleThumb({ style, text, label }: { style: NameStyle; text: string; la
         0,
       );
     draw();
-    if (reducedMotion()) return;
+    if (still) return;
     const timer = setInterval(
       () => {
         i = (i + 1) % frames.length;
@@ -34,7 +34,7 @@ function StyleThumb({ style, text, label }: { style: NameStyle; text: string; la
       (style.delayMs * style.frames) / frames.length,
     );
     return () => clearInterval(timer);
-  }, [style, text]);
+  }, [style, text, still]);
   return (
     <canvas
       ref={ref}

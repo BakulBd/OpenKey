@@ -174,7 +174,7 @@ function numpad(): AnsiKey[] {
   ];
 }
 
-export type AnsiSize = 'tkl' | 'full' | 'compact99';
+export type AnsiSize = '60' | '65' | 'tkl' | 'full' | 'compact99';
 
 /**
  * Compact 96% / 99-key layout (AULA F99 and siblings): F-row with Del + 4-key nav block above
@@ -310,7 +310,125 @@ function compact99(rightMods: 'win' | 'fn'): AnsiKey[] {
   ];
 }
 
+/** Shared alpha block (rows 0–3, without RShift) of compact 60% and 65% ANSI layouts. */
+function compactAlphas(): AnsiKey[] {
+  return [
+    k('Esc', 0x29, 0, 0),
+    ...row(0, 1, [
+      ['1', 0x1e],
+      ['2', 0x1f],
+      ['3', 0x20],
+      ['4', 0x21],
+      ['5', 0x22],
+      ['6', 0x23],
+      ['7', 0x24],
+      ['8', 0x25],
+      ['9', 0x26],
+      ['0', 0x27],
+      ['-', 0x2d],
+      ['=', 0x2e],
+    ]),
+    k('Backspace', 0x2a, 13, 0, 2),
+
+    k('Tab', 0x2b, 0, 1, 1.5),
+    ...row(1, 1.5, [
+      ['Q', 0x14],
+      ['W', 0x1a],
+      ['E', 0x08],
+      ['R', 0x15],
+      ['T', 0x17],
+      ['Y', 0x1c],
+      ['U', 0x18],
+      ['I', 0x0c],
+      ['O', 0x12],
+      ['P', 0x13],
+      ['[', 0x2f],
+      [']', 0x30],
+    ]),
+    k('\\', 0x31, 13.5, 1, 1.5),
+
+    k('Caps', 0x39, 0, 2, 1.75),
+    ...row(2, 1.75, [
+      ['A', 0x04],
+      ['S', 0x16],
+      ['D', 0x07],
+      ['F', 0x09],
+      ['G', 0x0a],
+      ['H', 0x0b],
+      ['J', 0x0d],
+      ['K', 0x0e],
+      ['L', 0x0f],
+      [';', 0x33],
+      ["'", 0x34],
+    ]),
+    k('Enter', 0x28, 12.75, 2, 2.25),
+
+    k('LShift', 0xe1, 0, 3, 2.25, 1, 'Shift'),
+    ...row(3, 2.25, [
+      ['Z', 0x1d],
+      ['X', 0x1b],
+      ['C', 0x06],
+      ['V', 0x19],
+      ['B', 0x05],
+      ['N', 0x11],
+      ['M', 0x10],
+      [',', 0x36],
+      ['.', 0x37],
+      ['/', 0x38],
+    ]),
+  ];
+}
+
+/** Standard 61-key ANSI 60% layout (15 units wide, 5 rows). */
+function ansi60(rightMods: 'win' | 'fn'): AnsiKey[] {
+  return [
+    ...compactAlphas(),
+    k('RShift', 0xe5, 12.25, 3, 2.75, 1, 'Shift'),
+    k('LCtrl', 0xe0, 0, 4, 1.25, 1, 'Ctrl'),
+    k('LWin', 0xe3, 1.25, 4, 1.25, 1, 'Win'),
+    k('LAlt', 0xe2, 2.5, 4, 1.25, 1, 'Alt'),
+    k('Space', 0x2c, 3.75, 4, 6.25),
+    k('RAlt', 0xe6, 10, 4, 1.25, 1, 'Alt'),
+    ...(rightMods === 'fn'
+      ? [
+          k('Menu', 0x65, 11.25, 4, 1.25),
+          k('RCtrl', 0xe4, 12.5, 4, 1.25, 1, 'Ctrl'),
+          k('Fn', 0, 13.75, 4, 1.25),
+        ]
+      : [
+          k('RWin', 0xe7, 11.25, 4, 1.25, 1, 'Win'),
+          k('Menu', 0x65, 12.5, 4, 1.25),
+          k('RCtrl', 0xe4, 13.75, 4, 1.25, 1, 'Ctrl'),
+        ]),
+  ];
+}
+
+/** Standard 68-key ANSI 65% layout (16 units wide, right nav column + inverted-T arrows). */
+function ansi65(rightMods: 'win' | 'fn'): AnsiKey[] {
+  return [
+    ...compactAlphas(),
+    k('Del', 0x4c, 15, 0),
+    k('Home', 0x4a, 15, 1),
+    k('PgUp', 0x4b, 15, 2),
+    k('RShift', 0xe5, 12.25, 3, 1.75, 1, 'Shift'),
+    k('Up', 0x52, 14, 3, 1, 1, '↑'),
+    k('PgDn', 0x4e, 15, 3),
+    k('LCtrl', 0xe0, 0, 4, 1.25, 1, 'Ctrl'),
+    k('LWin', 0xe3, 1.25, 4, 1.25, 1, 'Win'),
+    k('LAlt', 0xe2, 2.5, 4, 1.25, 1, 'Alt'),
+    k('Space', 0x2c, 3.75, 4, 6.25),
+    k('RAlt', 0xe6, 10, 4, 1, 1, 'Alt'),
+    rightMods === 'fn' ? k('Fn', 0, 11, 4, 1) : k('RWin', 0xe7, 11, 4, 1, 1, 'Win'),
+    k('RCtrl', 0xe4, 12, 4, 1, 1, 'Ctrl'),
+    k('Left', 0x50, 13, 4, 1, 1, '←'),
+    k('Down', 0x51, 14, 4, 1, 1, '↓'),
+    k('Right', 0x4f, 15, 4, 1, 1, '→'),
+  ];
+}
+
 export function ansiKeys(size: AnsiSize, rightMods: 'win' | 'fn' = 'fn'): AnsiKey[] {
+  if (size === '60') return ansi60(rightMods);
+  if (size === '65') return ansi65(rightMods);
   if (size === 'compact99') return compact99(rightMods);
   return size === 'full' ? [...tkl(rightMods), ...numpad()] : tkl(rightMods);
 }

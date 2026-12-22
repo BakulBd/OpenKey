@@ -312,7 +312,8 @@ function App() {
           )}
         </div>
       </aside>
-      <div className="content">
+      {/* The open drawer covers the page on narrow screens, so Tab stays inside the drawer. */}
+      <div className="content" inert={(narrow && navOpen) || undefined}>
         <header className="topbar">
           <button
             ref={toggleRef}
@@ -393,20 +394,10 @@ function PageError({ error, onRetry }: { error: Error; onRetry: () => void }) {
 export function Logo() {
   return (
     <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true" className="logo">
-      <rect
-        x="2"
-        y="7"
-        width="28"
-        height="18"
-        rx="4"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-      />
-      <rect x="7" y="12" width="4" height="3" rx="1" fill="currentColor" />
-      <rect x="14" y="12" width="4" height="3" rx="1" fill="currentColor" />
-      <rect x="21" y="12" width="4" height="3" rx="1" fill="var(--accent)" />
-      <rect x="9" y="18" width="14" height="3" rx="1" fill="currentColor" />
+      <rect x="1" y="2" width="9.3" height="13.4" rx="2.4" fill="var(--key-esc-top)" />
+      <rect x="11.4" y="2" width="9.3" height="13.4" rx="2.4" fill="currentColor" />
+      <rect x="21.7" y="2" width="9.3" height="13.4" rx="2.4" fill="currentColor" />
+      <rect x="1" y="16.6" width="30" height="13.4" rx="2.4" fill="currentColor" />
     </svg>
   );
 }

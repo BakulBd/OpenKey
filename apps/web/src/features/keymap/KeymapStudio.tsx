@@ -5,6 +5,8 @@ import {
   canRedo,
   canUndo,
   createHistory,
+  capAction,
+  capUsageName,
   describeAction,
   keyBySlot,
   keycodeCatalog,
@@ -304,11 +306,8 @@ export default function KeymapStudio() {
             }}
             shortLegend={(k) => {
               const action = h.present[k.slot];
-              if (!via) return undefined;
-              if (action?.kind === 'special' && action.code === 1) return '▽';
-              if (action?.kind === 'layer')
-                return (action.mode === 'momentary' ? 'MO' : 'TG') + '(' + action.layer + ')';
-              return undefined;
+              if (via && action?.kind === 'special' && action.code === 1) return '▽';
+              return action && capAction(action, capUsageName);
             }}
             highlight={(k) =>
               !actionsEqual(h.present[k.slot] ?? DEFAULT, h.applied[k.slot] ?? DEFAULT)
@@ -320,9 +319,11 @@ export default function KeymapStudio() {
             <span>
               <span className="swatch staged" /> {t('keymap.stagedLegend')}
             </span>
-            <span>
-              <span className="swatch mapped" /> {t('keymap.mappedLegend')}
-            </span>
+            {layout.keys.some((k) => k.label) && (
+              <span>
+                <span className="swatch mapped" /> {t('keymap.mappedLegend')}
+              </span>
+            )}
             {via && Object.values(h.present).some((a) => a.kind === 'special' && a.code === 1) && (
               <span>▽ {t('keymap.transparent')}</span>
             )}

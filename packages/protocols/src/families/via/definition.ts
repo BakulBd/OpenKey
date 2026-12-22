@@ -1,3 +1,4 @@
+import { fitKeys, keyBounds, turnKey } from '@openkey/core';
 import type { KeyboardLayout, PhysicalKey } from '@openkey/core';
 import { parseMenus } from './menus.js';
 import type { CustomMenu } from './menus.js';
@@ -109,20 +110,7 @@ const num = (v: unknown): number | undefined =>
 /** Finished key list → layout; positions are shifted so the top-left key is at 0,0. */
 function finish(id: string, name: string, keys: PhysicalKey[], source: string): KeyboardLayout {
   if (keys.length === 0) throw new DefinitionError('The definition has no keys.');
-  const minX = Math.min(...keys.map((k) => k.x));
-  const minY = Math.min(...keys.map((k) => k.y));
-  for (const k of keys) {
-    k.x -= minX;
-    k.y -= minY;
-  }
-  return {
-    id,
-    name,
-    width: Math.max(...keys.map((k) => k.x + k.w)),
-    height: Math.max(...keys.map((k) => k.y + k.h)),
-    keys,
-    source,
-  };
+  return { id, name, ...fitKeys(keys), source };
 }
 
 const key = (
@@ -177,18 +165,19 @@ const PAIR = /^\s*(\d+)\s*,\s*(\d+)\s*$/;
 
 /**
  * Keyboard Layout Editor rows → keys, split by layout option. Supports the properties VIA
- * definitions use: x, y, w, h, rx/ry (cluster origin), d (decal, skipped), a (legend alignment).
- * Rotation is ignored: keys are drawn axis-aligned at their cluster position.
+ * definitions use: x, y, w, h, r (turn about the cluster origin), rx/ry (cluster origin), d (decal,
+ * skipped), a (legend alignment).
  */
 export function parseKleParts(rows: unknown, cols: number, matrixRows = 32): LayoutParts {
   if (!Array.isArray(rows)) throw new DefinitionError('layouts.keymap must be an array of rows.');
   const parts: LayoutParts = { common: [], groups: {} };
   const cur = { x: 0, y: 0, w: 1, h: 1, decal: false, a: 0 };
-  const cluster = { x: 0, y: 0 };
+  const cluster = { x: 0, y: 0, r: 0 };
   for (const row of rows) {
     if (!Array.isArray(row)) continue; // metadata object at the top of KLE files
     for (const item of row) {
       if (isObj(item)) {
+        if (typeof item.r === 'number') cluster.r = item.r;
         if (typeof item.rx === 'number') {
           cluster.x = item.rx;
           cur.x = cluster.x;
@@ -225,8 +214,9 @@ export function parseKleParts(rows: unknown, cols: number, matrixRows = 32): Lay
               m ? { row: Number(m[1]), col: Number(m[2]) } : null,
             )
           : [key(Number(m![1]), Number(m![2]), cols, cur.x, cur.y, cur.w, cur.h)];
-        if (option) (parts.groups[`${option[1]},${option[2]}`] ??= []).push(...ks);
-        else parts.common.push(...ks);
+        const placed = ks.map((k) => turnKey(k, cluster.r, cluster.x, cluster.y));
+        if (option) (parts.groups[`${option[1]},${option[2]}`] ??= []).push(...placed);
+        else parts.common.push(...placed);
       }
       cur.x += cur.w;
       cur.w = 1;
@@ -245,9 +235,17 @@ export function parseKle(rows: unknown, cols: number, name: string): PhysicalKey
   return selectKeys(parseKleParts(rows, cols), []);
 }
 
+/** A key from an object with x, y, w, h and an optional turn r about rx, ry (QMK, compiled VIA). */
+const placed = (k: Record<string, unknown>, r: number, c: number, cols: number, label = '') => {
+  const x = Number(k.x ?? 0);
+  const y = Number(k.y ?? 0);
+  const box = key(r, c, cols, x, y, Number(k.w ?? 1), Number(k.h ?? 1), label);
+  return turnKey(box, num(k.r) ?? 0, num(k.rx) ?? x, num(k.ry) ?? y);
+};
+
 const bounds = (keys: PhysicalKey[]) => ({
-  x: Math.min(...keys.map((k) => k.x)),
-  y: Math.min(...keys.map((k) => k.y)),
+  x: Math.min(...keys.map((k) => keyBounds(k).left)),
+  y: Math.min(...keys.map((k) => keyBounds(k).top)),
 });
 
 /**
@@ -412,16 +410,7 @@ function parseQmk(j: Record<string, unknown>): ViaDefinition {
   const name = typeof j.keyboard_name === 'string' ? j.keyboard_name : 'QMK keyboard';
   const keys = items.map((k) => {
     const [r, c] = k.matrix as [number, number];
-    return key(
-      r,
-      c,
-      cols,
-      Number(k.x ?? 0),
-      Number(k.y ?? 0),
-      Number(k.w ?? 1),
-      Number(k.h ?? 1),
-      typeof k.label === 'string' ? k.label : '',
-    );
+    return placed(k, r, c, cols, typeof k.label === 'string' ? k.label : '');
   });
   const usb = isObj(j.usb) ? j.usb : {};
   const vendorId = num(usb.vid);
@@ -458,16 +447,7 @@ function parseCompiled(j: Record<string, unknown>): ViaDefinition {
   if (!(rows >= 1 && rows <= 32 && cols >= 1 && cols <= 32))
     throw new DefinitionError('matrix.rows and matrix.cols must be 1–32.');
   const name = typeof j.name === 'string' ? j.name : 'VIA keyboard';
-  const toKey = (k: Record<string, unknown>) =>
-    key(
-      Number(k.row),
-      Number(k.col),
-      cols,
-      Number(k.x ?? 0),
-      Number(k.y ?? 0),
-      Number(k.w ?? 1),
-      Number(k.h ?? 1),
-    );
+  const toKey = (k: Record<string, unknown>) => placed(k, Number(k.row), Number(k.col), cols);
   const inRange = (k: Record<string, unknown>) =>
     typeof k.row === 'number' &&
     typeof k.col === 'number' &&

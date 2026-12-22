@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { CATALOG, MODEL_GUIDE } from '@openkey/devices';
 import type { DeviceIdentity } from '@openkey/core';
 import type { MockHidDevice } from '@openkey/hid';
-import { byTech, createDefaultRegistry, royuan, sonixFeature } from '@openkey/protocols';
+import {
+  SERIAL_PROTOCOLS,
+  byTech,
+  createDefaultRegistry,
+  royuan,
+  sonixFeature,
+} from '@openkey/protocols';
 
 const hex4 = (n: number) => n.toString(16).toUpperCase().padStart(4, '0');
 const revisions = MODEL_GUIDE.flatMap((e) =>
@@ -10,12 +16,12 @@ const revisions = MODEL_GUIDE.flatMap((e) =>
 );
 
 describe('model guide', () => {
-  // ZMK Studio is reached over USB serial and is not in the HID registry.
+  // ZMK Studio and Kaleidoscope are reached over USB serial and are not in the HID registry.
   const ids = new Set([
     ...createDefaultRegistry()
       .list()
       .map((p) => p.id),
-    'zmk-studio',
+    ...SERIAL_PROTOCOLS.map((p) => p.id),
   ]);
   it('names only adapters that exist', () => {
     for (const e of MODEL_GUIDE)

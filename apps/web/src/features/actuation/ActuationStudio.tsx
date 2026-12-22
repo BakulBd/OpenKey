@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import type { KeyboardLayout, Transaction } from '@openkey/core';
 import type { hmk, via } from '@openkey/protocols';
 import { useKeyboard } from '../../state/keyboard.js';
+import { useNamedLayout } from '../../state/useNamedLayout.js';
 import { useT } from '../../i18n/i18n.js';
-import { Card, Field, PageHeader, SourceNote, Toggle } from '../../components/ui.js';
+import { Card, Field, FileButton, PageHeader, SourceNote, Toggle } from '../../components/ui.js';
 import { KeyboardView } from '../../components/KeyboardView.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
@@ -52,26 +53,32 @@ const SWITCH_PROFILES: readonly SwitchProfile[] = [
 const pct = (v: number) => Math.round((v / 255) * 100);
 const mmFor = (v: number, maxMm: number) => ((v / 255) * maxMm).toFixed(2);
 const same = (a?: Actuation, b?: Actuation) => JSON.stringify(a) === JSON.stringify(b);
+const isStep = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 255;
+const isActuation = (a: Actuation) =>
+  isStep(a.actuationPoint) &&
+  isStep(a.rtDown) &&
+  isStep(a.rtUp) &&
+  typeof a.continuous === 'boolean';
 
 // Hex colours let KeyboardView choose contrasting text on both light and dark keys.
 const DEPTH_COLORS = [
-  '#e0f2fe',
-  '#bae6fd',
-  '#7dd3fc',
-  '#56c4f5',
-  '#38bdf8',
-  '#0ea5e9',
-  '#0284c7',
-  '#0369a1',
-  '#075985',
-  '#0c4a6e',
+  '#e3eeec',
+  '#c8dedc',
+  '#a9cbc9',
+  '#88b7b6',
+  '#66a1a2',
+  '#458a8d',
+  '#277378',
+  '#125e65',
+  '#0a4a51',
+  '#07363c',
 ];
 const WASD_LABELS = new Set(['W', 'A', 'S', 'D', 'w', 'a', 's', 'd']);
 
 const ACTUATION_PRESETS: readonly {
   id: string;
   labelKey: 'act.preset.fps' | 'act.preset.balanced' | 'act.preset.typing';
-  patch: Partial<Actuation>;
+  patch: Actuation;
 }[] = [
   {
     id: 'fps',
@@ -99,6 +106,7 @@ export default function ActuationStudio() {
   const t = useT();
   const { device, apply, gate, notify } = useKeyboard();
   const host = device?.driver as unknown as ActuationHost | undefined;
+  const layout = useNamedLayout();
   const [applied, setApplied] = useState<Actuation[] | null>(null);
   const [values, setValues] = useState<Actuation[] | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -167,8 +175,7 @@ export default function ActuationStudio() {
   const changed = values && applied ? values.filter((v, i) => !same(v, applied[i])).length : 0;
   const track = useChangeTracking('actuation', ['actuation', 'rapidTrigger'], changed);
   if (!device || !host?.getActuations) return null;
-  if (!values || !applied) return pending;
-  const layout = host.getLayout();
+  if (!values || !applied || !layout) return pending;
   const picked = [...selected];
   const first = values[picked[0] ?? -1];
 
@@ -240,7 +247,7 @@ export default function ActuationStudio() {
         if (!Array.isArray(parsed.actuations) || parsed.actuations.length !== values.length) {
           notify({
             kind: 'error',
-            title: 'Actuation profile length does not match this keyboard.',
+            title: t('act.import.other'),
           });
           return;
         }
@@ -252,26 +259,33 @@ export default function ActuationStudio() {
             parsed.analogProfile !== host.analogProfile
           )
             throw new Error('Profile mismatch');
-          const restored = parsed.actuations.map((a, i) => {
-            if (applied[i]?.locked) return applied[i]!;
-            if (!he.valid(a)) throw new Error('Invalid HE settings');
+        }
+        const deadzone = parsed.globalDeadzone;
+        if (deadzone && ![deadzone.pressDeadMm, deadzone.releaseDeadMm].every(Number.isFinite))
+          throw new Error('Invalid deadzones');
+        // Built on the keyboard's own entries, so a file with another key order is not a change.
+        setValues(
+          parsed.actuations.map((a, i) => {
+            const now = applied[i]!;
+            if (now.locked) return now;
+            if (!isActuation(a) || (he && !he.valid(a))) throw new Error('Invalid settings');
             return {
+              ...now,
               actuationPoint: a.actuationPoint,
               rtDown: a.rtDown,
               rtUp: a.rtUp,
-              continuous: false,
+              continuous: !he && a.continuous,
             };
-          });
-          setValues(restored);
-        } else setValues(parsed.actuations);
+          }),
+        );
         if (!he && parsed.switchProfile) setSwitchProfileId(parsed.switchProfile);
-        if (parsed.globalDeadzone && globalDb) setGlobalDb(parsed.globalDeadzone);
+        if (deadzone && globalDb) setGlobalDb(deadzone);
         notify({
           kind: 'ok',
-          title: 'Loaded actuation profile — review and click Apply to write.',
+          title: t('act.import.done'),
         });
       } catch {
-        notify({ kind: 'error', title: 'Could not read actuation JSON file.' });
+        notify({ kind: 'error', title: t('act.import.failed') });
       }
     });
   };
@@ -325,29 +339,25 @@ export default function ActuationStudio() {
               {t('act.none')}
             </button>
             <button type="button" className="btn ghost small" onClick={exportProfile}>
-              Export JSON
+              {t('act.export')}
             </button>
-            <label className="btn ghost small">
-              Import JSON
-              <input
-                type="file"
-                accept="application/json"
-                hidden
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) importProfile(f);
-                  e.target.value = '';
-                }}
-              />
-            </label>
+            <FileButton
+              label={t('act.import')}
+              accept="application/json"
+              onFile={importProfile}
+              variant="ghost"
+              small
+            />
           </div>
         }
       >
         {he ? (
-          <p className="small">{t('act.keychron', { n: host.analogProfile! })}</p>
+          <p className="small">
+            {t('act.keychron', { model: device.info.model, n: host.analogProfile! })}
+          </p>
         ) : (
           <div className="form-grid">
-            <Field label="Switch travel profile">
+            <Field label={t('act.switch')}>
               <select value={switchProfileId} onChange={(e) => setSwitchProfileId(e.target.value)}>
                 {SWITCH_PROFILES.map((sp) => (
                   <option key={sp.id} value={sp.id}>
@@ -361,13 +371,13 @@ export default function ActuationStudio() {
         <KeyboardView
           layout={layout}
           label={t('act.keys')}
-          selected={null}
-          highlight={(k) => selected.has(k.slot)}
+          selected={selected}
+          highlight={(k) => !same(values[k.slot], applied[k.slot])}
           locked={(k) => !!values[k.slot]?.locked}
           shortLegend={(k) => {
             const v = values[k.slot];
             if (!v || v.locked) return undefined;
-            return `${mm(v.actuationPoint)} ${v.rtDown ? 'RT' : 'mm'}`;
+            return `${mm(v.actuationPoint)}${v.rtDown ? ' RT' : ''}`;
           }}
           legend={(k) => {
             const v = values[k.slot];
@@ -399,7 +409,7 @@ export default function ActuationStudio() {
             <span className="small muted">{t('act.presets')}</span>
             {ACTUATION_PRESETS.map((p) => (
               <button key={p.id} type="button" className="chip" onClick={() => update(p.patch)}>
-                {t(p.labelKey)}
+                {t(p.labelKey, { mm: mm(p.patch.actuationPoint) })}
               </button>
             ))}
           </div>
@@ -468,13 +478,10 @@ export default function ActuationStudio() {
         </Card>
       )}
       {globalDb && host.setGlobalDb && (
-        <Card title="Global Top & Bottom Deadzones">
-          <p className="small muted">
-            Encoded in exact microns (mm × 1000) with hardware read-back verification. Prevents
-            accidental edge-triggers at the top and bottom of magnetic switch travel.
-          </p>
+        <Card title={t('act.dead')}>
+          <p className="small muted">{t('act.dead.text')}</p>
           <div className="form-grid">
-            <Field label={`Top (press) deadzone: ${globalDb.pressDeadMm.toFixed(2)} mm`}>
+            <Field label={t('act.dead.top', { v: globalDb.pressDeadMm.toFixed(2) })}>
               <input
                 type="range"
                 min={5}
@@ -485,7 +492,7 @@ export default function ActuationStudio() {
                 }
               />
             </Field>
-            <Field label={`Bottom (release) deadzone: ${globalDb.releaseDeadMm.toFixed(2)} mm`}>
+            <Field label={t('act.dead.bottom', { v: globalDb.releaseDeadMm.toFixed(2) })}>
               <input
                 type="range"
                 min={5}
@@ -504,7 +511,7 @@ export default function ActuationStudio() {
               void apply(
                 'actuation',
                 {
-                  label: 'Update top & bottom deadzones',
+                  label: t('act.dead.apply'),
                   acknowledged: true,
                   apply: (next: GlobalDeadzoneConfig) => host.setGlobalDb!(next),
                   readbackFromDevice: host.getGlobalDb,
@@ -514,33 +521,31 @@ export default function ActuationStudio() {
               )
             }
           >
-            Apply deadzones
+            {t('act.dead.apply')}
           </button>
         </Card>
       )}
       {host.setSocdPair && (
-        <Card title="SOCD / Snap Tap (Hardware Pair)">
-          <p className="small muted">
-            Configure simultaneous opposing directional keys directly on the keyboard controller.
-          </p>
+        <Card title={t('act.socd')}>
+          <p className="small muted">{t('act.socd.text')}</p>
           <div className="form-grid">
-            <Field label="Key pair">
+            <Field label={t('act.socd.pair')}>
               <select value={socdPair} onChange={(e) => setSocdPair(e.target.value as 'ad' | 'ws')}>
-                <option value="ad">A + D (Strafe)</option>
-                <option value="ws">W + S (Forward / Back)</option>
+                <option value="ad">{t('act.socd.ad')}</option>
+                <option value="ws">{t('act.socd.ws')}</option>
               </select>
             </Field>
-            <Field label="Resolution mode">
+            <Field label={t('act.socd.mode')}>
               <select
                 value={socdMode}
                 onChange={(e) =>
                   setSocdMode(e.target.value as 'last-input' | 'neutral' | 'key-a' | 'key-b')
                 }
               >
-                <option value="last-input">Last Input Priority (Snap Tap)</option>
-                <option value="neutral">Neutral (cancel both)</option>
-                <option value="key-a">First Key Priority</option>
-                <option value="key-b">Second Key Priority</option>
+                <option value="last-input">{t('act.socd.last')}</option>
+                <option value="neutral">{t('act.socd.neutral')}</option>
+                <option value="key-a">{t('act.socd.first')}</option>
+                <option value="key-b">{t('act.socd.second')}</option>
               </select>
             </Field>
           </div>
@@ -553,7 +558,7 @@ export default function ActuationStudio() {
               void apply(
                 'actuation',
                 {
-                  label: `Apply SOCD (${socdPair.toUpperCase()}, ${socdMode})`,
+                  label: t('act.socd.apply'),
                   acknowledged: true,
                   apply: () => host.setSocdPair!(kA, kB, socdMode),
                 },
@@ -562,53 +567,34 @@ export default function ActuationStudio() {
               );
             }}
           >
-            Apply SOCD pair
+            {t('act.socd.apply')}
           </button>
         </Card>
       )}
       <Card
-        title="Live Sensitivity & Tap Tester"
+        title={t('act.tap')}
         actions={
           <button type="button" className="btn small" onClick={() => setTesterActive((v) => !v)}>
-            {testerActive ? 'Stop tester' : 'Start live tester'}
+            {t(testerActive ? 'act.tap.stop' : 'act.tap.start')}
           </button>
         }
       >
         <p className="small muted">
           {testerActive
             ? lastTap
-              ? `Last tap: ${lastTap.key} — held for ${lastTap.holdMs} ms.`
-              : 'Press and release a key to measure how long it was held.'
-            : 'This local timer measures the interval between browser key events. It cannot measure physical travel or switch latency.'}
+              ? t('act.tap.last', { key: lastTap.key, ms: lastTap.holdMs })
+              : t('act.tap.wait')
+            : t('act.tap.text')}
         </p>
       </Card>
       {!he && (
-        <Card title="Guided Calibration & Safety Checklist">
-          <details>
-            <summary className="small">
-              How to calibrate magnetic switches safely without risking firmware corruption
-            </summary>
-            <ol className="steps small">
-              <li>
-                <strong>Export a backup first:</strong> Use <em>Export JSON</em> above before tuning
-                aggressive 0.1–0.2 mm actuation points.
-              </li>
-              <li>
-                <strong>Avoid destructive raw flash commands:</strong> OpenKey intentionally blocks
-                unverified bootloader, EEPROM-erase, and raw factory-calibration opcodes unless
-                independently hardware-verified for your controller.
-              </li>
-              <li>
-                <strong>If a switch drifts after swapping switches:</strong> Set a conservative
-                0.15–0.20 mm top &amp; bottom deadzone and test every switch in the Live Sensitivity
-                Tester or <a href="#tester">Keyboard Tester</a>.
-              </li>
-              <li>
-                <strong>Power-cycle check:</strong> Unplug and reconnect your USB cable after
-                applying changes to verify onboard flash persistence.
-              </li>
-            </ol>
-          </details>
+        <Card title={t('act.safe')}>
+          <ol className="steps small">
+            <li>{t('act.safe.backup')}</li>
+            <li>{t('act.safe.swap')}</li>
+            <li>{t('act.safe.replug')}</li>
+          </ol>
+          <p className="small muted">{t('act.safe.never')}</p>
         </Card>
       )}
       <ChangeBar

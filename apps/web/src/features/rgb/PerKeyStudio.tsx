@@ -16,6 +16,7 @@ import {
 } from '@openkey/core';
 import type { History, PerKeyPatternId, PerKeyRgb, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
+import { useNamedLayout } from '../../state/useNamedLayout.js';
 import { useT } from '../../i18n/i18n.js';
 import { Card, Field, SourceNote } from '../../components/ui.js';
 import { KeyboardView } from '../../components/KeyboardView.js';
@@ -38,7 +39,7 @@ export function PerKeyStudio() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const source = device?.caps.perKeyRgb.read;
   const readable = source !== 'none';
-  const layout = device?.driver.getLayout();
+  const layout = useNamedLayout();
   const lights = layout
     ? layout.keys.map((k) => k.light).filter((n): n is number => n !== null)
     : [];

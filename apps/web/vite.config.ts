@@ -39,6 +39,7 @@ function serviceWorker(): Plugin {
           !f.endsWith('.txt') &&
           f !== '404.html' &&
           f !== 'seo.css' &&
+          !f.startsWith('fonts/') &&
           !f.startsWith('brands/') &&
           !f.startsWith('keyboards/') &&
           !f.startsWith('protocols/') &&

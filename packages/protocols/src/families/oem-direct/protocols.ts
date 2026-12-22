@@ -24,12 +24,13 @@ import { DirectLightingDriver } from '../common/direct-lighting.js';
  * detecting.
  */
 type Open = (i: HidInterfaceInfo) => Promise<HidTransport>;
-interface DriverOpts {
+export interface DriverOpts {
   store: StateStore;
   open: Open;
+  sleep?: (ms: number) => Promise<void>;
 }
 
-interface DirectProtocol {
+export interface DirectProtocol {
   id: string;
   name: string;
   ids: readonly { vendorId: number; productId: number; model: string }[];
@@ -42,10 +43,11 @@ interface DirectProtocol {
     model: string,
     opts: DriverOpts,
   ) => DirectLightingDriver;
+  canRelease?: boolean;
   limitations?: string[];
 }
 
-function defineDirect(p: DirectProtocol): ProtocolDefinition {
+export function defineDirect(p: DirectProtocol): ProtocolDefinition {
   const modelOf = (g: HidDeviceGroupInfo) =>
     p.ids.find((m) => m.vendorId === g.identity.vendorId && m.productId === g.identity.productId);
   const channel = (g: HidDeviceGroupInfo) =>
@@ -58,8 +60,9 @@ function defineDirect(p: DirectProtocol): ProtocolDefinition {
       status: 'community',
       transports: { input: ['usb'], configuration: ['usb'] },
       verification: `Implemented from OpenRGB, whose users run it on these keyboards; tested against a simulator, not yet run by OpenKey.`,
-      safety:
-        'Direct lighting only: colours are not stored by the keyboard, and “Keyboard’s own lighting” gives control back. Nothing is sent while detecting.',
+      safety: p.canRelease
+        ? 'Direct lighting only: colours are not stored by the keyboard, and “Keyboard’s own lighting” gives control back. Nothing is sent while detecting.'
+        : 'Direct lighting only: colours are not stored by the keyboard (unplug it to restore its own lighting). Nothing is sent while detecting.',
       provenance: [
         { source: 'public-reverse-engineering', reference: p.reference, status: Evidence.INFERRED },
       ],
@@ -142,14 +145,22 @@ function defineDirect(p: DirectProtocol): ProtocolDefinition {
       return p.make(group, ch, m.model, {
         store: opts.store,
         open: async (i) => new LoggingTransport(await group.openInterface(i), opts.log),
+        ...(opts.sleep ? { sleep: opts.sleep } : {}),
       });
     },
   };
 }
 
-const notKeyboard = (c: HidCollection) =>
+export const notKeyboard = (c: HidCollection) =>
   !(c.usagePage === 0x01 && (c.usage === 0x06 || c.usage === 0x02));
-const OPENRGB = (path: string) => `OpenRGB Controllers/${path} (GPL-2.0; facts only)`;
+export const OPENRGB = (path: string) => `OpenRGB Controllers/${path} (GPL-2.0; facts only)`;
+
+/** HyperX keyboards leave direct mode when frames stop; OpenRGB repeats the frame this often. */
+export const HYPERX_REFRESH_MS = 50;
+export const HYPERX_LIMITATIONS = [
+  'Implemented from OpenRGB facts and simulator-tested; not run on hardware by OpenKey.',
+  'The keyboard returns to its own lighting when updates stop. OpenKey repeats the colours while connected: keep it open and in view, because browsers slow down hidden tabs.',
+];
 
 // ---------------------------------------------------------------- A4Tech Bloody B820R
 
@@ -307,6 +318,7 @@ export const bloodyB820RProtocol = defineDirect({
     c.featureReports.some((r) => r.reportId === B820R_REPORT && r.size === B820R_BYTES),
   channelText: 'FF52 feature report 7 (63 B)',
   reference: OPENRGB('A4TechController/BloodyB820RController'),
+  canRelease: true,
   make: (g, i, model, o) =>
     new BloodyB820RDriver(
       g,
@@ -474,9 +486,7 @@ export const hyperxOriginsProtocol = defineDirect({
   channel: (c) => notKeyboard(c) && c.featureReports.some((r) => r.reportId === 0 && r.size === 64),
   channelText: 'vendor feature report 0 (64 B)',
   reference: OPENRGB('HyperXKeyboardController/HyperXAlloyOriginsController'),
-  limitations: [
-    'There is no command to give the lighting back: unplug the keyboard to see its own effects again.',
-  ],
+  limitations: HYPERX_LIMITATIONS,
   make: (g, i, model, o) =>
     new HyperXOriginsDriver(
       g,
@@ -491,6 +501,7 @@ export const hyperxOriginsProtocol = defineDirect({
         source: OPENRGB('HyperXKeyboardController/HyperXAlloyOriginsController'),
         evidence: Evidence.INFERRED,
         canRelease: false,
+        keepAliveMs: HYPERX_REFRESH_MS,
       },
       o,
     ),

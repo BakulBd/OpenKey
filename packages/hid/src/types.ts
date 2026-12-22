@@ -68,6 +68,8 @@ export interface HidTransport {
   readInputReport(timeoutMs: number): Promise<Uint8Array | null>;
   /** Discards queued input reports. */
   drainInput(): void;
+  /** Runs a keep-alive that repeats earlier reports: a traffic log records only its failures. */
+  routine?<T>(work: () => Promise<T>): Promise<T>;
 }
 
 /** A device group that can open transports for its interfaces. */

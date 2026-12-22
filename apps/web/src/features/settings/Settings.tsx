@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useKeyboard } from '../../state/keyboard.js';
 import { LOCALES, useI18n } from '../../i18n/i18n.js';
-import { Card, Field, KV, PageHeader, download } from '../../components/ui.js';
+import { Card, Field, FileButton, KV, PageHeader, download } from '../../components/ui.js';
 import { Dialog } from '../../components/Dialog.js';
 import {
   clearAll,
@@ -115,28 +115,19 @@ export default function Settings() {
             >
               {t('settings.exportAll')}
             </button>
-            <label className="btn ghost file-btn">
-              {t('settings.importAll')}
-              <input
-                type="file"
-                accept="application/json,.json"
-                disabled={busy}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = '';
-                  if (f)
-                    void run(async () => {
-                      const doc: unknown = JSON.parse(await f.text());
-                      const batch = inspectLocalData(doc);
-                      setPreview({
-                        doc,
-                        records: batch.records.length,
-                        mirror: batch.mirror.length,
-                      });
-                    }, t('settings.importFailed'));
-                }}
-              />
-            </label>
+            <FileButton
+              label={t('settings.importAll')}
+              accept="application/json,.json"
+              variant="ghost"
+              disabled={busy}
+              onFile={(f) =>
+                void run(async () => {
+                  const doc: unknown = JSON.parse(await f.text());
+                  const batch = inspectLocalData(doc);
+                  setPreview({ doc, records: batch.records.length, mirror: batch.mirror.length });
+                }, t('settings.importFailed'))
+              }
+            />
             <button
               type="button"
               className="btn danger"

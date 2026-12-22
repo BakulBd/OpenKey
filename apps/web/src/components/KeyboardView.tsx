@@ -1,15 +1,18 @@
-import { useRef, useState } from 'react';
-import type { KeyboardEvent, PointerEvent } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import type { KeyboardLayout, PhysicalKey } from '@openkey/core';
+import { capTone } from './cap-tone.js';
+import { keyRows } from './key-rows.js';
 
 export interface KeyboardViewProps {
   layout: KeyboardLayout;
   /** Accessible name of the whole board. */
   label: string;
-  selected?: number | null;
+  /** The selected slot, or a set of slots where several keys can be chosen. */
+  selected?: number | null | ReadonlySet<number>;
   /** Secondary legend per key (e.g. the remapped action). */
   legend?: (key: PhysicalKey) => string | undefined;
-  /** Optional cap-sized form. The accessible name and tooltip retain the full legend. */
+  /** Optional cap-sized form of `legend`, shown only where `legend` is. The accessible name and tooltip retain the full legend. */
   shortLegend?: (key: PhysicalKey) => string | undefined;
   /** Key fill colour (per-key RGB). */
   fill?: (key: PhysicalKey) => string | undefined;
@@ -23,6 +26,8 @@ export interface KeyboardViewProps {
   onKeyDrag?: (key: PhysicalKey) => void;
   /** Shown on narrow screens, where the board scrolls sideways to keep keys touch-sized. */
   scrollHint?: string;
+  /** Drawn inside the board's screen, if the layout declares one. */
+  screen?: ReactNode;
 }
 
 const UNIT = 54;
@@ -81,16 +86,20 @@ export function KeyboardView({
   onKey,
   onKeyDrag,
   scrollHint,
+  screen,
 }: KeyboardViewProps) {
   const [focusId, setFocusId] = useState<string | null>(null);
   const refs = useRef(new Map<string, SVGGElement>());
   const w = layout.width * UNIT;
   const h = layout.height * UNIT;
   const interactive = !!onKey;
+  const rows = useMemo(() => keyRows(layout.keys), [layout]);
+  const many = typeof selected === 'object' && selected !== null;
+  const isSelected = (k: PhysicalKey) => (many ? selected.has(k.slot) : k.slot === selected);
   const tabKey =
     layout.keys.find((k) => k.id === focusId)?.id ??
-    layout.keys.find((k) => k.slot === selected)?.id ??
-    layout.keys[0]?.id;
+    layout.keys.find(isSelected)?.id ??
+    rows[0]?.[0]?.id;
 
   const onKeyDown = (k: PhysicalKey, e: KeyboardEvent) => {
     const dir: Record<string, [number, number]> = {
@@ -120,8 +129,9 @@ export function KeyboardView({
         viewBox={`-8 -8 ${w + 16} ${h + 16}`}
         role={interactive ? 'grid' : 'img'}
         aria-label={label}
+        aria-multiselectable={interactive && many ? true : undefined}
       >
-        <rect x={-8} y={-8} width={w + 16} height={h + 16} rx={16} className="kb-case" />
+        <rect x={-8} y={-8} width={w + 16} height={h + 16} rx={12} className="kb-case" />
         {/* Only controls the layout declares are drawn; positions are never guessed. */}
         {layout.extras?.map((x) =>
           x.kind === 'knob' ? (
@@ -134,111 +144,139 @@ export function KeyboardView({
               <path d="M0 -16v6" className="kb-index" />
             </g>
           ) : (
-            <rect
-              key={x.id}
-              x={x.x * UNIT + 2}
-              y={x.y * UNIT + 2}
-              width={x.w * UNIT - 4}
-              height={x.h * UNIT - 4}
-              rx={4}
-              className="kb-screen"
-            />
-          ),
-        )}
-        {layout.keys.map((k) => {
-          const x = k.x * UNIT + 2;
-          const y = k.y * UNIT + 2;
-          const kw = k.w * UNIT - 4;
-          const kh = k.h * UNIT - 4;
-          const color = fill?.(k);
-          const ink = color && /^#[0-9a-f]{6}$/i.test(color) ? keyInk(color) : undefined;
-          const sub = legend?.(k);
-          const isLocked = locked?.(k) ?? false;
-          const cls = [
-            'kb-key',
-            ink ? 'is-painted' : '',
-            selected === k.slot ? 'is-selected' : '',
-            highlight?.(k) ? 'is-staged' : '',
-            pressed?.(k) ? 'is-pressed' : '',
-            sub ? 'is-mapped' : '',
-            isLocked ? 'is-locked' : '',
-          ].join(' ');
-          // Long action names are shortened on the cap; the full text is in the accessible name and tooltip.
-          const maxChars = Math.max(4, Math.floor(kw / 7));
-          const compact = shortLegend?.(k) ?? sub;
-          const shown =
-            k.w < 0.65
-              ? undefined
-              : compact && compact.length > maxChars
-                ? `${compact.slice(0, maxChars - 1)}…`
-                : compact;
-          return (
-            <g
-              key={k.id}
-              ref={(el) => {
-                if (el) refs.current.set(k.id, el);
-                else refs.current.delete(k.id);
-              }}
-              className={cls}
-              tabIndex={interactive ? (k.id === tabKey ? 0 : -1) : undefined}
-              role={interactive ? 'gridcell' : undefined}
-              aria-selected={interactive ? selected === k.slot : undefined}
-              aria-disabled={interactive && isLocked ? true : undefined}
-              aria-label={interactive ? `${k.label}${sub ? `: ${sub}` : ''}` : undefined}
-              onFocus={() => setFocusId(k.id)}
-              onPointerDown={(e: PointerEvent<SVGGElement>) => {
-                if (!interactive || e.pointerType === 'touch' || e.button > 0) return;
-                e.preventDefault();
-                e.currentTarget.focus({ preventScroll: true });
-                onKey?.(k);
-              }}
-              onPointerUp={(e) => {
-                if (e.pointerType === 'touch') onKey?.(k);
-              }}
-              onPointerEnter={(e) => {
-                if (e.pointerType !== 'touch' && e.buttons === 1) onKeyDrag?.(k);
-              }}
-              onKeyDown={(e) => onKeyDown(k, e)}
-            >
-              {(sub || ink) && <title>{`${k.label} · ${sub ?? color}`}</title>}
+            <g key={x.id}>
               <rect
-                x={x}
-                y={y}
-                width={kw}
-                height={kh}
-                rx={7}
-                className="kb-cap"
-                style={color ? { fill: color } : undefined}
+                x={x.x * UNIT + 2}
+                y={x.y * UNIT + 2}
+                width={x.w * UNIT - 4}
+                height={x.h * UNIT - 4}
+                rx={4}
+                className="kb-screen"
               />
-              <rect x={x + 4} y={y + 3} width={kw - 8} height={kh - 10} rx={5} className="kb-top" />
-              <text
-                x={x + (shown ? 8 : kw / 2)}
-                y={y + (shown ? 18 : kh / 2 + 2)}
-                textAnchor={shown ? 'start' : 'middle'}
-                style={{
-                  fill: ink,
-                  ...(k.label.length * 7 > kw - 6
-                    ? { fontSize: Math.max(8, ((kw - 6) / k.label.length) * 1.5) }
-                    : {}),
-                }}
-                className={shown ? 'kb-label kb-label-small' : 'kb-label'}
-              >
-                {k.label}
-              </text>
-              {shown && (
-                <text
-                  x={x + kw / 2}
-                  y={y + kh - 11}
-                  className="kb-sub"
-                  textAnchor="middle"
-                  style={{ fill: ink }}
+              {screen && (
+                <foreignObject
+                  x={x.x * UNIT + 5}
+                  y={x.y * UNIT + 5}
+                  width={x.w * UNIT - 10}
+                  height={x.h * UNIT - 10}
                 >
-                  {shown}
-                </text>
+                  {screen}
+                </foreignObject>
               )}
             </g>
-          );
-        })}
+          ),
+        )}
+        {rows.map((row, i) => (
+          <g key={i} role={interactive ? 'row' : undefined}>
+            {row.map((k) => {
+              const x = k.x * UNIT + 2;
+              const y = k.y * UNIT + 2;
+              const kw = k.w * UNIT - 4;
+              const kh = k.h * UNIT - 4;
+              const color = fill?.(k);
+              const ink = color && /^#[0-9a-f]{6}$/i.test(color) ? keyInk(color) : undefined;
+              const sub = legend?.(k);
+              const isLocked = locked?.(k) ?? false;
+              const cls = [
+                'kb-key',
+                `cap-${capTone(k)}`,
+                color ? 'is-painted' : '',
+                isSelected(k) ? 'is-selected' : '',
+                highlight?.(k) ? 'is-staged' : '',
+                pressed?.(k) ? 'is-pressed' : '',
+                sub && k.label ? 'is-mapped' : '',
+                isLocked ? 'is-locked' : '',
+              ].join(' ');
+              // Boards whose firmware sends no printed legends show the assigned action as the legend.
+              const printed = k.label;
+              // Long action names are shortened on the cap; the full text is in the accessible name and tooltip.
+              const maxChars = Math.max(4, Math.floor(kw / 7));
+              const compact = sub && (shortLegend?.(k) ?? sub);
+              const shown =
+                k.w < 0.65
+                  ? undefined
+                  : compact && compact.length > maxChars
+                    ? `${compact.slice(0, maxChars - 1)}…`
+                    : compact;
+              const small = shown && printed;
+              const main = printed || shown || '';
+              // Legends sit top left, as on engraved caps; words are set smaller than single characters.
+              const size = Math.min(
+                main.length > 1 ? (small ? 10.5 : 11.5) : small ? 12 : 15,
+                Math.max(7.5, (kw - 14) / (main.length * 0.58)),
+              );
+              return (
+                <g
+                  key={k.id}
+                  ref={(el) => {
+                    if (el) refs.current.set(k.id, el);
+                    else refs.current.delete(k.id);
+                  }}
+                  className={cls}
+                  style={color ? ({ '--paint': color } as CSSProperties) : undefined}
+                  transform={
+                    k.angle
+                      ? `rotate(${k.angle} ${(k.x + k.w / 2) * UNIT} ${(k.y + k.h / 2) * UNIT})`
+                      : undefined
+                  }
+                  tabIndex={interactive ? (k.id === tabKey ? 0 : -1) : undefined}
+                  role={interactive ? 'gridcell' : undefined}
+                  aria-selected={interactive ? isSelected(k) : undefined}
+                  aria-disabled={interactive && isLocked ? true : undefined}
+                  aria-label={interactive ? [k.label, sub].filter(Boolean).join(': ') : undefined}
+                  onFocus={() => setFocusId(k.id)}
+                  onPointerDown={(e: PointerEvent<SVGGElement>) => {
+                    if (!interactive || e.pointerType === 'touch' || e.button > 0) return;
+                    e.preventDefault();
+                    e.currentTarget.focus({ preventScroll: true });
+                    onKey?.(k);
+                  }}
+                  onPointerUp={(e) => {
+                    if (e.pointerType === 'touch') onKey?.(k);
+                  }}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'touch' && e.buttons === 1) onKeyDrag?.(k);
+                  }}
+                  onKeyDown={(e) => onKeyDown(k, e)}
+                >
+                  {(sub || ink) && (
+                    <title>{[k.label, sub ?? color].filter(Boolean).join(' · ')}</title>
+                  )}
+                  <rect x={x} y={y} width={kw} height={kh} rx={6} className="kb-cap" />
+                  <rect
+                    x={x + 4}
+                    y={y + 2}
+                    width={kw - 8}
+                    height={kh - 9}
+                    rx={5}
+                    className="kb-top"
+                  />
+                  <text
+                    x={x + 9}
+                    y={y + 5 + size}
+                    style={{ fontSize: size, fill: ink }}
+                    className={small ? 'kb-label kb-label-small' : 'kb-label'}
+                  >
+                    {main}
+                  </text>
+                  {small && (
+                    <text
+                      x={x + 9}
+                      y={y + kh - 13}
+                      className="kb-sub"
+                      style={{
+                        fill: ink,
+                        fontSize: Math.min(11.5, Math.max(7, (kw - 15) / shown.length / 0.56)),
+                      }}
+                    >
+                      {shown}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+          </g>
+        ))}
       </svg>
       <p className="kb-scroll-hint small muted" aria-hidden="true">
         {scrollHint}

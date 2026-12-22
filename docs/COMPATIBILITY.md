@@ -3,11 +3,11 @@
 > The searchable, always-current version is the **Compatibility** page in the app; device states come
 > from `packages/devices/src/catalog.ts`. This page documents per-transport details.
 
-The [42 built-in USB layouts](protocol/via-profiles.md) cover 34 Keychron, 2 Lemokey and 6 NuPhy
-ANSI RGB models. The table includes USB IDs, layer counts, encoder support and wireless sleep
-eligibility. These profiles are simulator-tested and await physical verification.
+The [built-in USB layouts](protocol/via-profiles.md) cover 157 RGB keyboards from Keychron, Lemokey and
+NuPhy in ANSI, ISO and JIS versions. The table includes USB IDs, layer counts, encoder support,
+wireless sleep and magnetic settings. These profiles are simulator-tested and await physical verification.
 
-The [Keychron K8 HE ANSI RGB](protocol/via-profiles.md#keychron-k8-he-ansi-rgb) (`3434:0E80`) uses
+The [Keychron and Lemokey HE boards](protocol/via-profiles.md#keychron-and-lemokey-he) (34 variants) use
 VIA for standard editing and Keychron Launcher analog v4 for per-key actuation and Rapid Trigger.
 Each protocol must answer independently over USB.
 
@@ -21,7 +21,7 @@ for most settings; OpenKey then shows what it last wrote).
 
 | Device                                         | VID             | PID             | Firmware             | Protocol                      | USB                                   | 2.4 GHz                                | BT                           | Device info        | Keymap / Fn             | RGB             | Per-key RGB        | Macros        | TFT                                   | Settings                              |
 | ---------------------------------------------- | --------------- | --------------- | -------------------- | ----------------------------- | ------------------------------------- | -------------------------------------- | ---------------------------- | ------------------ | ----------------------- | --------------- | ------------------ | ------------- | ------------------------------------- | ------------------------------------- |
-| AK820 MAX / MAX PLUS TFT ("AK820 MAX")         | 0x0C45          | 0x8009 (0x800A) | 1.07 (bcdDevice)     | sonix-feature                 | ✅ detection, handshake, per-key read | 🟨 receiver protocol known, not tested | ⬜ (official: not supported) | ✅ USB identity    | 🟦 write (read: mirror) | 🟦 write        | ✅ read · 🟦 write | 🟦 write      | 🟦 image/GIF/clock                    | 🟦 sleep, key response, Win/Alt locks |
+| AK820 MAX / MAX PLUS TFT ("AK820 MAX")         | 0x0C45          | 0x8009 (0x800A) | 1.07 (bcdDevice)     | sonix-feature                 | ✅ detection, handshake, per-key read | 🟨 receiver protocol known, not tested | ⬜ (official: not supported) | ✅ USB identity    | ✅ write (read: mirror) | ✅ write        | ✅ read · ✅ write | ✅ write      | ✅ image/GIF/clock                    | ✅ sleep, key response, Win/Alt locks |
 | AK820 Pro, Windows-protocol firmware ("AK820") | 0x0C45          | 0x8009 / 0x800A | ❔                   | sonix-feature                 | 🟦                                    | 🟨                                     | ⬜                           | 🟦                 | 🟦                      | 🟦              | 🟦                 | 🟦            | 🟦 (≤140 frames)                      | 🟦                                    |
 | AK820 Pro, online-driver firmware ("AK820")    | 0x0C45          | 0x8009          | ❔ (reports its own) | sonix-aa55                    | 🟦                                    | ❔                                     | ⬜                           | 🟦 read            | 🟦 read/write           | 🟦 read/write   | 🟦 read/write      | 🟦 read/write | 🟨 experimental                       | 🟦 game mode, sleep                   |
 | AK820 MAX HE (NACODEX)                         | 0x0C45          | 0x80B1          | ❔                   | sonix-aa55 (descriptor match) | 🟨                                    | ❔                                     | ❔                           | 🟨                 | 🟨                      | 🟨              | 🟨                 | 🟨            | ❔                                    | 🟨                                    |
@@ -48,16 +48,22 @@ online-driver game-mode struct only.
 
 The model-by-model list with revisions and USB IDs is [MODEL_GUIDE.md](MODEL_GUIDE.md); per-feature
 states are in [HARDWARE_TEST_MATRIX.md](HARDWARE_TEST_MATRIX.md#adapters-added-on-2026-10-17-no-hardware-run-yet).
-None of these is hardware-tested by OpenKey yet (🟨):
+None of these is hardware-tested by OpenKey yet (🟨). Boards added in December 2026 are at the end:
 
-| Family                                                   | Configuration links | Read back  | Notes                                                                 |
-| -------------------------------------------------------- | ------------------- | ---------- | --------------------------------------------------------------------- |
-| HID LampArray                                            | USB, 2.4 GHz        | layout     | colours not readable (standard); Windows Dynamic Lighting must be off |
-| Razer Chroma                                             | USB, 2.4 GHz        | brightness | effects stored; per-key until the next effect                         |
-| Wooting RGB SDK                                          | USB                 | —          | colours not stored                                                    |
-| Logitech HID++ 2.0                                       | USB, Lightspeed     | battery    | colours not stored; G HUB may take them back                          |
-| SteelSeries Apex                                         | USB, 2.4 GHz        | —          | three firmware generations                                            |
-| EVision, Bloody B820R, HyperX Alloy Origins, Ducky One 2 | USB                 | —          | HyperX and Ducky: unplug to restore their effects                     |
-| AULA F87S / AJAZZ AK680 (AA/55)                          | USB, 2.4 GHz (F87S) | yes        | per-key on the F87S                                                   |
-| AJAZZ AK992 (SEMICO)                                     | USB                 | —          | one change a second                                                   |
-| AJAZZ AJ179 mouse                                        | USB, 2.4 GHz        | yes        | shared settings on both links                                         |
+| Family                                          | Configuration links | Read back  | Notes                                                                          |
+| ----------------------------------------------- | ------------------- | ---------- | ------------------------------------------------------------------------------ |
+| HID LampArray                                   | USB, 2.4 GHz        | layout     | colours not readable (standard); Windows Dynamic Lighting must be off          |
+| Razer Chroma                                    | USB, 2.4 GHz        | brightness | effects stored; per-key until the next effect                                  |
+| Wooting RGB SDK                                 | USB                 | —          | colours not stored                                                             |
+| Logitech HID++ 2.0                              | USB, Lightspeed     | battery    | colours not stored; G HUB may take them back                                   |
+| SteelSeries Apex                                | USB, 2.4 GHz        | —          | three firmware generations                                                     |
+| EVision, Bloody B820R, Ducky One 2              | USB                 | —          | Ducky: unplug to restore its effects                                           |
+| AULA F87S / AJAZZ AK680 (AA/55)                 | USB, 2.4 GHz (F87S) | yes        | per-key on the F87S                                                            |
+| AJAZZ AK992 (SEMICO)                            | USB                 | —          | one change a second                                                            |
+| AJAZZ AJ179 mouse                               | USB, 2.4 GHz        | yes        | shared settings on both links                                                  |
+| HyperX Alloy and Origins (7 models)             | USB                 | —          | colours are refreshed while on; the keyboard's own lighting returns afterwards |
+| Cooler Master (15 models)                       | USB                 | —          | colours not stored; can give the lighting back                                 |
+| XPG Summoner, HYTE Keeb TKL                     | USB                 | —          | unplug to restore their effects                                                |
+| Keyboardio, Dygma                               | USB serial          | key map    | macros and colours stay in Chrysalis or Bazecor                                |
+| AJAZZ AK35i V4 (German ISO)                     | USB                 | per-key    | lighting only                                                                  |
+| Endorfy Omnis, KeebMonkey WK870, BYGG CSB-ICL01 | USB                 | yes        | stored by the keyboard; logo and edge lights unchanged                         |

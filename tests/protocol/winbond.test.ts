@@ -731,5 +731,43 @@ describe('Winbond keyboards (FL Esports MK870)', () => {
       );
       await driver.disconnect();
     });
+
+    it('draws the 60% board with its own key indices and never offers a key-map write', async () => {
+      const aula = (infoString: string) => {
+        const sim = new WinbondSimulator({
+          vendorId: 0x2e3c,
+          productId: 0xc365,
+          productName: 'AULA HE',
+        });
+        sim.infoString = infoString;
+        return connect(sim);
+      };
+      const { driver, sim } = await aula('W669,34,KB,SI,SI2825KZHEARGB,V3.17.08');
+      const { keys } = driver.getLayout();
+      const at = Object.fromEntries(keys.map((k) => [k.id, k.light]));
+      expect(keys).toHaveLength(61);
+      // Table of the official web driver, read from a connected WIN60 HE (AulaControl).
+      expect(at).toMatchObject({ Esc: 22, Backspace: 36, Enter: 80, RShift: 100, Space: 116 });
+      expect(at).toMatchObject({ RAlt: 119, Menu: 120, RCtrl: 121, Fn: 122 });
+      const caps = driver.getCapabilities();
+      for (const f of ['keymap', 'fnLayer', 'macros', 'sleep', 'factoryDefaults'] as const)
+        expect(caps[f].write, f).toBeFalsy();
+      const sent = sim.packets.length;
+      await expect(
+        driver.setKeymap({ layer: 'base', slots: {}, provenance: 'mirror' }),
+      ).rejects.toThrow(/not known/);
+      expect(sim.packets).toHaveLength(sent);
+
+      // A colour on an LED the picture does not show survives a per-key write.
+      sim.perKey.set([9, 9, 9], 130 * 3);
+      await driver.setPerKeyRgb({ 22: { r: 1, g: 2, b: 3 } });
+      expect([...sim.perKey.subarray(130 * 3, 130 * 3 + 3)]).toEqual([9, 9, 9]);
+      expect([...sim.perKey.subarray(22 * 3, 22 * 3 + 3)]).toEqual([1, 2, 3]);
+
+      const win68 = (await aula('W669,34,KB,SI,SI2828KZHEARGB,V1.00.00')).driver.getLayout();
+      expect(win68.keys).toHaveLength(68);
+      const other = Object.fromEntries(win68.keys.map((k) => [k.id, k.light]));
+      expect(other).toMatchObject({ Esc: 22, A: 68, RShift: null, Fn: null, PgUp: null });
+    });
   });
 });

@@ -194,8 +194,9 @@ export interface ProtocolDefinition {
 }
 
 /**
- * An adapter that exists only as research: a descriptor signature used to name *possible* protocol
- * families for unknown devices. It has no probe and no driver, so it can never send a packet.
+ * A descriptor signature only: it names *possible* protocol families for devices no HID adapter can
+ * configure (research, or families configured over another link such as USB serial). It has no probe
+ * and no driver, so it can never send a packet.
  */
 export interface PlannedAdapter {
   id: string;
@@ -204,7 +205,7 @@ export interface PlannedAdapter {
   manifest: AdapterManifest;
   /** Descriptor-only signature; must not perform I/O. */
   signature(group: HidDeviceGroup): CandidateMatch;
-  /** Why it is not implemented yet. */
+  /** Why the HID link cannot configure it. */
   blockers: string[];
 }
 

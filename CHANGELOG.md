@@ -1,5 +1,64 @@
 # Changelog
 
+## Unreleased — December 2026: more keyboards, lighting that stays on, easier start
+
+Everything new here is simulator-tested and has not run on real hardware. It stays behind the
+experimental switch. Sources: docs/SOURCES_REVIEW.md ("OpenRGB, Kaleidoscope and the AK35i V4 captures").
+
+**More keyboards**
+
+- **Keychron, Lemokey, NuPhy**: 157 built-in USB layouts instead of 42, now with ISO and JIS versions.
+  34 Keychron and Lemokey HE variants get actuation point and Rapid Trigger, not only the K8 HE.
+- **Keyboardio and Dygma** (Model 01, Model 100, Atreus, Raise, Defy): key maps over USB serial.
+- **HyperX**: Alloy Elite 2, Alloy Origins 60 and 65, Alloy Origins Core, Alloy FPS RGB and Origins 2 65.
+- **Cooler Master**: 15 MasterKeys, MK, SK and CK models. **XPG Summoner** and **HYTE Keeb TKL**.
+  All of these set solid and per-key colours.
+- **Endorfy Omnis, KeebMonkey WK870, BYGG CSB-ICL01** (second-generation EVision firmware): 19 effects and
+  per-key colours, stored by the keyboard and read back.
+- **Logitech G813** and one more EVision board (`0C45:8513`) on adapters OpenKey already had.
+- **AJAZZ AK35i V4 (German ISO)**: lighting, per-key colours and their read-back, from captures published
+  by an owner in the [Delcado19/OpenKey](https://github.com/Delcado19/OpenKey) fork.
+
+**Fixed**
+
+- **AULA WIN60 HE and WIN68 HE** used the MK870's key numbers. They now have their own table, taken from
+  AULA's web driver. OpenKey offers lighting, per-key colours and the actuation point for them. The key map, Fn
+  layer, macros, sleep time and factory defaults are gone, because they could write to the wrong key.
+- HyperX Alloy Origins and Fnatic Streak dropped OpenKey's colours after a moment, because the keyboards
+  expect a repeated signal. OpenKey now sends it while its colours are on.
+- Disconnecting while a colour change was still being sent could leave the keyboard on OpenKey's colours, or
+  take the lighting away without giving it back. Giving the lighting back is now always the last thing sent,
+  and happens only if OpenKey had taken it.
+- File buttons (restore a backup, load a definition, import settings or images) could not be reached with the
+  keyboard. Screen readers now hear which keys are selected on the actuation page and read keyboards row by
+  row, and Tab stays inside the open phone menu.
+- Importing actuation settings checks every value, and a file with the same settings no longer counts as
+  changes. The presets show the distance for the switch you chose.
+- Keys drawn wrong: the RK61's rows had gaps, three AJAZZ boards had no Esc, and the backslash key was
+  printed twice. Japanese and Korean keys (Ro, Yen, Henkan, Kana, Hangul and others) show names, not codes.
+- Keyboards without printed key names (ZMK, libhmk, Keyboardio, Dygma) show the key's action as its name,
+  so the tester and "Select WASD" work on them.
+- The continuous-integration setup failed before running any test because two versions of pnpm were named.
+
+**New design**
+
+- OpenKey now looks like the thing it configures: a matte case, two-tone keycaps, buttons that press down
+  like keys, and colour only where it means something. New logo, icons, preview images and fonts (National
+  Park and Atkinson Hyperlegible, both free and served by OpenKey itself). docs/DESIGN_SYSTEM.md has the rules.
+- The start page shows a working AK820 MAX: it follows your typing, its keys can be painted, and it shows a
+  key map and key travel.
+- Many texts are shorter. The actuation page can be translated like the others and has a Bangla version.
+- Counts read "1 change" or "2 changes" instead of "change(s)".
+
+**Easier to use**
+
+- The start page answers "is my keyboard supported?" by name, brand or USB ID.
+- The Compatibility page is searchable, and grouped by what works.
+- The demo list is searchable. There are 199 demo keyboards.
+- Keys drawn at an angle, readable labels on small keys, and no sideways scrolling on phones.
+- The README is new, with animated artwork and a short film of the app. Its support table is generated from
+  the device data and checked by a test.
+
 ## Unreleased — Dynamic Lighting, Razer, Wooting, Logitech, SteelSeries, AULA F87S/F108 Pro, AJ179 and more
 
 Twelve new protocol adapters, two new keyboard profiles and fixes for limitations found while

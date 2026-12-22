@@ -1,5 +1,8 @@
 # OpenKey Protocol Coverage Matrix & Compatibility Expansion Report
 
+> **Snapshot of 2026-12-07.** OpenKey has gained adapters since. Current numbers are in the
+> [README](../README.md#is-my-keyboard-supported) and the app's Compatibility page.
+
 This document summarizes OpenKey's full hardware-compatibility architecture after the multi-ecosystem
 expansion across **41 researched keyboard, Hall-effect, RGB, and HID ecosystems** (P0, P1, and P2),
 including Royal Kludge's new web driver (`drive2.rkgaming.com`).
@@ -93,7 +96,8 @@ Live static analysis of `https://drive2.rkgaming.com` (`assets/index-Cq0ERv1u.js
 - **Redragon / EVision (`OpenPeripherals` / `k582-control`)** → `evision`: **Implemented**.
 - **Alienware (`k-rgb`)** → `alienware-rgb` (AW410K / AW510K): **Implemented**.
 - **System76 Launch / SonixQMK / Keychron QMK / Remap**: Supported natively via `qmk-via` (QMK/VIA/Vial).
-- **Kaleidoscope (Focus serial), TMK, KMK**: Documented as future serial/CircuitPython targets (outside WebHID).
+- **Kaleidoscope (Focus serial)** → `kaleidoscope-focus` (Keyboardio, Dygma): **Implemented** in December 2026, key maps only.
+- **TMK, KMK**: no settings channel a browser can use.
 - **Kanata**: OS-level key remapper (explicitly NOT classified as onboard firmware configuration).
 
 ### P2 — Screens, Controllers & Transport Infrastructure

@@ -33,10 +33,10 @@ function corrupt(sim: Simulator, mutate: (bytes: Uint8Array) => Uint8Array) {
   sim.device.inject({ kind: 'corrupt', op: 'input', mutate });
 }
 
-describe('Manufacturer ANSI VIA profiles', () => {
+describe('Manufacturer VIA profiles', () => {
   it('adds distinct USB identities with dedicated Linux access and no collision with VIA index entries', () => {
     const rules = readFileSync('udev/70-openkey.rules', 'utf8');
-    expect(new Set(VIA_PROFILES.map((p) => p.name)).size).toBe(42);
+    expect(new Set(VIA_PROFILES.map((p) => p.name)).size).toBe(157);
     expect(new Set(VIA_PROFILES.map((p) => p.id)).size).toBe(VIA_PROFILES.length);
     for (const p of VIA_PROFILES) {
       const [vid, pid] = p.id.toLowerCase().split(':');
@@ -56,14 +56,16 @@ describe('Manufacturer ANSI VIA profiles', () => {
     expect((await driver.getDeviceInfo()).model).toBe(p.name);
     expect(driver.getLayerIds().map((l) => driver.getLayerLabel(l))).toEqual(p.layers);
     expect(driver.getCapabilities().sleep.write).toBe(p.launcher);
-    expect(sim.commands.includes(0xa0)).toBe(p.launcher || p.hallEffect);
+    expect(sim.commands.includes(0xa0)).toBe(p.launcher || p.magnetic);
     const keys = driver.getLayout().keys;
     expect(keys.length).toBe(p.keys + (p.encoderSlot === null ? 0 : 2));
     expect(new Set(keys.map((k) => k.slot)).size).toBe(keys.length);
+    expect(keys.every((k) => k.slot >= 0)).toBe(true);
     expect(keys.every((k) => k.x >= 0 && k.y >= 0 && k.w > 0 && k.h > 0)).toBe(true);
-    const a = keys.find((k) => k.usage === 4)!;
+    // Numpads have no A key.
+    const a = keys.find((k) => k.usage === 4) ?? keys.find((k) => k.usage === 95)!;
     const state = await driver.getKeymap('base');
-    expect(state.slots[a.slot]).toEqual({ kind: 'keyboard', modifiers: 0, usage: 4 });
+    expect(state.slots[a.slot]).toEqual({ kind: 'keyboard', modifiers: 0, usage: a.usage });
     expect(Object.keys(state.slots)).toHaveLength(keys.length);
     expect(
       sim.commands.every((cmd) =>
@@ -81,7 +83,7 @@ describe('Manufacturer ANSI VIA profiles', () => {
           0xa2,
           0xa3,
           0xa7,
-          ...(p.hallEffect ? [0xa9] : []),
+          ...(p.magnetic ? [0xa9] : []),
         ].includes(cmd),
       ),
     ).toBe(true);
@@ -89,7 +91,7 @@ describe('Manufacturer ANSI VIA profiles', () => {
     const fn = await driver.getKeymap('fn');
     fn.slots[a.slot] = { kind: 'keyboard', usage: 0x1d, modifiers: 0 };
     if (p.encoderSlot !== null) {
-      expect(keys.find((k) => k.slot === p.encoderSlot)?.label).toBe('●');
+      if (p.encoderSlot >= 0) expect(keys.find((k) => k.slot === p.encoderSlot)?.label).toBe('●');
       fn.slots[p.rows * p.cols + 1] = { kind: 'consumer', usage: 0xe2 };
     }
     await driver.setKeymap(fn);
@@ -104,7 +106,7 @@ describe('Manufacturer ANSI VIA profiles', () => {
         ? p.model.startsWith('Air')
           ? 41
           : 43
-        : p.model === 'V3 Max' || p.hallEffect
+        : p.model.startsWith('V3 Max') || (p.magnetic && !p.model.startsWith('K2 HE'))
           ? 25
           : 23;
     expect(effects).toHaveLength(modes);

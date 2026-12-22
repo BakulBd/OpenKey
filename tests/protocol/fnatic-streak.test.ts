@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryStateStore } from '@openkey/core';
 import { connectKeyboard, createDefaultRegistry, fnaticStreak } from '@openkey/protocols';
 
@@ -11,6 +11,8 @@ const {
   fnaticFrames,
   fnaticStreakProtocol,
 } = fnaticStreak;
+
+afterEach(() => vi.useRealTimers());
 
 describe('Fnatic Streak protocol (0x2F0E)', () => {
   it('lists all 3 Fnatic Streak models and frames payloads in 57-byte chunks', () => {
@@ -53,5 +55,74 @@ describe('Fnatic Streak protocol (0x2F0E)', () => {
     sim.packets.length = 0;
     await driver.disconnect();
     expect(sim.packets.some((p) => p[0] === FnaticCmd.REFRESH_PROFILE)).toBe(true);
+  });
+
+  it('keeps direct colours alive until an effect is saved or the keyboard disconnects', async () => {
+    vi.useFakeTimers();
+    const sim = new FnaticStreakSimulator();
+    const { driver } = await connectKeyboard(sim.device.group(), {
+      registry: createDefaultRegistry(),
+      level: 'handshake',
+      store: new MemoryStateStore(),
+    });
+    const kb = driver as fnaticStreak.FnaticStreakDriver;
+    const alive = () => sim.packets.filter((p) => p[0] === FnaticCmd.KEEPALIVE).length;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(alive()).toBe(0);
+
+    await kb.setPerKeyRgb({ 0: { r: 255, g: 80, b: 0 } });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(alive()).toBe(3);
+
+    const rgb = await kb.getRgbConfig();
+    await kb.setRgbConfig({ ...rgb, effect: FnaticEffectId.WAVE });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(alive()).toBe(3);
+
+    await kb.setPerKeyRgb({ 0: { r: 1, g: 2, b: 3 } });
+    await kb.disconnect();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(alive()).toBe(3);
+    expect(sim.packets.at(-1)![0]).toBe(FnaticCmd.REFRESH_PROFILE);
+  });
+
+  it('sends nothing after giving the lighting back, also when a change was waiting', async () => {
+    const sim = new FnaticStreakSimulator();
+    const { driver } = await connectKeyboard(sim.device.group(), {
+      registry: createDefaultRegistry(),
+      level: 'handshake',
+      store: new MemoryStateStore(),
+    });
+    const kb = driver as fnaticStreak.FnaticStreakDriver;
+    await kb.setPerKeyRgb({ 0: { r: 255, g: 80, b: 0 } });
+    const closing = kb.disconnect();
+    await expect(kb.setPerKeyRgb({ 0: { r: 1, g: 2, b: 3 } })).rejects.toThrow('Not connected');
+    await closing;
+    expect(sim.packets.at(-1)![0]).toBe(FnaticCmd.REFRESH_PROFILE);
+  });
+
+  it('keeps one connection when connecting twice at once, and none after a disconnect', async () => {
+    const sim = new FnaticStreakSimulator();
+    const group = sim.device.group();
+    let open = 0;
+    const kb = new fnaticStreak.FnaticStreakDriver(
+      group,
+      group.interfaces[0]!,
+      fnaticStreak.FNATIC_MODELS[0]!,
+      {
+        store: new MemoryStateStore(),
+        open: async (i) => {
+          const inner = await group.openInterface(i);
+          open++;
+          const t = Object.create(inner) as typeof inner;
+          t.close = () => (open--, inner.close());
+          return t;
+        },
+      },
+    );
+    await Promise.all([kb.connect(), kb.connect()]);
+    expect(open).toBe(1);
+    await Promise.all([kb.connect(), kb.disconnect()]);
+    expect(open).toBe(0);
   });
 });

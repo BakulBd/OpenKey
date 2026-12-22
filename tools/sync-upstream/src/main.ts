@@ -4,7 +4,7 @@
  * Modes:
  *  - Default (offline): audits registered adapters, device catalog, VIA registry, model guide,
  *    and Linux udev rules (exiting non-zero on udev drift), and prints separate honest counts for
- *    physically verified, community-verified, protocol-validated, experimental, detection-only,
+ *    physically verified, community-documented, protocol-validated, experimental, detection-only,
  *    and registry-only entries.
  *  - `--check-upstream`: queries GitHub API for latest commit SHAs of pinned repositories in
  *    `packages/devices/src/upstream-pins.json` to flag upstream updates for human-reviewed PRs
@@ -16,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATALOG } from '@openkey/devices/catalog';
 import { MODEL_GUIDE } from '@openkey/devices/guide';
-import { createDefaultRegistry } from '@openkey/protocols';
+import { SERIAL_PROTOCOLS, createDefaultRegistry } from '@openkey/protocols';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const asJson = process.argv.includes('--json');
@@ -141,7 +141,7 @@ async function main() {
   // Separate, honest hardware verification classification counts
   const tiers = {
     physicallyVerifiedCatalog: CATALOG.filter((e) => e.status === 'verified').length,
-    communityVerifiedCatalog: CATALOG.filter((e) => e.status === 'community').length,
+    communityDocumentedCatalog: CATALOG.filter((e) => e.status === 'community').length,
     protocolValidatedAdapters: adapters.filter(
       (a) => a.manifest.status === 'verified' || a.manifest.status === 'community',
     ).length,
@@ -156,7 +156,8 @@ async function main() {
 
   const summary = {
     webhidAdapters: adapters.length,
-    totalProtocolsInclZmk: adapters.length + 1,
+    serialAdapters: SERIAL_PROTOCOLS.length,
+    totalProtocols: adapters.length + SERIAL_PROTOCOLS.length,
     catalogEntries: CATALOG.length,
     uniqueCatalogIds: idOwners.size,
     viaIndexedBoards: viaCount,
@@ -178,7 +179,7 @@ async function main() {
     console.log('OpenKey Upstream & Hardware Honesty Audit');
     console.log('=========================================');
     console.log(
-      `Protocol adapters             : ${summary.webhidAdapters} WebHID + 1 ZMK Serial = ${summary.totalProtocolsInclZmk} total`,
+      `Protocol adapters             : ${summary.webhidAdapters} WebHID + ${summary.serialAdapters} USB serial = ${summary.totalProtocols} total`,
     );
     console.log(
       `Device catalog                : ${summary.catalogEntries} entries (${summary.uniqueCatalogIds} unique VID:PIDs)`,
@@ -193,7 +194,7 @@ async function main() {
       `  - Physically verified       : ${tiers.physicallyVerifiedCatalog} catalog entries`,
     );
     console.log(
-      `  - Community-verified        : ${tiers.communityVerifiedCatalog} catalog entries`,
+      `  - Community-documented      : ${tiers.communityDocumentedCatalog} catalog entries`,
     );
     console.log(
       `  - Protocol-validated        : ${tiers.protocolValidatedAdapters} adapters (conformance + wire fixtures)`,

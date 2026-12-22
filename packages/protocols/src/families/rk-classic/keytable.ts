@@ -208,13 +208,17 @@ export function rkLayout(id: string, name: string, model: RkModelKeys): Keyboard
     if (Math.abs(a[1] - b[1]) <= 6 && b[0] - a[0] > 20) xSteps.push(Math.round(b[0] - a[0]));
   }
   const unit = mode(xSteps, 48);
-  const rowTops = [...new Set(model.keys.map((k) => k[1]))].sort((a, b) => a - b);
-  const ySteps: number[] = [];
-  for (let i = 1; i < rowTops.length; i++) {
-    const d = rowTops[i]! - rowTops[i - 1]!;
-    if (d > unit * 0.6) ySteps.push(d);
+  // Keys of one row differ by a pixel or two, so tops that close are one row.
+  const rows: number[][] = [];
+  for (const top of [...new Set(model.keys.map((k) => k[1]))].sort((a, b) => a - b)) {
+    const row = rows.at(-1);
+    if (row && top - row.at(-1)! <= 4) row.push(top);
+    else rows.push([top]);
   }
-  const vUnit = mode(ySteps, unit);
+  const rowY = rows.map((r) => r.reduce((a, v) => a + v, 0) / r.length);
+  const ySteps = rowY.slice(1).map((v, i) => v - rowY[i]!);
+  const fullSteps = ySteps.filter((d) => d > unit * 0.6).sort((a, b) => a - b);
+  const vUnit = fullSteps[Math.floor((fullSteps.length - 1) / 2)] ?? unit;
   const keyW = mode(
     model.keys.map((k) => k[2] - k[0]).filter((w) => w > unit * 0.4 && w < unit),
     unit * 0.8,
@@ -225,8 +229,14 @@ export function rkLayout(id: string, name: string, model: RkModelKeys): Keyboard
   );
   const [gap, vGap] = [Math.max(0, unit - keyW), Math.max(0, vUnit - keyH)];
   const minX = Math.min(...model.keys.map((k) => k[0]));
-  const minY = Math.min(...model.keys.map((k) => k[1]));
   const q = (v: number) => Math.round(v * 4) / 4;
+  // Row by row, so that small differences do not add up over the height of the board.
+  const yOf = new Map<number, number>();
+  let y = 0;
+  rows.forEach((tops, i) => {
+    if (i) y += q(ySteps[i - 1]! / vUnit);
+    for (const t of tops) yOf.set(t, y);
+  });
   const keys: PhysicalKey[] = model.keys.map(([x1, y1, x2, y2, vk, index, type]) => {
     const e = VK[vk];
     const fixed = vk === FN_VK || type !== undefined;
@@ -237,7 +247,7 @@ export function rkLayout(id: string, name: string, model: RkModelKeys): Keyboard
       light: model.rgb ? index : null,
       usage: e && e[2] !== 'consumer' ? e[0] : 0,
       x: q((x1 - minX) / unit),
-      y: q((y1 - minY) / vUnit),
+      y: yOf.get(y1)!,
       w: Math.max(1, q((x2 - x1 + gap) / unit)),
       h: Math.max(1, q((y2 - y1 + vGap) / vUnit)),
     };

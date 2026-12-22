@@ -9,6 +9,42 @@ import {
 import type { Capabilities, TransportMode } from '@openkey/core';
 import type { SonixFeatureVariant } from './variants.js';
 
+/**
+ * A model whose lighting alone was captured from the vendor software: those commands stay available
+ * as experimental writes, and the rest is blocked until it is captured too.
+ */
+function lightingOnly(caps: Capabilities, model: string): void {
+  const source = 'fixtures/rgb/ak35i-v4-owner-rgb-captures.json (vendor software, USB)';
+  for (const f of [
+    'keymap',
+    'fnLayer',
+    'macros',
+    'tft',
+    'tftGif',
+    'tftClock',
+    'sleep',
+    'keyResponse',
+    'winLock',
+    'altLocks',
+    'factoryDefaults',
+  ] as const)
+    caps[f] = feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
+      confidence: Evidence.UNKNOWN,
+      note: `Only the lighting of the ${model} has been captured, so OpenKey does not send this command to it.`,
+    });
+  caps.rgb = {
+    ...caps.rgb,
+    source,
+    note: 'Sent exactly as the vendor software does. Not yet confirmed on hardware by OpenKey; effect names come from the AK820 family.',
+  };
+  caps.perKeyRgb = configurable('mirror', true, Evidence.OBSERVED, {
+    safety: SafetyLevel.CAUTION,
+    source,
+    note: 'The keyboard reports the colours it is showing, dimmed by its brightness, not the stored table. OpenKey shows what it last wrote.',
+  });
+  caps.realtimeRgb = { ...caps.realtimeRgb, source };
+}
+
 const S = Evidence.OBSERVED;
 const C = Evidence.VERIFIED;
 
@@ -196,5 +232,6 @@ export function sonixFeatureCapabilities(
     source: 'lsusb -v / sysfs bInterval; official driver',
   });
   // debounce, profiles, firmware, actuation …: no evidence either way, so they stay UNKNOWN.
+  if (variant.lightingOnly) lightingOnly(caps, p.model);
   return caps;
 }

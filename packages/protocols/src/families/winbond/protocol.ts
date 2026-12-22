@@ -36,7 +36,7 @@ import type {
   StateStore,
   TransportMode,
 } from '@openkey/core';
-import { ansiLayout } from '@openkey/devices';
+import { ansiKeys, ansiLayout } from '@openkey/devices';
 import { LoggingTransport } from '@openkey/hid';
 import type { HidCollection, HidDeviceGroup, HidInterfaceInfo, HidTransport } from '@openkey/hid';
 import type {
@@ -130,7 +130,6 @@ export const MODELS: readonly WinbondModel[] = [
     productId: 0xc365,
     model: 'AULA WIN60 HE / WIN68 HE',
     hallEffect: true,
-    layoutSize: 'tkl',
   },
 ];
 
@@ -283,6 +282,42 @@ export const LED_INDEX: Readonly<Record<string, number>> = {
   Down: 126,
   Right: 127,
 };
+
+/**
+ * AULA WIN60 HE: where the keys sit in the same 6 × 22 grid, as far as they differ from the boards
+ * above (sgtflixy/AulaControl, Apache-2.0, facts only: the official web driver's own key table, read
+ * from a connected keyboard and checked against captures). Fn is index 122, which is Menu above.
+ */
+const WIN60_INDEX: Readonly<Record<string, number>> = {
+  ...LED_INDEX,
+  Esc: 22,
+  RShift: 100,
+  RAlt: 119,
+  Menu: 120,
+  RCtrl: 121,
+  Fn: 122,
+};
+/** Keys whose place is unknown on the other AULA HE boards; they are drawn but not offered. */
+const WIN60_ONLY = new Set(['RShift', 'RAlt', 'Menu', 'RCtrl', 'Fn']);
+
+/** The picture and key indices of an AULA HE board. The WIN68 HE and KP-TE153 share the letter block. */
+function aulaHeLayout(model: string): KeyboardLayout {
+  const win60 = model === 'AULA WIN60 HE';
+  const known = new Set(ansiKeys('60', 'fn').map((k) => k.name));
+  const index = (n: string) =>
+    known.has(n) && (win60 || !WIN60_ONLY.has(n)) ? (WIN60_INDEX[n] ?? null) : null;
+  return ansiLayout({
+    id: win60 ? 'aula-win60-he' : 'aula-win68-he',
+    name: `${model} (ANSI ${win60 ? '60%' : '65%'})`,
+    size: win60 ? '60' : '65',
+    rightMods: 'fn',
+    light: index,
+    slot: (n) => index(n) ?? -1,
+    source: win60
+      ? 'Key indices of the official AULA web driver, read from a WIN60 HE (AulaControl notes)'
+      : 'Letter block as on the WIN60 HE; the places of the other keys are not documented',
+  });
+}
 
 /**
  * Key map (official FL Esports driver V1.06.16, "Write keyboard Onboard-data", decoded from the
@@ -674,7 +709,7 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
   readonly protocolId = WINBOND_PROTOCOL_ID;
   readonly transport: TransportMode;
   private t: HidTransport | null = null;
-  private readonly layout: KeyboardLayout;
+  private layout: KeyboardLayout;
   private readonly hallEffect: boolean;
   private detectedModel: string;
   private firmwareVersion: string | null = null;
@@ -697,6 +732,10 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
     this.transport = group.transportHint;
     this.hallEffect = !!opts.hallEffect;
     this.detectedModel = model;
+    if (this.hallEffect) {
+      this.layout = aulaHeLayout(model);
+      return;
+    }
     const size = opts.layoutSize ?? 'tkl';
     this.layout = ansiLayout({
       id: 'winbond-tkl',
@@ -737,6 +776,7 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
       if (parsed.firmware) this.firmwareVersion = parsed.firmware;
       if (parsed.model && parsed.firmware) break;
     }
+    this.layout = aulaHeLayout(this.detectedModel);
   }
 
   /** Driver model code the keyboard reported in the model check (only codes the driver lists). */
@@ -826,6 +866,7 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
             : 'LED order from the official driver’s matrix, confirmed LED by LED on a sibling board (Pulsar PCMK). The keyboard cannot report its colours.',
       },
     );
+    if (this.hallEffect) return this.hallEffectCapabilities(c);
     c.keymap = configurable('mirror', true, level('keymap', Evidence.INFERRED), {
       safety: SafetyLevel.CAUTION,
       source: cite(
@@ -879,14 +920,25 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
       value: `${MACRO_SLOTS} macros of up to ${MACRO_MAX_EVENTS} presses and releases; play once, several times, toggle or while held`,
       note: 'Stored on the keyboard: a macro plays once it is assigned to a key in the key map. The keyboard cannot report its macros; OpenKey shows what it last wrote.',
     });
-    if (this.hallEffect) {
-      c.actuation = configurable('device', true, Evidence.INFERRED, {
-        safety: SafetyLevel.SAFE_PERSISTENT,
-        source:
-          'Official AULA magnetic web driver (hed.aulacn.com) & sgtflixy/AulaControl: 0x21 per-key actuation read (0x05) & write (0x08)',
-        note: 'Per-key Hall-effect actuation travel (0.10–2.55 mm in 0.01 mm steps) read from and verified back against 0x21.',
+    return c;
+  }
+
+  /**
+   * The AULA HE boards share the channel, lighting and grid, but not the key-map commands: on them
+   * `18` reads another table and Fn sits elsewhere, so nothing beyond lighting and travel is sent.
+   */
+  private hallEffectCapabilities(c: Capabilities): Capabilities {
+    c.actuation = configurable('device', true, Evidence.INFERRED, {
+      safety: SafetyLevel.SAFE_PERSISTENT,
+      source:
+        'Official AULA magnetic web driver (hed.aulacn.com) & sgtflixy/AulaControl: 0x21 per-key actuation read (0x05) & write (0x08)',
+      note: 'Per-key Hall-effect actuation travel (0.10–2.55 mm in 0.01 mm steps) read from and verified back against 0x21.',
+    });
+    for (const f of ['keymap', 'macros'] as const)
+      c[f] = feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
+        confidence: Evidence.UNKNOWN,
+        note: 'How the AULA HE boards store this is not public yet. Use the official AULA web driver for it.',
       });
-    }
     return c;
   }
 
@@ -1142,6 +1194,8 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
 
   override async setKeymap(state: KeymapState): Promise<void> {
     if (!this.t) throw new ProtocolError('Not connected');
+    if (this.hallEffect)
+      throw new SafetyBlockedError('The key-map command of the AULA HE boards is not known.');
     const layer =
       state.layer === 'base' ? 0 : state.layer === 'fn' ? 1 : state.layer === 'layer2' ? 2 : -1;
     if (layer < 0) throw new ProtocolError(`Layer ${state.layer} does not exist on this keyboard.`);
@@ -1232,8 +1286,10 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
   /** The eight colour packets, then the custom effect that shows them (as the vendor software does). */
   override async setPerKeyRgb(colors: PerKeyRgb): Promise<void> {
     if (!this.t) throw new ProtocolError('Not connected');
+    // The packets always carry every LED: keep the ones this picture does not show.
+    const all = this.hallEffect ? { ...(await this.getPerKeyRgb()), ...colors } : colors;
     this.t.drainInput();
-    for (const p of perKeyPackets(colors, this.hallEffect ? 255 : COLOR_MAX))
+    for (const p of perKeyPackets(all, this.hallEffect ? 255 : COLOR_MAX))
       await this.t.sendOutputReport(REPORT_ID, p);
     const current = await this.getRgbConfig();
     await this.setRgbConfig({ ...current, effect: CUSTOM_EFFECT, colorful: true });

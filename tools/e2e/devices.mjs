@@ -27,6 +27,8 @@ async function checkDemo(name) {
   });
   try {
     await page.goto(url);
+    // The picker shows the first dozen; its search finds the rest.
+    await page.getByRole('searchbox', { name: /Search demos/ }).fill(name);
     await page.locator('.demo-picker').getByRole('button', { name, exact: true }).click();
     await page.waitForURL(/#\/overview/);
     await page.locator('.device-hero').waitFor();
@@ -95,10 +97,11 @@ async function checkDemo(name) {
 try {
   const landing = await browser.newPage({ viewport: desktop, reducedMotion: 'reduce' });
   await landing.goto(url);
-  await landing.locator('.demo-options .chip').first().waitFor();
-  await landing.getByRole('button', { name: 'Play preview' }).waitFor();
+  await landing.locator('.demo-options .demo').first().waitFor();
+  await landing.getByRole('button', { name: 'Play the screen' }).waitFor();
+  await landing.locator('.demo-picker .more-button').click();
   const names = await landing
-    .locator('.demo-options .chip')
+    .locator('.demo-options .demo')
     .evaluateAll((options) => options.map((n) => n.getAttribute('aria-label')));
   assert(names.length >= 76 && new Set(names).size === names.length, 'Missing or duplicate demos');
   await fits(landing, phone);
@@ -107,7 +110,8 @@ try {
   const run = async () => {
     while (next < names.length) await checkDemo(names[next++]);
   };
-  await Promise.all([run(), run(), run()]);
+  // E2E_PAGES: how many keyboards are open at once; three suit a small CI runner.
+  await Promise.all(Array.from({ length: Number(process.env.E2E_PAGES) || 3 }, run));
   console.log(`Checked ${pages} pages across ${names.length} demos at desktop and phone widths.`);
   if (problems.length) {
     console.error(problems.join('\n'));

@@ -419,6 +419,7 @@ const EVISION: readonly [number, number][] = [
   [0x0c45, 0x652f],
   [0x0c45, 0x7672],
   [0x0c45, 0x7698],
+  [0x0c45, 0x8513],
   [0x0c45, 0x8520],
   [0x320f, 0x5000],
   [0x320f, 0x502a],
@@ -427,6 +428,79 @@ const EVISION: readonly [number, number][] = [
   [0x320f, 0x5078],
   [0x320f, 0x5084],
 ];
+
+/** Second-generation EVision firmware: [brand, vendor, product, model]. */
+const EVISION_V2: readonly [string, number, number, string][] = [
+  ['Endorfy', 0x3299, 0x0012, 'Omnis'],
+  ['KeebMonkey', 0x320f, 0x50f6, 'WK870'],
+  ['BYGG', 0x320f, 0x5041, 'CSB-ICL01'],
+];
+
+/** Cooler Master keyboards (vendor 2516): [product, model]. */
+const COOLER_MASTER = [
+  [0x003b, 'MasterKeys Pro L RGB'],
+  [0x003c, 'MasterKeys Pro S RGB'],
+  [0x0069, 'MK850'],
+  [0x0067, 'MK750'],
+  [0x008f, 'MK730'],
+  [0x0157, 'SK620'],
+  [0x0159, 'SK620'],
+  [0x0149, 'SK622'],
+  [0x014b, 'SK622'],
+  [0x0089, 'SK630'],
+  [0x008d, 'SK650'],
+  [0x015d, 'SK652'],
+  [0x01ab, 'SK653'],
+  [0x009f, 'CK530'],
+  [0x0147, 'CK530 V2'],
+  [0x0145, 'CK550 V2'],
+  [0x007f, 'CK550 V1 / CK552'],
+] as const;
+
+/** HyperX keyboards: [vendor, product, model, family, OpenRGB controller]. HP owns the brand now. */
+const HYPERX = [
+  [0x0951, 0x16e5, 'Alloy Origins', 'hyperx-alloy-origins', 'HyperXAlloyOriginsController'],
+  [0x03f0, 0x0591, 'Alloy Origins (HP)', 'hyperx-alloy-origins', 'HyperXAlloyOriginsController'],
+  [0x0951, 0x1711, 'Alloy Elite 2', 'hyperx-alloy-elite-2', 'HyperXAlloyElite2Controller'],
+  [0x03f0, 0x058f, 'Alloy Elite 2 (HP)', 'hyperx-alloy-elite-2', 'HyperXAlloyElite2Controller'],
+  [
+    0x0951,
+    0x1734,
+    'Alloy Origins 60',
+    'hyperx-alloy-origins-60',
+    'HyperXAlloyOrigins60and65Controller',
+  ],
+  [
+    0x03f0,
+    0x0c8e,
+    'Alloy Origins 60 (HP)',
+    'hyperx-alloy-origins-60',
+    'HyperXAlloyOrigins60and65Controller',
+  ],
+  [
+    0x03f0,
+    0x038f,
+    'Alloy Origins 65 (HP)',
+    'hyperx-alloy-origins-60',
+    'HyperXAlloyOrigins60and65Controller',
+  ],
+  [0x03f0, 0x0cc2, 'Origins 2 65', 'hyperx-origins-2-65', 'HyperXAlloyOrigins2Controller'],
+  [0x0951, 0x16dc, 'Alloy FPS RGB', 'hyperx-alloy-fps', 'HyperXAlloyFPSController'],
+  [
+    0x0951,
+    0x16e6,
+    'Alloy Origins Core',
+    'hyperx-alloy-origins-core',
+    'HyperXAlloyOriginsCoreController',
+  ],
+  [
+    0x03f0,
+    0x098f,
+    'Alloy Origins Core (HP)',
+    'hyperx-alloy-origins-core',
+    'HyperXAlloyOriginsCoreController',
+  ],
+] as const;
 
 const STEELSERIES: readonly [number, string, 'usb' | '2.4ghz'][] = [
   [0x161c, 'Apex 5', 'usb'],
@@ -453,6 +527,7 @@ const LOGITECH: readonly [number, string, 'usb' | '2.4ghz'][] = [
   [0xc545, 'G915 TKL Lightspeed receiver', '2.4ghz'],
   [0xc547, 'G915 / G915 TKL Lightspeed receiver', '2.4ghz'],
   [0xc33f, 'G815', 'usb'],
+  [0xc232, 'G813', 'usb'],
 ];
 
 /**
@@ -561,7 +636,30 @@ const AJAZZ_WEB_BOARDS: readonly [number, string, boolean, boolean][] = [
   [0x8812, 'AK820', true, true],
 ];
 
+/** Kaleidoscope keyboards in application mode, configured over USB serial (Focus). */
+const KALEIDOSCOPE: readonly [number, number, string, string, string][] = [
+  [0x1209, 0x2301, 'Keyboardio', 'Model 01', 'ATmega32U4'],
+  [0x3496, 0x0006, 'Keyboardio', 'Model 100', 'GD32F303'],
+  [0x1209, 0x2303, 'Keyboardio', 'Atreus', 'ATmega32U4'],
+  [0x1209, 0x2201, 'Dygma', 'Raise', 'SAMD21'],
+  [0x35ef, 0x0021, 'Dygma', 'Raise 2', 'RP2040'],
+  [0x35ef, 0x0010, 'Dygma', 'Defy (wired)', 'RP2040'],
+  [0x35ef, 0x0012, 'Dygma', 'Defy (wireless)', 'RP2040 / nRF52833'],
+];
+
 export const CATALOG: readonly CatalogEntry[] = [
+  ...KALEIDOSCOPE.map(([vendorId, productId, brand, model, mcu]): CatalogEntry => ({
+    brand,
+    vendorId,
+    productId,
+    model,
+    link: 'usb',
+    mcu,
+    family: 'kaleidoscope-focus',
+    status: 'community',
+    hardware: model === 'Atreus' ? {} : { rgb: true, perKeyRgb: true },
+    evidence: 'Kaleidoscope firmware and Bazecor board definitions (GPL-3.0; facts only)',
+  })),
   ...VIA_PROFILES.map((p): CatalogEntry => ({
     brand: p.brand,
     vendorId: p.vendorId,
@@ -576,7 +674,7 @@ export const CATALOG: readonly CatalogEntry[] = [
       encoder: p.encoderSlot !== null,
       ...(p.hallEffect ? { hallEffect: true } : {}),
     },
-    evidence: 'Manufacturer QMK matrix, VIA keymap and ANSI RGB definition (tools/via-profiles).',
+    evidence: 'Manufacturer QMK matrix, factory keymap and VIA definition (tools/via-profiles).',
   })),
   {
     brand: 'AJAZZ',
@@ -1247,6 +1345,18 @@ export const CATALOG: readonly CatalogEntry[] = [
     hardware: { rgb: true, perKeyRgb: true },
     evidence: 'OpenRGB EVisionKeyboardController (GPL-2.0, facts only)',
   })),
+  ...EVISION_V2.map(([brand, vendorId, productId, model]): CatalogEntry => ({
+    brand,
+    vendorId,
+    productId,
+    model,
+    link: 'usb',
+    mcu: 'EVision firmware, second generation',
+    family: 'evision-v2',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true },
+    evidence: 'OpenRGB EVisionV2KeyboardController (GPL-2.0, facts only)',
+  })),
   // ---- Direct-lighting boards documented by OpenRGB (facts only)
   {
     brand: 'A4Tech',
@@ -1260,22 +1370,17 @@ export const CATALOG: readonly CatalogEntry[] = [
     hardware: { rgb: true, perKeyRgb: true },
     evidence: 'OpenRGB A4TechController/BloodyB820RController (GPL-2.0, facts only)',
   },
-  ...(
-    [
-      [0x0951, 0x16e5, 'Alloy Origins'],
-      [0x03f0, 0x0591, 'Alloy Origins (HP)'],
-    ] as const
-  ).map(([vendorId, productId, model]): CatalogEntry => ({
+  ...HYPERX.map(([vendorId, productId, model, family, controller]): CatalogEntry => ({
     brand: 'HyperX',
     vendorId,
     productId,
     model,
     link: 'usb',
     mcu: 'HyperX',
-    family: 'hyperx-alloy-origins',
+    family,
     status: 'community',
     hardware: { rgb: true, perKeyRgb: true },
-    evidence: 'OpenRGB HyperXAlloyOriginsController (GPL-2.0, facts only)',
+    evidence: `OpenRGB ${controller} (GPL-2.0, facts only)`,
   })),
   ...(
     [
@@ -1294,6 +1399,42 @@ export const CATALOG: readonly CatalogEntry[] = [
     hardware: { rgb: true, perKeyRgb: true },
     evidence: 'OpenRGB DuckyKeyboardController (GPL-2.0, facts only)',
   })),
+  ...COOLER_MASTER.map(([productId, model]): CatalogEntry => ({
+    brand: 'Cooler Master',
+    vendorId: 0x2516,
+    productId,
+    model,
+    link: 'usb',
+    mcu: 'Cooler Master',
+    family: 'cooler-master',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true },
+    evidence: 'OpenRGB CoolerMasterController (GPL-2.0, facts only)',
+  })),
+  {
+    brand: 'XPG',
+    vendorId: 0x125f,
+    productId: 0x9418,
+    model: 'Summoner',
+    link: 'usb',
+    mcu: 'XPG',
+    family: 'xpg-summoner',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true },
+    evidence: 'OpenRGB XPGSummonerKeyboardController (GPL-2.0, facts only)',
+  },
+  {
+    brand: 'HYTE',
+    vendorId: 0x3402,
+    productId: 0x0300,
+    model: 'Keeb TKL',
+    link: 'usb',
+    mcu: 'HYTE',
+    family: 'hyte-keeb-tkl',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true },
+    evidence: 'OpenRGB HYTEKeyboardController (GPL-2.0, facts only)',
+  },
   ...STEELSERIES.map(([productId, model, link]): CatalogEntry => ({
     brand: 'SteelSeries',
     vendorId: 0x1038,

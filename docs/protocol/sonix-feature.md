@@ -9,6 +9,10 @@ Confidence levels: **VERIFIED** = observed on the AK820 MAX PLUS test unit (bcdD
 **OBSERVED** = traced byte-for-byte in the official driver, not yet exercised on hardware;
 **INFERRED** = reasoned, single source.
 
+The **AJAZZ AK35i V4 (German ISO)** uses the same lighting commands, confirmed by an owner's captures of the vendor
+driver (`fixtures/rgb/ak35i-v4-owner-rgb-captures.json`). It reports only the name "USB KEYBOARD", so the owner picks the model.
+Its key map, macros, settings, clock and screen were not captured and stay blocked.
+
 ## Transport
 
 | Item                | Value                                                                                                                    | Evidence                                              | Confidence         |

@@ -39,6 +39,11 @@ export interface KeyboardDriver {
 
   /** Select the offered profile locally. Never sends a report or grants write consent. */
   confirmProfile?(id: string): void;
+  /**
+   * Name the model of a keyboard that only reports a generic USB name (`DeviceInfo.modelChoices`);
+   * null forgets it. Remembered locally for this identity; never sends a report.
+   */
+  chooseModel?(id: string | null): Promise<void>;
   getDeviceInfo(): Promise<DeviceInfo>;
   getCapabilities(): Capabilities;
   getLayout(): KeyboardLayout;

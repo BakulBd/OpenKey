@@ -3,6 +3,7 @@ import { domCodeToUsage, usageName } from '@openkey/core';
 import type { KeyboardLayout } from '@openkey/core';
 import { LAYOUTS } from '@openkey/devices';
 import { useKeyboard } from '../../state/keyboard.js';
+import { useNamedLayout } from '../../state/useNamedLayout.js';
 import { useT } from '../../i18n/i18n.js';
 import { Card, KV, PageHeader } from '../../components/ui.js';
 import { KeyboardView } from '../../components/KeyboardView.js';
@@ -33,7 +34,7 @@ export default function Tester() {
   const [rows, setRows] = useState<Row[]>([]);
   const [layoutId, setLayoutId] = useState(Object.keys(LAYOUTS)[0]!);
   const lastEsc = useRef(0);
-  const connected = device?.driver.getLayout();
+  const connected = useNamedLayout();
   const layout: KeyboardLayout = connected?.keys.length ? connected : LAYOUTS[layoutId]!;
 
   useEffect(() => {

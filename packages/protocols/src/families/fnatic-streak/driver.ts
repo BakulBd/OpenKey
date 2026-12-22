@@ -21,6 +21,8 @@ import type {
 } from '@openkey/core';
 import { ansiLayout } from '@openkey/devices';
 import type { HidDeviceGroup, HidInterfaceInfo, HidTransport } from '@openkey/hid';
+import { KeepAlive } from '../common/keep-alive.js';
+import { Mutex } from '../common/mutex.js';
 import {
   FNATIC_DIR_CODES,
   FNATIC_EFFECTS,
@@ -33,6 +35,8 @@ import {
 import type { FnaticModel } from './constants.js';
 
 const SOURCE = 'OpenRGB FnaticStreakController (based on leddy, facts only)';
+/** Direct colours fall back to the profile effect without a keep-alive; OpenRGB sends it this often. */
+const KEEP_ALIVE_MS = 500;
 const DEFAULT_RGB: RgbConfig = {
   effect: FnaticEffectId.DIRECT,
   color: { r: 255, g: 90, b: 0 },
@@ -47,8 +51,11 @@ export class FnaticStreakDriver extends BaseKeyboardDriver {
   readonly protocolId = FNATIC_STREAK_PROTOCOL_ID;
   readonly transport: TransportMode;
   private t: HidTransport | null = null;
+  /** Holds the direct colours; one per connection. */
+  private alive: KeepAlive | null = null;
+  /** Connecting, changes and keep-alives run one at a time, so none can reach another connection. */
+  private readonly queue = new Mutex();
   private readonly layout: KeyboardLayout;
-  private directActive = false;
   private profile = 1;
 
   constructor(
@@ -92,18 +99,49 @@ export class FnaticStreakDriver extends BaseKeyboardDriver {
     }
   }
 
-  async connect(): Promise<void> {
-    this.t = await this.opts.open(this.iface);
+  connect(): Promise<void> {
+    return this.queue.run(async () => {
+      await this.closeLink();
+      const t = await this.opts.open(this.iface);
+      const repeat = () => this.sendRequest([FnaticCmd.KEEPALIVE]);
+      this.alive = new KeepAlive(t, repeat, KEEP_ALIVE_MS, this.queue);
+      this.t = t;
+    });
   }
 
-  async disconnect(): Promise<void> {
-    if (this.t && this.directActive) {
+  disconnect(): Promise<void> {
+    return this.queue.run(() => this.closeLink());
+  }
+
+  /** Runs inside the queue: a change that waited behind it finds the connection stopped. */
+  private async closeLink(): Promise<void> {
+    const { t, alive } = this;
+    if (!t || !alive) return;
+    alive.stop();
+    if (alive.holding)
       await this.sendRequest([FnaticCmd.REFRESH_PROFILE], [this.profile]).catch(() => undefined);
-      this.directActive = false;
-    }
-    const t = this.t;
     this.t = null;
-    await t?.close().catch(() => undefined);
+    this.alive = null;
+    await t.close().catch(() => undefined);
+  }
+
+  /** Shows direct colours and keeps them until an effect is chosen or the keyboard disconnects. */
+  private direct(send: () => Promise<void>): Promise<void> {
+    const { alive } = this;
+    if (!alive) return Promise.reject(new ProtocolError('Not connected'));
+    return alive.run(async () => {
+      await send();
+      alive.holding = true;
+    });
+  }
+
+  private saveEffect(data: number[]): Promise<void> {
+    const { alive } = this;
+    if (!alive) return Promise.reject(new ProtocolError('Not connected'));
+    return alive.run(async () => {
+      await this.sendRequest([FnaticCmd.SET_EFFECT, this.profile, 0x02], data);
+      alive.holding = false;
+    });
   }
 
   getLayout(): KeyboardLayout {
@@ -185,8 +223,8 @@ export class FnaticStreakDriver extends BaseKeyboardDriver {
         p[25] = sr;
         p[26] = sg;
         p[27] = sb;
-        await this.t.sendOutputReport(0, p);
-        this.directActive = true;
+        const { t } = this;
+        await this.direct(() => t.sendOutputReport(0, p));
       } else {
         const solid: PerKeyRgb = {};
         for (let i = 0; i < this.modelInfo.ledCount; i++) solid[i] = { r: sr, g: sg, b: sb };
@@ -196,34 +234,24 @@ export class FnaticStreakDriver extends BaseKeyboardDriver {
       return;
     }
 
-    this.directActive = false;
-    const prefix = [FnaticCmd.SET_EFFECT, this.profile, 0x02];
     switch (config.effect) {
       case FnaticEffectId.PULSE:
-        await this.sendRequest(prefix, [FnaticEffectId.PULSE, colorMode, r, g, b, speed]);
+        await this.saveEffect([FnaticEffectId.PULSE, colorMode, r, g, b, speed]);
         break;
       case FnaticEffectId.WAVE:
-        await this.sendRequest(prefix, [FnaticEffectId.WAVE, colorMode, r, g, b, speed, dir]);
+        await this.saveEffect([FnaticEffectId.WAVE, colorMode, r, g, b, speed, dir]);
         break;
       case FnaticEffectId.REACTIVE:
-        await this.sendRequest(prefix, [FnaticEffectId.REACTIVE, colorMode, r, g, b, speed, 1]);
+        await this.saveEffect([FnaticEffectId.REACTIVE, colorMode, r, g, b, speed, 1]);
         break;
       case FnaticEffectId.REACTIVE_RIPPLE:
-        await this.sendRequest(prefix, [
-          FnaticEffectId.REACTIVE_RIPPLE,
-          colorMode,
-          r,
-          g,
-          b,
-          speed,
-          1,
-        ]);
+        await this.saveEffect([FnaticEffectId.REACTIVE_RIPPLE, colorMode, r, g, b, speed, 1]);
         break;
       case FnaticEffectId.RAIN:
-        await this.sendRequest(prefix, [FnaticEffectId.RAIN, colorMode, r, g, b, speed, dir]);
+        await this.saveEffect([FnaticEffectId.RAIN, colorMode, r, g, b, speed, dir]);
         break;
       case FnaticEffectId.GRADIENT:
-        await this.sendRequest(prefix, [
+        await this.saveEffect([
           FnaticEffectId.GRADIENT,
           2,
           r,
@@ -237,7 +265,7 @@ export class FnaticStreakDriver extends BaseKeyboardDriver {
         ]);
         break;
       case FnaticEffectId.FADE:
-        await this.sendRequest(prefix, [
+        await this.saveEffect([
           FnaticEffectId.FADE,
           colorMode,
           speed,
@@ -272,8 +300,7 @@ export class FnaticStreakDriver extends BaseKeyboardDriver {
       buf[idx * 3 + 1] = clamp(Math.round(rgb.g), 0, 255);
       buf[idx * 3 + 2] = clamp(Math.round(rgb.b), 0, 255);
     }
-    await this.sendRequest([FnaticCmd.DIRECT_RGB, 0x03], buf);
-    this.directActive = true;
+    await this.direct(() => this.sendRequest([FnaticCmd.DIRECT_RGB, 0x03], buf));
     await this.opts.store.set(`${this.key}/per-key`, colors);
   }
 }

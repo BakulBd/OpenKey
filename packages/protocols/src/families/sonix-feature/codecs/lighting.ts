@@ -141,6 +141,13 @@ export function customModePacket(effect: number): Uint8Array {
   return p;
 }
 
+/** The AK35i V4 vendor software sends the brightness and the trailer with the custom effect too. */
+export function customModePacketWithBrightness(effect: number, brightness: number): Uint8Array {
+  const p = customModePacket(effect);
+  p[LIGHT_OFFSETS.brightness] = brightness & 0xff;
+  return withTrailer(p, LIGHT_OFFSETS.trailer);
+}
+
 /** Per-key table (FUN_0044ba10 RGB branch): entry n = [n, R, G, B], trailer at 574. */
 export function encodePerKeyTable(colors: PerKeyRgb): Uint8Array {
   const valid: PerKeyRgb = {};

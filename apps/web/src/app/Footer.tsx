@@ -13,10 +13,7 @@ function Contributors() {
   const t = useT();
   return (
     <section className="contributors" aria-labelledby="contributors-h">
-      <p id="contributors-h" className="contributors-title">
-        {t('footer.builtWith')} <Icon name="heart" size={16} label={t('footer.love')} />{' '}
-        {t('footer.byContributors')}
-      </p>
+      <h2 id="contributors-h">{t('footer.contributors')}</h2>
       <ul className="avatar-wall">
         {people.contributors.map((c) => (
           <li key={c.login}>
@@ -28,8 +25,8 @@ function Contributors() {
             >
               <img
                 src={`./${c.avatar}`}
-                width={56}
-                height={56}
+                width={40}
+                height={40}
                 loading="lazy"
                 decoding="async"
                 alt={c.login}
@@ -74,38 +71,42 @@ export function Footer({ compact = false }: { compact?: boolean }) {
       </footer>
     );
   return (
-    <footer className={`footer ${compact ? 'compact' : ''}`}>
-      <p className="footer-cta">{t('footer.cta')}</p>
-      <div className="footer-links">
-        <a className="btn small" href={REPO_URL} target="_blank" rel="noopener noreferrer">
-          <Icon name="github" /> {t('footer.star')}
-        </a>
-        <a
-          className="btn ghost small"
-          href={CONTRIBUTE_KEYBOARD_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {t('footer.contribute')}
-        </a>
-        <a
-          className="btn ghost small"
-          href={`${ISSUES_URL}?labels=bug`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {t('footer.bug')}
-        </a>
-        <a
-          className="btn ghost small"
-          href={`${ISSUES_URL}?labels=device-support`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {t('footer.request')}
-        </a>
+    <footer className="footer">
+      <div className="footer-body">
+        <div>
+          <p className="footer-cta">{t('footer.cta')}</p>
+          <div className="footer-links">
+            <a className="btn small" href={REPO_URL} target="_blank" rel="noopener noreferrer">
+              <Icon name="github" /> {t('footer.star')}
+            </a>
+            <a
+              className="btn ghost small"
+              href={CONTRIBUTE_KEYBOARD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t('footer.contribute')}
+            </a>
+            <a
+              className="btn ghost small"
+              href={`${ISSUES_URL}?labels=bug`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t('footer.bug')}
+            </a>
+            <a
+              className="btn ghost small"
+              href={`${ISSUES_URL}?labels=device-support`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t('footer.request')}
+            </a>
+          </div>
+        </div>
+        <Contributors />
       </div>
-      <Contributors />
       <p className="muted small">
         © {new Date().getFullYear()} {t('footer.copyright')} · {t('footer.tagline')} · v
         {APP_VERSION} · {t('footer.privacy')}

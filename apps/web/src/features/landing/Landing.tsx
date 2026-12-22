@@ -3,36 +3,27 @@ import type { CatalogStatus } from '@openkey/devices/catalog';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
 import { Icon } from '../../components/Icon.js';
-import type { IconName } from '../../components/Icon.js';
 import type { MessageKey } from '../../i18n/i18n.js';
-import { HeroVisual } from './HeroVisual.js';
+import { HeroBoard } from './HeroBoard.js';
 import { ConnectPanel, ConnectionHelp, DemoPicker } from '../connect/ConnectPanel.js';
+import { KeyboardFinder } from '../compat/KeyboardFinder.js';
 import { StatusBar } from '../../app/StatusBar.js';
 import { Logo } from '../../app/App.js';
 import { href } from '../../app/router.js';
 import { CONTRIBUTE_KEYBOARD_URL, REPO_URL } from '../../config.js';
 
 const PIPELINE = ['transport', 'discovery', 'detection', 'adapter', 'capabilities', 'ui'] as const;
-const BRANDS = [
-  'Keychron (V Max · Q Max · K Pro) · Lemokey · NuPhy',
-  'AJAZZ (AK820 · AK680 MAX · AK980 · ALUX)',
-  'Royal Kludge (RK C87 HE · 27 SparkLink HE · R75 · RK61)',
-  'MADLIONS / FGG (26 MAD60/68 HE · FIRE68 · MAG68)',
-  'AULA (F75 · F87S · F99 · NOVA75-2 · WIN60 HE)',
-  'Dareu (COOL 68 · COOL 60 · 71 TG/HS)',
-  'Akko · MonsGeek (FUN60 · M1 V5 TMR) · Zuoya GMK87 LCD',
-  'DrunkDeer · NuPhy HE · Logitech G-LED & HID++ · Alienware',
-  'Corsair · ASUS ROG · Razer · Cherry · Roccat · Fnatic · Mountain',
-  'QMK / VIA (2,021+) · Vial · ZMK Studio · Wooting · LampArray',
+const DIRECTORIES: [string, MessageKey][] = [
+  ['/brands/', 'landing.dir.brands'],
+  ['/keyboards/', 'landing.dir.keyboards'],
+  ['/protocols/', 'landing.dir.protocols'],
+  ['/guides/hall-effect-keyboards/', 'landing.dir.he'],
+  ['/guides/linux-keyboard-configurator/', 'landing.dir.linux'],
+  ['/guides/via-vial-qmk-zmk/', 'landing.dir.via'],
+  ['/guides/keyboard-tester-latency/', 'landing.dir.tester'],
+  ['/guides/rgb-macros-tft-screen/', 'landing.dir.rgb'],
 ];
-const FEATURES: [IconName, string][] = [
-  ['keymap', 'keymap'],
-  ['rgb', 'lighting'],
-  ['macros', 'macros'],
-  ['screen', 'screen'],
-  ['backup', 'backup'],
-  ['tester', 'tester'],
-];
+const FEATURES = ['keymap', 'lighting', 'macros', 'screen', 'backup', 'tester'] as const;
 const STATUS_ORDER: CatalogStatus[] = [
   'verified',
   'experimental',
@@ -41,13 +32,14 @@ const STATUS_ORDER: CatalogStatus[] = [
   'unsupported',
 ];
 
+/**
+ * The start page works from top to bottom like the visit does: see what the app edits, check that
+ * your keyboard is known, connect it or open a simulated one, then the details for those who read on.
+ */
 export function Landing() {
   const t = useT();
   const { support, inspect, conn, session, disconnect, operation } = useKeyboard();
   const busy = conn.status !== 'DISCONNECTED';
-  const counts = STATUS_ORDER.map(
-    (s) => [s, CATALOG.filter((e) => e.status === s).length] as const,
-  );
 
   return (
     <main id="main" className="landing" tabIndex={-1}>
@@ -65,10 +57,9 @@ export function Landing() {
         </nav>
       </header>
 
-      <div className="hero-wrap">
-        <section className="hero">
-          <p className="eyebrow">{t('landing.eyebrow')}</p>
-          <h1>{t('landing.title')}</h1>
+      <section className="hero">
+        <h1>{t('landing.title')}</h1>
+        <div className="hero-start">
           <p className="lead">{t('landing.lead')}</p>
           {session ? (
             <div className="connect-panel compact">
@@ -90,157 +81,119 @@ export function Landing() {
           ) : (
             <ConnectPanel compact />
           )}
-          <p className="muted small honest">{t('landing.honest')}</p>
-        </section>
-        <HeroVisual />
-      </div>
+        </div>
+        <HeroBoard />
+      </section>
+
+      <KeyboardFinder />
 
       {!session && (
         <>
-          <ConnectionHelp compact />
           <DemoPicker />
+          <ConnectionHelp compact />
         </>
       )}
 
-      <section className="brand-strip" aria-labelledby="works-h">
-        <h2 id="works-h" className="small muted">
-          {t('landing.worksWith')}
-        </h2>
-        <ul>
-          {BRANDS.map((b) => (
-            <li key={b}>{b}</li>
-          ))}
-        </ul>
-      </section>
-
-      <section aria-labelledby="feat-h" className="feature-section">
+      <section aria-labelledby="feat-h" className="split">
         <h2 id="feat-h">{t('landing.featuresTitle')}</h2>
-        <ul className="feature-grid">
-          {FEATURES.map(([icon, key]) => (
-            <li key={key} className="feature-card">
-              <span className="feature-icon">
-                <Icon name={icon} />
-              </span>
-              <strong>{t(`landing.feat.${key}` as MessageKey)}</strong>
-              <span className="muted small">{t(`landing.feat.${key}.d` as MessageKey)}</span>
-            </li>
+        <dl className="feature-list">
+          {FEATURES.map((key) => (
+            <div key={key}>
+              <dt>{t(`landing.feat.${key}`)}</dt>
+              <dd>{t(`landing.feat.${key}.d`)}</dd>
+            </div>
           ))}
-        </ul>
+        </dl>
       </section>
 
-      <section className="landing-grid" aria-labelledby="pipe-h">
-        <div className="card span-2">
+      <section aria-labelledby="pipe-h" className="split">
+        <div>
           <h2 id="pipe-h">{t('landing.pipelineTitle')}</h2>
-          <ol className="pipeline">
-            {PIPELINE.map((p, i) => (
-              <li key={p}>
-                <span className="step">{i + 1}</span>
-                <strong>{t(`landing.pipe.${p}`)}</strong>
-                <span className="muted small">{t(`landing.pipe.${p}.d`)}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-
-        <div className="card">
-          <h2>{t('landing.hardwareTitle')}</h2>
           <p>{t('landing.flagship')}</p>
-          <ul className="status-counts">
-            {counts.map(([s, n]) => (
-              <li key={s}>
-                <span className={`pill cs-${s}`}>{t(`compat.status.${s}`)}</span>{' '}
-                <span className="num">{n}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="muted small">{t('landing.countsNote')}</p>
-          <a href={href('compat')} className="btn small">
+          <table className="status-counts">
+            <caption className="small muted">{t('landing.countsNote')}</caption>
+            <tbody>
+              {STATUS_ORDER.map((s) => (
+                <tr key={s}>
+                  <th scope="row">
+                    <span className={`pill cs-${s}`}>{t(`compat.status.${s}`)}</span>
+                  </th>
+                  <td className="num">{CATALOG.filter((e) => e.status === s).length}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <a href={href('compat')} className="btn">
             {t('landing.devices')}
           </a>
         </div>
+        <ol className="pipeline">
+          {PIPELINE.map((p) => (
+            <li key={p}>
+              <strong>{t(`landing.pipe.${p}`)}</strong>
+              <span>{t(`landing.pipe.${p}.d`)}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
 
-        <div className="card">
-          <h2>{t('landing.privacyTitle')}</h2>
-          <ul className="ticks">
-            <li>{t('landing.privacy.noAccount')}</li>
-            <li>{t('landing.privacy.local')}</li>
-            <li>{t('landing.privacy.typing')}</li>
-            <li>{t('landing.privacy.permission')}</li>
-          </ul>
-          <a
-            className="small"
-            href={`${REPO_URL}/blob/main/PRIVACY.md`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t('landing.privacyLink')}
-          </a>
-        </div>
-
-        <div className="card">
-          <h2>{t('landing.unknownTitle')}</h2>
+      <section aria-labelledby="own-h" className="split">
+        <div>
+          <h2 id="own-h">{t('landing.unknownTitle')}</h2>
           <p>{t('landing.unknownBody')}</p>
-          <button
-            type="button"
-            className="btn small"
-            disabled={!support.available || busy}
-            onClick={() => void inspect()}
-          >
-            <Icon name="lab" /> {t('action.inspect')}
-          </button>
-        </div>
-
-        <div className="card">
-          <h2>{t('landing.contributeTitle')}</h2>
-          <ol className="steps small">
-            <li>{t('landing.contribute.1')}</li>
-            <li>{t('landing.contribute.2')}</li>
-            <li>{t('landing.contribute.3')}</li>
-            <li>{t('landing.contribute.4')}</li>
-          </ol>
-          <a
-            className="btn small"
-            href={CONTRIBUTE_KEYBOARD_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t('footer.contribute')}
-          </a>
-        </div>
-        <div className="card span-2">
-          <h2>Directories &amp; Guides</h2>
-          <p className="muted small">
-            Browse static compatibility pages by brand, keyboard model, or protocol family, or read
-            platform setup guides.
-          </p>
-          <div className="row wrap small">
-            <a className="btn ghost small" href="/brands/">
-              Keyboard Brands
-            </a>
-            <a className="btn ghost small" href="/keyboards/">
-              All Keyboards
-            </a>
-            <a className="btn ghost small" href="/protocols/">
-              41 Protocol Families
-            </a>
-            <a className="btn ghost small" href="/guides/hall-effect-keyboards/">
-              Hall Effect Guide
-            </a>
-            <a className="btn ghost small" href="/guides/linux-keyboard-configurator/">
-              Linux WebHID Guide
-            </a>
-            <a className="btn ghost small" href="/guides/via-vial-qmk-zmk/">
-              VIA / Vial / QMK / ZMK
-            </a>
-            <a className="btn ghost small" href="/guides/keyboard-tester-latency/">
-              Tester &amp; Latency Lab
-            </a>
-            <a className="btn ghost small" href="/guides/rgb-macros-tft-screen/">
-              RGB, Macros &amp; TFT
+          <div className="row wrap">
+            <button
+              type="button"
+              className="btn"
+              disabled={!support.available || busy}
+              onClick={() => void inspect()}
+            >
+              <Icon name="lab" /> {t('action.inspect')}
+            </button>
+            <a
+              className="btn ghost"
+              href={CONTRIBUTE_KEYBOARD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t('footer.contribute')}
             </a>
           </div>
         </div>
+        <ol className="pipeline" aria-label={t('landing.contributeTitle')}>
+          {([1, 2, 3, 4] as const).map((n) => (
+            <li key={n}>
+              <span>{t(`landing.contribute.${n}`)}</span>
+            </li>
+          ))}
+        </ol>
       </section>
+
+      <section aria-labelledby="priv-h" className="split">
+        <div>
+          <h2 id="priv-h">{t('landing.privacyTitle')}</h2>
+          <a href={`${REPO_URL}/blob/main/PRIVACY.md`} target="_blank" rel="noopener noreferrer">
+            {t('landing.privacyLink')}
+          </a>
+        </div>
+        <ul className="plain-list">
+          <li>{t('landing.privacy.noAccount')}</li>
+          <li>{t('landing.privacy.local')}</li>
+          <li>{t('landing.privacy.typing')}</li>
+          <li>{t('landing.privacy.permission')}</li>
+        </ul>
+      </section>
+
+      <nav aria-labelledby="dir-h" className="split directories">
+        <h2 id="dir-h">{t('landing.dir.title')}</h2>
+        <ul>
+          {DIRECTORIES.map(([to, label]) => (
+            <li key={to}>
+              <a href={to}>{t(label)}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </main>
   );
 }

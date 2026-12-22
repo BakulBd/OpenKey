@@ -1,4 +1,3 @@
-import { VIA_PROFILES } from '@openkey/devices/catalog';
 import { MemoryStateStore } from '@openkey/core';
 import {
   createContext,
@@ -53,6 +52,8 @@ import type {
 } from '@openkey/protocols';
 import { IdbStateStore } from './db.js';
 import { summarize } from './status.js';
+import { demoDevice } from './demo-devices.js';
+import type { DemoKind } from './demo-kinds.js';
 import { currentOs } from '../lib/platform.js';
 import { isAccessFailure, openDenied } from '../lib/access.js';
 import { openSerialChannel, webSerial } from '../lib/serial.js';
@@ -151,82 +152,6 @@ export interface AccessProblem {
   detail: string;
 }
 
-/** Simulated keyboards for the demo: one per protocol family OpenKey configures. */
-export type DemoKind =
-  | `via:${string}`
-  | 'ak820'
-  | 'ak820-crs'
-  | 'ak680-max'
-  | 'aula-f75'
-  | 'aula-f99-usb'
-  | 'aula-f99-bt'
-  | 'rk-r75'
-  | 'via'
-  | 'vial'
-  | 'zmk'
-  | 'hmk'
-  | 'aj139'
-  | 'aj179'
-  | 'lamparray'
-  | 'razer'
-  | 'aula-f87s'
-  | 'mk870'
-  | 'cool68'
-  | 'dareu-cool60'
-  | 'corsair-k100'
-  | 'asus-azoth'
-  | 'drunkdeer-a75'
-  | 'nuphy-air60he'
-  | 'monsgeek-fun60'
-  | 'aula-win60he'
-  | 'cherry-mx3s'
-  | 'roccat-vulcan'
-  | 'fnatic-streak'
-  | 'mountain-everest'
-  | 'rk-c87he'
-  | 'mad68-he'
-  | 'gmk87'
-  | 'logitech-g810'
-  | 'alienware-aw410k'
-  | 'rk61';
-export const DEMO_KINDS: readonly DemoKind[] = [
-  'ak820',
-  'ak820-crs',
-  'ak680-max',
-  'rk-c87he',
-  'mad68-he',
-  'gmk87',
-  'cool68',
-  'via',
-  'vial',
-  'zmk',
-  'hmk',
-  'dareu-cool60',
-  'drunkdeer-a75',
-  'nuphy-air60he',
-  'monsgeek-fun60',
-  'aula-win60he',
-  'logitech-g810',
-  'alienware-aw410k',
-  'cherry-mx3s',
-  'roccat-vulcan',
-  'fnatic-streak',
-  'mountain-everest',
-  'corsair-k100',
-  'asus-azoth',
-  'lamparray',
-  'razer',
-  'aj139',
-  'aj179',
-  'aula-f75',
-  'aula-f99-usb',
-  'aula-f99-bt',
-  'aula-f87s',
-  'rk-r75',
-  'rk61',
-  'mk870',
-];
-
 /** A device the site already has permission for and that is plugged in now. */
 export interface AuthorizedDevice {
   key: string;
@@ -267,7 +192,7 @@ interface Ctx {
   connect(): Promise<void>;
   inspect(): Promise<void>;
   /** ZMK Studio keyboards: pick the USB serial port and connect. */
-  connectZmk(): Promise<void>;
+  connectSerial(): Promise<void>;
   /** Web Serial is available (ZMK Studio). */
   serialAvailable: boolean;
   /** Opens an already-authorised device without the browser chooser. */
@@ -277,6 +202,7 @@ interface Ctx {
   /** Unknown-device mode: run one adapter's identification handshake after the user allowed it. */
   identify(adapterId: string): Promise<void>;
   confirmProfile(): Promise<void>;
+  chooseModel(id: string | null): Promise<void>;
   /** Re-identifies the connected keyboard with the consent it already has, refreshing capabilities. */
   reconnect(): Promise<void>;
   disconnect(): Promise<void>;
@@ -705,10 +631,11 @@ export function KeyboardProvider({
   openAuthorizedRef.current = openAuthorized;
 
   /**
-   * ZMK Studio over USB serial. The keyboard identifies itself with get_device_info; writes need it
-   * unlocked with its own Studio unlock key, which OpenKey waits for and never presses.
+   * Keyboards configured over USB serial: Kaleidoscope (Keyboardio, Dygma) by its USB identity,
+   * ZMK Studio otherwise. A ZMK keyboard may be locked with its own Studio unlock key, which OpenKey
+   * waits for and never presses.
    */
-  const attachZmk = useCallback(
+  const attachSerial = useCallback(
     async (
       channel: zmk.ByteChannel,
       usb: { vendorId: number; productId: number },
@@ -719,26 +646,31 @@ export function KeyboardProvider({
       const stale = () => !epoch.current.isCurrent(my);
       const {
         zmk: z,
+        kaleidoscope: k,
         ProtocolRegistry,
         buildFingerprint,
         detectionVerdict,
       } = await import('@openkey/protocols');
       dispatch({ type: 'OPENED' });
       dispatch({ type: 'INSPECTED' });
-      const driver = new z.ZmkStudioDriver(channel);
+      const zmkDriver = k.isFocusPort(usb) ? null : new z.ZmkStudioDriver(channel);
+      const driver = zmkDriver ?? new k.KaleidoscopeDriver(channel, usb);
+      const protocol = zmkDriver ? z.zmkStudioProtocol : k.kaleidoscopeProtocol;
       try {
         await driver.connect();
-        if (driver.locked) {
+        if (zmkDriver?.locked) {
           notify({ kind: 'info', title: messages.zmkUnlock, hint: messages.zmkUnlockHint });
           onLocked?.();
-          await driver.waitForUnlock(120000);
+          await zmkDriver.waitForUnlock(120000);
         }
+        const info = await driver.getDeviceInfo();
         if (stale()) {
           await driver.disconnect();
           return false;
         }
-        const identity = { ...usb, productName: driver.name };
-        const key = `serial:${usb.vendorId}:${usb.productId}:${driver.serial}`;
+        const name = zmkDriver?.name ?? info.model;
+        const identity = { ...usb, productName: name };
+        const key = `serial:${usb.vendorId}:${usb.productId}:${zmkDriver?.serial ?? ''}`;
         const backend = demo ? ('mock' as const) : ('web-serial' as const);
         const group: HidDeviceGroup = {
           key,
@@ -746,25 +678,26 @@ export function KeyboardProvider({
           interfaces: [],
           backend,
           transportHint: 'usb',
-          openInterface: () => Promise.reject(new Error('ZMK Studio uses USB serial, not HID')),
+          openInterface: () => Promise.reject(new Error('This keyboard uses USB serial, not HID')),
         };
-        const reasons = ['Answered ZMK Studio core.get_device_info over USB serial.'];
+        const reasons = [
+          zmkDriver
+            ? 'Answered ZMK Studio core.get_device_info over USB serial.'
+            : 'Listed keymap.custom in its answer to the Focus command "help" over USB serial.',
+        ];
+        const confidence = Evidence.VERIFIED;
         const detection: DetectionReport = {
           device: { key, ...identity, backend, transportHint: 'usb' },
           interfaces: [],
           level: 'handshake',
           candidates: [
             {
-              protocol: {
-                id: z.ZMK_PROTOCOL_ID,
-                name: z.zmkStudioProtocol.name,
-                family: 'zmk-studio',
-              },
+              protocol: { id: protocol.id, name: protocol.name, family: protocol.family },
               match: { applicable: true, score: 100, reasons, rejections: [] },
               probe: {
                 status: 'pass',
-                confidence: Evidence.VERIFIED,
-                summary: `ZMK Studio: ${driver.name}`,
+                confidence,
+                summary: `${protocol.name}: ${name}`,
                 steps: [],
                 facts: {},
                 identified: true,
@@ -773,8 +706,8 @@ export function KeyboardProvider({
             },
           ],
           selected: {
-            protocolId: z.ZMK_PROTOCOL_ID,
-            confidence: Evidence.VERIFIED,
+            protocolId: protocol.id,
+            confidence,
             reasons,
             identification: 'identified',
           },
@@ -782,18 +715,12 @@ export function KeyboardProvider({
           notes: [],
           possibleFamilies: [],
         };
-        const registry = new ProtocolRegistry().register(z.zmkStudioProtocol);
-        const verdict = detectionVerdict(detection, registry);
-        const guarded = guardWrites(driver, () => ({
+        const verdict = detectionVerdict(detection, new ProtocolRegistry().register(protocol));
+        const guarded = guardWrites<KeyboardDriver>(driver, () => ({
           simulated: demo,
           experimentalEnabled: experimentalRef.current,
         }));
         dispatch({ type: 'DETECTED', mode: demo ? 'demo' : 'supported' });
-        const info = await guarded.getDeviceInfo();
-        if (stale()) {
-          await driver.disconnect();
-          return false;
-        }
         setSession({
           id: my,
           kind: 'device',
@@ -801,7 +728,7 @@ export function KeyboardProvider({
           detection,
           fingerprint: buildFingerprint(detection),
           verdict,
-          manifest: z.zmkStudioProtocol.manifest,
+          manifest: protocol.manifest,
           info,
           caps: guarded.getCapabilities(),
           log: new PacketLog(),
@@ -823,7 +750,7 @@ export function KeyboardProvider({
     [messages, notify, reportError],
   );
 
-  const connectZmk = useCallback(async () => {
+  const connectSerial = useCallback(async () => {
     if (connRef.current.status !== 'DISCONNECTED') return;
     dispatch({ type: 'REQUEST' });
     let opened: Awaited<ReturnType<typeof openSerialChannel>>;
@@ -834,235 +761,17 @@ export function KeyboardProvider({
       return;
     }
     dispatch({ type: 'PERMISSION_GRANTED' });
-    await attachZmk(opened.channel, opened.usb, false);
-  }, [attachZmk]);
+    await attachSerial(opened.channel, opened.usb, false);
+  }, [attachSerial]);
 
   const startDemo = useCallback(
     async (kind: DemoKind) => {
-      const { sonixFeature, byTech, via } = await import('@openkey/protocols');
-      if (kind === 'ak820')
-        return void (await attach(new sonixFeature.SonixFeatureSimulator().device.group(), true));
-      if (kind === 'ak820-crs') {
-        const { crs } = await import('@openkey/protocols');
-        return void (await attach(new crs.CrsSimulator().device.group(), true, {
-          consent: [crs.crsProtocol.id],
-        }));
-      }
-      if (kind === 'ak680-max') {
-        const { sonixAa55 } = await import('@openkey/protocols');
-        return void (await attach(
-          new sonixAa55.SonixAa55Simulator(
-            { vendorId: 0x0c45, productId: 0x80b4, productName: 'AJAZZ AK680 MAX' },
-            { major: 1, minor: 9 },
-            { hallEffect: true, rtPrecision: 1 },
-          ).device.group(),
-          true,
-        ));
-      }
-      if (kind.startsWith('via:')) {
-        const profile = VIA_PROFILES.find((p) => p.id === kind.slice(4));
-        if (!profile) return dispatch({ type: 'RESET' });
-        const sim = await via.ViaSimulator.forProfile(profile);
-        return void (await attach(sim.device.group(), true));
-      }
-      if (kind === 'via') return void (await attach(new via.ViaSimulator().device.group(), true));
-      if (kind === 'aj139') {
-        const { yjxMouse } = await import('@openkey/protocols');
-        return void (await attach(new yjxMouse.YjxMouseSimulator().device.group(), true));
-      }
-      if (kind === 'aj179') {
-        const { aj179Mouse } = await import('@openkey/protocols');
-        return void (await attach(new aj179Mouse.Aj179Simulator().device.group(), true));
-      }
-      if (kind === 'razer') {
-        const { razer } = await import('@openkey/protocols');
-        return void (await attach(new razer.RazerSimulator().device.group(), true));
-      }
-      if (kind === 'rk61') {
-        const { rkClassic } = await import('@openkey/protocols');
-        return void (await attach(new rkClassic.RkClassicSimulator().device.group(), true));
-      }
-      if (kind === 'mk870') {
-        const { winbond } = await import('@openkey/protocols');
-        return void (await attach(new winbond.WinbondSimulator().device.group(), true));
-      }
-      if (kind === 'cool68') {
-        const { byTechV3 } = await import('@openkey/protocols');
-        return void (await attach(new byTechV3.ByTechV3Simulator().device.group(), true));
-      }
-      if (kind === 'dareu-cool60') {
-        const { dareuTg } = await import('@openkey/protocols');
-        return void (await attach(new dareuTg.DareuTgSimulator().device.group(), true));
-      }
-      if (kind === 'corsair-k100') {
-        const { corsair } = await import('@openkey/protocols');
-        return void (await attach(new corsair.CorsairBragiSimulator().device.group(), true));
-      }
-      if (kind === 'asus-azoth') {
-        const { asusRog } = await import('@openkey/protocols');
-        return void (await attach(new asusRog.AsusRogSimulator().device.group(), true));
-      }
-      if (kind === 'drunkdeer-a75') {
-        const { drunkDeer } = await import('@openkey/protocols');
-        return void (await attach(new drunkDeer.DrunkDeerSimulator().device.group(), true));
-      }
-      if (kind === 'nuphy-air60he') {
-        const { drunkDeer } = await import('@openkey/protocols');
-        return void (await attach(
-          new drunkDeer.DrunkDeerSimulator(
-            { vendorId: 0x19f5, productId: 0xfee0, productName: 'NuPhy Air60 HE' },
-            0x01,
-            0x00,
-          ).device.group(),
-          true,
-        ));
-      }
-      if (kind === 'monsgeek-fun60') {
-        const { royuan } = await import('@openkey/protocols');
-        return void (await attach(
-          new royuan.RoyuanSimulator(
-            'gen2',
-            2600,
-            { vendorId: 0x3151, productId: 0x502f, productName: 'MonsGeek FUN60 PRO' },
-            true,
-          ).device.group(),
-          true,
-          { consent: ['royuan'] },
-        ));
-      }
-      if (kind === 'aula-win60he') {
-        const { winbond } = await import('@openkey/protocols');
-        return void (await attach(
-          new winbond.WinbondSimulator({
-            vendorId: 0x2e3c,
-            productId: 0xc365,
-            productName: 'AULA WIN60 HE',
-          }).device.group(),
-          true,
-        ));
-      }
-      if (kind === 'cherry-mx3s') {
-        const { cherry } = await import('@openkey/protocols');
-        return void (await attach(new cherry.CherrySimulator().device.group(), true));
-      }
-      if (kind === 'roccat-vulcan') {
-        const { roccatVulcan } = await import('@openkey/protocols');
-        return void (await attach(new roccatVulcan.RoccatVulcanSimulator().device.group(), true));
-      }
-      if (kind === 'fnatic-streak') {
-        const { fnaticStreak } = await import('@openkey/protocols');
-        return void (await attach(new fnaticStreak.FnaticStreakSimulator().device.group(), true));
-      }
-      if (kind === 'mountain-everest') {
-        const { mountain } = await import('@openkey/protocols');
-        return void (await attach(new mountain.MountainEverestSimulator().device.group(), true));
-      }
-      if (kind === 'rk-c87he') {
-        const { sparkLink } = await import('@openkey/protocols');
-        return void (await attach(new sparkLink.SparkLinkSimulator().device.group(), true));
-      }
-      if (kind === 'mad68-he') {
-        const { madlions } = await import('@openkey/protocols');
-        return void (await attach(new madlions.MadlionsSimulator().device.group(), true));
-      }
-      if (kind === 'gmk87') {
-        const { gmk87 } = await import('@openkey/protocols');
-        return void (await attach(new gmk87.Gmk87Simulator().device.group(), true));
-      }
-      if (kind === 'logitech-g810') {
-        const { logitechGled } = await import('@openkey/protocols');
-        return void (await attach(new logitechGled.LogitechGledSimulator().device.group(), true));
-      }
-      if (kind === 'alienware-aw410k') {
-        const { alienwareRgb } = await import('@openkey/protocols');
-        return void (await attach(new alienwareRgb.AlienwareSimulator().device.group(), true));
-      }
-      if (kind === 'aula-f99-bt') {
-        const { aulaReceiver } = await import('@openkey/protocols');
-        return void (await attach(new aulaReceiver.AulaBluetoothSimulator().device.group(), true, {
-          consent: ['aula-receiver'],
-        }));
-      }
-      if (kind === 'aula-f87s') {
-        const { hubAa55 } = await import('@openkey/protocols');
-        return void (await attach(new hubAa55.HubSimulator().device.group(), true));
-      }
-      if (kind === 'lamparray') {
-        const { lampArray } = await import('@openkey/protocols');
-        const sim = new lampArray.LampArraySimulator(lampArray.demoLamps());
-        return void (await attach(sim.device.group(), true));
-      }
-      if (kind === 'hmk') {
-        const { hmk } = await import('@openkey/protocols');
-        // A simulator cannot be harmed, so its identification read needs no consent.
-        return void (await attach(new hmk.HmkSimulator().device.group(), true, {
-          consent: ['hmk'],
-        }));
-      }
-      if (kind === 'zmk') {
-        const { zmk } = await import('@openkey/protocols');
-        // The demo keyboard starts locked and "presses" its unlock key a moment after OpenKey asks.
-        const sim = new zmk.ZmkSimulator({ locked: true });
-        return void (await attachZmk(
-          sim.channel(),
-          { vendorId: 0x1d50, productId: 0x615e },
-          true,
-          () => setTimeout(() => sim.unlock(), 1200),
-        ));
-      }
-      if (kind === 'vial')
-        return void (await attach(
-          new via.ViaSimulator({
-            identity: { vendorId: 0xfeed, productId: 0x6061, productName: 'OpenKey Vial demo 60%' },
-            vial: {
-              definition: via.VIAL_DEMO_DEFINITION,
-              settings: { 7: [2, 200], 21: [4, 0], 3: [1, 0], 4: [2, 175], 2: [2, 50] },
-              tapDance: 4,
-              combos: 4,
-              keyOverrides: 2,
-            },
-            encoders: 1,
-            custom: via.VIAL_DEMO_CUSTOM(),
-          }).device.group(),
-          true,
-        ));
-      const sim =
-        kind === 'aula-f75'
-          ? new byTech.ByTechSimulator()
-          : kind === 'aula-f99-usb'
-            ? new byTech.ByTechSimulator({
-                modelCode: byTech.F99_IDENTITY,
-                page: byTech.F99_PAGE,
-                shortReplies: true,
-              })
-            : new byTech.ByTechSimulator({
-                identity: {
-                  vendorId: 0x258a,
-                  productId: 0x015e,
-                  productName: 'Gaming Keyboard',
-                  manufacturer: 'BY Tech',
-                },
-                modelCode: byTech.R75_IDENTITY,
-              });
-      if (kind !== 'aula-f75' && kind !== 'aula-f99-usb') {
-        // The R75's factory key layers from RK's own table; FN-layer keys RK does not list keep
-        // their normal-layer key, as a plausible picture for the demo.
-        const keys = await byTech.rkByTechKeys('015e');
-        if (keys) {
-          const base = new Array<number>(byTech.MATRIX_KEYS).fill(0);
-          for (const [i, c] of byTech.rkFactory(keys, 0)) base[i] = c;
-          sim.matrices.set(0, byTech.writeMatrix(base));
-          for (const layer of [1, 2]) {
-            const codes = base.slice();
-            for (const [i, c] of byTech.rkFactory(keys, layer)) codes[i] = c;
-            sim.matrices.set(layer, byTech.writeMatrix(codes));
-          }
-        }
-      }
-      // A simulator cannot be harmed, so its identification read needs no consent.
-      await attach(sim.device.group(), true, { consent: ['by-tech'] });
+      const demo = await demoDevice(kind);
+      if (!demo) dispatch({ type: 'RESET' });
+      else if ('channel' in demo) await attachSerial(demo.channel, demo.usb, true, demo.onLocked);
+      else await attach(demo.group, true, demo.consent ? { consent: demo.consent } : {});
     },
-    [attach, attachZmk],
+    [attach, attachSerial],
   );
   const connectDemo = useCallback(
     async (kind: DemoKind = 'ak820') => {
@@ -1192,6 +901,22 @@ export function KeyboardProvider({
         current === s ? { ...s, info, caps: s.driver.getCapabilities() } : current,
       );
   }, [lock, read]);
+
+  /** The owner names the model of a keyboard with a generic USB name; reopens it with its layout. */
+  const chooseModel = useCallback(
+    async (id: string | null) => {
+      const s = sessionRef.current;
+      if (s?.kind !== 'device' || lock.current || !s.driver.chooseModel) return;
+      try {
+        await s.driver.chooseModel(id);
+      } catch (e) {
+        reportError(messages.connectLabel, e);
+        return;
+      }
+      await reconnect();
+    },
+    [lock, messages.connectLabel, reconnect, reportError],
+  );
 
   const safetyCtx = useCallback(
     () => ({
@@ -1382,10 +1107,11 @@ export function KeyboardProvider({
     inspect,
     openAuthorized,
     connectDemo,
-    connectZmk,
+    connectSerial,
     serialAvailable: !!webSerial(),
     identify,
     confirmProfile,
+    chooseModel,
     reconnect,
     disconnect,
     read,

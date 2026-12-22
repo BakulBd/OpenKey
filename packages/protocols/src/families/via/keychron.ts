@@ -36,7 +36,7 @@ export async function inspectLauncher(session: ViaSession, layers: readonly stri
   const capabilities = await session.command([0xa2]);
   if (!capabilities || capabilities[1] !== 0 || (capabilities[2]! & 7) !== 7) return null;
   const base = await session.command([0xa3]);
-  if (!base || !['Mac', 'Windows'].includes(layers[base[1]!]!)) return null;
+  if (!base || !['Mac', 'Windows', 'Base'].includes(layers[base[1]!]!)) return null;
   const misc = await session.command([MISC, 1]);
   if (!misc || misc[1] !== 1 || misc[2] !== 0 || le16(misc, 3) !== 2 || !(misc[5]! & 0x10))
     return null;

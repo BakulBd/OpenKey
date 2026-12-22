@@ -1,6 +1,7 @@
 import {
   BaseKeyboardDriver,
   Evidence,
+  ProtocolError,
   SafetyBlockedError,
   ScopedStateStore,
   TftUploadError,
@@ -52,6 +53,7 @@ import {
 import { encodeKeymapTable } from './codecs/keymap.js';
 import {
   customModePacket,
+  customModePacketWithBrightness,
   decodePerKeyTable,
   effectCatalog,
   encodeLightingData,
@@ -71,7 +73,7 @@ import { planTftUpload, proStillChunks, tftChunks } from './codecs/tft.js';
 import { commandPacketU16 } from './frame.js';
 import { SonixFeatureSession } from './session.js';
 import type { SonixFeatureVariant } from './variants.js';
-import { SCREEN_CHOICES } from './variants.js';
+import { SCREEN_CHOICES, modelChoices, resolveVariant } from './variants.js';
 import { sonixFeatureCapabilities } from './capabilities.js';
 
 export const SONIX_FEATURE_PROTOCOL_ID = 'sonix-feature';
@@ -97,34 +99,71 @@ const MIRROR = {
   tft: 'tft',
   /** Screen size chosen for an unrecognised model (not a device setting). */
   geometry: 'tftGeometry',
+  /** Model named by the owner of a keyboard with a generic USB name (not a device setting). */
+  model: 'model',
 } as const;
+
+/** Local storage of one physical identity: what OpenKey wrote last, and the choices made for it. */
+function identityStore(group: HidDeviceGroup, opts: DriverOptions): StateStore {
+  const id = group.identity;
+  return new ScopedStateStore(
+    opts.store,
+    `${SONIX_FEATURE_PROTOCOL_ID}:${id.vendorId}:${id.productId}:${id.productName}:${id.serialNumber ?? ''}`,
+  );
+}
+
+/** The variant to drive, taking the model the owner named earlier into account. Sends nothing. */
+export async function storedVariant(
+  group: HidDeviceGroup,
+  opts: DriverOptions,
+): Promise<SonixFeatureVariant> {
+  const chosen = await identityStore(group, opts).get<string>(MIRROR.model);
+  return resolveVariant(group.identity.productName, chosen);
+}
 
 export class SonixFeatureDriver extends BaseKeyboardDriver {
   readonly protocolId = SONIX_FEATURE_PROTOCOL_ID;
   readonly transport: TransportMode;
   private session: SonixFeatureSession | null = null;
   private transports: HidTransport[] = [];
-  private readonly store: StateStore;
+  private readonly identity: StateStore;
+  private store!: StateStore;
   private readonly log: PacketLog;
-  private readonly layout: KeyboardLayout;
-  private readonly catalog: EffectCatalog;
+  private layout!: KeyboardLayout;
+  private catalog!: EffectCatalog;
 
   constructor(
     private readonly group: HidDeviceGroup,
-    readonly variant: SonixFeatureVariant,
+    public variant: SonixFeatureVariant,
     private readonly opts: DriverOptions,
   ) {
     super();
     this.transport = group.transportHint;
-    const id = group.identity;
-    this.store = new ScopedStateStore(
-      opts.store,
-      `${SONIX_FEATURE_PROTOCOL_ID}:${id.vendorId}:${id.productId}:${id.productName}:${id.serialNumber ?? ''}`,
-    );
+    this.identity = identityStore(group, opts);
     this.log = opts.log;
+    this.use(variant);
+  }
+
+  /** Switches the model tables. Nothing is sent; each chosen model keeps its own mirrors. */
+  private use(variant: SonixFeatureVariant): void {
+    this.variant = variant;
+    this.store = variant.chosen
+      ? new ScopedStateStore(this.identity, variant.profile.id)
+      : this.identity;
     this.layout = getLayout(variant.profile.layout);
     const rgb = variant.profile.rgb;
     this.catalog = effectCatalog(rgb?.brightnessMax ?? 5, rgb?.speedMax ?? 5);
+  }
+
+  /** The owner names the model of a keyboard that only reports a generic USB name. */
+  async chooseModel(id: string | null): Promise<void> {
+    if (this.variant.known)
+      throw new UnsupportedFeatureError('deviceInfo', 'this keyboard reports its model');
+    if (id !== null && !modelChoices().some((m) => m.id === id))
+      throw new UnsupportedFeatureError('deviceInfo', `unknown model ${id}`);
+    if (id === null) await this.identity.delete(MIRROR.model);
+    else await this.identity.set(MIRROR.model, id);
+    this.use(resolveVariant(this.group.identity.productName, id));
   }
 
   async connect(): Promise<void> {
@@ -165,6 +204,14 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
     return this.session;
   }
 
+  /** Never lifted by the experimental opt-in: the commands of these models were not captured. */
+  private requireCaptured(what: string): void {
+    if (this.variant.lightingOnly)
+      throw new SafetyBlockedError(
+        `${what} is blocked on the ${this.variant.profile.model}: only its lighting commands have been captured.`,
+      );
+  }
+
   private requireKnownVariant(what: string): void {
     if (!this.variant.known && !this.opts.allowExperimental) {
       throw new SafetyBlockedError(
@@ -191,10 +238,14 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
     const p = this.variant.profile;
     const fw = id.release !== undefined ? formatBcd(id.release) : null;
     return {
-      model: this.variant.known
-        ? p.model
-        : `Unrecognised AK820-family keyboard "${id.productName}"`,
+      model:
+        this.variant.known || this.variant.chosen
+          ? p.model
+          : `Unrecognised AK820-family keyboard "${id.productName}"`,
       profileId: p.id,
+      ...(this.variant.known
+        ? {}
+        : { modelChoices: modelChoices(), chosenModel: this.variant.chosen ? p.id : null }),
       identity: id,
       firmware: {
         version: fw,
@@ -239,13 +290,17 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
           confidence: Evidence.OBSERVED,
           source: 'official driver key table',
         },
-        {
-          key: 'macroSlots',
-          label: 'Macro slots',
-          value: MACRO_SLOTS,
-          confidence: Evidence.OBSERVED,
-          source: 'FUN_0042d6f0',
-        },
+        ...(this.variant.lightingOnly
+          ? []
+          : [
+              {
+                key: 'macroSlots',
+                label: 'Macro slots',
+                value: MACRO_SLOTS,
+                confidence: Evidence.OBSERVED,
+                source: 'FUN_0042d6f0',
+              },
+            ]),
         {
           key: 'battery',
           label: 'Battery',
@@ -265,6 +320,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   }
 
   override async setKeymap(state: KeymapState): Promise<void> {
+    this.requireCaptured('Keymap writing');
     this.requireKnownVariant('Keymap writing');
     const table = encodeKeymapTable(state);
     const cmd = state.layer === 'fn' ? Cmd.KEYMAP_FN : Cmd.KEYMAP_BASE;
@@ -316,26 +372,49 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
     await this.store.set(MIRROR.rgb, config);
   }
 
+  /** LED indices of this model, in the vendor driver's order. */
+  private lights(): number[] {
+    return this.layout.keys.map((k) => k.light).filter((n): n is number => n !== null);
+  }
+
   override async getPerKeyRgb(): Promise<PerKeyRgb> {
+    // The V4 answers this read with the colours it is showing now (dimmed by its brightness), so
+    // the table OpenKey wrote is the better answer when there is one.
+    if (this.variant.lightingOnly) {
+      const last = await this.store.get<PerKeyRgb>(MIRROR.perKey);
+      if (last) return last;
+    }
     const s = this.s();
     const table = await s.transaction(async () => {
       const t = await s.readTable(Cmd.READ_PER_KEY_RGB, TABLE_PACKETS);
-      // FUN_0042aee0 follows the read with SAVE; reproduced exactly.
-      await s.command(Cmd.SAVE);
+      // FUN_0042aee0 follows the read with SAVE; reproduced exactly. The V4 capture has no SAVE.
+      if (!this.variant.lightingOnly) await s.command(Cmd.SAVE);
       return t;
     });
-    const indices = this.layout.keys.map((k) => k.light).filter((n): n is number => n !== null);
-    return decodePerKeyTable(table, indices);
+    return decodePerKeyTable(table, this.lights());
+  }
+
+  /** The V4 table lists every LED it has (black when unpainted) and leaves unused entries zero. */
+  private everyLight(colors: PerKeyRgb): PerKeyRgb {
+    const lights = this.lights();
+    const unknown = Object.keys(colors).filter((n) => !lights.includes(Number(n)));
+    if (unknown.length)
+      throw new ProtocolError(`This keyboard has no LED ${unknown.slice(0, 5).join(', ')}`);
+    return Object.fromEntries(lights.map((n) => [n, colors[n] ?? { r: 0, g: 0, b: 0 }]));
   }
 
   override async setPerKeyRgb(colors: PerKeyRgb): Promise<void> {
-    const table = encodePerKeyTable(colors);
+    const exact = this.variant.lightingOnly;
+    const table = encodePerKeyTable(exact ? this.everyLight(colors) : colors);
+    const mode = exact
+      ? customModePacketWithBrightness(CUSTOM_EFFECT, this.catalog.brightness.max)
+      : customModePacket(CUSTOM_EFFECT);
     const s = this.s();
     await s.transaction(async () => {
       // FUN_0044b900: switch the effect to the per-key table (0x80) first.
       await s.command(Cmd.START);
       await s.command(Cmd.LIGHT_MODE, { arg8: 1 });
-      await s.sendPacket(customModePacket(CUSTOM_EFFECT), false);
+      await s.sendPacket(mode, false);
       await s.command(Cmd.SAVE);
       await s.command(Cmd.FINISH, {}, { handshake: false });
       // FUN_0044ba10: per-key table.
@@ -343,7 +422,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
       await s.command(Cmd.PER_KEY_RGB, { arg8: TABLE_PACKETS });
       await s.sendTable(table);
       await s.command(Cmd.SAVE);
-      await s.command(Cmd.FINISH);
+      await s.command(Cmd.FINISH, {}, { handshake: !exact });
     });
     await this.store.set(MIRROR.perKey, colors);
     const prev = await this.getRgbConfig();
@@ -352,11 +431,18 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
 
   /** Live colours without persisting (FUN_004329e0). */
   async streamRealtime(colors: [number, Rgb][]): Promise<void> {
+    let frame = colors;
+    const exact = !!this.variant.lightingOnly;
+    if (exact) {
+      // The V4 vendor software always lists all LEDs in its own order, black ones included.
+      const all = this.everyLight(Object.fromEntries(colors));
+      frame = this.lights().map((n) => [n, all[n]!]);
+    }
     const s = this.s();
     await s.transaction(async () => {
-      await s.command(Cmd.REALTIME_RGB, { arg8: 8 }, { requireAck: false });
-      await s.sendTable(encodeRealtimeTable(colors));
-      await s.command(Cmd.SAVE, {}, { requireAck: false });
+      await s.command(Cmd.REALTIME_RGB, { arg8: 8 }, { requireAck: exact });
+      await s.sendTable(encodeRealtimeTable(frame));
+      await s.command(Cmd.SAVE, {}, { requireAck: exact });
     });
   }
 
@@ -371,6 +457,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   }
 
   override async setMacros(macros: Macro[]): Promise<void> {
+    this.requireCaptured('Macro writing');
     const { image, packets } = encodeMacroStorage(macros);
     const s = this.s();
     await s.transaction(async () => {
@@ -387,6 +474,11 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   // ---------------------------------------------------------------- TFT
 
   override async getTftInfo(): Promise<TftInfo> {
+    if (this.variant.lightingOnly)
+      throw new UnsupportedFeatureError(
+        'tft',
+        'the screen upload of this model has not been captured',
+      );
     const t = this.variant.profile.tft;
     if (!t || this.transport !== 'usb')
       throw new UnsupportedFeatureError(
@@ -422,6 +514,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   }
 
   override async setTftGeometry(id: string): Promise<void> {
+    this.requireCaptured('Screen setup');
     if (this.variant.known)
       throw new UnsupportedFeatureError('tft', 'this model’s screen size is known');
     if (!SCREEN_CHOICES.some((g) => g.id === id))
@@ -442,6 +535,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
     onProgress?: ProgressCallback,
     opts: UploadOptions = {},
   ): Promise<void> {
+    this.requireCaptured('Screen upload');
     const slot = opts.slot ?? 1;
     const info = await this.getTftInfo();
     if (info.geometryChoices && !info.geometryId)
@@ -527,6 +621,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   }
 
   override async syncClock(date: Date = new Date()): Promise<void> {
+    this.requireCaptured('Setting the clock');
     const s = this.s();
     await s.transaction(async () => {
       await s.command(Cmd.START);
@@ -547,6 +642,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   }
 
   override async setSystemSettings(settings: SystemSettings): Promise<void> {
+    this.requireCaptured('Changing keyboard settings');
     const merged = { ...(await this.getSystemSettings()), ...settings };
     const data = encodeSettingsData(merged);
     const s = this.s();
@@ -562,6 +658,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   override async restoreDefaults(
     scope: 'keymap' | 'fnLayer' | 'macros' | 'lighting',
   ): Promise<void> {
+    this.requireCaptured('Restoring defaults');
     switch (scope) {
       case 'keymap':
         return this.setKeymap({ layer: 'base', slots: {}, provenance: 'mirror' });

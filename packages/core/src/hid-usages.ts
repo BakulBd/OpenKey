@@ -45,6 +45,16 @@ const KEYBOARD: Record<number, string> = {
   0x63: 'KP .',
   0x64: 'Non-US \\',
   0x65: 'Menu',
+  0x67: 'KP =',
+  0x85: 'KP ,',
+  // Extra keys of Japanese and Korean boards (HID "International" and "LANG").
+  0x87: 'Ro',
+  0x88: 'Kana',
+  0x89: 'Yen',
+  0x8a: 'Henkan',
+  0x8b: 'Muhenkan',
+  0x90: 'Hangul',
+  0x91: 'Hanja',
   0xe0: 'Left Ctrl',
   0xe1: 'Left Shift',
   0xe2: 'Left Alt',
@@ -94,6 +104,59 @@ export function usageName(page: number, usage: number): string {
   const table =
     page === 0x07 ? KEYBOARD : page === 0x0c ? CONSUMER : page === 0x01 ? SYSTEM : undefined;
   return table?.[usage] ?? `0x${page.toString(16)}:${usage.toString(16).padStart(2, '0')}`;
+}
+
+/** Names short enough for a key cap; anything not listed already is. */
+const CAP: Record<string, string> = {
+  Backspace: 'Bksp',
+  'Caps Lock': 'Caps',
+  'Print Screen': 'PrtSc',
+  'Scroll Lock': 'ScrLk',
+  Insert: 'Ins',
+  'Page Up': 'PgUp',
+  Delete: 'Del',
+  'Page Down': 'PgDn',
+  Right: '→',
+  Left: '←',
+  Down: '↓',
+  Up: '↑',
+  'Num Lock': 'Num',
+  'Non-US #': '#',
+  'Non-US \\': '\\',
+  'Left Ctrl': 'Ctrl',
+  'Left Shift': 'Shift',
+  'Left Alt': 'Alt',
+  'Left GUI': 'Win',
+  'Right Ctrl': 'RCtrl',
+  'Right Shift': 'RShift',
+  'Right Alt': 'RAlt',
+  'Right GUI': 'RWin',
+  'Brightness Up': 'Bri +',
+  'Brightness Down': 'Bri −',
+  'Next Track': 'Next',
+  'Previous Track': 'Prev',
+  'Play/Pause': 'Play',
+  'Volume Up': 'Vol +',
+  'Volume Down': 'Vol −',
+  'Media Player': 'Media',
+  Calculator: 'Calc',
+  'My Computer': 'PC',
+  'Browser Home': 'Home',
+  'Browser Back': 'Back',
+  'Browser Forward': 'Fwd',
+  'Browser Refresh': 'Reload',
+  Bookmarks: 'Favs',
+  'System Power Down': 'Power',
+  'System Sleep': 'Sleep',
+  'System Wake Up': 'Wake',
+  Yen: '¥',
+  Muhenkan: 'Muhen',
+};
+
+/** Like `usageName`, shortened to fit on a key cap. */
+export function capUsageName(page: number, usage: number): string {
+  const name = usageName(page, usage);
+  return CAP[name] ?? name.replace(/^KP /, '');
 }
 
 export function keyboardUsages(): { usage: number; name: string }[] {
@@ -151,6 +214,15 @@ export function domCodeToUsage(code: string): number | undefined {
     ArrowUp: 0x52,
     IntlBackslash: 0x64,
     ContextMenu: 0x65,
+    NumpadEqual: 0x67,
+    NumpadComma: 0x85,
+    IntlRo: 0x87,
+    KanaMode: 0x88,
+    IntlYen: 0x89,
+    Convert: 0x8a,
+    NonConvert: 0x8b,
+    Lang1: 0x90,
+    Lang2: 0x91,
     ControlLeft: 0xe0,
     ShiftLeft: 0xe1,
     AltLeft: 0xe2,

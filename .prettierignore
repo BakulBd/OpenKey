@@ -10,6 +10,7 @@ packages/protocols/src/families/by-tech/rk-web.json
 packages/protocols/src/families/hub-aa55/web-boards.json
 packages/protocols/src/families/hub-aa55/web-index.json
 packages/devices/src/via-profiles.json
+apps/web/src/features/connect/demo-outlines.json
 packages/protocols/src/families/via/board-layouts.json
 packages/protocols/src/families/via/board-effects.json
 packages/protocols/src/families/via/board-actions.json

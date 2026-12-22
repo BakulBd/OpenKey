@@ -1,0 +1,45 @@
+{
+  "$schema": "./device.schema.json",
+  "id": "ajazz-ak35i-v4",
+  "model": "AJAZZ AK35i V4 (ISO)",
+  "notes": "Reports the generic product string \"USB KEYBOARD\", so it is never chosen automatically: the owner picks the model on the device page. Only lighting was captured from the vendor driver; keymap, macros, settings, clock and screen stay blocked until they are captured too.",
+  "vendorIds": ["0x0C45"],
+  "productIds": ["0x8009"],
+  "productNames": [],
+  "firmwareRange": { "min": null, "max": null, "tested": [] },
+  "usagePages": ["0xFF13", "0xFF68"],
+  "usages": { "0xFF13": ["0x01"], "0xFF68": ["0x61"] },
+  "protocolFamily": "sonix-feature",
+  "variant": "ak35i-v4",
+  "layout": "ajazz-ak35i-v4-iso-de",
+  "transportModes": {
+    "usb": {
+      "configuration": "partial",
+      "evidence": "Delcado19/OpenKey (MIT): vendor-driver captures of global lighting, per-key colours, live colours and the F5 read on 0C45:8009; the owner's OpenKey session reached the START handshake."
+    },
+    "2.4ghz": {
+      "configuration": "unknown",
+      "evidence": "The 0C45:FEFE receiver only shows input collections; no configuration capture exists."
+    },
+    "bluetooth": {
+      "configuration": "unsupported",
+      "evidence": "This firmware family does not accept configuration over Bluetooth."
+    }
+  },
+  "tft": {
+    "width": 240,
+    "height": 135,
+    "maxFrames": 135,
+    "slots": 1,
+    "headerBytes": 256,
+    "chunkBytes": 4096,
+    "delayUnitMs": 2
+  },
+  "rgb": { "brightnessMax": 6, "speedMax": 6, "defaultEffect": 11, "perKey": true },
+  "macros": null,
+  "knob": { "configurable": false, "note": "No knob setting is documented." },
+  "evidence": [
+    "Delcado19/OpenKey docs and captures (MIT), published by the keyboard's owner",
+    "fixtures/rgb/ak35i-v4-owner-rgb-captures.json"
+  ]
+}

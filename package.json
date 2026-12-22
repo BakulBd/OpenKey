@@ -30,7 +30,7 @@
     "ajazz-web": "tsx tools/ajazz-web/src/main.ts",
     "sync:upstream": "tsx tools/sync-upstream/src/main.ts",
     "og:gen": "tsx tools/og-gen/src/main.ts",
-    "docs:guide": "tsx tools/guide-docs/src/main.ts && prettier --write docs/MODEL_GUIDE.md docs/RESEARCH_INVENTORY.md",
+    "docs:guide": "tsx tools/guide-docs/src/main.ts && prettier --write README.md docs/MODEL_GUIDE.md docs/RESEARCH_INVENTORY.md docs/protocol/via-profiles.md",
     "dev": "pnpm --filter @openkey/web dev",
     "build": "pnpm build:cli && pnpm build:web",
     "build:cli": "node tools/cli/build.mjs",
@@ -44,7 +44,9 @@
     "format:check": "prettier --check .",
     "e2e": "node tools/e2e/smoke.mjs",
     "e2e:devices": "node tools/e2e/devices.mjs",
-    "screenshots": "node tools/screenshots/readme.mjs"
+    "demo:outlines": "tsx tools/demo-outlines/src/main.ts",
+    "readme:art": "tsx tools/readme-art/src/main.ts",
+    "screenshots": "node tools/screenshots/readme.mjs && node tools/screenshots/tour.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -91,6 +91,7 @@ Global options
   --device <index|key>  --protocol <id>  --allow-probe <adapter-id>  --json  --verbose  --yes
   --experimental  --debug
   --profile ak820-max-crs   Confirm the AK820 Max Plus paired with a shared 1A2C:8FFF receiver
+  --profile ajazz-ak35i-v4  Name an AK35i V4 that only reports "USB KEYBOARD" (remembered; "none" forgets)
   OPENKEY_DEBUG=1 prints every HID report.
 `;
 
@@ -264,6 +265,13 @@ async function cmdInfo(flags: GlobalFlags, p: Parsed): Promise<void> {
           ...(info.profileChoice
             ? [
                 `For lighting, confirm ${info.profileChoice.model} with --profile ${info.profileChoice.id}.`,
+              ]
+            : []),
+          ...(info.modelChoices?.length
+            ? [
+                info.chosenModel
+                  ? 'Model: chosen by you (forget it with --profile none).'
+                  : `The USB name is generic. If this is one of these models, name it: ${info.modelChoices.map((m) => `--profile ${m.id} (${m.model})`).join(', ')}.`,
               ]
             : []),
           `Evidence: ${detection.selected?.confidence ?? 'n/a'}`,

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { guardWrites, descriptorFingerprint, PacketLog, parseSupportBundle } from '@openkey/core';
-import { viaProfileFor } from '@openkey/devices/catalog';
+import { VIA_PROFILES, viaProfileFor } from '@openkey/devices/catalog';
 import { MockHidDevice } from '@openkey/hid';
 import {
   analyzeDiagnostic,
@@ -105,13 +105,13 @@ describe('Keychron K8 HE USB identification', () => {
     );
   });
 
-  it('does not run vendor commands for other variants, wireless links or Vial', async () => {
+  it('does not run vendor commands for unlisted boards, wireless links or Vial', async () => {
     for (const variant of ['pid', 'vid', 'vial', 'wireless']) {
       const sim = new via.ViaSimulator({
         identity: {
           ...identity,
           ...(variant === 'pid'
-            ? { productId: 0x0e81 }
+            ? { productId: 0x0e8f }
             : variant === 'vid'
               ? { vendorId: 0x3435 }
               : variant === 'vial'
@@ -180,6 +180,96 @@ describe('Keychron K8 HE USB identification', () => {
       expect(sim.commands.slice(6)).toEqual([0xa0, 0xa2, 0xa3, 0xa9, 0xa9]);
     },
   );
+});
+
+describe('Keychron and Lemokey HE boards of every matrix size', () => {
+  const boards = VIA_PROFILES.filter((p) => p.magnetic);
+
+  it('covers the reviewed HE firmware and leaves the P3 HE travel units alone', () => {
+    expect(boards).toHaveLength(34);
+    expect(new Set(boards.map((p) => `${p.rows}×${p.cols}`))).toEqual(
+      new Set(['5×14', '5×15', '6×5', '6×15', '6×16', '6×19', '6×21']),
+    );
+    const p3 = VIA_PROFILES.filter((p) => p.hallEffect && !p.magnetic);
+    expect(p3.map((p) => p.name)).toEqual(['Lemokey P3 HE']);
+  });
+
+  it('sends no analog matrix command to a P3 HE', async () => {
+    const p3 = viaProfileFor({ vendorId: 0x362d, productId: 0x0630 })!;
+    const sim = await via.ViaSimulator.forProfile(p3);
+    const driver = await connect(sim);
+    expect(driver.getCapabilities().actuation.write).toBe(false);
+    expect(driver.getCapabilities().keymap.write).toBe(true);
+    expect(driver.getRgbEffects().effects).toHaveLength(23);
+    expect(sim.commands.some((c) => c >= 0xa0)).toBe(false);
+  });
+
+  it.each(boards)('edits the first and last key of the $name ($id)', async (p) => {
+    const sim = await via.ViaSimulator.forProfile(p);
+    const driver = await connect(sim);
+    const slots = driver.getLayout().keys.map((k) => k.slot);
+    const inMatrix = slots.filter((s) => s < p.rows * p.cols);
+    const [first, last] = [Math.min(...inMatrix), Math.max(...inMatrix)];
+    const before = await driver.getActuations();
+    expect(before).toHaveLength(p.rows * p.cols);
+    // Matrix holes are locked, real keys are not.
+    for (let s = 0; s < before.length; s++)
+      expect(!!before[s]!.locked, `slot ${s}`).toBe(!inMatrix.includes(s));
+    await driver.setActuations({ [first]: edit, [last]: edit });
+    const [travel, save] = writes(sim).map((t) => t.data);
+    expect(writes(sim)).toHaveLength(2);
+    expect(save![1]).toBe(0x1f);
+    // One 24-bit little-endian column mask per row, low column first.
+    const masks = Array.from({ length: p.rows }, (_, r) => {
+      const at = 8 + 3 * r;
+      return travel![at]! | (travel![at + 1]! << 8) | (travel![at + 2]! << 16);
+    });
+    const wanted = Array<number>(p.rows).fill(0);
+    for (const s of [first, last]) wanted[Math.floor(s / p.cols)]! |= 1 << (s % p.cols);
+    expect(masks).toEqual(wanted);
+    expect([...travel!.slice(8 + 3 * p.rows)].every((b) => b === 0)).toBe(true);
+    const after = await driver.getActuations();
+    expect(after[first]).toEqual(edit);
+    expect(after[last]).toEqual(edit);
+    expect(after.filter((v, i) => i !== first && i !== last)).toEqual(
+      before.filter((v, i) => i !== first && i !== last),
+    );
+  });
+
+  it('refuses a profile whose reported size belongs to another matrix', async () => {
+    const k10 = viaProfileFor({ vendorId: 0x3434, productId: 0x0ea0 })!;
+    const sim = new via.ViaSimulator({
+      identity: { vendorId: 0x3434, productId: 0x0ea0, productName: k10.name },
+      rows: 6,
+      cols: 16,
+      he: { profile: 0, defaultLayer: 2, launcherOnly: true },
+    });
+    const report = await registry.detect(sim.device.group(), { level: 'handshake' });
+    expect(report.selected).toBeNull();
+    expect(writes(sim)).toHaveLength(0);
+  });
+
+  it('refuses mask bits past the last column', async () => {
+    const q4 = viaProfileFor({ vendorId: 0x3434, productId: 0x0b40 })!;
+    const sim = await via.ViaSimulator.forProfile(q4);
+    const group = sim.device.group();
+    const s = via.ViaSession.forDevice(await group.openInterface(group.interfaces[0]!), group);
+    const travel = (...mask: number[]) => [
+      0xa9,
+      0x14,
+      0,
+      1,
+      20,
+      0,
+      0,
+      0,
+      ...mask,
+      ...Array<number>(12).fill(0),
+    ];
+    for (const bad of [travel(0, 0x40, 0), travel(0, 0, 1), travel(0, 0, 0)])
+      await expect(s.command(bad)).rejects.toThrow(/Unrecognized/);
+    expect(await s.command(travel(0, 0x20, 0))).not.toBeNull();
+  });
 });
 
 describe('Keychron analog matrix v4', () => {

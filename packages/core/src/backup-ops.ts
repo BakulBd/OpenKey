@@ -1,6 +1,8 @@
 import { BACKUP_FORMAT, BACKUP_VERSION, planRestore } from './backup.js';
 import type { Backup, BackupSection, RestorePlan } from './backup.js';
 import type { KeymapState, LayerId } from './model/keymap.js';
+import { usedRgbFields } from './model/lighting.js';
+import type { RgbConfig } from './model/lighting.js';
 import type { KeyboardDriver } from './driver.js';
 import { isOpenKeyError } from './errors.js';
 import type { Capabilities, FeatureId } from './model/capabilities.js';
@@ -141,7 +143,9 @@ function sectionTransaction(
     label: `Restore ${section === 'fnLayers' ? layer : section}`,
     ...(section === 'keymap' || section === 'fnLayers'
       ? { normalize: (v: unknown) => (v as KeymapState).slots }
-      : {}),
+      : section === 'rgb'
+        ? { normalize: (v: unknown) => usedRgbFields(v as RgbConfig, driver.getRgbEffects()) }
+        : {}),
     acknowledged: caps[SECTION_FEATURE[section]].acknowledged ?? true,
     apply: io[section].write,
     ...(fromDevice ? { readbackFromDevice: io[section].read } : {}),

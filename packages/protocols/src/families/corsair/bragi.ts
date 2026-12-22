@@ -70,13 +70,11 @@ export function bragiPacket(size: number, bytes: readonly number[]): Uint8Array 
 /**
  * Corsair V2 Bragi / AXON direct per-key RGB driver (K100, K70 RGB PRO / Core / TKL / Mini,
  * K65 Mini, K60 RGB PRO, K95 Platinum XT, K55 PRO, K57).
- * Includes a 25 s keep-alive so Bragi firmware does not revert to hardware lighting, and always
- * restores hardware render mode (`0x01`) on disconnect so onboard knobs/controls keep working.
+ * Refreshes every 25 s, or Bragi firmware reverts to hardware lighting, and always restores hardware
+ * render mode (`0x01`) on disconnect so onboard knobs/controls keep working.
  */
 export class CorsairBragiDriver extends DirectLightingDriver {
   private readonly writeCmd: number;
-  private lastFrameData: Rgb[] | null = null;
-  private keepAlive: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     group: HidDeviceGroup,
@@ -98,6 +96,8 @@ export class CorsairBragiDriver extends DirectLightingDriver {
         source: SOURCE,
         evidence: Evidence.INFERRED,
         canRelease: true,
+        releaseOnDisconnect: true,
+        keepAliveMs: 25_000,
       },
       opts,
     );
@@ -115,47 +115,16 @@ export class CorsairBragiDriver extends DirectLightingDriver {
     return await t.readInputReport(150);
   }
 
-  private stopKeepAlive(): void {
-    if (this.keepAlive !== null) {
-      clearInterval(this.keepAlive);
-      this.keepAlive = null;
-    }
-  }
-
-  override async disconnect(): Promise<void> {
-    this.stopKeepAlive();
-    this.lastFrameData = null;
-    if (this.t) await this.releaseControl().catch(() => undefined);
-    await super.disconnect();
-  }
-
   protected async takeControl(): Promise<void> {
     await this.send([this.writeCmd, BragiCmd.SET, BragiReg.MODE, 0x00, 0x02]);
     await this.send([this.writeCmd, BragiCmd.GET, this.model.lightCtrlReg, 0x00, 0x00]);
   }
 
   protected override async releaseControl(): Promise<void> {
-    this.stopKeepAlive();
-    this.lastFrameData = null;
     await this.send([this.writeCmd, BragiCmd.SET, BragiReg.MODE, 0x00, 0x01]);
   }
 
   protected async sendFrame(frame: Rgb[]): Promise<void> {
-    this.lastFrameData = frame.map((c) => ({ ...c }));
-    await this.transmitFrame(this.lastFrameData);
-    if (this.keepAlive === null) {
-      this.keepAlive = setInterval(() => {
-        if (this.t && this.lastFrameData) {
-          void this.transmitFrame(this.lastFrameData).catch(() => this.stopKeepAlive());
-        }
-      }, 25_000);
-      if (typeof this.keepAlive === 'object' && 'unref' in this.keepAlive) {
-        this.keepAlive.unref();
-      }
-    }
-  }
-
-  private async transmitFrame(frame: Rgb[]): Promise<void> {
     const count = BRAGI_LED_SLOTS;
     let payload: Uint8Array;
     if (this.model.lightCtrl === 0x22) {

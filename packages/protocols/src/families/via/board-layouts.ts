@@ -1,4 +1,4 @@
-import { usageName } from '@openkey/core';
+import { fitKeys, turnKey, usageName } from '@openkey/core';
 import type { PhysicalKey } from '@openkey/core';
 import type { ViaProfile } from '@openkey/devices/catalog';
 import { knob, type ViaDefinition } from './definition.js';
@@ -7,7 +7,16 @@ import actions from './board-actions.json' with { type: 'json' };
 import layouts from './board-layouts.json' with { type: 'json' };
 import effects from './board-effects.json' with { type: 'json' };
 
-type Position = [slot: number, legend: number | string, x: number, y: number, w: number, h: number];
+/** `angle` turns the key about its own centre. Slot -1 is a knob without a switch. */
+type Position = [
+  slot: number,
+  legend: number | string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  angle?: number,
+];
 
 export function positions(profile: ViaProfile): Position[] {
   return layouts[profile.layout] as Position[];
@@ -44,7 +53,9 @@ export async function loadBoard(profile: ViaProfile, s: ViaSession) {
     [0, 4],
     [Math.max(1, profile.layers.indexOf('Windows')), 44],
   ] as const) {
-    const [slot] = positionsForBoard.find(([, code]) => code === usage)!;
+    // A numpad has neither A nor Space. Any two of its keys test the matrix size as well.
+    const [slot] =
+      positionsForBoard.find(([, code]) => code === usage) ?? positionsForBoard.at(layer ? -1 : 0)!;
     const code = await s.getKeycode(layer, Math.floor(slot / cols), slot % cols);
     const offset = (layer * rows * cols + slot) * 2;
     const bytes = await s.readKeymapBuffer(offset, 2);
@@ -60,10 +71,14 @@ export async function loadBoard(profile: ViaProfile, s: ViaSession) {
 /** Launcher uses the same physical positions as VIA, without a dynamic keymap. */
 export function buildBoard(profile: ViaProfile, encoder = false) {
   const { name, vendorId, productId, rows, cols, encoderSlot } = profile;
-  const keys = positions(profile).flatMap(([slot, code, x, y, w, h]): PhysicalKey[] => {
+  const keys = positions(profile).flatMap(([slot, code, x, y, w, h, angle = 0]): PhysicalKey[] => {
     const row = Math.floor(slot / cols),
       col = slot % cols;
-    if (encoder && encoderSlot === slot) return knob(0, rows, cols, x, y, w, h, { row, col });
+    if (encoder && encoderSlot === slot)
+      return knob(0, rows, cols, x, y, w, h, slot < 0 ? null : { row, col }).map((k) =>
+        turnKey(k, angle, x + w / 2, y + h / 2),
+      );
+    if (slot < 0) return [];
     return [
       {
         id: 'r' + row + 'c' + col,
@@ -74,6 +89,7 @@ export function buildBoard(profile: ViaProfile, encoder = false) {
         y,
         w,
         h,
+        ...(angle ? { angle } : {}),
         light: null,
       },
     ];
@@ -89,10 +105,8 @@ export function buildBoard(profile: ViaProfile, encoder = false) {
     layout: {
       id: 'via-' + profile.id,
       name,
-      keys,
-      width: Math.max(...keys.map((k) => k.x + k.w)),
-      height: Math.max(...keys.map((k) => k.y + k.h)),
-      source: profile.brand + ' QMK and VIA · ANSI RGB · ' + profile.id,
+      ...fitKeys(keys),
+      source: profile.brand + ' QMK and VIA · ' + profile.id,
     },
   };
   const vendorKeys = Object.entries(actions[profile.actions]!).map(([offset, label]) => ({

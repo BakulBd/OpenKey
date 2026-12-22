@@ -1,0 +1,181 @@
+/**
+ * Fills the "is my keyboard supported?" part of README.md from the device catalogue and the adapter
+ * registry, so its numbers never drift from the app. tests/platform/docs.test.ts checks both.
+ */
+import { CATALOG, VIA_PROFILES } from '@openkey/devices/catalog';
+import type { CatalogEntry } from '@openkey/devices/catalog';
+import { VIA_BOARDS } from '@openkey/devices/via-index';
+import { SERIAL_PROTOCOLS, createDefaultRegistry, rkClassic } from '@openkey/protocols';
+import { DEMO_KINDS } from '../../../apps/web/src/state/demo-kinds.js';
+
+const FEATURES = [
+  'Key map',
+  'Lighting',
+  'Per-key colour',
+  'Macros',
+  'Hall effect',
+  'Screen',
+] as const;
+
+interface Group {
+  keyboards: string;
+  /** Which catalogue entries the row counts; a text when the catalogue does not list the boards. */
+  count: ((e: CatalogEntry) => boolean) | string;
+  /** One mark per feature: `●` yes, `◐` on some models, `·` no; written as ✓, some and nothing. */
+  marks: string;
+}
+
+const brand =
+  (...names: string[]) =>
+  (e: CatalogEntry) =>
+    names.includes(e.brand);
+const mouse = (e: CatalogEntry) => e.family.includes('mouse');
+
+const MARK: Record<string, string> = { '●': '✓', '◐': 'some', '·': '' };
+
+const EDITORS: readonly Group[] = [
+  { keyboards: '**Any QMK, VIA or Vial keyboard**', count: 'VIA', marks: '●◐·◐··' },
+  { keyboards: '**Keychron, Lemokey**', count: brand('Keychron', 'Lemokey'), marks: '●●·●◐·' },
+  {
+    keyboards: '**AJAZZ** AK820, AK680, AK980, AK35i, ALUX …',
+    count: (e) => e.brand === 'AJAZZ' && !mouse(e),
+    marks: '◐●◐◐◐◐',
+  },
+  {
+    keyboards: '**Royal Kludge** RK61 … RK104, R75, M87, C87 HE …',
+    count: brand('RK', 'Royal Kludge'),
+    marks: '◐●◐◐◐·',
+  },
+  {
+    keyboards: '**Dareu** COOL 68, COOL 60, EK and CK series',
+    count: brand('Dareu'),
+    marks: '◐●◐◐◐·',
+  },
+  {
+    keyboards: '**Akko, MonsGeek, MSI, Trust, VGN, Attack Shark** and other ROYUAN boards',
+    count: (e) => brand('Attack Shark')(e) || (e.family === 'royuan' && !brand('AJAZZ')(e)),
+    marks: '◐●··◐·',
+  },
+  { keyboards: '**DrunkDeer** A75, G60, G65, G75', count: brand('DrunkDeer'), marks: '·●●·●·' },
+  {
+    keyboards: '**MADLIONS** MAD60, MAD68, FIRE68, Z60 …',
+    count: brand('MADLIONS'),
+    marks: '●●●·●·',
+  },
+  {
+    keyboards: '**NuPhy** Air, Halo and Field, HE and VIA models',
+    count: brand('NuPhy'),
+    marks: '◐●◐◐◐·',
+  },
+  { keyboards: '**AULA** F75, F87, F99, F108, WIN60 HE …', count: brand('AULA'), marks: '◐●◐◐◐◐' },
+  {
+    keyboards: '**Keyboardio, Dygma** (Kaleidoscope)',
+    count: brand('Keyboardio', 'Dygma'),
+    marks: '●·····',
+  },
+  {
+    keyboards: '**FL Esports MK870**, Pulsar PCMK',
+    count: brand('FL Esports', 'Pulsar'),
+    marks: '●●●●··',
+  },
+  { keyboards: '**Zuoya GMK87**', count: brand('Zuoya'), marks: '·●···●' },
+  { keyboards: '**ZMK** keyboards with ZMK Studio', count: 'any', marks: '●·····' },
+  { keyboards: '**libhmk** Hall-effect boards', count: 'any', marks: '●···●·' },
+  { keyboards: '**AJAZZ mice** AJ139, AJ179', count: mouse, marks: '◐◐·◐··' },
+];
+
+/** Brands whose adapters set the lighting and paint keys; their other settings stay with the vendor. */
+const LIGHTING: readonly [string, ...string[]][] = [
+  ['Razer'],
+  ['Corsair'],
+  ['ASUS ROG and TUF', 'ASUS'],
+  ['Cherry'],
+  ['Logitech G', 'Logitech'],
+  ['Cooler Master'],
+  ['SteelSeries'],
+  ['Roccat and Turtle Beach Vulcan', 'Roccat', 'Turtle Beach'],
+  ['Wooting'],
+  [
+    'Redragon, Glorious, Endorfy and other EVision boards',
+    'EVision (Redragon, Glorious, AJAZZ …)',
+    'Endorfy',
+    'KeebMonkey',
+    'BYGG',
+  ],
+  ['HyperX'],
+  ['Fnatic'],
+  ['Mountain'],
+  ['Ducky'],
+  ['Alienware'],
+  ['XPG'],
+  ['HYTE'],
+  ['A4Tech Bloody', 'A4Tech'],
+];
+
+const configurable = CATALOG.filter((e) => e.status !== 'research' && e.status !== 'unsupported');
+const thousands = (n: number) => n.toLocaleString('en-US');
+const hex = (n: number) => n.toString(16).toUpperCase().padStart(4, '0');
+const id = (e: { vendorId: number; productId: number }) => `${hex(e.vendorId)}:${hex(e.productId)}`;
+
+/** Adapters in the registry plus the serial protocols (ZMK Studio, Kaleidoscope). */
+export const PROTOCOL_FAMILIES = createDefaultRegistry().list().length + SERIAL_PROTOCOLS.length;
+export const DEMOS = DEMO_KINDS.length + VIA_PROFILES.length;
+const CLASSIC_IDS = rkClassic.RK_CLASSIC_MODELS.map(([productId]) =>
+  id({ vendorId: 0x258a, productId }),
+);
+/** Every USB identity OpenKey knows how to configure, counted once. */
+export const KNOWN_IDS = new Set([
+  ...configurable.map(id),
+  ...CLASSIC_IDS,
+  ...VIA_BOARDS.map((b) => b.id),
+]).size;
+
+function rowCount(g: Group): string {
+  if (g.count === 'VIA') return thousands(VIA_BOARDS.length);
+  if (typeof g.count === 'string') return g.count;
+  return String(
+    new Set([
+      ...configurable.filter(g.count).map(id),
+      ...(g.keyboards.includes('Royal Kludge') ? CLASSIC_IDS : []),
+    ]).size,
+  );
+}
+
+/** Configurable catalogue entries that no row of the README mentions. */
+export function missingFromReadme(): string[] {
+  const lit = new Set(LIGHTING.flatMap(([name, ...brands]) => (brands.length ? brands : [name])));
+  return configurable
+    .filter(
+      (e) => !lit.has(e.brand) && !EDITORS.some((g) => typeof g.count !== 'string' && g.count(e)),
+    )
+    .map((e) => `${e.brand} ${e.model}`);
+}
+
+const BLOCK = /(<!-- support:start[^>]*-->\n)[\s\S]*(<!-- support:end -->)/;
+
+export function readmeMarkdown(current: string): string {
+  const lighting = LIGHTING.map(([name, ...brands]) => ({
+    name,
+    n: new Set(
+      configurable
+        .filter((e) => (brands.length ? brands : [name]).includes(e.brand) && e.family !== 'royuan')
+        .map(id),
+    ).size,
+  })).sort((a, b) => b.n - a.n);
+  const text = [
+    `OpenKey speaks **${PROTOCOL_FAMILIES} protocol families** and knows **${thousands(KNOWN_IDS)} USB IDs**.`,
+    '',
+    `| Keyboards | USB IDs | ${FEATURES.join(' | ')} |`,
+    `| --- | ---: | ${FEATURES.map(() => ':---:').join(' | ')} |`,
+    ...EDITORS.map(
+      (g) =>
+        `| ${g.keyboards} | ${rowCount(g)} | ${[...g.marks].map((m) => MARK[m]).join(' | ')} |`,
+    ),
+    '',
+    '“some” means some of the models in that row. One model often has several USB IDs.',
+    '',
+    `**Lighting and per-key colours:** ${lighting.map((l) => `${l.name} (${l.n})`).join(' · ')} · any keyboard with Windows Dynamic Lighting.`,
+  ].join('\n');
+  if (!BLOCK.test(current)) throw new Error('README.md has no generated support block.');
+  return current.replace(BLOCK, (_, start: string, end: string) => `${start}\n${text}\n\n${end}`);
+}

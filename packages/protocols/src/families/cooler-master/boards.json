@@ -1,0 +1,138 @@
+{
+  "$comment": "Facts only: the LED index of each key, as documented by OpenRGB (GPL-2.0; no code used). Keys without a known LED are left out; \"iso\" lists the two extra ISO keys; \"otherLeds\" are edge and logo lights.",
+  "vendorId": "0x2516",
+  "boards": [
+    {
+      "model": "MasterKeys Pro L RGB",
+      "gen": 1,
+      "productIds": ["0x003B"],
+      "size": "full",
+      "leds": "Esc=11 F1=22 F2=30 F3=25 F4=27 F5=7 F6=51 F7=57 F8=62 F9=86 F10=87 F11=83 F12=85 PrtSc=79 ScrLk=72 Pause=0 `=14 1=15 2=23 3=31 4=39 5=38 6=46 7=47 8=55 9=63 0=71 -=70 ==54 Backspace=81 Ins=3 Home=1 PgUp=2 Tab=9 Q=8 W=16 E=24 R=32 T=33 Y=41 U=40 I=48 O=56 P=64 [=65 ]=49 \\=82 Del=94 End=92 PgDn=88 Caps=17 A=10 S=18 D=26 F=34 G=35 H=43 J=42 K=50 L=58 ;=66 '=67 Enter=84 LShift=73 Z=12 X=20 C=28 V=36 B=37 N=45 M=44 ,=52 .=60 /=69 RShift=74 Up=80 LCtrl=6 LWin=90 LAlt=75 Space=91 RAlt=77 Fn=78 Menu=61 RCtrl=4 Left=95 Down=93 Right=5 NumLock=100 KP/=108 KP*=116 KP-=118 KP7=96 KP8=104 KP9=112 KP+=110 KP4=97 KP5=105 KP6=113 KP1=98 KP2=106 KP3=114 KPEnter=111 KP0=107 KP.=115",
+      "iso": "ISO#=68 ISO\\=19"
+    },
+    {
+      "model": "MasterKeys Pro S RGB",
+      "gen": 1,
+      "productIds": ["0x003C"],
+      "size": "tkl",
+      "leds": "Esc=96 F1=97 F2=98 F3=99 F4=104 F5=105 F6=106 F7=112 F8=113 F9=114 F10=67 F11=68 F12=69 PrtSc=102 ScrLk=103 Pause=107 `=0 1=1 2=8 3=9 4=16 5=17 6=24 7=25 8=32 9=33 0=40 -=41 ==48 Backspace=49 Ins=56 Home=57 PgUp=64 Tab=2 Q=3 W=10 E=11 R=18 T=19 Y=26 U=27 I=34 O=35 P=42 [=43 ]=50 \\=51 Del=58 End=59 PgDn=66 Caps=4 A=5 S=12 D=13 F=20 G=21 H=28 J=29 K=36 L=37 ;=44 '=45 Enter=52 LShift=6 Z=7 X=14 C=15 V=22 B=23 N=30 M=31 ,=38 .=39 /=46 RShift=47 Up=61 LCtrl=91 LWin=90 LAlt=92 Space=93 RAlt=94 Fn=60 Menu=95 RCtrl=54 Left=63 Down=62 Right=70",
+      "iso": "ISO#=89 ISO\\=100"
+    },
+    {
+      "model": "MK850",
+      "gen": 2,
+      "productIds": ["0x0069"],
+      "size": "full",
+      "leds": "Esc=6 F1=27 F2=34 F3=41 F4=48 F5=62 F6=69 F7=76 F8=83 F9=90 F10=97 F11=104 F12=111 PrtSc=118 ScrLk=125 Pause=132 `=7 1=21 2=28 3=35 4=42 5=49 6=56 7=63 8=70 9=77 0=84 -=91 ==98 Backspace=112 Ins=119 Home=126 PgUp=133 Tab=8 Q=22 W=29 E=36 R=43 T=50 Y=57 U=64 I=71 O=78 P=85 [=92 ]=99 \\=113 Del=120 End=127 PgDn=134 Caps=9 A=23 S=30 D=37 F=44 G=51 H=58 J=65 K=72 L=79 ;=86 '=93 Enter=114 LShift=10 Z=24 X=31 C=38 V=45 B=52 N=59 M=66 ,=73 .=80 /=87 RShift=115 Up=129 LCtrl=11 LWin=18 LAlt=25 Space=53 RAlt=81 Fn=88 Menu=95 RCtrl=116 Left=123 Down=130 Right=137 KP/=147 KP*=154 KP-=161 KP7=141 KP8=148 KP9=155 KP+=162 KP4=142 KP5=149 KP6=156 KP1=143 KP2=150 KP3=157 KPEnter=164 KP0=144 KP.=158"
+    },
+    {
+      "model": "MK750",
+      "gen": 2,
+      "productIds": ["0x0067"],
+      "size": "full",
+      "leds": "Esc=7 F1=28 F2=35 F3=42 F4=49 F5=63 F6=70 F7=77 F8=84 F9=91 F10=98 F11=105 F12=112 PrtSc=119 ScrLk=136 Pause=133 `=8 1=22 2=29 3=36 4=43 5=50 6=57 7=64 8=71 9=78 0=85 -=92 ==99 Backspace=113 Ins=120 Home=127 PgUp=134 Tab=9 Q=23 W=30 E=37 R=44 T=51 Y=58 U=65 I=72 O=79 P=86 [=93 ]=100 \\=114 Del=121 End=128 PgDn=135 Caps=10 A=24 S=31 D=38 F=45 G=52 H=59 J=66 K=73 L=80 ;=87 '=94 Enter=115 LShift=11 Z=25 X=32 C=39 V=46 B=53 N=60 M=67 ,=74 .=81 /=88 RShift=116 Up=130 LCtrl=12 LWin=19 LAlt=26 Space=54 RAlt=82 Fn=89 Menu=96 RCtrl=117 Left=124 Down=131 Right=138 KP/=148 KP*=155 KP-=162 KP7=142 KP8=149 KP9=156 KP+=163 KP4=143 KP5=150 KP6=157 KP1=144 KP2=151 KP3=158 KPEnter=165 KP0=152 KP.=159",
+      "iso": "ISO#=108 ISO\\=18",
+      "otherLeds": [
+        1, 2, 3, 4, 170, 171, 172, 173, 20, 27, 34, 41, 55, 62, 69, 76, 83, 90, 104, 111, 118, 125,
+        132, 146, 153, 160
+      ]
+    },
+    {
+      "model": "MK730",
+      "gen": 2,
+      "productIds": ["0x008F"],
+      "size": "tkl",
+      "leds": "Esc=7 F1=28 F2=35 F3=42 F4=49 F5=63 F6=70 F7=77 F8=84 F9=91 F10=98 F11=105 F12=112 PrtSc=119 ScrLk=126 Pause=133 `=8 1=22 2=29 3=36 4=43 5=50 6=57 7=64 8=71 9=78 0=85 -=92 ==99 Backspace=113 Ins=120 Home=127 PgUp=134 Tab=9 Q=23 W=30 E=37 R=44 T=51 Y=58 U=65 I=72 O=79 P=86 [=93 ]=100 \\=114 Del=121 End=128 PgDn=135 Caps=10 A=24 S=31 D=38 F=45 G=52 H=59 J=66 K=73 L=80 ;=87 '=94 Enter=115 LShift=11 Z=25 X=32 C=39 V=46 B=53 N=60 M=67 ,=74 .=81 /=88 RShift=116 Up=130 LCtrl=12 LWin=19 LAlt=26 Space=54 RAlt=82 Fn=89 Menu=96 RCtrl=117 Left=124 Down=131 Right=138",
+      "iso": "ISO#=108 ISO\\=18",
+      "otherLeds": [
+        1, 2, 3, 4, 141, 142, 143, 144, 13, 20, 27, 34, 41, 55, 62, 69, 76, 90, 104, 111, 118, 125
+      ]
+    },
+    {
+      "model": "SK620",
+      "gen": 2,
+      "productIds": ["0x0157", "0x0159"],
+      "size": "60",
+      "leds": "Esc=8 1=15 2=22 3=29 4=36 5=43 6=50 7=57 8=64 9=71 0=78 -=85 ==92 Backspace=106 Tab=9 Q=23 W=30 E=37 R=44 T=51 Y=58 U=65 I=72 O=79 P=86 [=93 ]=100 Caps=10 A=24 S=31 D=38 F=45 G=52 H=59 J=66 K=73 L=80 ;=87 '=94 Enter=108 LShift=11 Z=25 X=32 C=39 V=46 B=53 N=60 M=67 ,=74 .=81 /=88 RShift=95 Up=102 Del=109 LCtrl=12 LWin=19 LAlt=26 Space=54 RAlt=82 Fn=89 Left=96 Down=103 Right=110",
+      "otherLeds": [
+        7, 14, 21, 28, 35, 42, 49, 56, 63, 70, 77, 84, 91, 98, 105, 0, 1, 2, 3, 4, 112, 113, 114,
+        115, 116, 6, 20, 27, 34, 41, 48, 55, 62, 69, 76, 83, 90, 97, 104, 111, 118
+      ]
+    },
+    {
+      "model": "SK622",
+      "gen": 2,
+      "productIds": ["0x0149", "0x014B"],
+      "size": "60",
+      "leds": "Esc=8 1=15 2=22 3=29 4=36 5=43 6=50 7=57 8=64 9=71 0=78 -=85 ==92 Backspace=106 Tab=9 Q=23 W=30 E=37 R=44 T=51 Y=58 U=65 I=72 O=79 P=86 [=93 ]=100 Caps=10 A=24 S=31 D=38 F=45 G=52 H=59 J=66 K=73 L=80 ;=87 '=94 Enter=108 LShift=11 Z=25 X=32 C=39 V=46 B=53 N=60 M=67 ,=74 .=81 /=88 RShift=95 Up=102 Del=109 LCtrl=12 LWin=19 LAlt=26 Space=54 RAlt=82 Fn=89 Left=96 Down=103 Right=110",
+      "otherLeds": [
+        7, 14, 21, 28, 35, 42, 49, 56, 63, 70, 77, 84, 91, 98, 105, 0, 1, 2, 3, 4, 112, 113, 114,
+        115, 116, 6, 20, 27, 34, 41, 48, 55, 62, 69, 76, 83, 90, 97, 104, 111, 118
+      ]
+    },
+    {
+      "model": "SK630",
+      "gen": 2,
+      "productIds": ["0x0089"],
+      "size": "tkl",
+      "leds": "Esc=9 F1=33 F2=41 F3=49 F4=57 F5=73 F6=81 F7=89 F8=97 F9=105 F10=113 F11=121 F12=129 PrtSc=137 ScrLk=145 Pause=153 `=10 1=26 2=34 3=42 4=50 5=58 6=66 7=74 8=82 9=90 0=98 -=106 ==114 Backspace=130 Ins=138 Home=146 PgUp=154 Tab=11 Q=27 W=35 E=43 R=51 T=59 Y=67 U=75 I=83 O=91 P=99 [=107 ]=115 \\=131 Del=139 End=147 PgDn=155 Caps=12 A=28 S=36 D=44 F=52 G=60 H=68 J=76 K=84 L=92 ;=100 '=108 Enter=132 LShift=13 Z=29 X=37 C=45 V=53 B=61 N=69 M=77 ,=85 .=93 /=101 RShift=133 Up=149 LCtrl=14 LWin=22 LAlt=30 Space=62 RAlt=94 Fn=102 Menu=110 RCtrl=134 Left=142 Down=150 Right=158",
+      "iso": "ISO#=116 ISO\\=21"
+    },
+    {
+      "model": "SK650",
+      "gen": 2,
+      "productIds": ["0x008D"],
+      "size": "full",
+      "leds": "Esc=0 F1=24 F2=32 F3=40 F4=48 F5=64 F6=72 F7=80 F8=88 F9=96 F10=104 F11=112 F12=120 PrtSc=128 ScrLk=136 Pause=144 `=1 1=17 2=25 3=33 4=41 5=49 6=57 7=65 8=73 9=81 0=89 -=97 ==105 Backspace=121 Ins=129 Home=137 PgUp=145 Tab=2 Q=18 W=26 E=34 R=42 T=50 Y=58 U=66 I=74 O=82 P=90 [=98 ]=106 \\=122 Del=130 End=138 PgDn=146 Caps=3 A=19 S=27 D=35 F=43 G=51 H=59 J=67 K=75 L=83 ;=91 '=99 Enter=123 LShift=4 Z=28 X=36 C=44 V=52 B=60 N=68 M=76 ,=84 .=92 /=100 RShift=124 Up=140 LCtrl=5 LWin=13 LAlt=21 Space=53 RAlt=85 Fn=93 Menu=101 RCtrl=125 Left=133 Down=141 Right=149 NumLock=153 KP/=161 KP*=169 KP-=177 KP7=154 KP8=162 KP9=170 KP+=178 KP4=155 KP5=163 KP6=171 KP1=156 KP2=164 KP3=172 KPEnter=180 KP0=165 KP.=173",
+      "iso": "ISO#=107 ISO\\=20"
+    },
+    {
+      "model": "SK652",
+      "gen": 2,
+      "productIds": ["0x015D"],
+      "size": "full",
+      "leds": "Esc=9 F1=33 F2=41 F3=49 F4=57 F5=73 F6=81 F7=89 F8=97 F9=105 F10=113 F11=121 F12=129 PrtSc=137 ScrLk=145 Pause=153 `=10 1=26 2=34 3=42 4=50 5=58 6=66 7=74 8=82 9=90 0=98 -=106 ==114 Backspace=130 Ins=138 Home=146 PgUp=154 Tab=11 Q=27 W=35 E=43 R=51 T=59 Y=67 U=75 I=83 O=91 P=99 [=107 ]=115 \\=131 Del=139 End=147 PgDn=155 Caps=12 A=28 S=36 D=44 F=52 G=60 H=68 J=76 K=84 L=92 ;=100 '=108 Enter=132 LShift=13 Z=29 X=37 C=45 V=53 B=61 N=69 M=77 ,=85 .=93 /=101 RShift=133 Up=149 LCtrl=14 LWin=22 LAlt=30 Space=62 RAlt=94 Fn=102 Menu=110 RCtrl=134 Left=142 Down=150 Right=158 NumLock=162 KP/=170 KP*=178 KP-=186 KP7=163 KP8=171 KP9=179 KP+=187 KP4=164 KP5=172 KP6=180 KP1=165 KP2=173 KP3=181 KPEnter=189 KP0=174 KP.=182",
+      "iso": "ISO#=116 ISO\\=21"
+    },
+    {
+      "model": "SK653",
+      "gen": 2,
+      "productIds": ["0x01AB"],
+      "size": "full",
+      "leds": "Esc=0 F1=24 F2=32 F3=40 F4=48 F5=64 F6=72 F7=80 F8=88 F9=96 F10=104 F11=112 F12=120 PrtSc=128 ScrLk=136 Pause=144 `=1 1=17 2=25 3=33 4=41 5=49 6=57 7=65 8=73 9=81 0=89 -=97 ==105 Backspace=121 Ins=129 Home=137 PgUp=145 Tab=2 Q=18 W=26 E=34 R=42 T=50 Y=58 U=66 I=74 O=82 P=90 [=98 ]=106 \\=122 Del=130 End=138 PgDn=146 Caps=3 A=19 S=27 D=35 F=43 G=51 H=59 J=67 K=75 L=83 ;=91 '=99 Enter=123 LShift=4 Z=28 X=36 C=44 V=52 B=60 N=68 M=76 ,=84 .=92 /=100 RShift=124 Up=140 LCtrl=5 LWin=13 LAlt=21 Space=53 RAlt=85 Fn=93 Menu=101 RCtrl=125 Left=133 Down=141 Right=149 NumLock=153 KP/=161 KP*=169 KP-=177 KP7=154 KP8=162 KP9=170 KP+=178 KP4=155 KP5=163 KP6=171 KP1=156 KP2=164 KP3=172 KPEnter=180 KP0=165 KP.=173",
+      "iso": "ISO#=107 ISO\\=20"
+    },
+    {
+      "model": "CK530",
+      "gen": 2,
+      "productIds": ["0x009F"],
+      "size": "tkl",
+      "leds": "Esc=6 F1=21 F2=27 F3=34 F4=41 F5=55 F6=62 F7=69 F8=76 F9=83 F10=90 F11=97 F12=104 PrtSc=111 ScrLk=118 Pause=125 `=7 1=15 2=22 3=28 4=35 5=42 6=49 7=56 8=63 9=70 0=77 -=84 ==91 Backspace=105 Ins=112 Home=119 PgUp=126 Tab=8 Q=16 W=23 E=29 R=36 T=43 Y=50 U=57 I=64 O=71 P=78 [=85 ]=92 \\=106 Del=113 End=120 PgDn=127 Caps=9 A=17 S=24 D=30 F=37 G=44 H=51 J=58 K=65 L=72 ;=79 '=86 Enter=107 LShift=10 Z=25 X=31 C=38 V=45 B=52 N=59 M=66 ,=73 .=80 /=87 RShift=108 Up=122 LCtrl=11 LWin=12 LAlt=19 Space=46 RAlt=74 Fn=81 Menu=88 RCtrl=109 Left=116 Down=123 Right=130",
+      "iso": "ISO#=93 ISO\\=18"
+    },
+    {
+      "model": "CK530 V2",
+      "gen": 2,
+      "productIds": ["0x0147"],
+      "size": "tkl",
+      "leds": "Esc=7 F1=28 F2=35 F3=42 F4=49 F5=63 F6=70 F7=77 F8=84 F9=91 F10=98 F11=105 F12=112 PrtSc=119 ScrLk=126 Pause=133 `=8 1=22 2=29 3=36 4=43 5=50 6=57 7=64 8=71 9=78 0=85 -=92 ==99 Backspace=113 Ins=120 Home=127 PgUp=134 Tab=9 Q=23 W=30 E=37 R=44 T=51 Y=58 U=65 I=72 O=79 P=86 [=93 ]=100 \\=114 Del=121 End=128 PgDn=135 Caps=10 A=24 S=31 D=38 F=45 G=52 H=59 J=66 K=73 L=80 ;=87 '=94 Enter=115 LShift=11 Z=25 X=32 C=39 V=46 B=53 N=60 M=67 ,=74 .=88 /=81 RShift=116 Up=130 LCtrl=12 LWin=19 LAlt=26 Space=54 RAlt=82 Fn=89 Menu=96 RCtrl=117 Left=124 Down=131 Right=138",
+      "iso": "ISO#=108 ISO\\=18"
+    },
+    {
+      "model": "CK550 V2",
+      "gen": 2,
+      "productIds": ["0x0145"],
+      "size": "full",
+      "leds": "Esc=0 F1=18 F2=24 F3=30 F4=36 F5=48 F6=54 F7=60 F8=66 F9=72 F10=78 F11=84 F12=90 PrtSc=96 ScrLk=102 Pause=108 `=1 1=13 2=19 3=25 4=31 5=37 6=43 7=49 8=55 9=61 0=67 -=73 ==79 Backspace=91 Ins=97 Home=103 PgUp=109 Tab=2 Q=14 W=20 E=26 R=32 T=38 Y=44 U=50 I=56 O=62 P=68 [=74 ]=80 \\=92 Del=98 End=104 PgDn=110 Caps=3 A=15 S=21 D=27 F=33 G=39 H=45 J=51 K=57 L=63 ;=69 '=75 Enter=93 LShift=4 Z=16 X=22 C=28 V=34 B=40 N=46 M=52 ,=58 .=64 /=70 RShift=94 Up=106 LCtrl=5 LWin=11 LAlt=17 Space=41 RAlt=65 Fn=71 Menu=77 RCtrl=95 Left=101 Down=107 Right=113 NumLock=115 KP/=121 KP*=127 KP-=133 KP7=116 KP8=122 KP9=128 KP+=134 KP4=117 KP5=123 KP6=129 KP1=118 KP2=124 KP3=130 KPEnter=136 KP0=125 KP.=131",
+      "iso": "ISO#=87 ISO\\=10"
+    },
+    {
+      "model": "CK550 V1 / CK552",
+      "gen": 2,
+      "productIds": ["0x007F"],
+      "size": "full",
+      "leds": "Esc=0 F1=18 F2=24 F3=30 F4=36 F5=48 F6=54 F7=60 F8=66 F9=72 F10=78 F11=84 F12=90 PrtSc=96 ScrLk=102 Pause=108 `=1 1=13 2=19 3=25 4=31 5=37 6=43 7=49 8=55 9=61 0=67 -=73 ==79 Backspace=91 Ins=97 Home=103 PgUp=109 Tab=2 Q=14 W=20 E=26 R=32 T=38 Y=44 U=50 I=56 O=62 P=68 [=74 ]=80 \\=92 Del=98 End=104 PgDn=110 Caps=3 A=15 S=21 D=27 F=33 G=39 H=45 J=51 K=57 L=63 ;=69 '=75 Enter=93 LShift=4 Z=16 X=22 C=28 V=34 B=40 N=46 M=52 ,=58 .=64 /=70 RShift=94 Up=106 LCtrl=5 LWin=11 LAlt=17 Space=41 RAlt=65 Fn=71 Menu=77 RCtrl=95 Left=101 Down=107 Right=113 NumLock=115 KP/=121 KP*=127 KP-=133 KP7=116 KP8=122 KP9=128 KP+=134 KP4=117 KP5=123 KP6=129 KP1=118 KP2=124 KP3=130 KPEnter=136 KP0=125 KP.=131",
+      "iso": "ISO#=81 ISO\\=10"
+    }
+  ]
+}

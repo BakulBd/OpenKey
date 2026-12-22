@@ -8,8 +8,10 @@ import {
   configurable,
   emptyCapabilities,
   feature,
+  fitKeys,
   layerIdAt,
   layerIndex,
+  turnKey,
 } from '@openkey/core';
 import type {
   Capabilities,
@@ -155,23 +157,29 @@ export class ZmkStudioDriver extends BaseKeyboardDriver {
   getLayout(): KeyboardLayout {
     const layout =
       this.layouts?.layouts[this.layouts.activeLayoutIndex] ?? this.layouts?.layouts[0];
-    const keys = (layout?.keys ?? []).map((k, i) => ({
-      id: `k${i}`,
-      label: '',
-      slot: i,
-      light: null,
-      usage: 0,
-      x: k.x / 100,
-      y: k.y / 100,
-      w: k.width / 100 || 1,
-      h: k.height / 100 || 1,
-    }));
+    // Sizes, positions and turns arrive in hundredths of a key unit or degree.
+    const keys = (layout?.keys ?? []).map((k, i) =>
+      turnKey(
+        {
+          id: `k${i}`,
+          label: '',
+          slot: i,
+          light: null,
+          usage: 0,
+          x: k.x / 100,
+          y: k.y / 100,
+          w: k.width / 100 || 1,
+          h: k.height / 100 || 1,
+        },
+        k.r / 100,
+        k.rx / 100,
+        k.ry / 100,
+      ),
+    );
     return {
       id: `zmk-${layout?.name ?? 'layout'}`,
       name: layout?.name ?? this.name,
-      width: Math.max(1, ...keys.map((k) => k.x + k.w)),
-      height: Math.max(1, ...keys.map((k) => k.y + k.h)),
-      keys,
+      ...fitKeys(keys),
       source: 'ZMK Studio physical layout (from the keyboard)',
     };
   }

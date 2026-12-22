@@ -16,12 +16,14 @@ Checked 2026-10-11 against `pnpm-lock.yaml` and the installed packages.
 | jpeg-js                                                                                                            | 0.4.4               | BSD-3-Clause     | CLI only                      | image input (notice required when redistributed) |
 | vite, @vitejs/plugin-react, TypeScript, Vitest, ESLint, typescript-eslint, Prettier, tsx, esbuild, playwright-core | lockfile            | MIT / Apache-2.0 | development only              | build and tests (not distributed)                |
 
-No dependency was added in this upgrade.
+No dependency was added in this upgrade. The web app ships three fonts under the SIL Open Font License 1.1
+(National Park, Atkinson Hyperlegible Next and Mono); see [`/THIRD_PARTY.md`](../THIRD_PARTY.md).
 
 ## 2. Code provenance
 
-All code in this repository was written for OpenKey/OpenAK820 under MIT. **No source code, data table or
-documentation text from another keyboard project is included.** Where an implementation follows another
+All code in this repository was written for OpenKey/OpenAK820 under MIT. **No source code or documentation text
+from another keyboard project is included.** One test fixture holds captures published under MIT in a fork of OpenKey
+(AK35i V4, below). Where an implementation follows another
 project's findings, the finding is cited as a fact in `manifest.provenance`, the protocol ledger or the
 docs, and expressed independently.
 
@@ -37,6 +39,10 @@ docs, and expressed independently.
 | `gmk87`                                                                                                             | `misaid/gmk87-tauri-app`                                               | MIT                                 | 240×135 RGB565BE screen framing, BCD clock offsets & safety notes; independently implemented under MIT                                  |
 | `logitech-gled`                                                                                                     | `MatMoul/g810-led`                                                     | GPL-3.0-or-later                    | facts only (12 wired USB PIDs, report `0x11`/`0x12` command framing & commit bytes); clean-room MIT implementation                      |
 | `alienware-rgb`                                                                                                     | `BusyBeaverSoftware/k-rgb`                                             | GPL-2.0                             | facts only (AW410K/AW510K USB IDs, 64B effect & LED matrix framing); clean-room MIT implementation                                      |
+| `kaleidoscope-focus`                                                                                                | Kaleidoscope, Chrysalis, Bazecor                                       | GPL-3.0                             | facts only (Focus commands, key codes, matrix sizes, key coordinates)                                                                   |
+| `hyperx-*`, `cooler-master`, `xpg-summoner`, `hyte-keeb-tkl`, `evision-v2`, `fnatic-streak`                         | OpenRGB                                                                | GPL-2.0                             | facts only (USB IDs, report layouts, LED orders, refresh intervals)                                                                     |
+| `sonix-feature` AK35i V4 profile                                                                                    | Delcado19/OpenKey (fork of OpenKey)                                    | MIT                                 | the owner's driver captures and LED map, stored as a test fixture                                                                       |
+| `qmk-via` built-in layouts and HE settings                                                                          | Keychron/qmk_firmware, nuphy-src/qmk_firmware                          | GPL-2.0                             | facts only (matrix and key positions, layer order, lighting and analog commands)                                                        |
 | planned `aula-sinowealth`                                                                                           | cloudglides, not-ayan                                                  | **no licence**                      | facts only (signature)                                                                                                                  |
 | planned `vial`, `qmk-via`                                                                                           | QMK raw HID / VIA documentation                                        | GPL-2.0+ (QMK), GPL-3.0 (VIA app)   | facts only                                                                                                                              |
 | design ideas (identification before writes, evidence marks, read-only contribution bundles, read-back verification) | Sharkfin, Micro 2 configurator, Vial                                   | GPL-3.0, none, GPL-2.0              | ideas, independently designed (ideas are not copyrightable)                                                                             |

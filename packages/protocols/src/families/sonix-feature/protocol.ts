@@ -19,7 +19,12 @@ import {
   DATA_USAGE_PAGE,
   PACKET_SIZE,
 } from './constants.js';
-import { SONIX_FEATURE_PROTOCOL_ID, SonixFeatureDriver, descriptorReportId } from './driver.js';
+import {
+  SONIX_FEATURE_PROTOCOL_ID,
+  SonixFeatureDriver,
+  descriptorReportId,
+  storedVariant,
+} from './driver.js';
 import { SonixFeatureSession } from './session.js';
 import { resolveVariant } from './variants.js';
 
@@ -318,6 +323,6 @@ export const sonixFeatureProtocol: ProtocolDefinition = {
   probePlan: sonixFeatureProbePlan,
   probe,
   async createDriver(group, opts) {
-    return new SonixFeatureDriver(group, resolveVariant(group.identity.productName), opts);
+    return new SonixFeatureDriver(group, await storedVariant(group, opts), opts);
   },
 };

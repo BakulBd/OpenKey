@@ -50,6 +50,8 @@ your keyboard.
   it, keeps at most 1000 in memory on that page, clears them when the device disconnects, and writes a
   file only when you click **Export capture**. Vendor reports can still contain key or configuration
   data, so review an export before sharing it.
+- The **keyboard drawn on the start page** presses the matching key while you type. It only looks at which
+  key is down at that moment and keeps no record.
 - Nothing typed is stored or sent.
 
 ## Diagnostic packages

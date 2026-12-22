@@ -6,48 +6,13 @@
  *
  *   pnpm build:web && pnpm screenshots
  */
-import { createServer } from 'node:http';
-import { readFile, mkdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
+import { CHROME, serve } from '../e2e/server.mjs';
 
-const ROOT = path.resolve(import.meta.dirname, '../../apps/web/dist');
 const OUT = path.resolve(import.meta.dirname, '../../docs/images');
-const TYPES = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.gif': 'image/gif',
-  '.webmanifest': 'application/manifest+json',
-  '.json': 'application/json',
-};
-const CHROME =
-  process.env.CHROME ??
-  [
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  ].find(existsSync);
-
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
-  let file = path.join(ROOT, decodeURIComponent(url.pathname));
-  if (url.pathname.endsWith('/')) file = path.join(file, 'index.html');
-  try {
-    const body = await readFile(file);
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
-    res.end(body);
-  } catch {
-    res.writeHead(404).end('not found');
-  }
-});
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const base = `http://localhost:${server.address().port}/`;
+const { server, url: base } = await serve();
 await mkdir(OUT, { recursive: true });
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
@@ -60,6 +25,7 @@ async function session(scheme, fn) {
     deviceScaleFactor: 1,
   });
   const page = await ctx.newPage();
+  page.setDefaultTimeout(8000);
   try {
     await fn(page);
   } finally {
@@ -103,9 +69,20 @@ async function paintRainbow(page) {
   await page.mouse.move(0, 0);
 }
 
-async function demo(page, button = 'Try demo') {
+/** Opens a page of the app. Edits that were never applied make it ask first; they are dropped here. */
+async function go(page, route) {
+  await page.goto(base + route);
+  const discard = page.getByRole('button', { name: 'Discard and continue' });
+  await discard
+    .or(page.locator(`nav [aria-current="page"][href="${route}"]`))
+    .first()
+    .waitFor();
+  if (await discard.isVisible()) await discard.click();
+}
+
+async function demo(page) {
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: button }).first().click();
+  await page.getByRole('button', { name: 'Try demo' }).first().click();
   await page.waitForURL(/#\/overview/);
 }
 
@@ -119,20 +96,20 @@ try {
     await page.getByText('What OpenKey concluded').waitFor();
     await shot(page, 'overview');
 
-    await page.goto(base + '#/keymap');
+    await go(page, '#/keymap');
     await page.locator('.kb-key[tabindex="0"]').focus();
     for (const k of ['ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'Enter'])
       await page.keyboard.press(k);
     await shot(page, 'keymap');
 
-    await page.goto(base + '#/rgb');
+    await go(page, '#/rgb');
     await page.getByRole('heading', { name: 'Lighting' }).first().waitFor();
     await shot(page, 'lighting');
     await page.getByRole('tab', { name: 'Per-key colour' }).click();
     await paintRainbow(page);
     await shot(page, 'per-key');
 
-    await page.goto(base + '#/macros');
+    await go(page, '#/macros');
     await page.locator('main h1').first().waitFor();
     // Record a short macro in the browser (kept local; nothing is uploaded).
     await page.getByRole('button', { name: 'Record' }).click();
@@ -146,7 +123,7 @@ try {
     await page.locator('main h1').first().click();
     await shot(page, 'macros');
 
-    await page.goto(base + '#/screen');
+    await go(page, '#/screen');
     await page.getByRole('heading', { name: 'Animation gallery' }).waitFor();
     await page
       .locator('.gallery-item')
@@ -157,7 +134,7 @@ try {
     await shot(page, 'screen');
 
     // Keyboard tester: start it and press a few keys (browser key events only).
-    await page.goto(base + '#/tester');
+    await go(page, '#/tester');
     await page.getByRole('button', { name: 'Start test' }).click();
     for (const k of [
       'KeyO',
@@ -178,7 +155,7 @@ try {
       ['#/compat', 'compatibility'],
       ['#/doctor', 'doctor'],
     ]) {
-      await page.goto(base + route);
+      await go(page, route);
       await page.locator('main h1').first().waitFor();
       await shot(page, name);
     }
@@ -186,10 +163,10 @@ try {
 
   await session('light', async (page) => {
     await demo(page);
-    await page.goto(base + '#/keymap');
+    await go(page, '#/keymap');
     await page.locator('.kb-key').first().waitFor();
     await shot(page, 'keymap-light');
-    await page.goto(base + '#/rgb');
+    await go(page, '#/rgb');
     await page.getByRole('heading', { name: 'Lighting' }).first().waitFor();
     await shot(page, 'lighting-light');
   });

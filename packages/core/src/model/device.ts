@@ -32,6 +32,13 @@ export interface BatteryStatus {
 export interface DeviceInfo {
   /** A shared receiver needs the user to identify the paired model for this session. */
   profileChoice?: { id: string; model: string };
+  /**
+   * Models the owner may name when the keyboard only reports a generic USB name. Choosing one is
+   * optional: without it the generic, protocol-level support stays.
+   */
+  modelChoices?: { id: string; model: string }[];
+  /** The model named by the owner, or null when none was named. */
+  chosenModel?: string | null;
   /** Display name, e.g. "AJAZZ AK820 MAX / MAX PLUS". */
   model: string;
   /** Profile id the detector resolved to, e.g. "ak820-max-plus". */

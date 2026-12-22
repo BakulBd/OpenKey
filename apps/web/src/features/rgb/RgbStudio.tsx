@@ -1,6 +1,6 @@
 import { useEditorRead } from '../shared/useEditorRead.js';
 import { useState } from 'react';
-import { deepEqual, hexToRgb, rgbToHex } from '@openkey/core';
+import { deepEqual, hexToRgb, rgbToHex, usedRgbFields } from '@openkey/core';
 import type { Direction, Rgb, RgbConfig, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
@@ -107,6 +107,7 @@ export function RgbStudio() {
     const tx: Transaction<RgbConfig> = {
       label: t('rgb.apply'),
       acknowledged: caps.acknowledged ?? true,
+      normalize: (c) => usedRgbFields(c, cat),
       apply: (c) => device.driver.setRgbConfig(c),
       ...(caps.read === 'device' ? { readbackFromDevice: () => device.driver.getRgbConfig() } : {}),
     };

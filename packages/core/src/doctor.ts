@@ -88,9 +88,18 @@ const VENDOR_APP: Record<string, string> = {
   'steelseries-apex': 'SteelSeries GG',
   'wooting-rgb': 'Wootility',
   'hyperx-alloy-origins': 'HyperX NGENUITY',
+  'hyperx-alloy-origins-60': 'HyperX NGENUITY',
+  'hyperx-alloy-origins-core': 'HyperX NGENUITY',
+  'hyperx-origins-2-65': 'HyperX NGENUITY',
+  'hyperx-alloy-elite-2': 'HyperX NGENUITY',
+  'hyperx-alloy-fps': 'HyperX NGENUITY',
   'ducky-rgb': 'DuckyHub',
+  'cooler-master': 'Cooler Master MasterPlus',
+  'xpg-summoner': 'XPG Prime',
+  'hyte-keeb-tkl': 'HYTE Nexus',
   'bloody-b820r': 'the Bloody software',
   evision: 'the keyboard’s own driver app',
+  'evision-v2': 'the keyboard’s own driver app',
 };
 /** Families whose control channel sits on a standard (mouse or consumer) collection. */
 const STANDARD_CHANNEL = new Set(['razer-chroma']);

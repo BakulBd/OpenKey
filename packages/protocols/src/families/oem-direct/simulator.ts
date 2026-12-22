@@ -56,6 +56,46 @@ export const hyperxOriginsSimulator = () =>
     { vendorId: 0x0951, productId: 0x16e5, productName: 'HyperX Alloy Origins' },
     col(0xff90, [0, 64], null),
   );
+export const hyperxAlloyElite2Simulator = (vendorId = 0x0951, productId = 0x1711) =>
+  new DirectSimulator(
+    { vendorId, productId, productName: 'HyperX Alloy Elite 2' },
+    col(0xff90, [0, 64], null),
+  );
+export const hyperxAlloyOrigins60Simulator = (vendorId = 0x0951, productId = 0x1734) =>
+  new DirectSimulator(
+    {
+      vendorId,
+      productId,
+      productName: productId === 0x038f ? 'HyperX Alloy Origins 65' : 'HyperX Alloy Origins 60',
+    },
+    col(0xff90, [0, 64], null),
+  );
+export const hyperxAlloyOrigins65Simulator = () => hyperxAlloyOrigins60Simulator(0x03f0, 0x038f);
+export const hyperxOrigins265Simulator = () =>
+  new DirectSimulator(
+    { vendorId: 0x03f0, productId: 0x0cc2, productName: 'HyperX Origins 2 65' },
+    col(0xff00, null, [0x44, 64]),
+  );
+export const hyperxAlloyFpsSimulator = () =>
+  new DirectSimulator(
+    { vendorId: 0x0951, productId: 0x16dc, productName: 'HyperX Alloy FPS RGB' },
+    col(0xff01, [7, 263], null),
+  );
+export const hyperxAlloyOriginsCoreSimulator = (vendorId = 0x0951, productId = 0x16e6) =>
+  new DirectSimulator(
+    { vendorId, productId, productName: 'HyperX Alloy Origins Core' },
+    col(0xff90, null, [0, 64]),
+  );
+export const xpgSummonerSimulator = () =>
+  new DirectSimulator(
+    { vendorId: 0x125f, productId: 0x9418, productName: 'XPG Summoner' },
+    col(0xff01, null, [7, 264]),
+  );
+export const hyteKeebTklSimulator = () =>
+  new DirectSimulator(
+    { vendorId: 0x3402, productId: 0x0300, productName: 'HYTE Keeb TKL' },
+    { ...col(0xff11, [0, 8], [0, 64]), usage: 0xf0 },
+  );
 export const duckySimulator = (productId = 0x0348) =>
   new DirectSimulator(
     { vendorId: 0x04d9, productId, productName: 'Ducky One 2 RGB' },

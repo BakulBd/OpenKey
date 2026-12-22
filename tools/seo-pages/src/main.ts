@@ -18,6 +18,6 @@ const files = generateSeoFiles(SITE_URL);
 for (const f of files) {
   const full = path.join(DIST, f.fileName);
   mkdirSync(path.dirname(full), { recursive: true });
-  writeFileSync(full, f.source, 'utf8');
+  writeFileSync(full, f.source);
 }
 console.log(`Generated ${files.length} static SEO files in apps/web/dist/ for ${SITE_URL}`);

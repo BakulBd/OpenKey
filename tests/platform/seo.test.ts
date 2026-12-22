@@ -81,7 +81,8 @@ describe('SEO, Open Graph & Programmatic Static Pages', () => {
 
     const titles = new Set<string>();
     const canonicals = new Set<string>();
-    for (const page of htmlPages) {
+    for (const { fileName, source } of htmlPages) {
+      const page = { fileName, source: String(source) };
       const title = page.source.match(/<title>([^<]+)<\/title>/)?.[1];
       const desc = page.source.match(/<meta name="description" content="([^"]+)"/)?.[1];
       const canonical = page.source.match(/<link rel="canonical" href="([^"]+)"/)?.[1];

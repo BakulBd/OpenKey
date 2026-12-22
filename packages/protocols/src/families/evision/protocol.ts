@@ -65,6 +65,7 @@ export const EVISION_IDS: readonly [number, number][] = [
   [0x0c45, 0x652f],
   [0x0c45, 0x7672],
   [0x0c45, 0x7698],
+  [0x0c45, 0x8513],
   [0x0c45, 0x8520],
   [0x320f, 0x5000],
   [0x320f, 0x502a],
@@ -216,15 +217,13 @@ const LED: Record<string, number> = {
   'KP.': 124,
 };
 
-/** A command packet (without the report ID). */
-export function packet(
+/** The packet layout both firmware generations share (without the report ID). */
+export function frame(
   cmd: number,
   size: number,
   param: number,
-  data: readonly number[],
+  data: ArrayLike<number>,
 ): Uint8Array {
-  if (!Object.values(Cmd).includes(cmd as 6))
-    throw new ProtocolError(`EVision command 0x${cmd.toString(16)} is not sent by OpenKey.`);
   const p = new Uint8Array(REPORT_BYTES);
   // Byte n of the 64-byte report (with report ID) is p[n - 1].
   p[2] = cmd;
@@ -239,10 +238,23 @@ export function packet(
   return p;
 }
 
+/** A first-generation command packet. */
+export function packet(
+  cmd: number,
+  size: number,
+  param: number,
+  data: readonly number[],
+): Uint8Array {
+  if (!Object.values(Cmd).includes(cmd as 6))
+    throw new ProtocolError(`EVision command 0x${cmd.toString(16)} is not sent by OpenKey.`);
+  return frame(cmd, size, param, data);
+}
+
 const isChannel = (c: HidCollection) =>
   c.usagePage === USAGE_PAGE &&
   c.outputReports.some((r) => r.reportId === REPORT_ID && r.size === REPORT_BYTES);
-const channel = (g: HidDeviceGroupInfo) => g.interfaces.find((i) => i.collections.some(isChannel));
+export const channel = (g: HidDeviceGroupInfo) =>
+  g.interfaces.find((i) => i.collections.some(isChannel));
 const listed = (g: HidDeviceGroupInfo) =>
   EVISION_IDS.some(([v, p]) => v === g.identity.vendorId && p === g.identity.productId);
 
@@ -506,7 +518,8 @@ export const evisionProtocol: ProtocolDefinition = {
   name: 'EVision keyboard firmware (Redragon, Glorious, AJAZZ AK820 RGB and other Sonix boards)',
   family: EVISION_PROTOCOL_ID,
   priority: 42,
-  supportedDevices: '0C45:5004/5104/5204/652F/7672/7698/8520, 320F:5000/502A/505B/5064/5078/5084',
+  supportedDevices:
+    '0C45:5004/5104/5204/652F/7672/7698/8513/8520, 320F:5000/502A/505B/5064/5078/5084',
   supportedFirmware: 'EVision keyboard firmware (usage page FF1C)',
   requiredUsagePages: [USAGE_PAGE],
   requiredReports: ['FF1C output id 4 63B'],

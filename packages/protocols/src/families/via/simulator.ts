@@ -76,7 +76,8 @@ export class ViaSimulator {
   ]);
   saved = 0;
   heSaves = 0;
-  readonly heRecords = new Uint8Array(388);
+  /** Keychron HE travel records: the defaults, then four bytes per matrix position. */
+  readonly heRecords: Uint8Array;
   /** Vial dynamic entries: key `${kind},${index}` → 10 bytes. Every Vial sub-command received. */
   readonly vialEntries = new Map<string, number[]>();
   readonly vialCommands: number[][] = [];
@@ -89,18 +90,19 @@ export class ViaSimulator {
    * Ordinary legends seed the base layers. Fn layers start transparent. */
   static async forProfile(p: ViaProfile) {
     const { positions } = await import('./board-layouts.js');
-    const windows = p.layers.indexOf('Windows');
+    // Numpads and Lemokey boards have a single base layer.
+    const windows = Math.max(0, p.layers.indexOf('Windows'));
     const sim = new ViaSimulator({
       identity: { vendorId: p.vendorId, productId: p.productId, productName: p.name },
       rows: p.rows,
       cols: p.cols,
       layers: p.layers.length,
       encoders: p.encoderSlot === null ? 0 : 1,
-      he: p.hallEffect ? { profile: 0, defaultLayer: windows } : undefined,
+      he: p.magnetic ? { profile: 0, defaultLayer: windows } : undefined,
       launcher: p.launcher ? { defaultLayer: windows, backlight: 120, sleep: 600 } : undefined,
     });
     sim.keymap.fill(0, 0, p.rows * p.cols * 2);
-    for (const l of new Set([0, windows].filter((n) => n >= 0))) {
+    for (const l of new Set([0, windows])) {
       const fn = p.layers.findIndex(
         (label) => label.startsWith(p.layers[l] + ' Fn') || label.startsWith('Fn'),
       );
@@ -120,8 +122,9 @@ export class ViaSimulator {
   }
 
   constructor(private readonly opts: ViaSimulatorOptions = {}) {
-    this.rows = opts.rows ?? 5;
-    this.cols = opts.cols ?? 15;
+    this.rows = opts.rows ?? (opts.he ? 6 : 5);
+    this.cols = opts.cols ?? (opts.he ? 16 : 15);
+    this.heRecords = new Uint8Array(4 * (1 + this.rows * this.cols));
     this.layers = opts.layers ?? 4;
     this.macroCount = opts.macroCount ?? 16;
     if (opts.he) this.heRecords.set([81, 4, 1, 0]); // Regular, 2.0 mm, 0.4 mm press/release.
@@ -270,17 +273,20 @@ export class ViaSimulator {
       else if (cmd === 0xa3) r[1] = he.defaultLayer;
       else if (cmd !== 0xa9) r[0] = UNHANDLED;
       else if (d[1] === 1) r[2] = he.version ?? 4;
-      else if (d[1] === 0x10) r.set([he.profile, 3, 0x5c, 3, 20, 20], 2);
-      else if (d[2] !== he.profile) r[2] = 1;
+      else if (d[1] === 0x10) {
+        const size = this.heRecords.length + 472;
+        r.set([he.profile, 3, size & 255, size >> 8, 20, 20], 2);
+      } else if (d[2] !== he.profile) r[2] = 1;
       else if (d[1] === 0x12) {
         const offset = d[3]! + d[4]! * 256;
         r.set(this.heRecords.subarray(offset, offset + d[5]!), 6);
       } else if (d[1] === 0x14 && d[7] === 0) {
-        for (let row = 0; row < 6; row++) {
-          const mask = d[8 + 3 * row]! | (d[9 + 3 * row]! << 8);
-          for (let col = 0; col < 16; col++) {
+        for (let row = 0; row < this.rows; row++) {
+          const at = 8 + 3 * row;
+          const mask = d[at]! | (d[at + 1]! << 8) | (d[at + 2]! << 16);
+          for (let col = 0; col < this.cols; col++) {
             if (!(mask & (1 << col))) continue;
-            const pos = (1 + row * 16 + col) * 4;
+            const pos = (1 + row * this.cols + col) * 4;
             const payload = d[3]! + 4 * d[4]! + 256 * d[5]! + 16384 * d[6]!;
             this.heRecords.set(
               [payload, payload >> 8, (this.heRecords[pos + 2]! & 0xf0) | (payload >> 16)],

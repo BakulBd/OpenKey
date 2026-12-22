@@ -117,18 +117,25 @@ export function FileButton({
   accept,
   onFile,
   variant = 'default',
+  small,
+  disabled,
 }: {
   label: ReactNode;
   accept: string;
   onFile: (file: File) => void;
-  variant?: 'default' | 'primary';
+  variant?: 'default' | 'primary' | 'ghost';
+  small?: boolean;
+  disabled?: boolean;
 }) {
   return (
-    <label className={`btn ${variant === 'primary' ? 'primary' : ''} file-btn`}>
+    <label
+      className={`btn ${variant === 'default' ? '' : variant} ${small ? 'small' : ''} file-btn`}
+    >
       {label}
       <input
         type="file"
         accept={accept}
+        disabled={disabled}
         className="visually-hidden"
         onChange={(e) => {
           const f = e.currentTarget.files?.[0];

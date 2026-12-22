@@ -102,3 +102,52 @@ export function describeAction(
       return `Raw ${a.bytes.map((b) => b.toString(16).padStart(2, '0')).join(' ')}`;
   }
 }
+
+const CAP_MODIFIERS = ['Ctrl', 'Shift', 'Alt', 'Win'] as const;
+const CAP_MOUSE: Record<MouseAction, string> = {
+  left: 'Click',
+  right: 'RClick',
+  middle: 'MClick',
+  back: 'MBack',
+  forward: 'MFwd',
+  'wheel-up': 'Whl ↑',
+  'wheel-down': 'Whl ↓',
+  'left+right': 'L+R',
+};
+
+/**
+ * A key action in the few characters a key cap has room for. `describeAction` stays the full text
+ * for the inspector, tooltips and screen readers.
+ */
+export function capAction(
+  a: KeyAction,
+  capName: (page: number, usage: number) => string,
+): string | undefined {
+  switch (a.kind) {
+    case 'default':
+    case 'raw':
+      return undefined;
+    case 'disabled':
+      return '✕';
+    case 'keyboard': {
+      const held = (a.modifiers | (a.modifiers >> 4)) & 0x0f;
+      const mods = CAP_MODIFIERS.filter((_, bit) => held & (1 << bit));
+      const key = a.usage ? capName(0x07, a.usage) : '';
+      // Two or more modifiers never fit in full: C+S+Esc.
+      const shown = key && mods.length > 1 ? mods.map((m) => m[0]) : mods;
+      return [...shown, key].filter(Boolean).join('+') || undefined;
+    }
+    case 'consumer':
+      return capName(0x0c, a.usage);
+    case 'system':
+      return capName(0x01, a.usage);
+    case 'mouse':
+      return CAP_MOUSE[a.action];
+    case 'macro':
+      return `M${a.index + 1}`;
+    case 'layer':
+      return `${a.mode === 'momentary' ? 'MO' : 'TG'}(${a.layer})`;
+    case 'special':
+      return a.label;
+  }
+}

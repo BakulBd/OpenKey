@@ -1,496 +1,202 @@
 /**
- * Generates crisp 1200x630 Open Graph PNG cards using Playwright + real OpenKey screenshots:
- *  - apps/web/public/og.png (main site social card)
- *  - apps/web/public/og/brands/<slug>.png (brand-specific cards for programmatic SEO pages)
+ * Draws the pictures other sites and the operating system show for OpenKey (pnpm og:gen):
+ *   apps/web/public/og.png                    link preview of the app (1200×630)
+ *   apps/web/public/og/brands/<slug>.png      link preview of each brand page
+ *   apps/web/public/icon.svg and icon PNGs    app icon, also for installed copies
+ * Every keyboard is the layout OpenKey's own driver reports for that board, and the numbers are
+ * counted from the device data, so none of this can drift from what the app does.
  */
-import { mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import type { KeyboardLayout } from '@openkey/core';
+import { LAYOUTS, ansiLayout } from '@openkey/devices';
+import type { DemoKind } from '../../../apps/web/src/state/demo-kinds.js';
+import {
+  COLORS,
+  HERO_EXTRAS,
+  ROOT,
+  boardSvg,
+  esc,
+  film,
+  filmStrip,
+  fontFaces,
+  mark,
+  n,
+} from '../../art/src/board.js';
+import { layoutOf } from '../../demo-outlines/src/outlines.js';
+import { KNOWN_IDS, PROTOCOL_FAMILIES } from '../../guide-docs/src/readme.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const PUBLIC = path.join(ROOT, 'apps/web/public');
 const BRANDS_DIR = path.join(PUBLIC, 'og/brands');
+const IDS = `${(Math.floor(KNOWN_IDS / 100) * 100).toLocaleString('en')}+`;
 
-const toDataUri = (relPath: string, mime = 'image/png') =>
-  `data:${mime};base64,${readFileSync(path.join(ROOT, relPath)).toString('base64')}`;
+interface Card {
+  title: string;
+  text: string;
+  layout: KeyboardLayout;
+}
 
-const ICON_SVG = readFileSync(path.join(PUBLIC, 'icon.svg'), 'utf8');
-const SHOT_PERKEY = toDataUri('docs/images/per-key.png');
-const SHOT_SCREEN = toDataUri('docs/images/screen.png');
-
-function mainCardHtml(): string {
-  return `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8" />
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    width: 1200px;
-    height: 630px;
-    overflow: hidden;
-    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-    background: radial-gradient(circle at 12% 18%, #1e2749 0%, #0d0f13 56%, #090b0f 100%);
-    color: #f3f5fa;
-    display: flex;
-    position: relative;
-  }
-  .glow {
-    position: absolute;
-    right: -120px;
-    top: -120px;
-    width: 680px;
-    height: 680px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(123, 147, 255, 0.28) 0%, rgba(123, 147, 255, 0) 68%);
-    pointer-events: none;
-  }
-  .left {
-    width: 650px;
-    padding: 50px 44px 46px 56px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    z-index: 2;
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }
-  .logo {
-    width: 52px;
-    height: 52px;
-    border-radius: 13px;
-    overflow: hidden;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.12);
-  }
-  .logo svg { width: 52px; height: 52px; display: block; }
-  .brand-name {
-    font-size: 30px;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    color: #ffffff;
-  }
-  .badge {
-    margin-left: 8px;
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: rgba(123, 147, 255, 0.18);
-    border: 1px solid rgba(123, 147, 255, 0.45);
-    color: #b7c6ff;
-  }
-  h1 {
-    font-size: 48px;
-    line-height: 1.07;
-    font-weight: 800;
-    letter-spacing: -0.035em;
-    margin-top: 20px;
-    color: #ffffff;
-  }
-  h1 span { color: #8ea4ff; }
-  .sub {
-    margin-top: 16px;
-    font-size: 20px;
-    line-height: 1.42;
-    color: #b8c0d4;
-    font-weight: 500;
-  }
-  .stats {
-    display: flex;
-    gap: 14px;
-    margin-top: 24px;
-  }
-  .stat {
-    flex: 1;
-    background: rgba(255, 255, 255, 0.045);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 14px;
-    padding: 14px 16px;
-  }
-  .stat-val {
-    font-size: 26px;
-    font-weight: 800;
-    color: #ffffff;
-    letter-spacing: -0.02em;
-  }
-  .stat-lbl {
-    font-size: 13px;
-    color: #9ba5bc;
-    margin-top: 3px;
-    font-weight: 600;
-  }
-  .pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 22px;
-  }
-  .pill {
-    font-size: 14px;
-    font-weight: 700;
-    padding: 7px 14px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: #e2e7f5;
-  }
-  .footer {
-    margin-top: 22px;
-    font-size: 16px;
-    font-weight: 700;
-    color: #8ea4ff;
-    letter-spacing: 0.01em;
-  }
-  .right {
-    flex: 1;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 2;
-  }
-  .shot-main {
-    position: absolute;
-    right: 36px;
-    top: 44px;
-    width: 495px;
-    border-radius: 16px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65);
-    overflow: hidden;
-    background: #111520;
-  }
-  .shot-main img, .shot-sub img { width: 100%; display: block; }
-  .shot-sub {
-    position: absolute;
-    right: 54px;
-    bottom: 40px;
-    width: 390px;
-    border-radius: 14px;
-    border: 1px solid rgba(142, 164, 255, 0.45);
-    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.75);
-    overflow: hidden;
-    background: #111520;
-  }
+/** Words above, the keyboard below at almost full width, running off the lower edge. */
+function cardHtml({ title, text, layout }: Card): string {
+  const boardWidth = 1096;
+  const unit = Math.min(86, boardWidth / (layout.width + 0.48));
+  const board = boardSvg(layout, { unit, screen });
+  return `<!doctype html><meta charset="utf-8"><style>${fontFaces()}
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:630px;overflow:hidden;background:${COLORS.bg};color:${COLORS.text};
+ font-family:'Atkinson Hyperlegible Next';padding:44px 52px;position:relative}
+.name{display:flex;align-items:center;gap:13px;font:700 30px/1 'National Park'}
+h1{font:750 ${title.length > 26 ? 74 : 92}px/.98 'National Park';letter-spacing:-.015em;margin-top:26px;max-width:1060px}
+p{font-size:28px;line-height:1.35;color:${COLORS.text2};margin-top:16px;max-width:1060px}
+.board{position:absolute;left:52px;top:352px}
+svg text{font-family:'National Park';font-weight:600}
 </style>
-</head>
-<body>
-  <div class="glow"></div>
-  <div class="left">
-    <div>
-      <div class="brand">
-        <div class="logo">${ICON_SVG}</div>
-        <div class="brand-name">OpenKey</div>
-        <div class="badge">WebHID · MIT</div>
-      </div>
-      <h1>Browser Keyboard <span>Configurator</span></h1>
-      <p class="sub">Hall Effect · Per-Key RGB · VIA · Vial · QMK · ZMK · TFT Screens</p>
-      <div class="stats">
-        <div class="stat">
-          <div class="stat-val">2,500+</div>
-          <div class="stat-lbl">Devices &amp; Keyboards</div>
-        </div>
-        <div class="stat">
-          <div class="stat-val">41</div>
-          <div class="stat-lbl">Protocol Families</div>
-        </div>
-        <div class="stat">
-          <div class="stat-val">100%</div>
-          <div class="stat-lbl">Local &amp; Safe</div>
-        </div>
-      </div>
-      <div class="pills">
-        <span class="pill">Actuation &amp; Rapid Trigger</span>
-        <span class="pill">57 Screen Animations</span>
-        <span class="pill">Linux · Windows · macOS</span>
-      </div>
-    </div>
-    <div class="footer">No install. No account. Open source.</div>
-  </div>
-  <div class="right">
-    <div class="shot-main"><img src="${SHOT_PERKEY}" alt="OpenKey Per-Key RGB Studio" /></div>
-    <div class="shot-sub"><img src="${SHOT_SCREEN}" alt="OpenKey TFT Screen Studio" /></div>
-  </div>
-</body>
-</html>`;
+<div class="name"><svg width="44" height="44" viewBox="0 0 44 44"><rect width="44" height="44" rx="10" fill="#1e2220"/>${mark(8, 8, 28)}</svg>OpenKey</div>
+<h1>${esc(title)}</h1>
+<p>${esc(text)}</p>
+<svg class="board" width="${n(board.width)}" height="${n(board.height)}">${board.svg}</svg>`;
 }
 
-interface BrandCardSpec {
-  slug: string;
-  brand: string;
-  tagline: string;
-  highlights: string[];
-  accent: string;
-}
-
-const BRAND_CARDS: BrandCardSpec[] = [
-  {
-    slug: 'ajazz',
-    brand: 'AJAZZ',
-    tagline: 'AK820 Pro/MAX, AK680 MAX HE, AK980 & ALUX in your browser',
-    highlights: ['TFT Screen & GIFs', 'Hall Effect & 8000 Hz', 'Per-Key RGB & Keymaps'],
-    accent: '#7b93ff',
-  },
-  {
-    slug: 'royal-kludge',
-    brand: 'Royal Kludge',
-    tagline: 'RK C87 HE (SparkLink KB2), RK R75, M87 & 78 classic RK models',
-    highlights: ['Exact Micron Actuation', '27 SparkLink HE Models', 'Linux WebHID Native'],
-    accent: '#63d2ff',
-  },
-  {
-    slug: 'madlions',
-    brand: 'MADLIONS / FGG',
-    tagline: 'MAD60 HE, MAD68 HE, FIRE68, MAG68 & Z60/Z68 Hall-effect series',
-    highlights: ['0.05–3.40 mm Actuation', 'Rapid Trigger & RT', '4-Layer Keymaps & RGB'],
-    accent: '#ff6b9d',
-  },
-  {
-    slug: 'aula',
-    brand: 'AULA',
-    tagline: 'F75, F87S 8K, F99, NOVA75-2 & WIN60/68 HE over WebHID',
-    highlights: ['Wired & 2.4 GHz Support', 'RGB & Per-Key Studio', 'Keymaps & Macros'],
-    accent: '#5ce1e6',
-  },
-  {
-    slug: 'dareu',
-    brand: 'Dareu',
-    tagline: 'COOL 68 HE, COOL 60 & 71 Dareu TG/HS wired and wireless boards',
-    highlights: ['1000–8000 Hz Polling', 'Hall Effect & Rapid Trigger', '19 RGB Effects & Macros'],
-    accent: '#ff965a',
-  },
-  {
-    slug: 'keychron',
-    brand: 'Keychron',
-    tagline: 'Q, V, K Pro/Max, HE & Lemokey keyboards via QMK / VIA / Vial',
-    highlights: ['Full Layer Keymaps', 'Knobs & Custom Menus', 'Instant VIA Layout Fetch'],
-    accent: '#7b93ff',
-  },
-  {
-    slug: 'akko',
-    brand: 'Akko',
-    tagline: 'ROYUAN mechanical & magnetic keyboards plus QMK/VIA models',
-    highlights: ['ROYUAN & VIA Support', 'Per-Key Actuation & RT', 'RGB & Layer Keymaps'],
-    accent: '#f08cff',
-  },
-  {
-    slug: 'monsgeek',
-    brand: 'MonsGeek',
-    tagline: 'FUN60 Pro/Max/Ultra HE, M1 V5 TMR & M-Series over WebHID',
-    highlights: ['Hall Effect & TMR Support', 'Rapid Trigger (0xE5/0x65)', 'RGB & Keymaps'],
-    accent: '#82e0aa',
-  },
-  {
-    slug: 'corsair',
-    brand: 'Corsair',
-    tagline: '42 Corsair CUE & Bragi V2 RGB keyboards without iCUE bloat',
-    highlights: ['K65 / K70 / K95 / K100', 'Per-Key RGB Studio', 'Linux & macOS Ready'],
-    accent: '#ffd166',
-  },
-  {
-    slug: 'razer',
-    brand: 'Razer',
-    tagline: '52 Razer Chroma keyboards without installing Synapse',
-    highlights: ['BlackWidow & Huntsman', 'Built-In & Per-Key RGB', 'Local-First WebHID'],
-    accent: '#44d62c',
-  },
-  {
-    slug: 'logitech',
-    brand: 'Logitech G',
-    tagline: 'G915/G815 HID++ wireless plus 12 wired G213–G910 RGB boards',
-    highlights: ['HID++ & G-LED Protocols', 'Per-Key RGB Pattern Studio', 'No G HUB Required'],
-    accent: '#00b8fc',
-  },
-  {
-    slug: 'wooting',
-    brand: 'Wooting',
-    tagline: 'Wooting 60HE, 80HE & Two HE RGB lighting over open WebHID',
-    highlights: ['Per-Key & Direct RGB', 'Cross-Platform Browser', 'Open-Source MIT'],
-    accent: '#f9c74f',
-  },
-  {
-    slug: 'asus',
-    brand: 'ASUS ROG / TUF',
-    tagline: '29 ROG Azoth, Falchion, Scope & Strix keyboards without Armoury Crate',
-    highlights: ['Aura RGB & Per-Key', 'Direct USB WebHID', 'Zero Background Services'],
-    accent: '#ff4d6d',
-  },
-  {
-    slug: 'drunkdeer',
-    brand: 'DrunkDeer',
-    tagline: 'A75, G60, G65 & G75 Hall-effect keyboards in any Chromium browser',
-    highlights: ['Actuation & Rapid Trigger', 'Continuous RT Support', 'Per-Key RGB Lighting'],
-    accent: '#ff7b54',
-  },
-  {
-    slug: 'nuphy',
-    brand: 'NuPhy',
-    tagline: 'Air60 HE, Air75 HE, Field75 HE, Halo65 HE & QMK/VIA boards',
-    highlights: ['Hall Effect & QMK/VIA', 'Rapid Trigger Control', 'macOS & Linux Native'],
-    accent: '#56cfe1',
-  },
-  {
-    slug: 'zuoya',
-    brand: 'Zuoya',
-    tagline: 'GMK87 240x135 TFT LCD screen, BCD clock sync & underglow RGB',
-    highlights: ['57 Built-In Animations', '36-Frame GIF Upload', 'Safe Read-Guard Protocol'],
-    accent: '#a991ff',
-  },
-  {
-    slug: 'cherry',
-    brand: 'Cherry',
-    tagline: '25 Cherry MX Board & KC RGB keyboards plus TMR/HE models',
-    highlights: ['Hardware RGB Effects', 'Per-Key Pattern Studio', 'Linux/Windows/macOS'],
-    accent: '#ef476f',
-  },
-  {
-    slug: 'steelseries',
-    brand: 'SteelSeries',
-    tagline: 'Apex 5, 7, 9 & Apex Pro RGB lighting without SteelSeries GG',
-    highlights: ['Direct Per-Key RGB', 'Zero Telemetry', 'Instant Browser Launch'],
-    accent: '#ff8c42',
-  },
+/** Brand page → what OpenKey configures there, and a board of that brand to draw. */
+const BRAND_CARDS: [
+  slug: string,
+  brand: string,
+  text: string,
+  board: DemoKind | (() => KeyboardLayout),
+][] = [
+  [
+    'ajazz',
+    'AJAZZ',
+    'AK820, AK680, AK980 and more: keys, lighting, macros and the screen.',
+    'ak820',
+  ],
+  [
+    'royal-kludge',
+    'Royal Kludge',
+    'C87 HE, R75, M87 and the classic RK61 to RK100: keys, lighting and actuation.',
+    'rk-r75',
+  ],
+  [
+    'madlions',
+    'MADLIONS',
+    'MAD60 HE, MAD68 HE, FIRE68 and FGG boards: actuation, Rapid Trigger, keys and lighting.',
+    'mad68-he',
+  ],
+  ['aula', 'AULA', 'F75, F87S, F99 and WIN60 HE, by cable or receiver.', 'aula-f99-usb'],
+  ['dareu', 'Dareu', 'COOL 60, 68 and 71: actuation, Rapid Trigger, polling rate, keys.', 'cool68'],
+  [
+    'keychron',
+    'Keychron',
+    'Q, V, K, C and HE series: every layer, knobs, macros and lighting.',
+    () => LAYOUTS['ansi-75'] ?? LAYOUTS['ak820-max']!,
+  ],
+  ['akko', 'Akko', 'ROYUAN and QMK/VIA boards: keys, lighting and magnetic switches.', () => tkl],
+  [
+    'monsgeek',
+    'MonsGeek',
+    'FUN60, M1 V5 and the M series: keys, lighting, actuation.',
+    () => sixty,
+  ],
+  [
+    'corsair',
+    'Corsair',
+    'K55 to K100: effects and a colour for every key, no iCUE.',
+    'corsair-k100',
+  ],
+  [
+    'razer',
+    'Razer',
+    'BlackWidow, Huntsman and more: effects and per-key colour, no Synapse.',
+    () => tkl,
+  ],
+  [
+    'logitech',
+    'Logitech G',
+    'G213 to G915: effects and per-key colour, no G HUB.',
+    'logitech-g810',
+  ],
+  ['wooting', 'Wooting', '60HE, 80HE and Two HE: per-key and solid lighting.', () => sixty],
+  [
+    'asus',
+    'ASUS ROG',
+    'Azoth, Falchion, Scope and Strix: Aura lighting, no Armoury Crate.',
+    'asus-azoth',
+  ],
+  [
+    'drunkdeer',
+    'DrunkDeer',
+    'A75, G75, G65 and G60: actuation, Rapid Trigger and lighting.',
+    'drunkdeer-a75',
+  ],
+  [
+    'nuphy',
+    'NuPhy',
+    'Air, Field and Halo HE plus QMK/VIA boards: keys, lighting, actuation.',
+    'nuphy-air60he',
+  ],
+  ['zuoya', 'Zuoya', 'GMK87: its colour screen, clock and lighting.', 'gmk87'],
+  [
+    'cherry',
+    'Cherry',
+    'MX Board and KC boards: effects, brightness and per-key colour.',
+    'cherry-mx3s',
+  ],
+  ['steelseries', 'SteelSeries', 'Apex 5, 7, 9 and Pro: per-key colour without GG.', () => tkl],
 ];
 
-function brandCardHtml(spec: BrandCardSpec): string {
-  return `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8" />
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    width: 1200px;
-    height: 630px;
-    overflow: hidden;
-    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-    background: radial-gradient(circle at 82% 20%, ${spec.accent}33 0%, #0d0f13 55%, #090b0f 100%);
-    color: #f3f5fa;
-    padding: 58px 64px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
+const standard = (size: '60' | 'tkl') =>
+  ansiLayout({ id: size, name: size, size, light: () => null, source: 'Standard ANSI geometry' });
+const sixty = standard('60');
+const tkl = standard('tkl');
+
+const HERO: KeyboardLayout = { ...LAYOUTS['ak820-max']!, extras: HERO_EXTRAS };
+const screen = film(filmStrip('kitty', 48));
+
+/** `inset` keeps the mark inside the circle that maskable icons may be cut to. */
+const iconSvg = (radius: number, inset: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="${radius}" fill="#1e2220"/>${mark(inset, inset, 512 - 2 * inset)}</svg>\n`;
+
+const executablePath =
+  process.env.CHROME_PATH ??
+  ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
+mkdirSync(BRANDS_DIR, { recursive: true });
+writeFileSync(path.join(PUBLIC, 'icon.svg'), iconSvg(112, 92));
+
+const browser = await chromium.launch({ executablePath });
+try {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+  const shoot = async (html: string, file: string) => {
+    await page.setContent(html);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: path.join(PUBLIC, file) });
+  };
+  await shoot(
+    cardHtml({
+      title: 'Configure your keyboard in the browser.',
+      text: `${IDS} keyboards, ${PROTOCOL_FAMILIES} protocol families. Free, open source, no account.`,
+      layout: HERO,
+    }),
+    'og.png',
+  );
+  for (const [slug, brand, text, board] of BRAND_CARDS) {
+    const layout = typeof board === 'function' ? board() : await layoutOf(board);
+    if (!layout) throw new Error(`${slug}: no keyboard to draw`);
+    await shoot(cardHtml({ title: `${brand} keyboards`, text, layout }), `og/brands/${slug}.png`);
   }
-  .top { display: flex; align-items: center; justify-content: space-between; }
-  .brand-row { display: flex; align-items: center; gap: 16px; }
-  .logo { width: 52px; height: 52px; border-radius: 13px; overflow: hidden; }
-  .logo svg { width: 52px; height: 52px; display: block; }
-  .site { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
-  .tag {
-    font-size: 15px;
-    font-weight: 700;
-    padding: 8px 16px;
-    border-radius: 999px;
-    background: ${spec.accent}24;
-    border: 1px solid ${spec.accent}70;
-    color: #ffffff;
+  for (const [file, size, radius, inset] of [
+    ['icon-192.png', 192, 112, 92],
+    ['icon-512.png', 512, 112, 92],
+    ['icon-maskable-512.png', 512, 0, 132],
+    ['apple-touch-icon.png', 180, 0, 92],
+  ] as const) {
+    await page.setViewportSize({ width: size, height: size });
+    await page.setContent(
+      `<style>body{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${iconSvg(radius, inset)}`,
+    );
+    await page.screenshot({ path: path.join(PUBLIC, file), omitBackground: true });
   }
-  .mid { max-width: 960px; }
-  .eyebrow {
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: ${spec.accent};
-    margin-bottom: 14px;
-  }
-  h1 {
-    font-size: 64px;
-    line-height: 1.05;
-    font-weight: 800;
-    letter-spacing: -0.035em;
-    color: #ffffff;
-  }
-  p {
-    margin-top: 18px;
-    font-size: 26px;
-    line-height: 1.38;
-    color: #c2cadc;
-  }
-  .pills { display: flex; gap: 14px; margin-top: 30px; flex-wrap: wrap; }
-  .pill {
-    font-size: 18px;
-    font-weight: 700;
-    padding: 11px 20px;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: #f0f4ff;
-  }
-  .bot {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
-    padding-top: 22px;
-    font-size: 18px;
-    font-weight: 700;
-    color: #9ba5bc;
-  }
-  .bot strong { color: ${spec.accent}; }
-</style>
-</head>
-<body>
-  <div class="top">
-    <div class="brand-row">
-      <div class="logo">${ICON_SVG}</div>
-      <div class="site">OpenKey</div>
-    </div>
-    <div class="tag">WebHID · Open Source</div>
-  </div>
-  <div class="mid">
-    <div class="eyebrow">Browser Keyboard Configurator</div>
-    <h1>${spec.brand} Keyboards</h1>
-    <p>${spec.tagline}</p>
-    <div class="pills">
-      ${spec.highlights.map((h) => `<span class="pill">${h}</span>`).join('')}
-    </div>
-  </div>
-  <div class="bot">
-    <span><strong>No install.</strong> No account. Zero telemetry.</span>
-    <span>41 Protocol Families · 2,500+ Devices</span>
-  </div>
-</body>
-</html>`;
+  console.log(`Drew the icons, og.png and ${BRAND_CARDS.length} brand pictures.`);
+} finally {
+  await browser.close();
 }
-
-async function main() {
-  mkdirSync(BRANDS_DIR, { recursive: true });
-  const executablePath =
-    process.env.CHROME_PATH ||
-    ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => {
-      try {
-        readFileSync(p);
-        return true;
-      } catch {
-        return false;
-      }
-    });
-
-  const browser = await chromium.launch({
-    executablePath,
-    args: ['--no-sandbox', '--disable-setuid-sandbox'],
-  });
-  try {
-    const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-    await page.setContent(mainCardHtml(), { waitUntil: 'load' });
-    await page.screenshot({ path: path.join(PUBLIC, 'og.png'), type: 'png' });
-    console.log('Generated apps/web/public/og.png (1200x630)');
-
-    for (const spec of BRAND_CARDS) {
-      await page.setContent(brandCardHtml(spec), { waitUntil: 'load' });
-      await page.screenshot({ path: path.join(BRANDS_DIR, `${spec.slug}.png`), type: 'png' });
-    }
-    console.log(`Generated ${BRAND_CARDS.length} brand OG images in apps/web/public/og/brands/`);
-  } finally {
-    await browser.close();
-  }
-}
-
-void main();

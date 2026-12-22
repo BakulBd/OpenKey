@@ -22,6 +22,8 @@ import type {
 import { ansiLayout } from '@openkey/devices';
 import type { AnsiSize } from '@openkey/devices';
 import type { HidDeviceGroup, HidInterfaceInfo, HidTransport } from '@openkey/hid';
+import { KeepAlive } from './keep-alive.js';
+import { Mutex } from './mutex.js';
 
 /**
  * Keyboards whose only documented lighting interface is "direct" control: the host takes the
@@ -38,6 +40,8 @@ export interface DirectSpec {
   leds: readonly string[];
   size: AnsiSize;
   rightMods?: 'win' | 'fn';
+  /** Replaces the standard ANSI layout; each key's `light` is an index into `leds`. */
+  layout?: KeyboardLayout;
   source: string;
   evidence: Evidence;
   /**
@@ -45,21 +49,53 @@ export interface DirectSpec {
    * not offered (the keyboard returns to it when unplugged); OpenKey never invents a release.
    */
   canRelease: boolean;
+  /** Give the lighting back before closing: the keyboard would stay on the last colours. */
+  releaseOnDisconnect?: boolean;
+  /**
+   * For keyboards that fall back to their own lighting unless frames keep arriving: the last frame
+   * is sent again after this long without one, until the lighting is released or disconnected.
+   */
+  keepAliveMs?: number;
+  /** Slots without a key (light strips) that follow the solid colour. */
+  solidExtras?: readonly number[];
 }
 
+const SIZE_NAME: Record<AnsiSize, string> = {
+  '60': '60%',
+  '65': '65%',
+  tkl: 'TKL',
+  full: 'full size',
+  compact99: '96%',
+};
+
 export const DirectEffect = { KEYBOARD: 0, SOLID: 1, PER_KEY: 2 } as const;
+
+const OFF: Rgb = { r: 0, g: 0, b: 0 };
 
 interface Mirror {
   rgb: RgbConfig;
   perKey: PerKeyRgb;
 }
 
+/** One open connection: who controls the lighting, and what was last shown successfully. */
+interface Link {
+  readonly transport: HidTransport;
+  readonly alive: KeepAlive;
+  controlled: boolean;
+  /** Taking the lighting was at least tried, so it is given back when the connection closes. */
+  touched: boolean;
+  frame: Rgb[];
+}
+
 export abstract class DirectLightingDriver extends BaseKeyboardDriver {
   readonly protocolId: string;
   readonly transport: TransportMode;
-  protected t: HidTransport | null = null;
   private readonly layout: KeyboardLayout;
-  private controlled = false;
+  private link: Link | null = null;
+  /** Connecting, frames and refreshes run one at a time, so none can reach another connection. */
+  private readonly queue = new Mutex();
+  /** Counts connects and disconnects: a connection that opens too late is closed again. */
+  private turn = 0;
 
   constructor(
     protected readonly group: HidDeviceGroup,
@@ -75,19 +111,21 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
     this.transport = group.transportHint;
     const index = new Map<string, number>();
     spec.leds.forEach((n, i) => n && !index.has(n) && index.set(n, i));
-    this.layout = ansiLayout({
-      id: spec.protocolId,
-      name: `${spec.model} (ANSI ${spec.size === 'full' ? 'full size' : 'TKL'})`,
-      size: spec.size,
-      rightMods: spec.rightMods ?? 'fn',
-      light: (n) => index.get(n) ?? null,
-      source: spec.source,
-    });
+    this.layout =
+      spec.layout ??
+      ansiLayout({
+        id: spec.protocolId,
+        name: `${spec.model} (ANSI ${SIZE_NAME[spec.size]})`,
+        size: spec.size,
+        rightMods: spec.rightMods ?? 'fn',
+        light: (n) => index.get(n) ?? null,
+        source: spec.source,
+      });
   }
 
   /** Takes the lighting from the keyboard's own effects (sent once before the first frame). */
   protected abstract takeControl(): Promise<void>;
-  /** Sends a full frame: `frame[i]` is the colour of LED slot i. */
+  /** Sends a full frame: `frame[i]` is the colour of LED slot i. Must not change `frame`. */
   protected abstract sendFrame(frame: Rgb[]): Promise<void>;
   /** Gives the lighting back to the keyboard (only called when `spec.canRelease`). */
   protected releaseControl(): Promise<void> {
@@ -96,9 +134,14 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
     );
   }
 
+  /** The open transport. Ask for it before every report: it is gone once disconnected. */
   protected tr(): HidTransport {
-    if (!this.t) throw new ProtocolError('Not connected');
-    return this.t;
+    return this.live().transport;
+  }
+
+  private live(): Link {
+    if (!this.link) throw new ProtocolError('Not connected');
+    return this.link;
   }
 
   private get key(): string {
@@ -107,14 +150,39 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
   }
 
   async connect(): Promise<void> {
-    this.t = await this.opts.open(this.iface);
+    const closed = this.disconnect();
+    const { turn } = this;
+    await closed;
+    await this.queue.run(async () => {
+      if (turn !== this.turn) return;
+      const transport = await this.opts.open(this.iface);
+      if (turn !== this.turn) return void (await transport.close().catch(() => undefined));
+      const repeat = () => this.sendFrame(link.frame);
+      const link: Link = {
+        transport,
+        alive: new KeepAlive(transport, repeat, this.spec.keepAliveMs, this.queue),
+        controlled: false,
+        touched: false,
+        frame: [],
+      };
+      this.link = link;
+    });
   }
 
+  /** Cuts a running frame short, unless the lighting has to be given back: that comes last. */
   async disconnect(): Promise<void> {
-    const t = this.t;
-    this.t = null;
-    this.controlled = false;
-    await t?.close().catch(() => undefined);
+    this.turn++;
+    const { link } = this;
+    if (!link) return;
+    if (this.spec.releaseOnDisconnect && link.touched)
+      await this.queue.run(async () => {
+        // Stopped before the queue moves on, so a change that waits in it is not sent any more.
+        if (this.link === link && link.touched) await this.releaseControl().catch(() => undefined);
+        link.alive.stop();
+      });
+    if (this.link === link) this.link = null;
+    link.alive.stop();
+    await link.transport.close().catch(() => undefined);
   }
 
   getLayout(): KeyboardLayout {
@@ -123,9 +191,12 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
 
   getCapabilities(): Capabilities {
     const c = emptyCapabilities();
-    const note = this.spec.canRelease
-      ? 'Not stored by the keyboard: it shows its own lighting again when unplugged or when you choose “Keyboard’s own lighting”. OpenKey shows what it last sent.'
-      : 'Not stored by the keyboard: unplug it to see its own lighting again (no command gives it back). OpenKey shows what it last sent.';
+    const back = this.spec.canRelease
+      ? 'it shows its own lighting again when unplugged or when you choose “Keyboard’s own lighting”'
+      : this.spec.keepAliveMs
+        ? 'it shows its own lighting again when you disconnect or close OpenKey'
+        : 'unplug it to see its own lighting again (no command gives it back)';
+    const note = `Not stored by the keyboard: ${back}. OpenKey shows what it last sent.`;
     c.deviceInfo = feature(FeatureStatus.READ_ONLY, {
       read: 'device',
       confidence: Evidence.OBSERVED,
@@ -203,12 +274,33 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
     );
   }
 
-  private async show(colorOf: (i: number) => Rgb): Promise<void> {
-    if (!this.controlled) {
-      await this.takeControl();
-      this.controlled = true;
-    }
-    await this.sendFrame(this.spec.leds.map((_, i) => colorOf(i)));
+  private release(link: Link): Promise<void> {
+    return link.alive.run(async () => {
+      await this.releaseControl();
+      link.controlled = false;
+      link.touched = false;
+      link.alive.holding = false;
+    });
+  }
+
+  private show(link: Link, colorOf: (i: number) => Rgb): Promise<void> {
+    // Copied now: the caller may reuse its colours before this frame is refreshed.
+    const frame = this.spec.leds.map((_, i) => ({ ...colorOf(i) }));
+    return link.alive.run(async () => {
+      if (!link.controlled) {
+        link.touched = true;
+        await this.takeControl();
+        link.controlled = true;
+      }
+      await this.sendFrame(frame);
+      link.frame = frame;
+      link.alive.holding = true;
+    });
+  }
+
+  /** Slots without a key stay off in per-key mode, also when a colour map names them. */
+  private keyColour(colors: PerKeyRgb, i: number): Rgb {
+    return (this.spec.leds[i] ? colors[i] : undefined) ?? OFF;
   }
 
   override async getRgbConfig(): Promise<RgbConfig> {
@@ -216,10 +308,10 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
   }
 
   override async setRgbConfig(c: RgbConfig): Promise<void> {
+    const link = this.live();
     const m = await this.mirror();
     if (c.effect === DirectEffect.KEYBOARD && this.spec.canRelease) {
-      await this.releaseControl();
-      this.controlled = false;
+      await this.release(link);
     } else if (c.effect === DirectEffect.SOLID) {
       const k = Math.max(0, Math.min(10, c.brightness)) / 10;
       const col = {
@@ -227,9 +319,10 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
         g: Math.round(c.color.g * k),
         b: Math.round(c.color.b * k),
       };
-      await this.show((i) => (this.spec.leds[i] ? col : { r: 0, g: 0, b: 0 }));
+      const extras = this.spec.solidExtras ?? [];
+      await this.show(link, (i) => (this.spec.leds[i] || extras.includes(i) ? col : OFF));
     } else if (c.effect === DirectEffect.PER_KEY) {
-      await this.show((i) => m.perKey[i] ?? { r: 0, g: 0, b: 0 });
+      await this.show(link, (i) => this.keyColour(m.perKey, i));
     } else throw new ProtocolError(`Effect ${c.effect} is not offered.`);
     await this.opts.store.set(this.key, { ...m, rgb: c });
   }
@@ -239,7 +332,7 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
   }
 
   override async setPerKeyRgb(colors: PerKeyRgb): Promise<void> {
-    await this.show((i) => colors[i] ?? { r: 0, g: 0, b: 0 });
+    await this.show(this.live(), (i) => this.keyColour(colors, i));
     const m = await this.mirror();
     await this.opts.store.set(this.key, {
       perKey: colors,

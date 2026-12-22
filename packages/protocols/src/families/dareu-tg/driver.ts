@@ -123,7 +123,8 @@ export class DareuTgDriver extends BaseKeyboardDriver {
   getLayout(): KeyboardLayout {
     if (!this.cachedLayout) {
       const k = this.model?.keys ?? 87;
-      const size = k <= 90 ? 'tkl' : 'full';
+      const size =
+        k <= 61 ? '60' : k <= 68 ? '65' : k <= 90 ? 'tkl' : k <= 100 ? 'compact99' : 'full';
       this.cachedLayout = ansiLayout({
         id: `dareu-tg-${this.group.identity.productId.toString(16).padStart(4, '0')}`,
         name: this.displayName,

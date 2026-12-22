@@ -1,5 +1,5 @@
 import { ProtocolError, TimeoutError } from '@openkey/core';
-import { allowedAnalogCommand, isK8He } from './keychron-he.js';
+import { allowedAnalogCommand, heBoard, type HeBoard } from './keychron-he.js';
 import { allowedLauncherCommand } from './keychron.js';
 import type { HidTransport, HidDeviceGroupInfo } from '@openkey/hid';
 import {
@@ -20,14 +20,15 @@ export class ViaSession {
   private queue: Promise<unknown> = Promise.resolve();
 
   static forDevice(transport: HidTransport, group: HidDeviceGroupInfo) {
-    return new ViaSession(transport, REPORT_SIZE, REPLY_TIMEOUT_MS, isK8He(group));
+    return new ViaSession(transport, REPORT_SIZE, REPLY_TIMEOUT_MS, heBoard(group));
   }
 
   constructor(
     readonly transport: HidTransport,
     private readonly reportSize = REPORT_SIZE,
     private readonly timeoutMs = REPLY_TIMEOUT_MS,
-    readonly k8He = false,
+    /** Set on a Keychron or Lemokey HE board, whose analog matrix commands may be sent. */
+    readonly he: HeBoard | null = null,
   ) {}
 
   /** Sends `bytes` (command first) and returns the 32-byte reply. `null` when the firmware says unhandled. */
@@ -41,7 +42,7 @@ export class ViaSession {
       if (
         !VIA_IDS.has(id) &&
         !allowedLauncherCommand(bytes) &&
-        !(this.k8He && allowedAnalogCommand(bytes))
+        !(this.he && allowedAnalogCommand(bytes, this.he))
       )
         throw new ProtocolError('Unrecognized VIA or vendor command.');
       const report = new Uint8Array(this.reportSize);
@@ -51,11 +52,11 @@ export class ViaSession {
       const frame = await this.transport.readInputReport(this.timeoutMs);
       if (!frame)
         throw new TimeoutError(
-          `No ${this.k8He && id >= 0xa0 ? 'Keychron' : 'VIA'} reply to command 0x${id.toString(16)}. Timed out after ${this.timeoutMs} ms.`,
+          `No ${this.he && id >= 0xa0 ? 'Keychron' : 'VIA'} reply to command 0x${id.toString(16)}. Timed out after ${this.timeoutMs} ms.`,
         );
       // Accept a retained unnumbered report ID only on this exact 32-byte channel.
       const reply =
-        this.k8He && frame.length === this.reportSize + 1 && frame[0] === 0
+        this.he && frame.length === this.reportSize + 1 && frame[0] === 0
           ? frame.subarray(1)
           : frame;
       if (reply.length !== this.reportSize)
@@ -130,9 +131,9 @@ export class ViaSession {
 
   async protocolVersion(onRetry?: () => void): Promise<number> {
     const read = () => this.command([Cmd.GET_PROTOCOL_VERSION]);
-    // Give a sleeping K8 HE one more chance. Never retry a write or a malformed reply.
+    // Give a sleeping HE keyboard one more chance. Never retry a write or a malformed reply.
     const r = await read().catch((error: unknown) => {
-      if (!this.k8He || !(error instanceof TimeoutError)) throw error;
+      if (!this.he || !(error instanceof TimeoutError)) throw error;
       onRetry?.();
       return read();
     });

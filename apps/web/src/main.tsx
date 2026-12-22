@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Root } from './app/App.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { registerServiceWorker } from './pwa.js';
+import './fonts/fonts.css';
 import './styles.css';
 
 createRoot(document.getElementById('root')!).render(

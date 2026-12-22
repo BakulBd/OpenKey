@@ -1,6 +1,6 @@
 /**
- * Renders docs/MODEL_GUIDE.md and docs/RESEARCH_INVENTORY.md from packages/devices (the data the
- * app's Compatibility page shows), so the documents never drift from the app.
+ * Renders docs/MODEL_GUIDE.md, docs/RESEARCH_INVENTORY.md and the table in docs/protocol/via-profiles.md
+ * from packages/devices (the data the app's Compatibility page shows), so they never drift from the app.
  */
 import { VIA_PROFILES } from '@openkey/devices/catalog';
 import { MODEL_GUIDE } from '@openkey/devices/guide';
@@ -34,6 +34,40 @@ const table = (head: string[], rows: string[][]) =>
 
 const thousands = (n: number) => n.toLocaleString('en-US');
 
+const TABLE = /(<!-- via-profiles:start -->\n)[\s\S]*(\n<!-- via-profiles:end -->)/;
+
+/** Fills the generated part of docs/protocol/via-profiles.md and keeps the text around it. */
+export function viaProfilesMarkdown(current: string): string {
+  const count = (brand: string) => VIA_PROFILES.filter((p) => p.brand === brand).length;
+  const summary =
+    `${VIA_PROFILES.length} keyboards: ${count('Keychron')} Keychron, ${count('Lemokey')} Lemokey and ` +
+    `${count('NuPhy')} NuPhy. ${VIA_PROFILES.filter((p) => p.magnetic).length} of them have magnetic settings.`;
+  const rows = [...VIA_PROFILES]
+    .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
+    .map((p) => [
+      p.name,
+      p.id,
+      String(p.keys),
+      `${p.rows} × ${p.cols}`,
+      String(p.layers.length),
+      p.encoderSlot === null ? '—' : 'Yes',
+      p.launcher ? 'Yes' : '—',
+      p.magnetic ? 'Yes' : '—',
+    ]);
+  const head = [
+    'Keyboard',
+    'VID:PID',
+    'Keys',
+    'Matrix',
+    'Layers',
+    'Knob',
+    'Wireless sleep',
+    'Magnetic settings',
+  ];
+  if (!TABLE.test(current)) throw new Error('via-profiles.md has no generated table.');
+  return current.replace(TABLE, `$1\n${summary}\n\n${table(head, rows)}\n$2`);
+}
+
 export function modelGuideMarkdown(): string {
   const out = [
     '# Is my keyboard supported?',
@@ -42,7 +76,7 @@ export function modelGuideMarkdown(): string {
     '',
     '"Vendor software only" means the keyboard uses a closed, model-specific protocol with no public documentation. OpenKey never sends guessed commands, so it does not configure them.',
     '',
-    `OpenKey includes [${VIA_PROFILES.length} built-in ANSI RGB layouts](protocol/via-profiles.md) for Keychron, Lemokey and NuPhy. Connect a matching VIA build over USB to open its layout automatically. Each model has a demo. Physical verification is pending.`,
+    `OpenKey includes [${VIA_PROFILES.length} built-in layouts](protocol/via-profiles.md) for Keychron, Lemokey and NuPhy. Connect a matching VIA build over USB to open its layout automatically. Each model has a demo. Physical verification is pending.`,
     '',
     `VIA keyboards: ${thousands(VIA_BOARDS.length)} are listed in [VIA's catalogue](https://caniusevia.com/docs/supported_keyboards/) (index of ${VIA_INDEX_DATE}). OpenKey configures any of them through its VIA adapter and can download the layout from usevia.app with one click.`,
     '',

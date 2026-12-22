@@ -68,6 +68,9 @@ export function webModel(b: WebBoard): HubModel {
   };
 }
 
+const ESC = 0x29;
+const DIGIT_1 = 0x1e;
+
 /** Width in key units from a `w-N` class: N + 2 pixels per 16 (Ctrl w-18 = 1.25, Tab w-22 = 1.5). */
 const units = (px: number) => Math.round(((px + 2) / 16) * 4) / 4;
 
@@ -78,11 +81,20 @@ const units = (px: number) => Math.round(((px + 2) / 16) * 4) / 4;
  */
 export function webLayout(id: string, name: string, b: WebBoard): KeyboardLayout {
   type Item = { key?: [number, number, string]; w: number; flex: boolean; h: number };
-  const rows: Item[][] = b.rows.map((row) => {
+  // A few entries leave Esc out of the key table. It is on the board, so it is drawn, but as a key
+  // the driver does not write: its number is not in the source.
+  const esc = !b.rows.flat().some(([, usage]) => usage === ESC) && b.rows[0]?.[0]?.[1] === DIGIT_1;
+  const rows: Item[][] = b.rows.map((row, y) => {
     const items: Item[] = [];
-    for (const [value, usage, label, cls] of row) {
-      const t = cls.split(/\s+/).filter(Boolean);
+    for (const [i, [value, usage, label, cls]] of row.entries()) {
+      let t = cls.split(/\s+/).filter(Boolean);
       const px = (p: string) => Number(t.find((c) => c.startsWith(p))?.slice(p.length));
+      if (esc && y === 0 && i === 0) {
+        // The gap the source leaves there, if any, is the place of the key.
+        const w = px('ml-') > 0 ? Math.max(1, units(px('ml-') - 2)) : 1;
+        items.push({ key: [-1, ESC, 'Esc'], w, flex: false, h: 1 });
+        t = t.filter((c) => !c.startsWith('ml-'));
+      }
       if (t.includes('ml-auto')) items.push({ w: 0, flex: true, h: 1 });
       else if (px('ml-') > 0) items.push({ w: units(px('ml-') - 2), flex: false, h: 1 });
       const w = px('w-');
@@ -93,7 +105,7 @@ export function webLayout(id: string, name: string, b: WebBoard): KeyboardLayout
         h: px('h-') > 0 ? Math.max(1, Math.round((px('h-') + 2) / 16)) : 1,
       });
       if (t.includes('mr-auto')) items.push({ w: 0, flex: true, h: 1 });
-      else if (px('mr-') > 0) items.push({ w: units(px('mr-') - 2), flex: false, h: 1 });
+      else if (px('mr-') > 2) items.push({ w: units(px('mr-') - 2), flex: false, h: 1 });
     }
     return items;
   });
@@ -110,10 +122,10 @@ export function webLayout(id: string, name: string, b: WebBoard): KeyboardLayout
         const [value, usage, label] = i.key;
         const isFn = usage === 175 || label === 'Fn';
         keys.push({
-          id: `k${value}`,
-          label: label.replace(/^ˉ /, ''),
+          id: value < 0 ? 'esc' : `k${value}`,
+          label: label.replace(/^ˉ /, '').replaceAll('\\\\', '\\').trim(),
           slot: isFn ? -1 : value,
-          light: b.routes.includes('lighting') ? value : null,
+          light: value >= 0 && b.routes.includes('lighting') ? value : null,
           usage: usage <= 0xe7 ? usage : 0,
           x: Math.round(x * 4) / 4,
           y,

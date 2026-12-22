@@ -32,7 +32,7 @@ Check every capability supported by your keyboard:
 - [ ] **Hardware RGB effects**: Change effect, brightness, speed, and color → verify diff confirmation → confirm read-back reports `VERIFIED` and physical LEDs match.
 - [ ] **Per-Key RGB**: Paint at least 3 distinct keys → apply → confirm physical LEDs match the exact key positions on the layout map.
 - [ ] **Keymap & Fn layer**: Remap 1 safe non-essential key (e.g. `Scroll Lock` or `Pause`) → apply → confirm in **Keyboard Tester**, then restore default.
-- [ ] **Hall-Effect Actuation & Rapid Trigger** (if magnetic): Adjust actuation distance on `W/A/S/D`, test in **Live Sensitivity Tester**, and confirm no accidental chatter or 10× sensitivity scaling bug.
+- [ ] **Hall-Effect Actuation & Rapid Trigger** (if magnetic): Adjust actuation distance on `W/A/S/D`, try the keys in the **Keyboard tester**, and confirm no accidental chatter or 10× sensitivity scaling bug.
 - [ ] **SOCD / Deadzones / Polling Rate** (if supported): Apply top/bottom deadzones or polling rate change → verify in **Latency Lab**.
 - [ ] **TFT LCD Screen & Clock** (if screen-equipped): Sync clock and upload a 1-frame still + animated GIF → verify aspect ratio, orientation, and colors (no red/blue channel swap).
 

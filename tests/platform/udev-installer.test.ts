@@ -18,6 +18,13 @@ describe('Linux udev installer', () => {
 
   it('grants access only to the listed keyboard identities, never world-writable', () => {
     for (const line of RULE.split('\n').filter((l) => l.startsWith('SUBSYSTEM'))) {
+      // Serial ports keep the distribution's own group and mode; only the logged-in user is added.
+      if (line.startsWith('SUBSYSTEM=="tty"')) {
+        expect(line).toMatch(
+          /^SUBSYSTEM=="tty", ATTRS\{idVendor\}=="[0-9a-f]{4}", ATTRS\{idProduct\}=="[0-9a-f]{4}", ENV\{ID_MM_DEVICE_IGNORE\}="1", TAG\+="uaccess"$/,
+        );
+        continue;
+      }
       expect(line).toMatch(/SUBSYSTEM=="hidraw"/);
       expect(line).toMatch(/MODE="0660"/);
       expect(line).toMatch(

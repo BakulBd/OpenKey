@@ -334,7 +334,12 @@ describe('AULA/AJAZZ web-driver protocol (AA/55)', () => {
       });
       for (const b of mod.default as hubAa55.WebBoard[]) {
         const l = hubAa55.webLayout('x', b.name, b);
-        expect(l.keys, b.name).toHaveLength(b.rows.flat().length);
+        // Three entries leave Esc out of their key table; it is drawn, and never written.
+        const listed = b.rows.flat().some(([, usage]) => usage === 0x29);
+        expect(l.keys, b.name).toHaveLength(b.rows.flat().length + (listed ? 0 : 1));
+        const esc = l.keys.find((k) => k.usage === 0x29);
+        expect(esc, b.name).toMatchObject({ x: 0, y: 0 });
+        if (!listed) expect(esc, b.name).toMatchObject({ slot: -1, light: null });
         const overlaps: string[] = [];
         for (let i = 0; i < l.keys.length; i++) {
           const a = l.keys[i]!;

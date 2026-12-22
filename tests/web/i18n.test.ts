@@ -42,4 +42,14 @@ describe('i18n catalogues', () => {
   it('interpolates and leaves unknown placeholders visible', () => {
     expect(interpolate('a {x} b {y}', { x: 1 })).toBe('a 1 b {y}');
   });
+
+  it('picks the singular or plural word by the number', () => {
+    const text = 'Write {n} {n:change|changes}';
+    expect([0, 1, 2].map((n) => interpolate(text, { n }))).toEqual([
+      'Write 0 changes',
+      'Write 1 change',
+      'Write 2 changes',
+    ]);
+    expect(Object.values(en).filter((v) => v.includes('(s)'))).toEqual([]);
+  });
 });

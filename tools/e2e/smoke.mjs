@@ -107,6 +107,11 @@ async function a11yAudit(page) {
     return problems;
   });
 }
+/** Opens a built-in demo keyboard. The picker shows the first dozen; the search finds the rest. */
+async function openDemo(page, name) {
+  await page.getByRole('searchbox', { name: /Search demos/ }).fill(name);
+  await page.locator('.demo-picker').getByRole('button', { name, exact: true }).click();
+}
 // Some editors show a review dialog before applying. Others immediately read the value back.
 async function expectVerifiedDemoWrite(page) {
   const confirm = page
@@ -203,8 +208,12 @@ async function installFixture(page, file) {
 
 const failures = [];
 const results = [];
-try {
-  for (const scheme of ['light', 'dark']) {
+/** Independent sections of the test: each opens its own browser context. */
+const sections = [];
+const section = (run) => sections.push(run);
+
+for (const scheme of ['light', 'dark'])
+  section(async () => {
     const ctx = await browser.newContext({
       colorScheme: scheme,
       reducedMotion: 'no-preference',
@@ -244,16 +253,22 @@ try {
       `hid allowed by policy: ${await page.evaluate(() => (document.featurePolicy ?? document.permissionsPolicy)?.allowsFeature?.('hid') ?? 'n/a')}`,
     );
 
-    const preview = page.locator('.hero-preview');
-    await preview.getByRole('button', { name: 'Sunset' }).click();
-    await preview.getByRole('button', { name: 'Sunset', pressed: true }).waitFor();
-    await preview.getByRole('button', { name: 'Pause preview' }).click();
-    await preview.locator('[data-playing=false]').waitFor();
+    // The start page's board: change the view, paint a key, press one on the real keyboard.
+    const board = page.getByRole('region', { name: 'Example keyboard' });
+    await board.getByRole('button', { name: 'Lighting' }).click();
+    await board.getByRole('button', { name: 'Lighting', pressed: true }).waitFor();
+    await board.getByRole('group', { name: 'Paint colour' }).getByRole('button').nth(3).click();
+    await board.locator('.kb-key').nth(20).click();
+    await page.keyboard.down('g');
+    await board.locator('.kb-key.is-pressed').waitFor();
+    await page.keyboard.up('g');
+    await board.getByRole('button', { name: 'Pause the screen' }).click();
+    await board.getByRole('button', { name: 'Play the screen', pressed: true }).waitFor();
     const search = page.getByRole('searchbox', { name: /Search demos/ });
     await search.fill('0x1A2C:0x8FFF');
     if (
-      (await page.locator('.demo-options .chip').count()) !== 1 ||
-      !(await page.locator('.demo-options .chip').innerText()).includes('CRS')
+      (await page.locator('.demo-options .demo').count()) !== 1 ||
+      !(await page.locator('.demo-options .demo').innerText()).includes('CRS')
     )
       failures.push('CRS USB ID search');
     await search.fill('no matching keyboard');
@@ -340,540 +355,1382 @@ try {
       `[${scheme}] refresh #/compat: ${await page.locator('main h1').first().textContent()}`,
     );
     await ctx.close();
-  }
+  });
 
-  // Unknown-device mode end to end: a stubbed WebHID device with an AULA-like descriptor. The app must
-  // show read-only inspection and send nothing at all to the device.
-  {
-    const ctx = await browser.newContext();
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[unknown] pageerror: ${e.message}`));
-    await page.addInitScript(() => {
-      const sent = (window.__hidSends = []);
-      const record = (op) => () => {
-        sent.push(op);
-        return Promise.resolve(
-          op === 'receiveFeatureReport' ? new DataView(new ArrayBuffer(64)) : undefined,
-        );
-      };
-      const coll = (usagePage, usage, feature) => ({
-        usagePage,
-        usage,
-        children: [],
-        inputReports: [],
-        outputReports: [],
-        featureReports: feature
-          ? [{ reportId: 6, items: [{ reportSize: 8, reportCount: 519 }] }]
-          : [],
-      });
-      const device = {
-        vendorId: 0x258a,
-        productId: 0x010c,
-        productName: 'USB-HID Keyboard',
-        opened: false,
-        collections: [coll(0x01, 0x06, false), coll(0xff00, 0x01, true)],
-        open: () => Promise.resolve(),
-        close: () => Promise.resolve(),
-        sendReport: record('sendReport'),
-        sendFeatureReport: record('sendFeatureReport'),
-        receiveFeatureReport: record('receiveFeatureReport'),
-        addEventListener() {},
-        removeEventListener() {},
-      };
-      const hid = {
-        requestDevice: () => Promise.resolve([device]),
-        getDevices: () => Promise.resolve([device]),
-        addEventListener() {},
-        removeEventListener() {},
-      };
-      Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
-    });
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Inspect any HID device' }).first().click();
-    await page.waitForURL(/#\/overview/);
-    await page.getByText('Read-only.', { exact: true }).waitFor();
-    const families = await page.locator('.explain').textContent();
-    const sends = await page.evaluate(() => window.__hidSends.length);
-    results.push(
-      `unknown device: read-only view shown; possible AULA family listed: ${/AULA/.test(families)}; reports sent: ${sends}`,
-    );
-    if (sends !== 0) failures.push(`unknown-device mode sent ${sends} report(s)`);
-    if (!/AULA/.test(families))
-      failures.push('unknown-device mode did not list the AULA signature');
-    await ctx.close();
-  }
-
-  // Consent-gated identification: the AK820 topology under an identity no official software
-  // targets. Nothing may be sent until the user allows the handshake; then exactly START (04 18).
-  {
-    const ctx = await browser.newContext();
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[consent] pageerror: ${e.message}`));
-    await page.addInitScript(() => {
-      const sent = (window.__hidSends = []);
-      const items = (n) => [{ reportSize: 8, reportCount: n }];
-      const mk = (usagePage, usage, input, output, feature) => ({
-        usagePage,
-        usage,
-        children: [],
-        inputReports: input ? [{ reportId: 0, items: items(input) }] : [],
-        outputReports: output ? [{ reportId: 0, items: items(output) }] : [],
-        featureReports: feature ? [{ reportId: 0, items: items(feature) }] : [],
-      });
-      const device = (collections) => ({
-        vendorId: 0x1234,
-        productId: 0x0001,
-        productName: 'Generic Keyboard',
-        opened: false,
-        collections,
-        open() {
-          this.opened = true;
-          return Promise.resolve();
-        },
-        close() {
-          this.opened = false;
-          return Promise.resolve();
-        },
-        sendReport: (id, d) => (
-          sent.push(['out', id, [...new Uint8Array(d.buffer ?? d)].slice(0, 2)]),
-          Promise.resolve()
-        ),
-        sendFeatureReport: (id, d) => (
-          sent.push(['feature', id, [...new Uint8Array(d.buffer ?? d)].slice(0, 2)]),
-          Promise.resolve()
-        ),
-        receiveFeatureReport: () => Promise.resolve(new DataView(new ArrayBuffer(64))),
-        addEventListener() {},
-        removeEventListener() {},
-      });
-      const devices = [
-        device([mk(0xff13, 0x01, 64, 64, 64)]),
-        device([mk(0xff68, 0x61, 64, 4096, 0)]),
-      ];
-      const hid = {
-        requestDevice: () => Promise.resolve(devices),
-        getDevices: () => Promise.resolve(devices),
-        addEventListener() {},
-        removeEventListener() {},
-      };
-      Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
-    });
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Inspect any HID device' }).first().click();
-    await page.waitForURL(/#\/overview/);
-    await page.getByText('Strong candidate, not confirmed').first().waitFor();
-    if (shots) {
-      await page.screenshot({ path: `${shots}/consent-desktop.png`, fullPage: true });
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.screenshot({ path: `${shots}/consent-mobile.png`, fullPage: true });
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+// Unknown-device mode end to end: a stubbed WebHID device with an AULA-like descriptor. The app must
+// show read-only inspection and send nothing at all to the device.
+section(async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[unknown] pageerror: ${e.message}`));
+  await page.addInitScript(() => {
+    const sent = (window.__hidSends = []);
+    const record = (op) => () => {
+      sent.push(op);
+      return Promise.resolve(
+        op === 'receiveFeatureReport' ? new DataView(new ArrayBuffer(64)) : undefined,
       );
-      results.push(`consent page horizontal overflow at 390px: ${overflow}px`);
-      if (overflow > 0) failures.push(`consent page scrolls horizontally at 390px (${overflow}px)`);
-      await page.setViewportSize({ width: 1360, height: 900 });
-    }
-    const before = await page.evaluate(() => window.__hidSends.length);
-    await page.getByRole('button', { name: 'Allow sonix-feature identification' }).click();
-    await page.getByText(/sent 1 identification report/).waitFor();
-    const after = await page.evaluate(() => window.__hidSends);
-    results.push(`consent: before=${before} after=${JSON.stringify(after)}`);
-    if (before !== 0) failures.push(`identification sent ${before} report(s) before consent`);
-    if (JSON.stringify(after) !== JSON.stringify([['feature', 0, [4, 0x18]]]))
-      failures.push(`consented handshake sent ${JSON.stringify(after)}`);
-    await ctx.close();
-  }
-
-  // A physical (stubbed) AK820 MAX: verified identity, experimental write with explicit opt-in, a
-  // visible write phase, then an unplug in the middle of a second write. The stub answers like the
-  // documented firmware (every command is echoed with status 01) and is slow on purpose.
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[hardware-stub] pageerror: ${e.message}`));
-    await page.addInitScript(() => {
-      const sent = (window.__hidSends = []);
-      let last = new Uint8Array(64);
-      const items = (n) => [{ reportSize: 8, reportCount: n }];
-      const mk = (usagePage, usage, input, output, feature) => ({
-        usagePage,
-        usage,
-        children: [],
-        inputReports: input ? [{ reportId: 0, items: items(input) }] : [],
-        outputReports: output ? [{ reportId: 0, items: items(output) }] : [],
-        featureReports: feature ? [{ reportId: 0, items: items(feature) }] : [],
-      });
-      const wait = () => new Promise((r) => setTimeout(r, window.__hidDelay ?? 0));
-      const device = (collections) => ({
-        vendorId: 0x0c45,
-        productId: 0x8009,
-        productName: 'AK820 MAX',
-        opened: false,
-        collections,
-        open() {
-          this.opened = true;
-          return Promise.resolve();
-        },
-        close() {
-          this.opened = false;
-          return Promise.resolve();
-        },
-        sendReport: () => wait(),
-        async sendFeatureReport(_id, d) {
-          await wait();
-          last = new Uint8Array(d.buffer ?? d).slice();
-          sent.push([...last.slice(0, 2)]);
-        },
-        async receiveFeatureReport() {
-          await wait();
-          const r = new Uint8Array(64);
-          if (last[0] === 0x04) {
-            r.set(last.slice(0, 3));
-            r[3] = 1;
-          }
-          return new DataView(r.buffer);
-        },
-        addEventListener() {},
-        removeEventListener() {},
-      });
-      const devices = [
-        device([mk(0xff13, 0x01, 64, 64, 64)]),
-        device([mk(0xff68, 0x61, 64, 4096, 0)]),
-      ];
-      const listeners = { connect: [], disconnect: [] };
-      window.__unplug = () => {
-        for (const l of listeners.disconnect) l({ device: devices[0] });
-      };
-      const hid = {
-        requestDevice: () => Promise.resolve(devices),
-        getDevices: () => Promise.resolve(devices),
-        addEventListener: (type, l) => listeners[type]?.push(l),
-        removeEventListener: (type, l) => {
-          listeners[type] = (listeners[type] ?? []).filter((x) => x !== l);
-        },
-      };
-      Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
+    };
+    const coll = (usagePage, usage, feature) => ({
+      usagePage,
+      usage,
+      children: [],
+      inputReports: [],
+      outputReports: [],
+      featureReports: feature
+        ? [{ reportId: 6, items: [{ reportSize: 8, reportCount: 519 }] }]
+        : [],
     });
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
-    await page.waitForURL(/#\/overview/);
-    await page.locator('.statusbar').getByText('Verified match').waitFor();
-    results.push('hardware stub: status bar shows a verified match for a physical session');
+    const device = {
+      vendorId: 0x258a,
+      productId: 0x010c,
+      productName: 'USB-HID Keyboard',
+      opened: false,
+      collections: [coll(0x01, 0x06, false), coll(0xff00, 0x01, true)],
+      open: () => Promise.resolve(),
+      close: () => Promise.resolve(),
+      sendReport: record('sendReport'),
+      sendFeatureReport: record('sendFeatureReport'),
+      receiveFeatureReport: record('receiveFeatureReport'),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    const hid = {
+      requestDevice: () => Promise.resolve([device]),
+      getDevices: () => Promise.resolve([device]),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
+  });
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Inspect any HID device' }).first().click();
+  await page.waitForURL(/#\/overview/);
+  await page.getByText('Read-only.', { exact: true }).waitFor();
+  const families = await page.locator('.explain').textContent();
+  const sends = await page.evaluate(() => window.__hidSends.length);
+  results.push(
+    `unknown device: read-only view shown; possible AULA family listed: ${/AULA/.test(families)}; reports sent: ${sends}`,
+  );
+  if (sends !== 0) failures.push(`unknown-device mode sent ${sends} report(s)`);
+  if (!/AULA/.test(families)) failures.push('unknown-device mode did not list the AULA signature');
+  await ctx.close();
+});
 
-    // Keymap: edit, review, confirm, write. The AK820 MAX keymap write is verified on hardware, so it
-    // needs a confirmation but not the experimental opt-in.
-    await page.goto(base + '#/keymap');
-    await page.locator('.kb-key').nth(30).dispatchEvent('pointerdown');
-    await page.getByPlaceholder(/Search/).fill('volume');
-    await page.locator('.key-result').first().click();
-    await page
-      .locator('.statusbar')
-      .getByText(/1 unapplied change/)
-      .waitFor();
-    await page.getByRole('button', { name: /Review 1 change/ }).click();
+// Consent-gated identification: the AK820 topology under an identity no official software
+// targets. Nothing may be sent until the user allows the handshake; then exactly START (04 18).
+section(async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[consent] pageerror: ${e.message}`));
+  await page.addInitScript(() => {
+    const sent = (window.__hidSends = []);
+    const items = (n) => [{ reportSize: 8, reportCount: n }];
+    const mk = (usagePage, usage, input, output, feature) => ({
+      usagePage,
+      usage,
+      children: [],
+      inputReports: input ? [{ reportId: 0, items: items(input) }] : [],
+      outputReports: output ? [{ reportId: 0, items: items(output) }] : [],
+      featureReports: feature ? [{ reportId: 0, items: items(feature) }] : [],
+    });
+    const device = (collections) => ({
+      vendorId: 0x1234,
+      productId: 0x0001,
+      productName: 'Generic Keyboard',
+      opened: false,
+      collections,
+      open() {
+        this.opened = true;
+        return Promise.resolve();
+      },
+      close() {
+        this.opened = false;
+        return Promise.resolve();
+      },
+      sendReport: (id, d) => (
+        sent.push(['out', id, [...new Uint8Array(d.buffer ?? d)].slice(0, 2)]),
+        Promise.resolve()
+      ),
+      sendFeatureReport: (id, d) => (
+        sent.push(['feature', id, [...new Uint8Array(d.buffer ?? d)].slice(0, 2)]),
+        Promise.resolve()
+      ),
+      receiveFeatureReport: () => Promise.resolve(new DataView(new ArrayBuffer(64))),
+      addEventListener() {},
+      removeEventListener() {},
+    });
+    const devices = [
+      device([mk(0xff13, 0x01, 64, 64, 64)]),
+      device([mk(0xff68, 0x61, 64, 4096, 0)]),
+    ];
+    const hid = {
+      requestDevice: () => Promise.resolve(devices),
+      getDevices: () => Promise.resolve(devices),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
+  });
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Inspect any HID device' }).first().click();
+  await page.waitForURL(/#\/overview/);
+  await page.getByText('Strong candidate, not confirmed').first().waitFor();
+  if (shots) {
+    await page.screenshot({ path: `${shots}/consent-desktop.png`, fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: `${shots}/consent-mobile.png`, fullPage: true });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    results.push(`consent page horizontal overflow at 390px: ${overflow}px`);
+    if (overflow > 0) failures.push(`consent page scrolls horizontally at 390px (${overflow}px)`);
+    await page.setViewportSize({ width: 1360, height: 900 });
+  }
+  const before = await page.evaluate(() => window.__hidSends.length);
+  await page.getByRole('button', { name: 'Allow sonix-feature identification' }).click();
+  await page.getByText(/sent 1 identification report/).waitFor();
+  const after = await page.evaluate(() => window.__hidSends);
+  results.push(`consent: before=${before} after=${JSON.stringify(after)}`);
+  if (before !== 0) failures.push(`identification sent ${before} report(s) before consent`);
+  if (JSON.stringify(after) !== JSON.stringify([['feature', 0, [4, 0x18]]]))
+    failures.push(`consented handshake sent ${JSON.stringify(after)}`);
+  await ctx.close();
+});
+
+// A physical (stubbed) AK820 MAX: verified identity, experimental write with explicit opt-in, a
+// visible write phase, then an unplug in the middle of a second write. The stub answers like the
+// documented firmware (every command is echoed with status 01) and is slow on purpose.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[hardware-stub] pageerror: ${e.message}`));
+  await page.addInitScript(() => {
+    const sent = (window.__hidSends = []);
+    let last = new Uint8Array(64);
+    const items = (n) => [{ reportSize: 8, reportCount: n }];
+    const mk = (usagePage, usage, input, output, feature) => ({
+      usagePage,
+      usage,
+      children: [],
+      inputReports: input ? [{ reportId: 0, items: items(input) }] : [],
+      outputReports: output ? [{ reportId: 0, items: items(output) }] : [],
+      featureReports: feature ? [{ reportId: 0, items: items(feature) }] : [],
+    });
+    const wait = () => new Promise((r) => setTimeout(r, window.__hidDelay ?? 0));
+    const device = (collections) => ({
+      vendorId: 0x0c45,
+      productId: 0x8009,
+      productName: 'AK820 MAX',
+      opened: false,
+      collections,
+      open() {
+        this.opened = true;
+        return Promise.resolve();
+      },
+      close() {
+        this.opened = false;
+        return Promise.resolve();
+      },
+      sendReport: () => wait(),
+      async sendFeatureReport(_id, d) {
+        await wait();
+        last = new Uint8Array(d.buffer ?? d).slice();
+        sent.push([...last.slice(0, 2)]);
+      },
+      async receiveFeatureReport() {
+        await wait();
+        const r = new Uint8Array(64);
+        if (last[0] === 0x04) {
+          r.set(last.slice(0, 3));
+          r[3] = 1;
+        }
+        return new DataView(r.buffer);
+      },
+      addEventListener() {},
+      removeEventListener() {},
+    });
+    const devices = [
+      device([mk(0xff13, 0x01, 64, 64, 64)]),
+      device([mk(0xff68, 0x61, 64, 4096, 0)]),
+    ];
+    const listeners = { connect: [], disconnect: [] };
+    window.__unplug = () => {
+      for (const l of listeners.disconnect) l({ device: devices[0] });
+    };
+    const hid = {
+      requestDevice: () => Promise.resolve(devices),
+      getDevices: () => Promise.resolve(devices),
+      addEventListener: (type, l) => listeners[type]?.push(l),
+      removeEventListener: (type, l) => {
+        listeners[type] = (listeners[type] ?? []).filter((x) => x !== l);
+      },
+    };
+    Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
+  });
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
+  await page.waitForURL(/#\/overview/);
+  await page.locator('.statusbar').getByText('Verified match').waitFor();
+  results.push('hardware stub: status bar shows a verified match for a physical session');
+
+  // Keymap: edit, review, confirm, write. The AK820 MAX keymap write is verified on hardware, so it
+  // needs a confirmation but not the experimental opt-in.
+  await page.goto(base + '#/keymap');
+  await page.locator('.kb-key').nth(30).dispatchEvent('pointerdown');
+  await page.getByPlaceholder(/Search/).fill('volume');
+  await page.locator('.key-result').first().click();
+  await page
+    .locator('.statusbar')
+    .getByText(/1 unapplied change/)
+    .waitFor();
+  await page.getByRole('button', { name: /Review 1 change/ }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Write 1 change/ })
+    .click();
+  const write = page.getByRole('dialog').getByRole('button', { name: 'Write', exact: true });
+  if (await write.isDisabled())
+    failures.push('a hardware-verified write still required the experimental opt-in');
+  if (
     await page
       .getByRole('dialog')
-      .getByRole('button', { name: /Write 1 change/ })
-      .click();
-    const write = page.getByRole('dialog').getByRole('button', { name: 'Write', exact: true });
-    if (await write.isDisabled())
-      failures.push('a hardware-verified write still required the experimental opt-in');
-    if (
-      await page
-        .getByRole('dialog')
-        .getByLabel(/Enable experimental writes/)
-        .count()
+      .getByLabel(/Enable experimental writes/)
+      .count()
+  )
+    failures.push('the confirmation for a verified write offered the experimental opt-in');
+  await page.evaluate(() => (window.__hidDelay = 40));
+  await write.click();
+  await page
+    .locator('.statusbar')
+    .getByText(/Writing to the keyboard/)
+    .waitFor();
+  await page
+    .locator('.changebar')
+    .getByText(/Sent · the keyboard cannot report it back/)
+    .waitFor({ timeout: 15000 });
+  const cmds = await page.evaluate(() =>
+    window.__hidSends.filter((p) => p[0] === 4).map((p) => p[1].toString(16)),
+  );
+  results.push(`hardware stub: keymap write commands ${cmds.join(' ')}`);
+  if (!cmds.includes('11') || !cmds.includes('2'))
+    failures.push(`keymap write did not send the expected sequence: ${cmds}`);
+
+  // Second write, unplugged while it runs: no spinner may survive, and the user is told the state is unknown.
+  await page.locator('.kb-key').nth(31).dispatchEvent('pointerdown');
+  await page.getByPlaceholder(/Search/).fill('mute');
+  await page.locator('.key-result').first().click();
+  await page.evaluate(() => (window.__hidDelay = 300));
+  await page.getByRole('button', { name: /Review 1 change/ }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Write 1 change/ })
+    .click();
+  await page
+    .locator('.statusbar')
+    .getByText(/Writing to the keyboard/)
+    .waitFor();
+  await page.evaluate(() => window.__unplug());
+  await page.getByText(/disconnected during/).waitFor();
+  await page.locator('.statusbar').getByText('No keyboard connected').waitFor();
+  if (await page.locator('.statusbar .spinner').count())
+    failures.push('a spinner survived the unplug');
+  results.push('hardware stub: unplug during a write ends the session without a stale spinner');
+  await ctx.close();
+});
+
+// Linux permission problem: the browser lists the keyboard but cannot open it until the udev rule
+// is installed. OpenKey must explain the fix, serve the installer, and connect on Retry.
+section(async () => {
+  const ctx = await osContext('linux');
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[linux-setup] pageerror: ${e.message}`));
+  await page.addInitScript(() => {
+    window.__openOk = false;
+    let last = new Uint8Array(64);
+    const items = (n) => [{ reportSize: 8, reportCount: n }];
+    const mk = (usagePage, usage, input, output, feature) => ({
+      usagePage,
+      usage,
+      children: [],
+      inputReports: input ? [{ reportId: 0, items: items(input) }] : [],
+      outputReports: output ? [{ reportId: 0, items: items(output) }] : [],
+      featureReports: feature ? [{ reportId: 0, items: items(feature) }] : [],
+    });
+    const device = (collections) => ({
+      vendorId: 0x0c45,
+      productId: 0x8009,
+      productName: 'AK820 MAX',
+      opened: false,
+      collections,
+      open() {
+        if (!window.__openOk)
+          return Promise.reject(
+            new window.DOMException('Failed to open the device.', 'NotAllowedError'),
+          );
+        this.opened = true;
+        return Promise.resolve();
+      },
+      close() {
+        this.opened = false;
+        return Promise.resolve();
+      },
+      sendReport: () => Promise.resolve(),
+      sendFeatureReport(_id, d) {
+        last = new Uint8Array(d.buffer ?? d).slice();
+        return Promise.resolve();
+      },
+      receiveFeatureReport() {
+        const r = new Uint8Array(64);
+        if (last[0] === 0x04) {
+          r.set(last.slice(0, 3));
+          r[3] = 1;
+        }
+        return Promise.resolve(new DataView(r.buffer));
+      },
+      addEventListener() {},
+      removeEventListener() {},
+    });
+    const devices = [
+      device([mk(0xff13, 0x01, 64, 64, 64)]),
+      device([mk(0xff68, 0x61, 64, 4096, 0)]),
+    ];
+    const hid = {
+      requestDevice: () => Promise.resolve(devices),
+      getDevices: () => Promise.resolve(devices),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
+  });
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
+  await page.getByRole('heading', { name: 'Linux setup required' }).waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/linux-setup.png`, fullPage: true });
+  const files = await page.evaluate(async () => {
+    const get = async (u) => {
+      const r = await fetch(u);
+      return { ok: r.ok, text: await r.text() };
+    };
+    return {
+      installer: await get('./linux/install-openkey-udev.sh'),
+      rule: await get('./linux/70-openkey.rules'),
+    };
+  });
+  if (!files.installer.ok || !files.installer.text.includes('OPENKEY_RULE_EOF'))
+    failures.push('installer script is not served');
+  if (!files.rule.ok || !files.rule.text.includes('SUBSYSTEM=="hidraw"'))
+    failures.push('udev rule is not served');
+  const cmd = await page.locator('.access-help .copy-line code').first().textContent();
+  if (
+    !/^curl -fsSL \S+\/linux\/install-openkey-udev\.sh -o \/tmp\/openkey-udev\.sh && sudo sh \/tmp\/openkey-udev\.sh$/.test(
+      cmd ?? '',
     )
-      failures.push('the confirmation for a verified write offered the experimental opt-in');
-    await page.evaluate(() => (window.__hidDelay = 40));
-    await write.click();
-    await page
-      .locator('.statusbar')
-      .getByText(/Writing to the keyboard/)
-      .waitFor();
-    await page
-      .locator('.changebar')
-      .getByText(/Sent · the keyboard cannot report it back/)
-      .waitFor({ timeout: 15000 });
-    const cmds = await page.evaluate(() =>
-      window.__hidSends.filter((p) => p[0] === 4).map((p) => p[1].toString(16)),
-    );
-    results.push(`hardware stub: keymap write commands ${cmds.join(' ')}`);
-    if (!cmds.includes('11') || !cmds.includes('2'))
-      failures.push(`keymap write did not send the expected sequence: ${cmds}`);
+  )
+    failures.push(`unexpected install command for a listed keyboard: ${cmd}`);
+  // The user ran the installer and replugged: opening now works.
+  await page.evaluate(() => (window.__openOk = true));
+  await page.getByRole('button', { name: 'Retry connecting' }).click();
+  await page.waitForURL(/#\/overview/);
+  await page.locator('.statusbar').getByText('Verified match').waitFor();
+  results.push('linux setup: panel shown, rule and installer served, retry connected');
+  await ctx.close();
+});
 
-    // Second write, unplugged while it runs: no spinner may survive, and the user is told the state is unknown.
-    await page.locator('.kb-key').nth(31).dispatchEvent('pointerdown');
-    await page.getByPlaceholder(/Search/).fill('mute');
-    await page.locator('.key-result').first().click();
-    await page.evaluate(() => (window.__hidDelay = 300));
-    await page.getByRole('button', { name: /Review 1 change/ }).click();
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: /Write 1 change/ })
-      .click();
-    await page
-      .locator('.statusbar')
-      .getByText(/Writing to the keyboard/)
-      .waitFor();
-    await page.evaluate(() => window.__unplug());
-    await page.getByText(/disconnected during/).waitFor();
-    await page.locator('.statusbar').getByText('No keyboard connected').waitFor();
-    if (await page.locator('.statusbar .spinner').count())
-      failures.push('a spinner survived the unplug');
-    results.push('hardware stub: unplug during a write ends the session without a stale spinner');
-    await ctx.close();
-  }
+// A keyboard the shipped rule does not list: the OS refuses to open it before any adapter probes it.
+// OpenKey must still explain the Linux fix, with that keyboard's USB ID added to the command.
+section(async () => {
+  const ctx = await osContext('linux');
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[linux-unlisted] pageerror: ${e.message}`));
+  await page.addInitScript(() => {
+    const dev = {
+      vendorId: 0x1234,
+      productId: 0x5678,
+      productName: 'Some Keyboard',
+      opened: false,
+      collections: [
+        {
+          usagePage: 0xff00,
+          usage: 1,
+          children: [],
+          inputReports: [],
+          outputReports: [],
+          featureReports: [{ reportId: 6, items: [{ reportSize: 8, reportCount: 32 }] }],
+        },
+      ],
+      open: () =>
+        Promise.reject(new window.DOMException('Failed to open the device.', 'NotAllowedError')),
+      close: () => Promise.resolve(),
+      sendReport: () => Promise.resolve(),
+      sendFeatureReport: () => Promise.resolve(),
+      receiveFeatureReport: () => Promise.resolve(new DataView(new ArrayBuffer(32))),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    window.__sent = 0;
+    const hid = {
+      requestDevice: () => Promise.resolve([dev]),
+      getDevices: () => Promise.resolve([dev]),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
+  });
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
+  await page.getByRole('heading', { name: 'Linux setup required' }).waitFor();
+  const cmd = await page.locator('.access-help .copy-line code').first().textContent();
+  if (!(cmd ?? '').endsWith('sudo sh /tmp/openkey-udev.sh --device 1234:5678'))
+    failures.push(`install command does not add the unlisted keyboard: ${cmd}`);
+  await page.getByText(/not in OpenKey’s list yet/).waitFor();
+  results.push(
+    'linux setup: unlisted keyboard detected before identification; command adds --device 1234:5678',
+  );
+  await ctx.close();
+});
 
-  // Linux permission problem: the browser lists the keyboard but cannot open it until the udev rule
-  // is installed. OpenKey must explain the fix, serve the installer, and connect on Retry.
-  {
-    const ctx = await osContext('linux');
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[linux-setup] pageerror: ${e.message}`));
-    await page.addInitScript(() => {
-      window.__openOk = false;
-      let last = new Uint8Array(64);
-      const items = (n) => [{ reportSize: 8, reportCount: n }];
-      const mk = (usagePage, usage, input, output, feature) => ({
-        usagePage,
-        usage,
-        children: [],
-        inputReports: input ? [{ reportId: 0, items: items(input) }] : [],
-        outputReports: output ? [{ reportId: 0, items: items(output) }] : [],
-        featureReports: feature ? [{ reportId: 0, items: items(feature) }] : [],
+// Demo keyboards of the BY Tech family: AULA F75 and RK R75 (layout from RK's own web driver).
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[by-tech] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'AULA F75');
+  await page.waitForURL(/#\/overview/);
+  await page.locator('.dev-chip').getByText('AULA F75').waitFor();
+  await page.goto(base + '#/rgb');
+  await page.getByText('Fixed on').first().waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/aula-f75-lighting.png`, fullPage: true });
+  await page.goto(base + '#/');
+  await page.getByRole('link', { name: 'Overview' }).waitFor();
+  await page.getByRole('button', { name: 'Disconnect' }).click();
+  await page.getByRole('searchbox', { name: /Search demos/ }).fill('RK R75');
+  if ((await page.locator('.demo-picker .demo').count()) !== 1)
+    failures.push('Filtering demos by model failed');
+  await openDemo(page, 'RK R75');
+  await page.waitForURL(/#\/overview/);
+  await page.locator('.dev-chip').getByText('RK R75 RGB (wired)').waitFor();
+  await page.goto(base + '#/rgb');
+  await page.getByText('Retro snake (default)').first().waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/rk-r75-lighting.png`, fullPage: true });
+  // Key layers read from the keyboard: FN1 holds RK's factory media keys on F1–F12.
+  await page.goto(base + '#/keymap');
+  await page.getByRole('tab', { name: /FN1 layer/ }).click();
+  await page.locator('.kb-key', { hasText: 'Esc' }).first().waitFor();
+  await page.locator('.kb-key').nth(1).dispatchEvent('pointerdown');
+  await page.getByPlaceholder(/Search/).fill('volume');
+  await page.locator('.key-result').first().click();
+  await page.getByRole('button', { name: /Review 1 change/ }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Write 1 change/ })
+    .click();
+  await page
+    .locator('.changebar')
+    .getByText(/Saved and verified/)
+    .waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/rk-r75-fn1.png` });
+  results.push(
+    'by-tech demos: AULA F75 lighting decoded; RK R75 lighting named and an FN1 key written and read back',
+  );
+  await ctx.close();
+});
+
+// Manufacturer presets go through the same handshake and readback path as USB hardware.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 840 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[built-in VIA] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.getByRole('searchbox', { name: /Search demos/ }).fill('3434:0913');
+  await page.getByRole('button', { name: 'Keychron V1 Max', exact: true }).click();
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/keymap');
+  await page.getByRole('tab', { name: 'Windows', exact: true, selected: true }).waitFor();
+  if ((await page.locator('.kb-key').count()) !== 84) failures.push('Missing V1 Max keys or knob');
+  await page.goto(base + '#/settings-device');
+  const sleepOption = page.getByRole('combobox', { name: 'Wireless sleep after' });
+  await sleepOption.selectOption('900');
+  await page.locator('.skip').press('Enter');
+  if (!page.url().endsWith('#/settings-device'))
+    failures.push('Skip link changed the active editor');
+  await page.evaluate(() => window.history.back());
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  if (!page.url().endsWith('#/settings-device') || (await sleepOption.inputValue()) !== '900')
+    failures.push('Back navigation lost a pending edit');
+  await page.locator('a.dev-chip').click();
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await page.waitForURL(/#\/settings-device/);
+  await page.keyboard.press('Control+k');
+  const command = page.locator('.palette input');
+  await command.press('ArrowDown');
+  await command.fill('disconnect');
+  await command.press('Enter');
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  if ((await sleepOption.inputValue()) !== '900')
+    failures.push('The command palette lost pending changes');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expectVerifiedDemoWrite(page);
+  await page.evaluate(() => window.history.back());
+  await page.waitForURL(/#\/keymap/);
+  await page.goto(base + '#/backup');
+  await page.getByRole('button', { name: 'Keep in this browser' }).click();
+  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  const restore = page.getByRole('button', { name: 'Restore', exact: true });
+  await restore.waitFor();
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'invalid.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{'),
+  });
+  await page.getByText('The file is not valid JSON.').waitFor();
+  if (await restore.count()) failures.push('An invalid file left an old restore plan enabled');
+  const { layers, mirrors } = await page.evaluate(async () => {
+    const result = (req) =>
+      new Promise((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
       });
-      const device = (collections) => ({
-        vendorId: 0x0c45,
-        productId: 0x8009,
-        productName: 'AK820 MAX',
-        opened: false,
-        collections,
-        open() {
-          if (!window.__openOk)
-            return Promise.reject(
-              new window.DOMException('Failed to open the device.', 'NotAllowedError'),
-            );
-          this.opened = true;
-          return Promise.resolve();
-        },
-        close() {
-          this.opened = false;
-          return Promise.resolve();
-        },
-        sendReport: () => Promise.resolve(),
-        sendFeatureReport(_id, d) {
-          last = new Uint8Array(d.buffer ?? d).slice();
-          return Promise.resolve();
-        },
-        receiveFeatureReport() {
-          const r = new Uint8Array(64);
-          if (last[0] === 0x04) {
-            r.set(last.slice(0, 3));
-            r[3] = 1;
-          }
-          return Promise.resolve(new DataView(r.buffer));
-        },
-        addEventListener() {},
-        removeEventListener() {},
-      });
-      const devices = [
-        device([mk(0xff13, 0x01, 64, 64, 64)]),
-        device([mk(0xff68, 0x61, 64, 4096, 0)]),
-      ];
-      const hid = {
-        requestDevice: () => Promise.resolve(devices),
-        getDevices: () => Promise.resolve(devices),
-        addEventListener() {},
-        removeEventListener() {},
-      };
-      Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
-    });
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
-    await page.getByRole('heading', { name: 'Linux setup required' }).waitFor();
-    if (shots) await page.screenshot({ path: `${shots}/linux-setup.png`, fullPage: true });
-    const files = await page.evaluate(async () => {
-      const get = async (u) => {
-        const r = await fetch(u);
-        return { ok: r.ok, text: await r.text() };
-      };
-      return {
-        installer: await get('./linux/install-openkey-udev.sh'),
-        rule: await get('./linux/70-openkey.rules'),
-      };
-    });
-    if (!files.installer.ok || !files.installer.text.includes('OPENKEY_RULE_EOF'))
-      failures.push('installer script is not served');
-    if (!files.rule.ok || !files.rule.text.includes('SUBSYSTEM=="hidraw"'))
-      failures.push('udev rule is not served');
-    const cmd = await page.locator('.access-help .copy-line code').first().textContent();
-    if (
-      !/^curl -fsSL \S+\/linux\/install-openkey-udev\.sh -o \/tmp\/openkey-udev\.sh && sudo sh \/tmp\/openkey-udev\.sh$/.test(
-        cmd ?? '',
-      )
-    )
-      failures.push(`unexpected install command for a listed keyboard: ${cmd}`);
-    // The user ran the installer and replugged: opening now works.
-    await page.evaluate(() => (window.__openOk = true));
-    await page.getByRole('button', { name: 'Retry connecting' }).click();
-    await page.waitForURL(/#\/overview/);
-    await page.locator('.statusbar').getByText('Verified match').waitFor();
-    results.push('linux setup: panel shown, rule and installer served, retry connected');
-    await ctx.close();
-  }
+    const db = await result(window.indexedDB.open('openkey'));
+    const tx = db.transaction(['mirror', 'records']);
+    const [mirrors, records] = await Promise.all([
+      result(tx.objectStore('mirror').count()),
+      result(tx.objectStore('records').getAll()),
+    ]);
+    db.close();
+    return { layers: records[0]?.data.fnLayers.additionalLayers.length, mirrors };
+  });
+  if (layers !== 2 || mirrors !== 0)
+    failures.push('Demo backup or hardware storage isolation failed');
+  await page.goto(base + '#/settings-device');
+  await sleepOption.waitFor();
+  await page.getByRole('button', { name: 'Disconnect' }).click();
+  await page
+    .locator('.demo-brands')
+    .getByRole('button', { name: /^NuPhy / })
+    .click();
+  await openDemo(page, 'NuPhy Air75 V2');
+  // Connecting from Device settings keeps that page open.
+  await page.locator('.dev-chip').getByText('NuPhy Air75 V2').waitFor();
+  await page.goto(base + '#/keymap');
+  await page.getByRole('tab', { name: 'Windows Fn' }).click();
+  await page
+    .getByRole('gridcell', { name: /Transparent/ })
+    .first()
+    .waitFor();
+  if ((await page.locator('.kb-sub').first().textContent()) !== '▽')
+    failures.push('VIA transparent legend');
+  if ((await page.locator('.kb-key').count()) !== 84 || (await page.getByRole('tab').count()) !== 8)
+    failures.push('Incorrect NuPhy Air75 V2 layout or layers');
+  await page.getByRole('button', { name: 'Disconnect' }).click();
+  await page.goto(base + '#/compat');
+  await page.getByRole('searchbox', { name: /Search a model/ }).fill('362D:0130');
+  await page.getByRole('button', { name: 'Open demo', exact: true }).click();
+  await page.waitForURL(/#\/keymap/);
+  await page.locator('.kb-key').first().waitFor();
+  if ((await page.locator('.kb-key').count()) !== 94)
+    failures.push('Lemokey L3 demo from Compatibility');
+  results.push(
+    'built-in VIA demos: USB search, V1 Max knob and wireless sleep readback, Air75 V2 layers',
+  );
+  await ctx.close();
+});
 
-  // A keyboard the shipped rule does not list: the OS refuses to open it before any adapter probes it.
-  // OpenKey must still explain the Linux fix, with that keyboard's USB ID added to the command.
-  {
-    const ctx = await osContext('linux');
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[linux-unlisted] pageerror: ${e.message}`));
-    await page.addInitScript(() => {
-      const dev = {
-        vendorId: 0x1234,
-        productId: 0x5678,
-        productName: 'Some Keyboard',
-        opened: false,
-        collections: [
-          {
-            usagePage: 0xff00,
-            usage: 1,
-            children: [],
-            inputReports: [],
-            outputReports: [],
-            featureReports: [{ reportId: 6, items: [{ reportSize: 8, reportCount: 32 }] }],
-          },
-        ],
-        open: () =>
-          Promise.reject(new window.DOMException('Failed to open the device.', 'NotAllowedError')),
-        close: () => Promise.resolve(),
-        sendReport: () => Promise.resolve(),
-        sendFeatureReport: () => Promise.resolve(),
-        receiveFeatureReport: () => Promise.resolve(new DataView(new ArrayBuffer(32))),
-        addEventListener() {},
-        removeEventListener() {},
-      };
-      window.__sent = 0;
-      const hid = {
-        requestDevice: () => Promise.resolve([dev]),
-        getDevices: () => Promise.resolve([dev]),
-        addEventListener() {},
-        removeEventListener() {},
-      };
-      Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
-    });
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
-    await page.getByRole('heading', { name: 'Linux setup required' }).waitFor();
-    const cmd = await page.locator('.access-help .copy-line code').first().textContent();
-    if (!(cmd ?? '').endsWith('sudo sh /tmp/openkey-udev.sh --device 1234:5678'))
-      failures.push(`install command does not add the unlisted keyboard: ${cmd}`);
-    await page.getByText(/not in OpenKey’s list yet/).waitFor();
-    results.push(
-      'linux setup: unlisted keyboard detected before identification; command adds --device 1234:5678',
-    );
-    await ctx.close();
-  }
+// QMK / VIA demo: the keymap asks for a definition, a matrix grid works, every layer is editable.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[via] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'QMK / VIA board');
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/keymap');
+  await page.getByRole('heading', { name: 'Load this keyboard’s layout' }).waitFor();
+  await page.getByText('No file? Use a matrix grid').click();
+  await page.getByLabel('Rows').fill('5');
+  await page.getByLabel('Columns').fill('15');
+  await page.getByRole('button', { name: 'Use a grid' }).click();
+  await page.getByRole('tab', { name: 'Layer 2' }).waitFor();
+  await page.getByRole('tab', { name: 'Layer 2' }).click();
+  const keys = await page.locator('.kb-key').count();
+  if (shots) await page.screenshot({ path: `${shots}/via-keymap.png`, fullPage: true });
+  if (keys !== 75) failures.push(`VIA grid shows ${keys} keys, expected 75`);
+  if (await page.getByText(/Protocol error/).count())
+    failures.push('VIA: an error toast appeared after choosing the grid');
+  results.push(`via demo: definition step, 5×15 grid (${keys} keys), layers 0–3`);
+  await ctx.close();
+});
 
-  // Demo keyboards of the BY Tech family: AULA F75 and RK R75 (layout from RK's own web driver).
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[by-tech] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'AULA F75' }).click();
-    await page.waitForURL(/#\/overview/);
-    await page.locator('.dev-chip').getByText('AULA F75').waitFor();
-    await page.goto(base + '#/rgb');
-    await page.getByText('Fixed on').first().waitFor();
-    if (shots) await page.screenshot({ path: `${shots}/aula-f75-lighting.png`, fullPage: true });
-    await page.goto(base + '#/');
-    await page.getByRole('link', { name: 'Overview' }).waitFor();
-    await page.getByRole('button', { name: 'Disconnect' }).click();
-    await page.getByRole('searchbox', { name: /Search demos/ }).fill('RK R75');
-    if ((await page.locator('.demo-picker .chip').count()) !== 1)
-      failures.push('Filtering demos by model failed');
-    await page.getByRole('button', { name: 'RK R75' }).click();
-    await page.waitForURL(/#\/overview/);
-    await page.locator('.dev-chip').getByText('RK R75 RGB (wired)').waitFor();
-    await page.goto(base + '#/rgb');
-    await page.getByText('Retro snake (default)').first().waitFor();
-    if (shots) await page.screenshot({ path: `${shots}/rk-r75-lighting.png`, fullPage: true });
-    // Key layers read from the keyboard: FN1 holds RK's factory media keys on F1–F12.
-    await page.goto(base + '#/keymap');
-    await page.getByRole('tab', { name: /FN1 layer/ }).click();
-    await page.locator('.kb-key', { hasText: 'Esc' }).first().waitFor();
-    await page.locator('.kb-key').nth(1).dispatchEvent('pointerdown');
-    await page.getByPlaceholder(/Search/).fill('volume');
-    await page.locator('.key-result').first().click();
-    await page.getByRole('button', { name: /Review 1 change/ }).click();
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: /Write 1 change/ })
-      .click();
-    await page
-      .locator('.changebar')
-      .getByText(/Saved and verified/)
-      .waitFor();
-    if (shots) await page.screenshot({ path: `${shots}/rk-r75-fn1.png` });
-    results.push(
-      'by-tech demos: AULA F75 lighting decoded; RK R75 lighting named and an FN1 key written and read back',
-    );
-    await ctx.close();
-  }
+// Vial demo: the layout is read from the keyboard itself (read-only Vial commands), then used.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[vial] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'Vial board');
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/keymap');
+  await page.getByRole('button', { name: 'Read the layout from the keyboard (Vial)' }).click();
+  await page.locator('#main strong', { hasText: 'OpenKey Vial demo 60%' }).waitFor();
+  await page.getByRole('button', { name: 'Use this layout' }).click();
+  await page.getByRole('tab', { name: 'Layer 2' }).waitFor();
+  const keys = await page.locator('.kb-key').count();
+  if (shots) await page.screenshot({ path: `${shots}/vial-keymap.png`, fullPage: true });
+  if (keys !== 63) failures.push(`Vial layout shows ${keys} keys (61 + knob ↺ ↻), expected 63`);
+  results.push(`vial demo: layout read from the keyboard (${keys} keys incl. knob)`);
+  // VIA custom menus from the keyboard's definition: read, conditional control, write + read-back.
+  await page.goto(base + '#/custom');
+  await page.getByLabel('Knob mode').waitFor();
+  if (await page.getByText(/Scroll speed/).count())
+    failures.push('custom menus: a showIf control is shown while its condition is false');
+  await page.getByLabel('Knob mode').selectOption({ label: 'Scroll' });
+  await page.getByText(/Scroll speed/).waitFor();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expectVerifiedDemoWrite(page);
+  if (shots) await page.screenshot({ path: `${shots}/vial-menus.png`, fullPage: true });
+  results.push('vial demo: keyboard menus read, condition applied, write verified');
+  // Vial extras: QMK settings and a tap dance, written and read back.
+  await page.goto(base + '#/vial');
+  await page.getByRole('tab', { name: 'QMK settings' }).waitFor();
+  await page.getByLabel('Caps Lock acts as Ctrl').check();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expectVerifiedDemoWrite(page);
+  await page.getByRole('tab', { name: 'Tap dance' }).click();
+  await page.getByRole('button', { name: /^Hold:/ }).click();
+  await page.locator('.picker .search input').fill('esc');
+  await page.locator('.key-results .key-result').first().click();
+  await page.getByRole('button', { name: /^Hold: Esc/i }).waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/vial-extras.png`, fullPage: true });
+  results.push('vial demo: QMK setting written and verified; tap dance editor works');
+  await ctx.close();
+});
 
-  // Manufacturer presets go through the same handshake and readback path as USB hardware.
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 840 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[built-in VIA] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('searchbox', { name: /Search demos/ }).fill('3434:0913');
-    await page.getByRole('button', { name: 'Keychron V1 Max', exact: true }).click();
-    await page.waitForURL(/#\/overview/);
-    await page.goto(base + '#/keymap');
-    await page.getByRole('tab', { name: 'Windows', exact: true, selected: true }).waitFor();
-    if ((await page.locator('.kb-key').count()) !== 84)
-      failures.push('Missing V1 Max keys or knob');
-    await page.goto(base + '#/settings-device');
-    const sleepOption = page.getByRole('combobox', { name: 'Wireless sleep after' });
-    await sleepOption.selectOption('900');
-    await page.locator('.skip').press('Enter');
-    if (!page.url().endsWith('#/settings-device'))
-      failures.push('Skip link changed the active editor');
-    await page.evaluate(() => window.history.back());
-    await page.getByRole('button', { name: 'Keep editing' }).click();
-    if (!page.url().endsWith('#/settings-device') || (await sleepOption.inputValue()) !== '900')
-      failures.push('Back navigation lost a pending edit');
-    await page.locator('a.dev-chip').click();
-    await page.getByRole('button', { name: 'Keep editing' }).click();
-    await page.waitForURL(/#\/settings-device/);
-    await page.keyboard.press('Control+k');
-    const command = page.locator('.palette input');
-    await command.press('ArrowDown');
-    await command.fill('disconnect');
-    await command.press('Enter');
-    await page.getByRole('button', { name: 'Keep editing' }).click();
-    if ((await sleepOption.inputValue()) !== '900')
-      failures.push('The command palette lost pending changes');
-    await page.getByRole('button', { name: 'Apply', exact: true }).click();
-    await expectVerifiedDemoWrite(page);
-    await page.evaluate(() => window.history.back());
-    await page.waitForURL(/#\/keymap/);
-    await page.goto(base + '#/backup');
-    await page.getByRole('button', { name: 'Keep in this browser' }).click();
-    await page.getByRole('button', { name: 'Use', exact: true }).click();
-    const restore = page.getByRole('button', { name: 'Restore', exact: true });
-    await restore.waitFor();
-    await page.locator('input[type=file]').setInputFiles({
-      name: 'invalid.json',
+// ZMK Studio demo (USB serial): locked at first, unlocked with the keyboard's own key, then a key is
+// changed, saved and read back.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[zmk] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'ZMK split');
+  await page.getByText('Unlock the keyboard to edit it').waitFor();
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/keymap');
+  await page.locator('.kb-key').first().waitFor();
+  const keys = await page.locator('.kb-key').count();
+  if (keys !== 12) failures.push(`ZMK layout shows ${keys} keys, expected 12`);
+  await page.locator('.kb-key').nth(1).dispatchEvent('pointerdown');
+  await page.getByPlaceholder(/Search/).fill('volume');
+  await page.locator('.key-result').first().click();
+  await page.getByRole('button', { name: /Review 1 change/ }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Write 1 change/ })
+    .click();
+  await page
+    .locator('.changebar')
+    .getByText(/verified/i)
+    .waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/zmk-keymap.png`, fullPage: true });
+  results.push(`zmk demo: unlocked by its key, ${keys} keys, change saved and verified`);
+  await ctx.close();
+});
+
+// K8 HE uses native increments and separate press/release settings.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 840 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[K8 HE] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.getByRole('searchbox', { name: /Search demos/ }).fill('3434:0E80');
+  await page.getByRole('button', { name: 'Keychron K8 HE', exact: true }).click();
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/actuation');
+  await page.getByText(/K8 HE profile 1 of 3/).waitFor();
+  await page.getByRole('button', { name: 'Select WASD' }).click();
+  await page.getByRole('button', { name: /^FPS \(0\.4 mm/ }).click();
+  if (await page.getByLabel('Continuous Rapid Trigger').count())
+    failures.push('Invalid continuous RT option on K8 HE');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expectVerifiedDemoWrite(page);
+  await page.goto(base + '#/overview');
+  await page.locator('.device-hero').waitFor();
+  await page.goto(base + '#/actuation');
+  await page.locator('.kb-key').first().waitFor();
+  const count = await page.locator('.kb-key .kb-sub').filter({ hasText: '0.4 RT' }).count();
+  if (count !== 4) failures.push(`K8 HE read back ${count} WASD settings, expected four`);
+  results.push('K8 HE demo: verified WASD actuation and Rapid Trigger on profile 1');
+  await ctx.close();
+});
+
+// libhmk (magnetic) demo: layout from the keyboard's metadata, per-key Rapid Trigger written and read back.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[hmk] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'Magnetic (libhmk)');
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/actuation');
+  await page.getByRole('button', { name: 'Select all' }).click();
+  await page.getByLabel('Rapid Trigger').check();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expectVerifiedDemoWrite(page);
+  const rt = await page.locator('.kb-key .kb-sub').filter({ hasText: 'RT' }).count();
+  if (rt !== 12) failures.push(`HMK: ${rt} keys show Rapid Trigger after applying, expected 12`);
+  const announced = await page.locator('.kb-key[aria-selected=true]').count();
+  const grid = page.locator('.kb[role=grid][aria-multiselectable=true]');
+  if (announced !== 12 || !(await grid.locator('[role=row]').count()))
+    failures.push(`HMK: ${announced} selected keys are announced, expected 12 in rows`);
+  // A settings file with its fields in another order is the same settings, not twelve changes.
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export settings' }).click();
+  const saved = JSON.parse(await readFile(await (await file).path(), 'utf8'));
+  const flip = (o) => Object.fromEntries(Object.entries(o).reverse());
+  const load = (name, body) =>
+    page.getByLabel('Import settings').setInputFiles({
+      name,
       mimeType: 'application/json',
-      buffer: Buffer.from('{'),
+      buffer: Buffer.from(JSON.stringify(body)),
     });
-    await page.getByText('The file is not valid JSON.').waitFor();
-    if (await restore.count()) failures.push('An invalid file left an old restore plan enabled');
-    const { layers, mirrors } = await page.evaluate(async () => {
+  await load('same.json', { ...saved, actuations: saved.actuations.map(flip) });
+  await page.getByText('Settings loaded. Check them, then apply.').waitFor();
+  if (await page.getByText(/not yet written/).count())
+    failures.push('HMK: a file with the same settings counts as changes');
+  await load('bad.json', {
+    ...saved,
+    actuations: saved.actuations.map((a) => ({ ...a, actuationPoint: 999 })),
+  });
+  await page.getByText('This file has no usable actuation settings for this keyboard.').waitFor();
+  await page.getByLabel('Import settings').focus();
+  if (!(await page.getByLabel('Import settings').evaluate((el) => el === document.activeElement)))
+    failures.push('HMK: Import settings cannot be reached with the keyboard');
+  if (shots) await page.screenshot({ path: `${shots}/hmk-actuation.png`, fullPage: true });
+  results.push(`hmk demo: Rapid Trigger on ${rt} keys, written and verified`);
+  await ctx.close();
+});
+
+// AJAZZ AJ139 V2 MC mouse demo: debounce read from the mouse, changed, written and read back.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[aj139] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'AJAZZ AJ139 mouse');
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/mouse');
+  const slider = page.getByLabel(/Debounce: 4 ms/);
+  await slider.waitFor();
+  await slider.fill('8');
+  await page.getByText('Debounce: 8 ms').waitFor();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expectVerifiedDemoWrite(page);
+  if (shots) await page.screenshot({ path: `${shots}/aj139-mouse.png`, fullPage: true });
+  results.push('aj139 demo: debounce 4 → 8 ms written and verified');
+  await ctx.close();
+});
+
+// AJAZZ AJ179 mouse demo: the shared mouse page shows the AJ179's own settings (Motion Sync, lift-off).
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[aj179] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'AJAZZ AJ179 mouse');
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/mouse');
+  await page.getByText('Motion Sync').waitFor();
+  await page.getByLabel('Lift-off distance').waitFor();
+  await page.getByLabel(/Debounce: 8 ms/).waitFor();
+  results.push('aj179 demo: mouse page rendered from the AJ179 schema');
+  await ctx.close();
+});
+
+// Dynamic Lighting (HID LampArray) demo: the keyboard picture comes from the lamps the keyboard reports.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[lamparray] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'Dynamic Lighting (LampArray)');
+  await page.waitForURL(/#\/overview/);
+  await page
+    .getByText(/84 lamps/)
+    .first()
+    .waitFor({ state: 'attached' });
+  results.push('lamparray demo: 84 lamps read from the keyboard');
+  await ctx.close();
+});
+
+// MK870 demo (Winbond): the read-only protocol check runs on a click and only its shape is packaged.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[mk870] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'FL Esports MK870');
+  await page.waitForURL(/#\/overview/);
+  await page.locator('.dev-chip').getByText('FL Esports MK870').waitFor();
+  await page.goto(base + '#/lab');
+  await page.getByRole('tab', { name: 'Report', exact: true }).click();
+  await page.getByRole('heading', { name: 'Protocol checks' }).waitFor();
+  await page.getByRole('button', { name: 'Run all checks' }).click();
+  await page.getByText('driverModel: K223RGB').waitFor();
+  await page.getByText('Answered: the keyboard repeated the command.').first().waitFor();
+  await page.getByText('Preview the package').click();
+  const pkg = await page
+    .locator('details', { hasText: 'Preview the package' })
+    .locator('pre')
+    .textContent();
+  if (
+    !pkg?.includes('"protocolChecks"') ||
+    !pkg.includes('"winbond-oem"') ||
+    !pkg.includes('"driverModel": "K223RGB"')
+  )
+    failures.push(
+      `MK870 package lacks the protocol check or the family hint: ${(pkg ?? '').slice(0, 300)}`,
+    );
+  if (pkg?.includes('"bytes"')) failures.push('MK870 package contains answer bytes');
+  if (shots) await page.screenshot({ path: `${shots}/mk870-protocol-check.png`, fullPage: true });
+  // FN1 layer (Fn+Tab): a change is reviewed and written like on the base layer.
+  await page.goto(base + '#/keymap');
+  await page.getByRole('tab', { name: /FN1 layer/ }).click();
+  await page.locator('.kb-key').nth(30).dispatchEvent('pointerdown');
+  await page.getByPlaceholder(/Search/).fill('volume');
+  await page.locator('.key-result').first().click();
+  await page.getByRole('button', { name: /Review 1 change/ }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Write 1 change/ })
+    .click();
+  await page
+    .locator('.changebar')
+    .getByText(/Sent · the keyboard cannot report it back|Saved and verified/)
+    .waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/mk870-fn1-written.png` });
+  results.push('mk870 demo: FN1 layer change reviewed and written');
+  results.push('mk870 demo: protocol check answered; package has its shape and the family hint');
+  await ctx.close();
+});
+
+// AJ179 demo: a mouse button is remapped on the Buttons page (written, kept as OpenKey's record).
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[aj179] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'AJAZZ AJ179 mouse');
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/keymap');
+  await page.locator('.kb-key', { hasText: 'Back' }).dispatchEvent('pointerdown');
+  await page.getByPlaceholder(/Search/).fill('wheel');
+  await page.locator('.key-result').first().click();
+  await page.getByRole('button', { name: /Review 1 change/ }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Write 1 change/ })
+    .click();
+  await page
+    .locator('.changebar')
+    .getByText(/Sent · the keyboard cannot report it back|Saved and verified/)
+    .waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/aj179-buttons.png` });
+  results.push('aj179 demo: back button remapped and written');
+  await ctx.close();
+});
+
+// RK61 demo (classic RK): the key map and per-key colours on the layout from RK's own key table.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[rk61] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'RK61 RGB');
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/keymap');
+  await page.locator('.kb-key').first().waitFor();
+  const keys = await page.locator('.kb-key').count();
+  if (keys !== 61) failures.push(`RK61 layout has ${keys} keys, expected 61`);
+  await page
+    .locator('.kb-key', { hasText: /^Caps$/ })
+    .first()
+    .dispatchEvent('pointerdown');
+  await page.getByPlaceholder(/Search/).fill('escape');
+  await page.locator('.key-result').first().click();
+  await page.getByRole('button', { name: /Review 1 change/ }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Write 1 change/ })
+    .click();
+  await page
+    .locator('.changebar')
+    .getByText(/Sent · the keyboard cannot report it back|Saved and verified/)
+    .waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/rk61-keymap.png` });
+  await page.goto(base + '#/perkey');
+  await page
+    .getByRole('button', { name: 'Fill all' })
+    .click()
+    .catch(() => undefined);
+  if (shots) await page.screenshot({ path: `${shots}/rk61-perkey.png` });
+  results.push('rk61 demo: layout from RK’s key table, Caps Lock remapped and written');
+  await ctx.close();
+});
+
+// AULA F87S demo: the knob ring's colour is read, changed alone and read back.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[f87s] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'AULA F87S 8K');
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/rgb');
+  await page.getByRole('tab', { name: 'Light zones' }).click();
+  const ring = page.getByLabel('Knob ring');
+  await ring.waitFor();
+  await ring.fill('#ff0000');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  if (await dialog.isVisible().catch(() => false))
+    await dialog
+      .getByRole('button')
+      .filter({ hasText: /Write|Apply|Continue/ })
+      .first()
+      .click();
+  await page.getByText('Saved and verified by read-back').first().waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/f87s-light-zones.png` });
+  results.push('f87s demo: knob ring colour written and verified by read-back');
+  await ctx.close();
+});
+// Screen gallery (demo): generated animations load into the local preview; nothing is uploaded.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[gallery] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Try demo' }).first().click();
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/screen');
+  await page.getByRole('heading', { name: 'Animation gallery' }).waitFor();
+  const cards = await page.locator('.gallery-item').count();
+  await page
+    .locator('.gallery-item')
+    .filter({ hasText: 'Plasma' })
+    .getByRole('button', { name: 'Use' })
+    .click();
+  await page.getByText('30 of max 255').waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/screen-gallery.png`, fullPage: true });
+  results.push(`gallery: ${cards} animations; Plasma loaded into the preview (30 frames)`);
+  if (cards < 8) failures.push(`gallery shows only ${cards} animations`);
+  // Categories and favourites (kept in this browser only).
+  await page.getByRole('button', { name: 'Festive', exact: true }).click();
+  const festive = await page.locator('.gallery-item').allTextContents();
+  if (!festive.some((x) => x.includes('Eid crescent')) || festive.length >= cards)
+    failures.push('the Festive category does not filter the gallery');
+  await page.getByRole('button', { name: 'Add Eid crescent to favourites' }).click();
+  await page.getByRole('button', { name: /^Favourites/ }).click();
+  const favs = await page.locator('.gallery-item').count();
+  if (favs !== 1) failures.push(`favourites show ${favs} animations, expected 1`);
+  results.push(`gallery: Festive shows ${festive.length}; favourites ${favs}`);
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await page.getByRole('tab', { name: 'Public-domain GIFs' }).click();
+  const gifs = await page.locator('.gallery-item').count();
+  await page
+    .locator('.gallery-item')
+    .filter({ hasText: 'Cat with a waving tail' })
+    .getByRole('button', { name: 'Use' })
+    .click();
+  await page.getByText('2 of max 255').waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/screen-gallery-gifs.png`, fullPage: true });
+  if (gifs < 11) failures.push(`public-domain tab shows only ${gifs} GIFs`);
+  results.push(`gallery: ${gifs} public-domain GIFs; the cat GIF decoded into the preview`);
+  await page.getByRole('tab', { name: 'Name Studio' }).click();
+  await page.getByLabel('Your name').waitFor();
+  const styles = await page.locator('.gallery-item').count();
+  await page
+    .locator('.gallery-item')
+    .filter({ hasText: 'Neon Pulse' })
+    .getByRole('button', { name: 'Use' })
+    .click();
+  await page.getByText('30 of max 255').waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/name-studio.png`, fullPage: true });
+  if (styles < 10) failures.push(`Name Studio shows only ${styles} styles`);
+  results.push(`name studio: ${styles} styles for "Bakul"; Neon Pulse loaded into the preview`);
+  await ctx.close();
+});
+
+// Phone width: no horizontal overflow, and the off-canvas navigation is out of the tab order when closed.
+section(async () => {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[mobile] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Try demo' }).first().click();
+  await page.waitForURL(/#\/overview/);
+  for (const r of [
+    'overview',
+    'keymap',
+    'rgb',
+    'macros',
+    'screen',
+    'settings-device',
+    'backup',
+    'profiles',
+    'tester',
+    'lab',
+    'compat',
+    'doctor',
+    'settings',
+  ]) {
+    await page.goto(base + '#/' + r);
+    await page.locator('main h1').first().waitFor();
+    const over = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    if (over > 0) failures.push(`[mobile] #/${r} overflows horizontally by ${over}px`);
+  }
+  const inertClosed = await page.locator('#side-nav').evaluate((el) => el.inert);
+  await page.getByRole('button', { name: /navigation/i }).click();
+  const inertOpen = await page.locator('#side-nav').evaluate((el) => el.inert);
+  if (!(await page.locator('.content').evaluate((el) => el.inert)))
+    failures.push('[mobile] Tab can leave the open navigation for the page under it');
+  await page.keyboard.press('Escape');
+  const inertAfter = await page.locator('#side-nav').evaluate((el) => el.inert);
+  results.push(
+    `mobile: nav inert closed=${inertClosed} open=${inertOpen} afterEscape=${inertAfter}`,
+  );
+  if (!(await page.locator('.nav-toggle').evaluate((el) => el === document.activeElement)))
+    failures.push('[mobile] closing the navigation does not return focus to its button');
+  if (!inertClosed || inertOpen || !inertAfter)
+    failures.push('[mobile] navigation is reachable while hidden, or not while open');
+  await ctx.close();
+});
+
+// Connection doctor: a keyboard granted with only its typing interface. The doctor must name the
+// problem and the fix, and checking must send nothing. The model finder searches VIA's catalogue.
+section(async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[doctor] pageerror: ${e.message}`));
+  await page.addInitScript(() => {
+    const sent = (window.__hidSends = []);
+    const device = {
+      vendorId: 0x258a,
+      productId: 0x015e,
+      productName: 'Gaming Keyboard',
+      opened: false,
+      collections: [
+        {
+          usagePage: 0x01,
+          usage: 0x06,
+          children: [],
+          inputReports: [{ reportId: 0, items: [{ reportSize: 8, reportCount: 8 }] }],
+          outputReports: [],
+          featureReports: [],
+        },
+      ],
+      open() {
+        this.opened = true;
+        return Promise.resolve();
+      },
+      close() {
+        this.opened = false;
+        return Promise.resolve();
+      },
+      sendReport: () => (sent.push('out'), Promise.resolve()),
+      sendFeatureReport: () => (sent.push('feature'), Promise.resolve()),
+      receiveFeatureReport: () => Promise.resolve(new DataView(new ArrayBuffer(8))),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    const hid = {
+      requestDevice: () => Promise.resolve([device]),
+      getDevices: () => Promise.resolve([device]),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
+  });
+  await page.goto(base + '#/doctor', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Choose a keyboard to check' }).click();
+  await page.getByText('Only the typing interface is available').waitFor();
+  const fix = await page.locator('.doctor-item.st-fail .fix').first().textContent();
+  const sends = await page.evaluate(() => window.__hidSends.length);
+  results.push(
+    `doctor: typing-only grant explained; fix shown: ${/other entry/.test(fix)}; reports sent: ${sends}`,
+  );
+  if (sends !== 0) failures.push(`the connection doctor sent ${sends} report(s)`);
+  if (!/other entry/.test(fix)) failures.push('the doctor did not give the interface fix');
+
+  await page.goto(base + '#/compat');
+  await page.getByLabel('Search a model, e.g. RK61 or Keychron').fill('keychron q1');
+  await page.getByText(/In VIA’s catalogue: \d+ of/).waitFor();
+  results.push(`model finder: VIA catalogue search ok`);
+  await ctx.close();
+});
+
+// Windows: a keyboard another program holds. The doctor names the vendor app, not permissions.
+section(async () => {
+  const ctx = await osContext('windows');
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[windows-busy] pageerror: ${e.message}`));
+  await page.addInitScript(() => {
+    const device = {
+      vendorId: 0x258a,
+      productId: 0x010c,
+      productName: 'Gaming Keyboard',
+      opened: false,
+      collections: [
+        {
+          usagePage: 0xff02,
+          usage: 0x02,
+          children: [],
+          inputReports: [],
+          outputReports: [],
+          featureReports: [{ reportId: 6, items: [{ reportSize: 8, reportCount: 519 }] }],
+        },
+      ],
+      open: () =>
+        Promise.reject(new window.DOMException('Failed to open the device.', 'NotAllowedError')),
+      close: () => Promise.resolve(),
+      sendReport: () => Promise.resolve(),
+      sendFeatureReport: () => Promise.resolve(),
+      receiveFeatureReport: () => Promise.resolve(new DataView(new ArrayBuffer(8))),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    const hid = {
+      requestDevice: () => Promise.resolve([device]),
+      getDevices: () => Promise.resolve([device]),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
+  });
+  await page.goto(base + '#/doctor', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Choose a keyboard to check' }).click();
+  await page.getByText('Another program holds the keyboard').waitFor();
+  results.push('windows (emulated): busy keyboard explained as a vendor app holding it');
+  await ctx.close();
+});
+
+// Replay the K8 HE macOS descriptor with a chooser returning the joystick sibling.
+section(async () => {
+  const ctx = await osContext('mac');
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[K8 HE WebHID] ${e.message}`));
+  await installFixture(page, 'keychron-k8-he-3434-0e80.json');
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
+  await page.locator('nav a[href="#/actuation"]').first().click();
+  await page.getByText(/K8 HE profile 1 of 3/).waitFor();
+  if (await page.locator('nav a:is([href="#/keymap"],[href="#/macros"],[href="#/rgb"])').count())
+    failures.push('K8 HE enabled VIA features without VIA');
+  const sent = await page.evaluate(() => window.__hidSends);
+  if (
+    sent
+      .slice(0, 3)
+      .map((row) => row[0])
+      .join() !== '1,1,160' ||
+    sent.some((row) => row[0] === 0xa9 && ![1, 16, 18].includes(row[1]))
+  )
+    failures.push('Unexpected K8 HE probe or write');
+  results.push(
+    'macOS (emulated): K8 HE on FF60:0061 opened magnetic settings after two VIA timeouts',
+  );
+  await ctx.close();
+});
+
+// Issue #20. The consumer/FF01 sibling must stay closed and receiver consent alone must
+// never enable lighting. Exercise the real provider, WebHID transport and write dialog.
+section(async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(7000);
+  page.on('pageerror', (e) => failures.push(`[crs] pageerror: ${e.message}`));
+  await installFixture(page, 'crs-1a2c-8fff.json');
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
+  const allow = page.getByRole('button', { name: 'Allow crs-aa55cc33 identification' });
+  await allow.waitFor();
+  const packets = () => page.evaluate(() => window.__hidSends);
+  if ((await packets()).length) failures.push('CRS sent reports before consent');
+  await allow.click();
+  await page.locator('.battery-meter').getByText('65%').waitFor();
+  if ((await packets()).length !== 1 || (await page.locator('nav a[href="#/rgb"]').count()))
+    failures.push('CRS enabled lighting or sent extra reports before model confirmation');
+  await page.getByRole('button', { name: 'Read battery' }).click();
+  await page.getByRole('button', { name: /I have the/ }).click();
+  await page.locator('nav a[href="#/rgb"]').first().click();
+  await page.getByRole('radio', { name: 'Static', exact: true }).click();
+  await page.getByRole('button', { name: /^#00ff00$/i }).click();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const write = dialog.getByRole('button', { name: 'Write', exact: true });
+  if (!(await write.isDisabled())) failures.push('CRS skipped experimental opt-in');
+  await dialog.getByLabel(/Enable experimental writes/).check();
+  await write.click();
+  await page.locator('.cb-saved-unverified').waitFor();
+  const sent = await packets();
+  if (sent.map((d) => d[4]).join() !== '14,14,14,7' || sent.at(-1)[5] !== 6 || sent.at(-1)[9] !== 1)
+    failures.push('Unexpected CRS status or Static green sequence');
+  await page.getByRole('tab', { name: 'Per-key colour' }).click();
+  await page.locator('.kb-key:visible').first().waitFor();
+  if ((await page.locator('.kb-key:visible').count()) !== 82) failures.push('Incorrect CRS layout');
+  await page.getByRole('button', { name: /Rainbow wave/i }).click();
+  await page.locator('#panel-perkey .changebar .primary').click();
+  await write.click();
+  await page.locator('#panel-perkey .cb-saved-unverified').waitFor();
+  const preview = (await packets()).slice(sent.length).map((d) => d[4]);
+  if (preview.join() !== '14,7,11,9,246,247,248,249,250,251')
+    failures.push(`Unexpected CRS live preview: ${preview}`);
+  results.push('CRS receiver: consent, battery, profile, colour and 82-key live preview');
+  await ctx.close();
+});
+
+// A receiver (2.4 GHz) that answers nothing: OpenKey must say it is a wireless link and that
+// configuration needs the cable, and send no write.
+section(async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[receiver] pageerror: ${e.message}`));
+  await page.addInitScript(() => {
+    const sent = (window.__hidSends = []);
+    const items = (n) => [{ reportSize: 8, reportCount: n }];
+    const mk = (usagePage, usage, n) => ({
+      usagePage,
+      usage,
+      children: [],
+      inputReports: [{ reportId: 0, items: items(n) }],
+      outputReports: [{ reportId: 0, items: items(n) }],
+      featureReports: [],
+    });
+    const device = {
+      vendorId: 0x05ac,
+      productId: 0x024f,
+      productName: 'AJAZZ AK820 MAX 2.4G',
+      opened: false,
+      collections: [mk(0x01, 0x06, 8), mk(0xff60, 0x61, 32)],
+      open() {
+        this.opened = true;
+        return Promise.resolve();
+      },
+      close() {
+        this.opened = false;
+        return Promise.resolve();
+      },
+      sendReport: (id, d) => (
+        sent.push([...new Uint8Array(d.buffer ?? d)].slice(0, 2)),
+        Promise.resolve()
+      ),
+      sendFeatureReport: () => Promise.resolve(),
+      receiveFeatureReport: () => Promise.resolve(new DataView(new ArrayBuffer(64))),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    const hid = {
+      requestDevice: () => Promise.resolve([device]),
+      getDevices: () => Promise.resolve([device]),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
+  });
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
+  await page.waitForURL(/#\/overview/);
+  await page
+    .getByText(/This is a wireless link\.|Connected without the cable/)
+    .first()
+    .waitFor();
+  results.push('receiver: wireless link explained, cable needed for settings');
+  await ctx.close();
+});
+
+// Offline analysis works without WebHID and without a device.
+section(async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[offline-analysis] pageerror: ${e.message}`));
+  await page.goto(base + '#/lab', { waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: 'Offline analysis' }).click();
+  for (const [sample, expected] of [
+    ['2.4 Wireless Device (1A2C:8FFF)', 'Strong candidate, not confirmed'],
+    ['Fixture A (258A:015E)', 'Strong candidate, not confirmed'],
+    ['Fixture B (3151:6000)', 'Unknown device'],
+    ['AK820 MAX PLUS descriptors', 'Strong candidate, not confirmed'],
+  ]) {
+    await page.getByRole('button', { name: sample }).click();
+    // Files are previewed (sanitized summary) before analysis.
+    await page.getByText(/Before analysing:/).waitFor();
+    await page.getByRole('button', { name: 'Analyse', exact: true }).click();
+    await page.locator('#verdict-h').waitFor();
+    const kind = await page
+      .locator(
+        '.vd-' +
+          (expected === 'Unknown device'
+            ? 'unknown'
+            : expected === 'Resembles a known family'
+              ? 'family_candidate'
+              : 'strong_candidate'),
+      )
+      .first()
+      .textContent({ timeout: 5000 })
+      .catch(() => null);
+    results.push(`offline analysis ${sample}: ${kind}`);
+    if (kind !== expected)
+      failures.push(`offline analysis of ${sample} showed ${kind}, expected ${expected}`);
+    if (shots)
+      await page.screenshot({
+        path: `${shots}/offline-${sample.replace(/\W+/g, '-')}.png`,
+        fullPage: true,
+      });
+  }
+  // Compare the last file with fixture B.
+  await page.getByRole('button', { name: 'Fixture B (3151:6000)' }).click();
+  await page.getByRole('button', { name: /Compare with/ }).click();
+  await page.getByText(/Different HID descriptors/).waitFor();
+  results.push('offline comparison: ok');
+  await ctx.close();
+});
+
+// Real IndexedDB: cancellation, invalid files, rollback on abort and timestamp-preserving merge.
+section(async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push('[local data] ' + e.message));
+  await page.goto(base + '#/settings');
+  const upload = page.locator('input[type=file]');
+  const record = {
+    id: 'test-note',
+    name: 'Test',
+    kind: 'research-note',
+    data: { text: 'Safe' },
+    createdAt: '2025-03-02T00:00:00Z',
+    updatedAt: '2025-04-05T00:00:00Z',
+  };
+  const send = async (records) =>
+    upload.setInputFiles({
+      name: 'openkey.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({
+          format: 'openkey-local-data',
+          version: 1,
+          mirror: { test: 23 },
+          records,
+        }),
+      ),
+    });
+  const confirm = page.getByRole('dialog').getByRole('button', { name: 'Import', exact: true });
+  const snapshot = () =>
+    page.evaluate(async () => {
       const result = (req) =>
         new Promise((resolve, reject) => {
           req.onsuccess = () => resolve(req.result);
@@ -881,893 +1738,73 @@ try {
         });
       const db = await result(window.indexedDB.open('openkey'));
       const tx = db.transaction(['mirror', 'records']);
-      const [mirrors, records] = await Promise.all([
-        result(tx.objectStore('mirror').count()),
-        result(tx.objectStore('records').getAll()),
+      const entries = await Promise.all([
+        result(tx.objectStore('mirror').get('test')),
+        result(tx.objectStore('records').get('test-note')),
       ]);
       db.close();
-      return { layers: records[0]?.data.fnLayers.additionalLayers.length, mirrors };
+      return entries;
     });
-    if (layers !== 2 || mirrors !== 0)
-      failures.push('Demo backup or hardware storage isolation failed');
-    await page.goto(base + '#/settings-device');
-    await sleepOption.waitFor();
-    await page.getByRole('button', { name: 'Disconnect' }).click();
-    await page
-      .locator('.demo-brands')
-      .getByRole('button', { name: /^NuPhy / })
-      .click();
-    await page.getByRole('button', { name: 'NuPhy Air75 V2' }).click();
-    // Connecting from Device settings keeps that page open.
-    await page.locator('.dev-chip').getByText('NuPhy Air75 V2').waitFor();
-    await page.goto(base + '#/keymap');
-    await page.getByRole('tab', { name: 'Windows Fn' }).click();
-    await page
-      .getByRole('gridcell', { name: /Transparent/ })
-      .first()
-      .waitFor();
-    if ((await page.locator('.kb-sub').first().textContent()) !== '▽')
-      failures.push('VIA transparent legend');
-    if (
-      (await page.locator('.kb-key').count()) !== 84 ||
-      (await page.getByRole('tab').count()) !== 8
-    )
-      failures.push('Incorrect NuPhy Air75 V2 layout or layers');
-    await page.getByRole('button', { name: 'Disconnect' }).click();
-    await page.goto(base + '#/compat');
-    await page.getByRole('textbox', { name: /Search a model/ }).fill('362D:0130');
-    await page.getByRole('button', { name: 'Open demo', exact: true }).click();
-    await page.waitForURL(/#\/keymap/);
-    await page.locator('.kb-key').first().waitFor();
-    if ((await page.locator('.kb-key').count()) !== 94)
-      failures.push('Lemokey L3 demo from Compatibility');
-    results.push(
-      'built-in VIA demos: USB search, V1 Max knob and wireless sleep readback, Air75 V2 layers',
-    );
-    await ctx.close();
-  }
-
-  // QMK / VIA demo: the keymap asks for a definition, a matrix grid works, every layer is editable.
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[via] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'QMK / VIA board' }).click();
-    await page.waitForURL(/#\/overview/);
-    await page.goto(base + '#/keymap');
-    await page.getByRole('heading', { name: 'Load this keyboard’s layout' }).waitFor();
-    await page.getByText('No file? Use a matrix grid').click();
-    await page.getByLabel('Rows').fill('5');
-    await page.getByLabel('Columns').fill('15');
-    await page.getByRole('button', { name: 'Use a grid' }).click();
-    await page.getByRole('tab', { name: 'Layer 2' }).waitFor();
-    await page.getByRole('tab', { name: 'Layer 2' }).click();
-    const keys = await page.locator('.kb-key').count();
-    if (shots) await page.screenshot({ path: `${shots}/via-keymap.png`, fullPage: true });
-    if (keys !== 75) failures.push(`VIA grid shows ${keys} keys, expected 75`);
-    if (await page.getByText(/Protocol error/).count())
-      failures.push('VIA: an error toast appeared after choosing the grid');
-    results.push(`via demo: definition step, 5×15 grid (${keys} keys), layers 0–3`);
-    await ctx.close();
-  }
-
-  // Vial demo: the layout is read from the keyboard itself (read-only Vial commands), then used.
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[vial] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Vial board' }).click();
-    await page.waitForURL(/#\/overview/);
-    await page.goto(base + '#/keymap');
-    await page.getByRole('button', { name: 'Read the layout from the keyboard (Vial)' }).click();
-    await page.locator('#main strong', { hasText: 'OpenKey Vial demo 60%' }).waitFor();
-    await page.getByRole('button', { name: 'Use this layout' }).click();
-    await page.getByRole('tab', { name: 'Layer 2' }).waitFor();
-    const keys = await page.locator('.kb-key').count();
-    if (shots) await page.screenshot({ path: `${shots}/vial-keymap.png`, fullPage: true });
-    if (keys !== 63) failures.push(`Vial layout shows ${keys} keys (61 + knob ↺ ↻), expected 63`);
-    results.push(`vial demo: layout read from the keyboard (${keys} keys incl. knob)`);
-    // VIA custom menus from the keyboard's definition: read, conditional control, write + read-back.
-    await page.goto(base + '#/custom');
-    await page.getByLabel('Knob mode').waitFor();
-    if (await page.getByText(/Scroll speed/).count())
-      failures.push('custom menus: a showIf control is shown while its condition is false');
-    await page.getByLabel('Knob mode').selectOption({ label: 'Scroll' });
-    await page.getByText(/Scroll speed/).waitFor();
-    await page.getByRole('button', { name: 'Apply', exact: true }).click();
-    await expectVerifiedDemoWrite(page);
-    if (shots) await page.screenshot({ path: `${shots}/vial-menus.png`, fullPage: true });
-    results.push('vial demo: keyboard menus read, condition applied, write verified');
-    // Vial extras: QMK settings and a tap dance, written and read back.
-    await page.goto(base + '#/vial');
-    await page.getByRole('tab', { name: 'QMK settings' }).waitFor();
-    await page.getByLabel('Caps Lock acts as Ctrl').check();
-    await page.getByRole('button', { name: 'Apply', exact: true }).click();
-    await expectVerifiedDemoWrite(page);
-    await page.getByRole('tab', { name: 'Tap dance' }).click();
-    await page.getByRole('button', { name: /^Hold:/ }).click();
-    await page.locator('.picker .search input').fill('esc');
-    await page.locator('.key-results .key-result').first().click();
-    await page.getByRole('button', { name: /^Hold: Esc/i }).waitFor();
-    if (shots) await page.screenshot({ path: `${shots}/vial-extras.png`, fullPage: true });
-    results.push('vial demo: QMK setting written and verified; tap dance editor works');
-    await ctx.close();
-  }
-
-  // ZMK Studio demo (USB serial): locked at first, unlocked with the keyboard's own key, then a key is
-  // changed, saved and read back.
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[zmk] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'ZMK split' }).click();
-    await page.getByText('Unlock the keyboard to edit it').waitFor();
-    await page.waitForURL(/#\/overview/);
-    await page.goto(base + '#/keymap');
-    await page.locator('.kb-key').first().waitFor();
-    const keys = await page.locator('.kb-key').count();
-    if (keys !== 12) failures.push(`ZMK layout shows ${keys} keys, expected 12`);
-    await page.locator('.kb-key').nth(1).dispatchEvent('pointerdown');
-    await page.getByPlaceholder(/Search/).fill('volume');
-    await page.locator('.key-result').first().click();
-    await page.getByRole('button', { name: /Review 1 change/ }).click();
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: /Write 1 change/ })
-      .click();
-    await page
-      .locator('.changebar')
-      .getByText(/verified/i)
-      .waitFor();
-    if (shots) await page.screenshot({ path: `${shots}/zmk-keymap.png`, fullPage: true });
-    results.push(`zmk demo: unlocked by its key, ${keys} keys, change saved and verified`);
-    await ctx.close();
-  }
-
-  // K8 HE uses native increments and separate press/release settings.
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 840 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[K8 HE] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('searchbox', { name: /Search demos/ }).fill('3434:0E80');
-    await page.getByRole('button', { name: 'Keychron K8 HE', exact: true }).click();
-    await page.waitForURL(/#\/overview/);
-    await page.goto(base + '#/actuation');
-    await page.getByText(/K8 HE profile 1 of 3/).waitFor();
-    await page.getByRole('button', { name: 'Select WASD' }).click();
-    await page.getByRole('button', { name: /FPS \/ Rapid/ }).click();
-    if (await page.getByLabel('Continuous Rapid Trigger').count())
-      failures.push('Invalid continuous RT option on K8 HE');
-    await page.getByRole('button', { name: 'Apply', exact: true }).click();
-    await expectVerifiedDemoWrite(page);
-    await page.goto(base + '#/overview');
-    await page.locator('.device-hero').waitFor();
-    await page.goto(base + '#/actuation');
-    await page.locator('.kb-key').first().waitFor();
-    const count = await page.locator('.kb-key .kb-sub').filter({ hasText: '0.4 RT' }).count();
-    if (count !== 4) failures.push(`K8 HE read back ${count} WASD settings, expected four`);
-    results.push('K8 HE demo: verified WASD actuation and Rapid Trigger on profile 1');
-    await ctx.close();
-  }
-
-  // libhmk (magnetic) demo: layout from the keyboard's metadata, per-key Rapid Trigger written and read back.
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[hmk] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Magnetic (libhmk)' }).click();
-    await page.waitForURL(/#\/overview/);
-    await page.goto(base + '#/actuation');
-    await page.getByRole('button', { name: 'Select all' }).click();
-    await page.getByLabel('Rapid Trigger').check();
-    await page.getByRole('button', { name: 'Apply', exact: true }).click();
-    await expectVerifiedDemoWrite(page);
-    const rt = await page.locator('.kb-key .kb-sub').filter({ hasText: 'RT' }).count();
-    if (rt !== 12) failures.push(`HMK: ${rt} keys show Rapid Trigger after applying, expected 12`);
-    if (shots) await page.screenshot({ path: `${shots}/hmk-actuation.png`, fullPage: true });
-    results.push(`hmk demo: Rapid Trigger on ${rt} keys, written and verified`);
-    await ctx.close();
-  }
-
-  // AJAZZ AJ139 V2 MC mouse demo: debounce read from the mouse, changed, written and read back.
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[aj139] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'AJAZZ AJ139 mouse' }).click();
-    await page.waitForURL(/#\/overview/);
-    await page.goto(base + '#/mouse');
-    const slider = page.getByLabel(/Debounce: 4 ms/);
-    await slider.waitFor();
-    await slider.fill('8');
-    await page.getByText('Debounce: 8 ms').waitFor();
-    await page.getByRole('button', { name: 'Apply', exact: true }).click();
-    await expectVerifiedDemoWrite(page);
-    if (shots) await page.screenshot({ path: `${shots}/aj139-mouse.png`, fullPage: true });
-    results.push('aj139 demo: debounce 4 → 8 ms written and verified');
-    await ctx.close();
-  }
-
-  // AJAZZ AJ179 mouse demo: the shared mouse page shows the AJ179's own settings (Motion Sync, lift-off).
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[aj179] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'AJAZZ AJ179 mouse' }).click();
-    await page.waitForURL(/#\/overview/);
-    await page.goto(base + '#/mouse');
-    await page.getByText('Motion Sync').waitFor();
-    await page.getByLabel('Lift-off distance').waitFor();
-    await page.getByLabel(/Debounce: 8 ms/).waitFor();
-    results.push('aj179 demo: mouse page rendered from the AJ179 schema');
-    await ctx.close();
-  }
-
-  // Dynamic Lighting (HID LampArray) demo: the keyboard picture comes from the lamps the keyboard reports.
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[lamparray] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Dynamic Lighting (LampArray)' }).click();
-    await page.waitForURL(/#\/overview/);
-    await page
-      .getByText(/84 lamps/)
-      .first()
-      .waitFor({ state: 'attached' });
-    results.push('lamparray demo: 84 lamps read from the keyboard');
-    await ctx.close();
-  }
-
-  // MK870 demo (Winbond): the read-only protocol check runs on a click and only its shape is packaged.
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[mk870] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'FL Esports MK870' }).click();
-    await page.waitForURL(/#\/overview/);
-    await page.locator('.dev-chip').getByText('FL Esports MK870').waitFor();
-    await page.goto(base + '#/lab');
-    await page.getByRole('tab', { name: 'Report', exact: true }).click();
-    await page.getByRole('heading', { name: 'Protocol checks' }).waitFor();
-    await page.getByRole('button', { name: 'Run all checks' }).click();
-    await page.getByText('driverModel: K223RGB').waitFor();
-    await page.getByText('Answered: the keyboard repeated the command.').first().waitFor();
-    await page.getByText('Preview the package').click();
-    const pkg = await page
-      .locator('details', { hasText: 'Preview the package' })
-      .locator('pre')
-      .textContent();
-    if (
-      !pkg?.includes('"protocolChecks"') ||
-      !pkg.includes('"winbond-oem"') ||
-      !pkg.includes('"driverModel": "K223RGB"')
-    )
-      failures.push(
-        `MK870 package lacks the protocol check or the family hint: ${(pkg ?? '').slice(0, 300)}`,
-      );
-    if (pkg?.includes('"bytes"')) failures.push('MK870 package contains answer bytes');
-    if (shots) await page.screenshot({ path: `${shots}/mk870-protocol-check.png`, fullPage: true });
-    // FN1 layer (Fn+Tab): a change is reviewed and written like on the base layer.
-    await page.goto(base + '#/keymap');
-    await page.getByRole('tab', { name: /FN1 layer/ }).click();
-    await page.locator('.kb-key').nth(30).dispatchEvent('pointerdown');
-    await page.getByPlaceholder(/Search/).fill('volume');
-    await page.locator('.key-result').first().click();
-    await page.getByRole('button', { name: /Review 1 change/ }).click();
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: /Write 1 change/ })
-      .click();
-    await page
-      .locator('.changebar')
-      .getByText(/Sent · the keyboard cannot report it back|Saved and verified/)
-      .waitFor();
-    if (shots) await page.screenshot({ path: `${shots}/mk870-fn1-written.png` });
-    results.push('mk870 demo: FN1 layer change reviewed and written');
-    results.push('mk870 demo: protocol check answered; package has its shape and the family hint');
-    await ctx.close();
-  }
-
-  // AJ179 demo: a mouse button is remapped on the Buttons page (written, kept as OpenKey's record).
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[aj179] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'AJAZZ AJ179 mouse' }).click();
-    await page.waitForURL(/#\/overview/);
-    await page.goto(base + '#/keymap');
-    await page.locator('.kb-key', { hasText: 'Back' }).dispatchEvent('pointerdown');
-    await page.getByPlaceholder(/Search/).fill('wheel');
-    await page.locator('.key-result').first().click();
-    await page.getByRole('button', { name: /Review 1 change/ }).click();
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: /Write 1 change/ })
-      .click();
-    await page
-      .locator('.changebar')
-      .getByText(/Sent · the keyboard cannot report it back|Saved and verified/)
-      .waitFor();
-    if (shots) await page.screenshot({ path: `${shots}/aj179-buttons.png` });
-    results.push('aj179 demo: back button remapped and written');
-    await ctx.close();
-  }
-
-  // RK61 demo (classic RK): the key map and per-key colours on the layout from RK's own key table.
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[rk61] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'RK61 RGB' }).click();
-    await page.waitForURL(/#\/overview/);
-    await page.goto(base + '#/keymap');
-    await page.locator('.kb-key').first().waitFor();
-    const keys = await page.locator('.kb-key').count();
-    if (keys !== 61) failures.push(`RK61 layout has ${keys} keys, expected 61`);
-    await page
-      .locator('.kb-key', { hasText: /^Caps$/ })
-      .first()
-      .dispatchEvent('pointerdown');
-    await page.getByPlaceholder(/Search/).fill('escape');
-    await page.locator('.key-result').first().click();
-    await page.getByRole('button', { name: /Review 1 change/ }).click();
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: /Write 1 change/ })
-      .click();
-    await page
-      .locator('.changebar')
-      .getByText(/Sent · the keyboard cannot report it back|Saved and verified/)
-      .waitFor();
-    if (shots) await page.screenshot({ path: `${shots}/rk61-keymap.png` });
-    await page.goto(base + '#/perkey');
-    await page
-      .getByRole('button', { name: 'Fill all' })
-      .click()
-      .catch(() => undefined);
-    if (shots) await page.screenshot({ path: `${shots}/rk61-perkey.png` });
-    results.push('rk61 demo: layout from RK’s key table, Caps Lock remapped and written');
-    await ctx.close();
-  }
-
-  // AULA F87S demo: the knob ring's colour is read, changed alone and read back.
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[f87s] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'AULA F87S 8K' }).click();
-    await page.waitForURL(/#\/overview/);
-    await page.goto(base + '#/rgb');
-    await page.getByRole('tab', { name: 'Light zones' }).click();
-    const ring = page.getByLabel('Knob ring');
-    await ring.waitFor();
-    await ring.fill('#ff0000');
-    await page.getByRole('button', { name: 'Apply', exact: true }).click();
-    const dialog = page.getByRole('dialog');
-    if (await dialog.isVisible().catch(() => false))
-      await dialog
-        .getByRole('button')
-        .filter({ hasText: /Write|Apply|Continue/ })
-        .first()
-        .click();
-    await page.getByText('Saved and verified by read-back').first().waitFor();
-    if (shots) await page.screenshot({ path: `${shots}/f87s-light-zones.png` });
-    results.push('f87s demo: knob ring colour written and verified by read-back');
-    await ctx.close();
-  }
-  // Screen gallery (demo): generated animations load into the local preview; nothing is uploaded.
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[gallery] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Try demo' }).first().click();
-    await page.waitForURL(/#\/overview/);
-    await page.goto(base + '#/screen');
-    await page.getByRole('heading', { name: 'Animation gallery' }).waitFor();
-    const cards = await page.locator('.gallery-item').count();
-    await page
-      .locator('.gallery-item')
-      .filter({ hasText: 'Plasma' })
-      .getByRole('button', { name: 'Use' })
-      .click();
-    await page.getByText('30 of max 255').waitFor();
-    if (shots) await page.screenshot({ path: `${shots}/screen-gallery.png`, fullPage: true });
-    results.push(`gallery: ${cards} animations; Plasma loaded into the preview (30 frames)`);
-    if (cards < 8) failures.push(`gallery shows only ${cards} animations`);
-    // Categories and favourites (kept in this browser only).
-    await page.getByRole('button', { name: 'Festive', exact: true }).click();
-    const festive = await page.locator('.gallery-item').allTextContents();
-    if (!festive.some((x) => x.includes('Eid crescent')) || festive.length >= cards)
-      failures.push('the Festive category does not filter the gallery');
-    await page.getByRole('button', { name: 'Add Eid crescent to favourites' }).click();
-    await page.getByRole('button', { name: /^Favourites/ }).click();
-    const favs = await page.locator('.gallery-item').count();
-    if (favs !== 1) failures.push(`favourites show ${favs} animations, expected 1`);
-    results.push(`gallery: Festive shows ${festive.length}; favourites ${favs}`);
-    await page.getByRole('button', { name: 'All', exact: true }).click();
-    await page.getByRole('tab', { name: 'Public-domain GIFs' }).click();
-    const gifs = await page.locator('.gallery-item').count();
-    await page
-      .locator('.gallery-item')
-      .filter({ hasText: 'Cat with a waving tail' })
-      .getByRole('button', { name: 'Use' })
-      .click();
-    await page.getByText('2 of max 255').waitFor();
-    if (shots) await page.screenshot({ path: `${shots}/screen-gallery-gifs.png`, fullPage: true });
-    if (gifs < 11) failures.push(`public-domain tab shows only ${gifs} GIFs`);
-    results.push(`gallery: ${gifs} public-domain GIFs; the cat GIF decoded into the preview`);
-    await page.getByRole('tab', { name: 'Name Studio' }).click();
-    await page.getByLabel('Your name').waitFor();
-    const styles = await page.locator('.gallery-item').count();
-    await page
-      .locator('.gallery-item')
-      .filter({ hasText: 'Neon Pulse' })
-      .getByRole('button', { name: 'Use' })
-      .click();
-    await page.getByText('30 of max 255').waitFor();
-    if (shots) await page.screenshot({ path: `${shots}/name-studio.png`, fullPage: true });
-    if (styles < 10) failures.push(`Name Studio shows only ${styles} styles`);
-    results.push(`name studio: ${styles} styles for "Bakul"; Neon Pulse loaded into the preview`);
-    await ctx.close();
-  }
-
-  // Phone width: no horizontal overflow, and the off-canvas navigation is out of the tab order when closed.
-  {
-    const ctx = await browser.newContext({
-      viewport: { width: 390, height: 844 },
-      hasTouch: true,
-      isMobile: true,
-    });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[mobile] pageerror: ${e.message}`));
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Try demo' }).first().click();
-    await page.waitForURL(/#\/overview/);
-    for (const r of [
-      'overview',
-      'keymap',
-      'rgb',
-      'macros',
-      'screen',
-      'settings-device',
-      'backup',
-      'profiles',
-      'tester',
-      'lab',
-      'compat',
-      'doctor',
-      'settings',
-    ]) {
-      await page.goto(base + '#/' + r);
-      await page.locator('main h1').first().waitFor();
-      const over = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      if (over > 0) failures.push(`[mobile] #/${r} overflows horizontally by ${over}px`);
-    }
-    const inertClosed = await page.locator('#side-nav').evaluate((el) => el.inert);
-    await page.getByRole('button', { name: /navigation/i }).click();
-    const inertOpen = await page.locator('#side-nav').evaluate((el) => el.inert);
-    await page.keyboard.press('Escape');
-    const inertAfter = await page.locator('#side-nav').evaluate((el) => el.inert);
-    results.push(
-      `mobile: nav inert closed=${inertClosed} open=${inertOpen} afterEscape=${inertAfter}`,
-    );
-    if (!inertClosed || inertOpen || !inertAfter)
-      failures.push('[mobile] navigation is reachable while hidden, or not while open');
-    await ctx.close();
-  }
-
-  // Connection doctor: a keyboard granted with only its typing interface. The doctor must name the
-  // problem and the fix, and checking must send nothing. The model finder searches VIA's catalogue.
-  {
-    const ctx = await browser.newContext();
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[doctor] pageerror: ${e.message}`));
-    await page.addInitScript(() => {
-      const sent = (window.__hidSends = []);
-      const device = {
-        vendorId: 0x258a,
-        productId: 0x015e,
-        productName: 'Gaming Keyboard',
-        opened: false,
-        collections: [
-          {
-            usagePage: 0x01,
-            usage: 0x06,
-            children: [],
-            inputReports: [{ reportId: 0, items: [{ reportSize: 8, reportCount: 8 }] }],
-            outputReports: [],
-            featureReports: [],
-          },
-        ],
-        open() {
-          this.opened = true;
-          return Promise.resolve();
-        },
-        close() {
-          this.opened = false;
-          return Promise.resolve();
-        },
-        sendReport: () => (sent.push('out'), Promise.resolve()),
-        sendFeatureReport: () => (sent.push('feature'), Promise.resolve()),
-        receiveFeatureReport: () => Promise.resolve(new DataView(new ArrayBuffer(8))),
-        addEventListener() {},
-        removeEventListener() {},
-      };
-      const hid = {
-        requestDevice: () => Promise.resolve([device]),
-        getDevices: () => Promise.resolve([device]),
-        addEventListener() {},
-        removeEventListener() {},
-      };
-      Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
-    });
-    await page.goto(base + '#/doctor', { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Choose a keyboard to check' }).click();
-    await page.getByText('Only the typing interface is available').waitFor();
-    const fix = await page.locator('.doctor-item.st-fail .fix').first().textContent();
-    const sends = await page.evaluate(() => window.__hidSends.length);
-    results.push(
-      `doctor: typing-only grant explained; fix shown: ${/other entry/.test(fix)}; reports sent: ${sends}`,
-    );
-    if (sends !== 0) failures.push(`the connection doctor sent ${sends} report(s)`);
-    if (!/other entry/.test(fix)) failures.push('the doctor did not give the interface fix');
-
-    await page.goto(base + '#/compat');
-    await page.getByLabel('Search a model, e.g. RK61 or Keychron').fill('keychron q1');
-    await page.getByText(/In VIA’s catalogue: \d+ of/).waitFor();
-    results.push(`model finder: VIA catalogue search ok`);
-    await ctx.close();
-  }
-
-  // Windows: a keyboard another program holds. The doctor names the vendor app, not permissions.
-  {
-    const ctx = await osContext('windows');
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[windows-busy] pageerror: ${e.message}`));
-    await page.addInitScript(() => {
-      const device = {
-        vendorId: 0x258a,
-        productId: 0x010c,
-        productName: 'Gaming Keyboard',
-        opened: false,
-        collections: [
-          {
-            usagePage: 0xff02,
-            usage: 0x02,
-            children: [],
-            inputReports: [],
-            outputReports: [],
-            featureReports: [{ reportId: 6, items: [{ reportSize: 8, reportCount: 519 }] }],
-          },
-        ],
-        open: () =>
-          Promise.reject(new window.DOMException('Failed to open the device.', 'NotAllowedError')),
-        close: () => Promise.resolve(),
-        sendReport: () => Promise.resolve(),
-        sendFeatureReport: () => Promise.resolve(),
-        receiveFeatureReport: () => Promise.resolve(new DataView(new ArrayBuffer(8))),
-        addEventListener() {},
-        removeEventListener() {},
-      };
-      const hid = {
-        requestDevice: () => Promise.resolve([device]),
-        getDevices: () => Promise.resolve([device]),
-        addEventListener() {},
-        removeEventListener() {},
-      };
-      Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
-    });
-    await page.goto(base + '#/doctor', { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Choose a keyboard to check' }).click();
-    await page.getByText('Another program holds the keyboard').waitFor();
-    results.push('windows (emulated): busy keyboard explained as a vendor app holding it');
-    await ctx.close();
-  }
-
-  // Replay the K8 HE macOS descriptor with a chooser returning the joystick sibling.
-  {
-    const ctx = await osContext('mac');
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[K8 HE WebHID] ${e.message}`));
-    await installFixture(page, 'keychron-k8-he-3434-0e80.json');
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
-    await page.locator('nav a[href="#/actuation"]').first().click();
-    await page.getByText(/K8 HE profile 1 of 3/).waitFor();
-    if (await page.locator('nav a:is([href="#/keymap"],[href="#/macros"],[href="#/rgb"])').count())
-      failures.push('K8 HE enabled VIA features without VIA');
-    const sent = await page.evaluate(() => window.__hidSends);
-    if (
-      sent
-        .slice(0, 3)
-        .map((row) => row[0])
-        .join() !== '1,1,160' ||
-      sent.some((row) => row[0] === 0xa9 && ![1, 16, 18].includes(row[1]))
-    )
-      failures.push('Unexpected K8 HE probe or write');
-    results.push(
-      'macOS (emulated): K8 HE on FF60:0061 opened magnetic settings after two VIA timeouts',
-    );
-    await ctx.close();
-  }
-
-  // Issue #20. The consumer/FF01 sibling must stay closed and receiver consent alone must
-  // never enable lighting. Exercise the real provider, WebHID transport and write dialog.
-  {
-    const ctx = await browser.newContext();
-    const page = await ctx.newPage();
-    page.setDefaultTimeout(7000);
-    page.on('pageerror', (e) => failures.push(`[crs] pageerror: ${e.message}`));
-    await installFixture(page, 'crs-1a2c-8fff.json');
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
-    const allow = page.getByRole('button', { name: 'Allow crs-aa55cc33 identification' });
-    await allow.waitFor();
-    const packets = () => page.evaluate(() => window.__hidSends);
-    if ((await packets()).length) failures.push('CRS sent reports before consent');
-    await allow.click();
-    await page.locator('.battery-meter').getByText('65%').waitFor();
-    if ((await packets()).length !== 1 || (await page.locator('nav a[href="#/rgb"]').count()))
-      failures.push('CRS enabled lighting or sent extra reports before model confirmation');
-    await page.getByRole('button', { name: 'Read battery' }).click();
-    await page.getByRole('button', { name: /I have the/ }).click();
-    await page.locator('nav a[href="#/rgb"]').first().click();
-    await page.getByRole('radio', { name: 'Static', exact: true }).click();
-    await page.getByRole('button', { name: /^#00ff00$/i }).click();
-    await page.getByRole('button', { name: 'Apply', exact: true }).click();
-    const dialog = page.getByRole('dialog');
-    const write = dialog.getByRole('button', { name: 'Write', exact: true });
-    if (!(await write.isDisabled())) failures.push('CRS skipped experimental opt-in');
-    await dialog.getByLabel(/Enable experimental writes/).check();
-    await write.click();
-    await page.locator('.cb-saved-unverified').waitFor();
-    const sent = await packets();
-    if (
-      sent.map((d) => d[4]).join() !== '14,14,14,7' ||
-      sent.at(-1)[5] !== 6 ||
-      sent.at(-1)[9] !== 1
-    )
-      failures.push('Unexpected CRS status or Static green sequence');
-    await page.getByRole('tab', { name: 'Per-key colour' }).click();
-    await page.locator('.kb-key:visible').first().waitFor();
-    if ((await page.locator('.kb-key:visible').count()) !== 82)
-      failures.push('Incorrect CRS layout');
-    await page.getByRole('button', { name: /Rainbow wave/i }).click();
-    await page.locator('#panel-perkey .changebar .primary').click();
-    await write.click();
-    await page.locator('#panel-perkey .cb-saved-unverified').waitFor();
-    const preview = (await packets()).slice(sent.length).map((d) => d[4]);
-    if (preview.join() !== '14,7,11,9,246,247,248,249,250,251')
-      failures.push(`Unexpected CRS live preview: ${preview}`);
-    results.push('CRS receiver: consent, battery, profile, colour and 82-key live preview');
-    await ctx.close();
-  }
-
-  // A receiver (2.4 GHz) that answers nothing: OpenKey must say it is a wireless link and that
-  // configuration needs the cable, and send no write.
-  {
-    const ctx = await browser.newContext();
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[receiver] pageerror: ${e.message}`));
-    await page.addInitScript(() => {
-      const sent = (window.__hidSends = []);
-      const items = (n) => [{ reportSize: 8, reportCount: n }];
-      const mk = (usagePage, usage, n) => ({
-        usagePage,
-        usage,
-        children: [],
-        inputReports: [{ reportId: 0, items: items(n) }],
-        outputReports: [{ reportId: 0, items: items(n) }],
-        featureReports: [],
-      });
-      const device = {
-        vendorId: 0x05ac,
-        productId: 0x024f,
-        productName: 'AJAZZ AK820 MAX 2.4G',
-        opened: false,
-        collections: [mk(0x01, 0x06, 8), mk(0xff60, 0x61, 32)],
-        open() {
-          this.opened = true;
-          return Promise.resolve();
-        },
-        close() {
-          this.opened = false;
-          return Promise.resolve();
-        },
-        sendReport: (id, d) => (
-          sent.push([...new Uint8Array(d.buffer ?? d)].slice(0, 2)),
-          Promise.resolve()
-        ),
-        sendFeatureReport: () => Promise.resolve(),
-        receiveFeatureReport: () => Promise.resolve(new DataView(new ArrayBuffer(64))),
-        addEventListener() {},
-        removeEventListener() {},
-      };
-      const hid = {
-        requestDevice: () => Promise.resolve([device]),
-        getDevices: () => Promise.resolve([device]),
-        addEventListener() {},
-        removeEventListener() {},
-      };
-      Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
-    });
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
-    await page.waitForURL(/#\/overview/);
-    await page
-      .getByText(/This is a wireless link\.|Connected without the cable/)
-      .first()
-      .waitFor();
-    results.push('receiver: wireless link explained, cable needed for settings');
-    await ctx.close();
-  }
-
-  // Offline analysis works without WebHID and without a device.
-  {
-    const ctx = await browser.newContext();
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push(`[offline-analysis] pageerror: ${e.message}`));
-    await page.goto(base + '#/lab', { waitUntil: 'networkidle' });
-    await page.getByRole('tab', { name: 'Offline analysis' }).click();
-    for (const [sample, expected] of [
-      ['2.4 Wireless Device (1A2C:8FFF)', 'Strong candidate, not confirmed'],
-      ['Fixture A (258A:015E)', 'Strong candidate, not confirmed'],
-      ['Fixture B (3151:6000)', 'Unknown device'],
-      ['AK820 MAX PLUS descriptors', 'Strong candidate, not confirmed'],
-    ]) {
-      await page.getByRole('button', { name: sample }).click();
-      // Files are previewed (sanitized summary) before analysis.
-      await page.getByText(/Before analysing:/).waitFor();
-      await page.getByRole('button', { name: 'Analyse', exact: true }).click();
-      await page.locator('#verdict-h').waitFor();
-      const kind = await page
-        .locator(
-          '.vd-' +
-            (expected === 'Unknown device'
-              ? 'unknown'
-              : expected === 'Resembles a known family'
-                ? 'family_candidate'
-                : 'strong_candidate'),
-        )
-        .first()
-        .textContent({ timeout: 5000 })
-        .catch(() => null);
-      results.push(`offline analysis ${sample}: ${kind}`);
-      if (kind !== expected)
-        failures.push(`offline analysis of ${sample} showed ${kind}, expected ${expected}`);
-      if (shots)
-        await page.screenshot({
-          path: `${shots}/offline-${sample.replace(/\W+/g, '-')}.png`,
-          fullPage: true,
-        });
-    }
-    // Compare the last file with fixture B.
-    await page.getByRole('button', { name: 'Fixture B (3151:6000)' }).click();
-    await page.getByRole('button', { name: /Compare with/ }).click();
-    await page.getByText(/Different HID descriptors/).waitFor();
-    results.push('offline comparison: ok');
-    await ctx.close();
-  }
-
-  // Real IndexedDB: cancellation, invalid files, rollback on abort and timestamp-preserving merge.
-  {
-    const ctx = await browser.newContext();
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push('[local data] ' + e.message));
-    await page.goto(base + '#/settings');
-    const upload = page.locator('input[type=file]');
-    const record = {
-      id: 'test-note',
-      name: 'Test',
-      kind: 'research-note',
-      data: { text: 'Safe' },
-      createdAt: '2025-03-02T00:00:00Z',
-      updatedAt: '2025-04-05T00:00:00Z',
+  await send([record]);
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  if ((await snapshot()).some(Boolean)) failures.push('Cancelled import persisted data');
+  await send([record, { ...record, id: 'broken', kind: 'profile' }]);
+  await page.getByText('Import failed', { exact: true }).first().waitFor();
+  if ((await snapshot()).some(Boolean)) failures.push('Invalid import persisted data');
+  await page.evaluate(() => {
+    const put = window.IDBObjectStore.prototype.put;
+    window.IDBObjectStore.prototype.put = function (...args) {
+      const request = put.apply(this, args);
+      if (this.name === 'records') {
+        window.IDBObjectStore.prototype.put = put;
+        request.addEventListener('success', () => this.transaction.abort());
+      }
+      return request;
     };
-    const send = async (records) =>
-      upload.setInputFiles({
-        name: 'openkey.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(
-          JSON.stringify({
-            format: 'openkey-local-data',
-            version: 1,
-            mirror: { test: 23 },
-            records,
-          }),
-        ),
-      });
-    const confirm = page.getByRole('dialog').getByRole('button', { name: 'Import', exact: true });
-    const snapshot = () =>
-      page.evaluate(async () => {
-        const result = (req) =>
-          new Promise((resolve, reject) => {
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => reject(req.error);
-          });
-        const db = await result(window.indexedDB.open('openkey'));
-        const tx = db.transaction(['mirror', 'records']);
-        const entries = await Promise.all([
-          result(tx.objectStore('mirror').get('test')),
-          result(tx.objectStore('records').get('test-note')),
-        ]);
-        db.close();
-        return entries;
-      });
-    await send([record]);
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
-    if ((await snapshot()).some(Boolean)) failures.push('Cancelled import persisted data');
-    await send([record, { ...record, id: 'broken', kind: 'profile' }]);
-    await page.getByText('Import failed', { exact: true }).first().waitFor();
-    if ((await snapshot()).some(Boolean)) failures.push('Invalid import persisted data');
-    await page.evaluate(() => {
-      const put = window.IDBObjectStore.prototype.put;
-      window.IDBObjectStore.prototype.put = function (...args) {
-        const request = put.apply(this, args);
-        if (this.name === 'records') {
-          window.IDBObjectStore.prototype.put = put;
-          request.addEventListener('success', () => this.transaction.abort());
-        }
-        return request;
-      };
-    });
-    await send([record]);
-    await confirm.click();
-    await page
-      .getByText(/Storage transaction aborted/)
-      .first()
-      .waitFor({ state: 'attached' });
-    if ((await snapshot()).some(Boolean)) failures.push('Aborted import persisted data');
-    await send([record]);
-    await confirm.click();
-    await page.getByText(/Imported 1 records/).waitFor();
-    const [value, note] = await snapshot();
-    if (value !== 23 || note?.updatedAt !== record.updatedAt)
-      failures.push('Local data did not round-trip');
-    results.push('local data: cancel, malformed file, transaction rollback, retry and merge');
-    await ctx.close();
-  }
+  });
+  await send([record]);
+  await confirm.click();
+  await page
+    .getByText(/Storage transaction aborted/)
+    .first()
+    .waitFor({ state: 'attached' });
+  if ((await snapshot()).some(Boolean)) failures.push('Aborted import persisted data');
+  await send([record]);
+  await confirm.click();
+  await page.getByText(/Imported 1 records/).waitFor();
+  const [value, note] = await snapshot();
+  if (value !== 23 || note?.updatedAt !== record.updatedAt)
+    failures.push('Local data did not round-trip');
+  results.push('local data: cancel, malformed file, transaction rollback, retry and merge');
+  await ctx.close();
+});
 
-  // Link a static compatibility page to its exact device and exercise temporary storage.
-  {
-    const ctx = await browser.newContext();
-    await ctx.addInitScript(() =>
-      Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true }),
-    );
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => failures.push('[temporary storage] ' + e.message));
-    await page.goto(new URL('./keyboards/keychron-v1-max/', base).href);
-    await page.getByRole('link', { name: 'View layout and demo' }).click();
-    await page
-      .getByText(/Browser storage is unavailable/)
-      .first()
-      .waitFor();
-    const q = page.getByRole('textbox', { name: /Search a model/ });
-    if ((await q.inputValue()) !== '3434:0913')
-      failures.push('Static device page did not select its USB ID');
-    await page.getByRole('button', { name: 'Open demo', exact: true }).click();
-    await page.waitForURL(/#\/keymap/);
-    await page.locator('.kb-key').first().waitFor();
-    results.push('static model page to live demo with temporary storage: ok');
-    await ctx.close();
-  }
+// Link a static compatibility page to its exact device and exercise temporary storage.
+section(async () => {
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(() =>
+    Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true }),
+  );
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push('[temporary storage] ' + e.message));
+  await page.goto(new URL('./keyboards/keychron-v1-max/', base).href);
+  await page.getByRole('link', { name: 'View layout and demo' }).click();
+  await page
+    .getByText(/Browser storage is unavailable/)
+    .first()
+    .waitFor();
+  const q = page.getByRole('searchbox', { name: /Search a model/ });
+  if ((await q.inputValue()) !== '3434:0913')
+    failures.push('Static device page did not select its USB ID');
+  await page.getByRole('button', { name: 'Open demo', exact: true }).click();
+  await page.waitForURL(/#\/keymap/);
+  await page.locator('.kb-key').first().waitFor();
+  results.push('static model page to live demo with temporary storage: ok');
+  await ctx.close();
+});
 
-  // Offline: after the service worker cached the app, the shell must load without the network.
+// Offline: after the service worker cached the app, the shell must load without the network.
+section(async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await page.goto(base, { waitUntil: 'networkidle' });
@@ -1785,7 +1822,7 @@ try {
     await ctx.setOffline(true);
     await page.reload();
     await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 10000 });
-    await page.getByRole('button', { name: 'Keychron V1 Max', exact: true }).click();
+    await openDemo(page, 'Keychron V1 Max');
     await page.waitForURL(/#\/overview/);
     await page.goto(base + '#/keymap');
     await page.locator('.kb-key').first().waitFor();
@@ -1800,8 +1837,16 @@ try {
     await ctx.setOffline(false);
   } else failures.push('Service worker unavailable: ' + swReady);
   await ctx.close();
-} catch (e) {
-  failures.push(`exception: ${e.stack ?? e.message}`);
+});
+
+/** Three pages at a time: fast, and still light enough for a CI runner. */
+async function work() {
+  for (let run = sections.shift(); run; run = sections.shift())
+    await run().catch((e) => failures.push(`exception: ${e.stack ?? e}`));
+}
+
+try {
+  await Promise.all([work(), work(), work()]);
 } finally {
   await browser.close();
   local?.server.close();

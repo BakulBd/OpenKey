@@ -53,10 +53,20 @@ See [UX_AUDIT.md](UX_AUDIT.md), [UX_COMPETITIVE_RESEARCH.md](UX_COMPETITIVE_RESE
 - [x] AULA F87S 8K / AJAZZ AK680 (web-driver protocol), AJAZZ AK992, AJAZZ AJ179 mouse
 - [x] AULA F108 Pro profile; screen-size choice for unrecognised AJAZZ-protocol boards; RK M87 clock
 - [x] Generic mouse settings page; doctor names vendor apps
-- [ ] Corsair (Bragi-style protocol): needs a keep-alive while OpenKey holds the lighting and per-model
-      lighting endpoints
+- [x] Corsair CUE and Bragi, with the keep-alive they need
 - [ ] Hardware runs for every new adapter (all experimental until a `-hw.json` fixture exists); the
       owner's RK R75 is the next candidate on hardware already at hand
+
+## Coverage and first-use pass (December 2026)
+
+- [x] 157 built-in Keychron, Lemokey and NuPhy layouts; 34 Keychron and Lemokey HE variants
+- [x] Keyboardio and Dygma over USB serial; HyperX, Cooler Master, XPG and HYTE lighting; AJAZZ AK35i V4
+- [x] One keep-alive for every adapter that has to hold its colours
+- [x] Keyboard finder on the start page, searchable compatibility and demo lists
+- [x] README with generated support table and animated pictures
+- [ ] Owner tests for everything above ([what to confirm](HARDWARE_TEST_MATRIX.md))
+- [ ] Left out because the source has no reliable LED map or identity: Cooler Master third-generation
+      firmware, Skyloong GK104 Pro, Valkyrie, Das Keyboard
 
 ## Next, in order of value
 

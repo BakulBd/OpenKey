@@ -3,6 +3,8 @@ import type { HidInterfaceInfo, HidTransport } from './types.js';
 
 /** Decorates a transport so every report is recorded in a PacketLog (Diagnostics, captures, debug). */
 export class LoggingTransport implements HidTransport {
+  private quiet = false;
+
   constructor(
     private readonly inner: HidTransport,
     private readonly log: PacketLog,
@@ -80,6 +82,15 @@ export class LoggingTransport implements HidTransport {
     this.inner.drainInput();
   }
 
+  async routine<T>(work: () => Promise<T>): Promise<T> {
+    this.quiet = true;
+    try {
+      return await work();
+    } finally {
+      this.quiet = false;
+    }
+  }
+
   private record(
     direction: 'host->device' | 'device->host',
     kind: 'output' | 'input' | 'feature-set' | 'feature-get',
@@ -88,6 +99,7 @@ export class LoggingTransport implements HidTransport {
     durationMs: number,
     error?: unknown,
   ): void {
+    if (this.quiet && !error) return;
     this.log.add({
       direction,
       kind,

@@ -66,8 +66,39 @@ openkey rgb set --effect Static --color '#00ff00' --allow-probe crs-aa55cc33 --p
 
 OpenKey identifies VIA firmware on FF60:0061 with a 32-byte version request (01). It edits
 keymaps, encoder turns, macros and lighting where supported. See the [built-in USB layouts and
-Keychron command ledger](via-profiles.md) for the 42 manufacturer profiles. Other keyboards can use
+Keychron command ledger](via-profiles.md) for the manufacturer profiles. Other keyboards can use
 a VIA definition, a QMK layout, a matrix grid or an on-device Vial definition.
+
+## `kaleidoscope-focus`: Keyboardio and Dygma
+
+The keyboard opens a USB serial port and answers text commands, one per line. Each reply ends with a line that
+holds a single dot. OpenKey uses 200-byte pieces because the firmware's receive buffer is small.
+
+| Command                                                        | Use                                                               | Writes |
+| -------------------------------------------------------------- | ----------------------------------------------------------------- | ------ |
+| `help`                                                         | lists the commands; OpenKey stops when `keymap.custom` is missing | no     |
+| `version`, `hardware.version`, `hardware.layout`               | firmware, model, ANSI or ISO                                      | no     |
+| `settings.defaultLayer`, `keymap.onlyCustom`, `keymap.default` | layer numbering and the built-in layers                           | no     |
+| `keymap.custom`                                                | the whole custom map as decimal 16-bit codes                      | yes    |
+
+Before a write OpenKey reads the map again, changes only the edited keys, sends the whole map and compares the
+reply with what it sent. Every other command is refused in code, and a port in bootloader mode is not opened. Key
+codes OpenKey does not know are kept as they are.
+
+## Direct lighting: HyperX, Cooler Master, XPG, HYTE, Fnatic
+
+These adapters send colours and store nothing. Cooler Master can give the lighting back with a command. HyperX returns to
+its own lighting when updates stop. Ducky, XPG and HYTE need to be unplugged.
+
+| Adapter                                                        | Repeated while colours are on         |
+| -------------------------------------------------------------- | ------------------------------------- |
+| `hyperx-alloy-origins`, `-origins-60`, `-origins-2-65`, `-fps` | last frame, every 50 ms               |
+| `hyperx-alloy-elite-2`, `hyperx-alloy-origins-core`            | last frame, every second              |
+| `fnatic-streak`                                                | keep-alive command `07`, every 500 ms |
+| `corsair-bragi`                                                | keep-alive, every 25 s                |
+
+A repeat that fails ends the repeating, so an unplugged keyboard does not produce endless errors. Repeats are left out of
+the packet log unless they fail.
 
 ## Not supported
 

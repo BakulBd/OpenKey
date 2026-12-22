@@ -110,9 +110,10 @@ export async function connect(flags: GlobalFlags): Promise<{
   });
   if (flags.profile) {
     try {
-      if (!res.driver.confirmProfile)
-        throw new Error('This keyboard does not offer a profile choice.');
-      res.driver.confirmProfile(flags.profile);
+      if (res.driver.confirmProfile) res.driver.confirmProfile(flags.profile);
+      else if (res.driver.chooseModel)
+        await res.driver.chooseModel(flags.profile === 'none' ? null : flags.profile);
+      else throw new Error('This keyboard does not offer a profile choice.');
     } catch (e) {
       await res.driver.disconnect().catch(() => undefined);
       throw e;

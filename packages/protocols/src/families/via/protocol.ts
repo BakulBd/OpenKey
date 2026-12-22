@@ -10,7 +10,7 @@ import type {
 } from '../../registry.js';
 import { ADAPTER_API_VERSION } from '../../registry.js';
 import { RAW_USAGE, RAW_USAGE_PAGE, REPORT_SIZE, VIA_PROTOCOL_ID } from './constants.js';
-import { inspectHe, isK8He } from './keychron-he.js';
+import { heBoard, inspectHe } from './keychron-he.js';
 import { ViaDriver } from './driver.js';
 import { ViaSession } from './session.js';
 
@@ -38,7 +38,7 @@ export const viaProtocol: ProtocolDefinition = {
     verification:
       'Implemented from the VIA protocol in QMK (quantum/via.c). Tested against a firmware simulator; not yet run by OpenKey on a physical VIA keyboard.',
     safety:
-      'Keymaps, macros, lighting and K8 HE travel settings are read back after every write. The keymap reset, EEPROM reset, macro reset and bootloader commands are never sent, and bootloader/erase keycodes are never offered for assignment.',
+      'Keymaps, macros, lighting and Keychron HE travel settings are read back after every write. The keymap reset, EEPROM reset, macro reset and bootloader commands are never sent, and bootloader/erase keycodes are never offered for assignment.',
     provenance: [
       {
         source: 'public-specification',
@@ -65,7 +65,7 @@ export const viaProtocol: ProtocolDefinition = {
     ],
     license: 'MIT',
     limitations: [
-      'K8 HE magnetic settings require the USB ANSI variant and Launcher analog format 4. Keymaps, macros and lighting require a separate VIA reply.',
+      'Keychron and Lemokey HE magnetic settings require USB and Launcher analog format 4. Keymaps, macros and lighting require a separate VIA reply.',
       'Built-in ANSI RGB layouts require USB and matching VIA firmware. Other builds can load a VIA or QMK definition, use Vial, or specify a matrix grid.',
       'Generic QMK lighting names can vary by firmware. Built-in USB profiles use manufacturer effect lists.',
       'Knob rotation requires an encoder map. Keychron wireless sleep requires a compatible Max profile and Launcher v2 over USB.',
@@ -104,7 +104,7 @@ export const viaProtocol: ProtocolDefinition = {
             reportId: 0,
             payloadPrefix,
             purpose:
-              'K8 HE USB only, after VIA timeout or refusal. Read Launcher version, flags, OS switch, analog version and profile dimensions.',
+              'Keychron and Lemokey HE over USB only, after VIA timeout or refusal. Read Launcher version, flags, OS switch, analog version and profile dimensions.',
             effect: 'none',
             evidence: Evidence.OBSERVED,
           }) as const,
@@ -132,8 +132,8 @@ export const viaProtocol: ProtocolDefinition = {
           }
         : {
             auto: true,
-            reason: isK8He(group)
-              ? 'K8 HE USB supports read-only VIA and Keychron Launcher identification.'
+            reason: heBoard(group)
+              ? 'Keychron HE over USB supports read-only VIA and Keychron Launcher identification.'
               : 'public specification: FF60:0061 is QMK raw HID and the query is read-only',
           };
     },
@@ -148,8 +148,8 @@ export const viaProtocol: ProtocolDefinition = {
           applicable: true,
           score: 70,
           reasons: [
-            isK8He(group)
-              ? 'Keychron K8 HE USB raw HID collection FF60:0061 (VIA or Launcher)'
+            heBoard(group)
+              ? 'Keychron HE raw HID collection FF60:0061 (VIA or Launcher)'
               : 'QMK raw HID collection FF60:0061 (VIA)',
           ],
           rejections: [],
@@ -197,7 +197,7 @@ export const viaProtocol: ProtocolDefinition = {
       if (!(error instanceof TimeoutError || error instanceof ProtocolError)) throw error;
       steps.push({ name, status: 'fail', detail: error.message });
       let summary = error.message;
-      if (s.k8He && (error instanceof TimeoutError || error.details.unhandled)) {
+      if (s.he && (error instanceof TimeoutError || error.details.unhandled)) {
         const launcher = 'Keychron Launcher v2 and analog matrix v4';
         try {
           const info = await inspectHe(s);
@@ -209,8 +209,7 @@ export const viaProtocol: ProtocolDefinition = {
           return {
             status: 'pass',
             confidence: Evidence.VERIFIED,
-            summary:
-              'K8 HE confirmed magnetic settings over Launcher. VIA features are unavailable.',
+            summary: `${s.he.name} confirmed magnetic settings over Launcher. VIA features are unavailable.`,
             steps,
             facts: { viaVersion: null, launcherOnly: true, ...info },
             identified: true,
@@ -221,9 +220,8 @@ export const viaProtocol: ProtocolDefinition = {
           summary += ' ' + e.message;
         }
       }
-      if (s.k8He)
-        summary +=
-          ' Set the K8 HE to Cable, wake it, close other Launcher or VIA tabs and reconnect.';
+      if (s.he)
+        summary += ` Set the ${s.he.name} to Cable, wake it, close other Launcher or VIA tabs and reconnect.`;
       return {
         status: 'fail',
         confidence: Evidence.HYPOTHESIS,

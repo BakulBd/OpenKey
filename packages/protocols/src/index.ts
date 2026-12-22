@@ -34,14 +34,28 @@ import { hubProtocol } from './families/hub-aa55/protocol.js';
 import { razerProtocol } from './families/razer/protocol.js';
 import { wootingProtocol } from './families/wooting/protocol.js';
 import { evisionProtocol } from './families/evision/protocol.js';
+import { evisionV2Protocol } from './families/evision/v2.js';
 import {
   bloodyB820RProtocol,
   duckyProtocol,
   hyperxOriginsProtocol,
 } from './families/oem-direct/protocols.js';
+import {
+  hyperxAlloyElite2Protocol,
+  hyperxAlloyFpsProtocol,
+  hyperxAlloyOrigins60Protocol,
+  hyperxAlloyOriginsCoreProtocol,
+  hyperxOrigins265Protocol,
+} from './families/oem-direct/hyperx.js';
+import { hyteKeebTklProtocol } from './families/oem-direct/hyte-keeb.js';
+import { xpgSummonerProtocol } from './families/oem-direct/xpg-summoner.js';
+import { coolerMasterProtocol } from './families/cooler-master/index.js';
 import { steelSeriesProtocol } from './families/oem-direct/steelseries.js';
 import { logitechProtocol } from './families/logitech-hidpp/protocol.js';
-import { PLANNED_ADAPTERS } from './families/planned.js';
+import type { ProtocolDefinition } from './registry.js';
+import { kaleidoscopeProtocol } from './families/kaleidoscope/protocol.js';
+import { zmkStudioProtocol } from './families/zmk/protocol.js';
+import { SIGNATURE_ADAPTERS } from './families/signatures.js';
 
 export * from './registry.js';
 export * from './session.js';
@@ -51,7 +65,7 @@ export * from './verdict.js';
 export * from './diagnostics.js';
 export * from './conformance.js';
 export * from './ledger.js';
-export { PLANNED_ADAPTERS } from './families/planned.js';
+export { SIGNATURE_ADAPTERS } from './families/signatures.js';
 export * as sonixFeature from './families/sonix-feature/index.js';
 export * as sonixAa55 from './families/sonix-aa55/index.js';
 export * as qmkVia from './families/minor/qmk-via.js';
@@ -77,6 +91,7 @@ export * as logitechGled from './families/logitech-gled/index.js';
 export * as alienwareRgb from './families/alienware-rgb/index.js';
 export * as aulaReceiver from './families/aula-receiver/index.js';
 export * as zmk from './families/zmk/index.js';
+export * as kaleidoscope from './families/kaleidoscope/index.js';
 export * as hmk from './families/hmk/index.js';
 export * as yjxMouse from './families/yjx-mouse/index.js';
 export * as lampArray from './families/lamparray/index.js';
@@ -88,10 +103,20 @@ export * as razer from './families/razer/index.js';
 export * as wooting from './families/wooting/index.js';
 export * as evision from './families/evision/index.js';
 export * as oemDirect from './families/oem-direct/index.js';
+export * as coolerMaster from './families/cooler-master/index.js';
 export * as logitech from './families/logitech-hidpp/index.js';
 export * from './families/common/direct-lighting.js';
 
-/** Registry with every protocol family OpenKey knows, plus research-only planned adapters. */
+/**
+ * Families configured over USB serial (Web Serial). They never match a HID device, so they are not in
+ * the HID registry; the app picks one from the serial port's USB identity.
+ */
+export const SERIAL_PROTOCOLS: readonly ProtocolDefinition[] = [
+  zmkStudioProtocol,
+  kaleidoscopeProtocol,
+];
+
+/** Registry with every HID protocol family OpenKey knows, plus descriptor-only signatures. */
 export function createDefaultRegistry(): ProtocolRegistry {
   const r = new ProtocolRegistry()
     .register(sonixFeatureProtocol)
@@ -129,12 +154,21 @@ export function createDefaultRegistry(): ProtocolRegistry {
     .register(razerProtocol)
     .register(wootingProtocol)
     .register(evisionProtocol)
+    .register(evisionV2Protocol)
     .register(bloodyB820RProtocol)
     .register(hyperxOriginsProtocol)
+    .register(hyperxAlloyElite2Protocol)
+    .register(hyperxAlloyOrigins60Protocol)
+    .register(hyperxAlloyOriginsCoreProtocol)
+    .register(hyperxOrigins265Protocol)
+    .register(hyperxAlloyFpsProtocol)
     .register(duckyProtocol)
+    .register(xpgSummonerProtocol)
+    .register(hyteKeebTklProtocol)
+    .register(coolerMasterProtocol)
     .register(steelSeriesProtocol)
     .register(logitechProtocol);
-  for (const p of PLANNED_ADAPTERS) r.plan(p);
+  for (const p of SIGNATURE_ADAPTERS) r.plan(p);
   return r;
 }
 export * as example from './families/example/index.js';

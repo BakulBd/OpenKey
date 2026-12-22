@@ -7,6 +7,25 @@ export interface SonixFeatureVariant {
   profile: ModelProfile;
   /** True when the product string matched a known model; false for the generic fallback. */
   known: boolean;
+  /** The owner named the model, because the keyboard only reports a generic USB name. */
+  chosen?: boolean;
+  /**
+   * Only the lighting commands were captured for this model, so the driver sends those exactly as the
+   * vendor software does and refuses everything else (keymap, macros, settings, clock, screen).
+   */
+  lightingOnly?: boolean;
+}
+
+/**
+ * Models that report a generic product string ("USB KEYBOARD"), so only their owner can name them.
+ * Never matched by name, PID or fingerprint: other keyboards share all three.
+ */
+const CHOOSABLE: readonly { profile: string; lightingOnly: boolean }[] = [
+  { profile: 'ajazz-ak35i-v4', lightingOnly: true },
+];
+
+export function modelChoices(): { id: string; model: string }[] {
+  return CHOOSABLE.map((c) => ({ id: c.profile, model: getProfile(c.profile)!.model }));
 }
 
 const BY_PRODUCT: Record<string, string> = {
@@ -44,9 +63,20 @@ export const SCREEN_CHOICES: readonly TftGeometry[] = [
  * PID 0x8009 is a generic Sonix PID shared by many AJAZZ boards (AK820, AK980 PRO, NS87 …), so the
  * USB product string – the same key the official drivers use – selects the model parameters.
  */
-export function resolveVariant(productName: string): SonixFeatureVariant {
+export function resolveVariant(productName: string, chosenId?: string | null): SonixFeatureVariant {
   const id = BY_PRODUCT[productName.trim()];
   const profile = id ? getProfile(id) : undefined;
   if (profile) return { id: profile.variant, profile, known: true };
+  const choice = CHOOSABLE.find((c) => c.profile === chosenId);
+  if (choice) {
+    const chosen = getProfile(choice.profile)!;
+    return {
+      id: chosen.variant,
+      profile: chosen,
+      known: false,
+      chosen: true,
+      lightingOnly: choice.lightingOnly,
+    };
+  }
   return { id: 'generic', profile: getProfile('ak820-max-plus')!, known: false };
 }

@@ -7,10 +7,12 @@ import dongle from '../../../devices/ak820-dongle.json' with { type: 'json' };
 import proQmk from '../../../devices/ak820-pro-qmk.json' with { type: 'json' };
 import f108Pro from '../../../devices/aula-f108-pro.json' with { type: 'json' };
 import ak35i from '../../../devices/ajazz-ak35i-v3-max.json' with { type: 'json' };
+import ak35iV4 from '../../../devices/ajazz-ak35i-v4.json' with { type: 'json' };
 import nova75 from '../../../devices/aula-nova75.json' with { type: 'json' };
 import layoutMax from './layouts/ak820-max.json' with { type: 'json' };
 import layoutPro from './layouts/ak820-pro.json' with { type: 'json' };
 import layoutProOnline from './layouts/ak820-pro-online.json' with { type: 'json' };
+import layoutAk35iV4 from './layouts/ajazz-ak35i-v4-iso-de.json' with { type: 'json' };
 import layoutNova75 from './layouts/aula-nova75.json' with { type: 'json' };
 import layoutAk820Rgb from './layouts/ajazz-ak820-rgb.json' with { type: 'json' };
 import layoutRkR75 from './layouts/rk-r75.json' with { type: 'json' };
@@ -73,6 +75,7 @@ export const PROFILES: readonly ModelProfile[] = [
   proQmk,
   f108Pro,
   ak35i,
+  ak35iV4,
   nova75,
 ] as unknown as ModelProfile[];
 
@@ -190,6 +193,7 @@ export const LAYOUTS: Record<string, KeyboardLayout> = {
   'ak820-pro': layoutPro as KeyboardLayout,
   'ak820-pro-online': layoutProOnline as KeyboardLayout,
   'aula-nova75': layoutNova75 as KeyboardLayout,
+  'ajazz-ak35i-v4-iso-de': layoutAk35iV4 as KeyboardLayout,
   'ajazz-ak820-rgb': layoutAk820Rgb as KeyboardLayout,
   'rk-r75': layoutRkR75 as KeyboardLayout,
   'dareu-cool68': layoutDareuCool68 as KeyboardLayout,

@@ -58,6 +58,24 @@ export interface EffectCatalog {
   customEffect?: number;
 }
 
+/**
+ * The part of a configuration its effect actually uses. Written and read-back values are compared
+ * on this: a keyboard need not keep, say, the direction for an effect that has none.
+ */
+export function usedRgbFields(c: RgbConfig, catalog: EffectCatalog): Partial<RgbConfig> {
+  const use = catalog.effects.find((e) => e.id === c.effect)?.controls;
+  if (!use) return c;
+  return {
+    effect: c.effect,
+    ...(use.color ? { color: c.color } : {}),
+    ...(use.colorful ? { colorful: c.colorful } : {}),
+    ...(use.color2 && c.color2 ? { color2: c.color2 } : {}),
+    ...(use.brightness ? { brightness: c.brightness } : {}),
+    ...(use.speed ? { speed: c.speed } : {}),
+    ...(use.direction.length ? { direction: c.direction } : {}),
+  };
+}
+
 /** Per-key colours keyed by LED index. */
 export type PerKeyRgb = Record<number, Rgb>;
 

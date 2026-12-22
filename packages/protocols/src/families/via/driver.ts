@@ -1,5 +1,5 @@
 import { viaProfileFor, type ViaProfile } from '@openkey/devices/catalog';
-import { inspectHe, k8Travel, KeychronHe } from './keychron-he.js';
+import { heTravel, inspectHe, KeychronHe } from './keychron-he.js';
 import { inspectLauncher, readTimers, setWirelessSleep, SLEEP_PRESETS } from './keychron.js';
 import {
   BaseKeyboardDriver,
@@ -159,7 +159,7 @@ export class ViaDriver extends BaseKeyboardDriver {
     const profile = viaProfileFor(id);
     this.he = null;
     if (this.opts.launcherOnly) {
-      if (!s.k8He || !profile) throw new ProtocolError('K8 HE USB interface required.');
+      if (!s.he || !profile) throw new ProtocolError('This HE keyboard needs its USB cable.');
       const { buildBoard } = await import('./board-layouts.js');
       this.profile = profile;
       this.definition = buildBoard(profile).definition;
@@ -199,9 +199,9 @@ export class ViaDriver extends BaseKeyboardDriver {
         this.profile = profile;
         this.effects = board.effects;
         this.vendorKeys = board.vendorKeys;
-        if (s.k8He) {
-          const info = await this.connectHe(s).catch(() => undefined);
-          // The first K8 HE builds only include the 23 standard effects.
+        if (profile.hallEffect) {
+          const info = s.he ? await this.connectHe(s).catch(() => undefined) : undefined;
+          // The first HE builds only include the 23 standard effects.
           if (!info?.extendedRgb) this.effects = board.effects.slice(0, 23);
         }
         if (profile.launcher)
@@ -433,7 +433,7 @@ export class ViaDriver extends BaseKeyboardDriver {
   }
 
   get analogTravel() {
-    return this.he ? k8Travel : undefined;
+    return this.he ? heTravel : undefined;
   }
 
   get analogProfile(): number | undefined {
@@ -441,12 +441,12 @@ export class ViaDriver extends BaseKeyboardDriver {
   }
 
   async getActuations() {
-    if (!this.he) throw new ProtocolError('No confirmed K8 HE profile.');
+    if (!this.he) throw new ProtocolError('No confirmed HE profile.');
     return this.he.read();
   }
 
   async setActuations(changes: Parameters<KeychronHe['write']>[0]) {
-    if (!this.he) throw new ProtocolError('No confirmed K8 HE profile.');
+    if (!this.he) throw new ProtocolError('No confirmed HE profile.');
     return this.he.write(changes);
   }
 
@@ -634,11 +634,12 @@ export class ViaDriver extends BaseKeyboardDriver {
       fields.push({
         key: 'builtin',
         label: 'Built-in layout',
-        value: this.profile.name + ' · ANSI RGB',
+        value: this.profile.name,
         confidence: Evidence.OBSERVED,
         source: this.getLayout().source,
       });
-      if (layer !== undefined)
+      // Numpads and Lemokey boards have one base layer and no such switch.
+      if (layer !== undefined && this.profile.layers.includes('Windows'))
         fields.push({
           key: 'defaultLayer',
           label: 'OS switch at connection',
@@ -650,7 +651,7 @@ export class ViaDriver extends BaseKeyboardDriver {
     if (this.opts.launcherOnly)
       return {
         model: this.profile!.name,
-        profileId: 'keychron-he-3434-0e80',
+        profileId: `keychron-he-${this.profile!.id.toLowerCase().replace(':', '-')}`,
         identity: id,
         transport: this.transport,
         firmware: { version: null, source: 'VIA unavailable', confidence: Evidence.UNKNOWN },

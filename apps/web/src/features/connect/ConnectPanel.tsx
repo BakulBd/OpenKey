@@ -1,9 +1,12 @@
 import { VIA_PROFILES } from '@openkey/devices/catalog';
 import { useState } from 'react';
-import { DEMO_KINDS, useKeyboard } from '../../state/keyboard.js';
+import { DEMO_KINDS } from '../../state/demo-kinds.js';
+import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
 import type { MessageKey } from '../../i18n/i18n.js';
 import { Icon } from '../../components/Icon.js';
+import { BoardOutline } from './BoardOutline.js';
+import { MoreButton, useSteps } from '../../components/steps.js';
 import { Spinner } from '../../components/ui.js';
 import { href } from '../../app/router.js';
 import { AccessHelp, PlatformGuide } from './PlatformSetup.js';
@@ -37,7 +40,7 @@ export function ConnectPanel({ compact = false }: { compact?: boolean }) {
     conn,
     status,
     accessProblem,
-    connectZmk,
+    connectSerial,
     serialAvailable,
   } = useKeyboard();
   const busy = conn.status !== 'DISCONNECTED';
@@ -69,25 +72,27 @@ export function ConnectPanel({ compact = false }: { compact?: boolean }) {
         >
           <Icon name="play" /> {t('action.demo')}
         </button>
+      </div>
+      <div className="more-ways">
         <button
           type="button"
-          className="btn ghost large"
+          className="link-button"
           disabled={!support.available || busy}
           onClick={() => void inspect()}
         >
-          <Icon name="lab" /> {t('action.inspect')}
+          {t('action.inspect')}
         </button>
+        {serialAvailable && (
+          <button
+            type="button"
+            className="link-button"
+            disabled={busy}
+            onClick={() => void connectSerial()}
+          >
+            {t('action.connectSerial')}
+          </button>
+        )}
       </div>
-      {serialAvailable && (
-        <button
-          type="button"
-          className="btn ghost small zmk-connect"
-          disabled={busy}
-          onClick={() => void connectZmk()}
-        >
-          <Icon name="keymap" /> {t('action.connectZmk')}
-        </button>
-      )}
       {!compact && <DemoPicker />}
 
       {status.mode === 'connecting' && (
@@ -203,6 +208,66 @@ export function ConnectionHelp({ compact = false }: { compact?: boolean }) {
   );
 }
 
+type Tag = 'screen' | 'he' | 'perKey' | 'rgb' | 'knob' | 'layers' | 'mouse' | 'split' | 'wireless';
+const TAG_KEY: Record<Tag, MessageKey> = {
+  screen: 'compat.hw.tft',
+  he: 'compat.hw.he',
+  perKey: 'compat.hw.perKey',
+  rgb: 'compat.hw.rgb',
+  knob: 'compat.hw.encoder',
+  layers: 'landing.feat.keymap',
+  mouse: 'demo.pointer',
+  split: 'demo.split',
+  wireless: 'demo.wireless',
+};
+/** Brand filter and what each demo is worth opening for. */
+const DEMO_INFO: Record<(typeof DEMO_KINDS)[number], [brand: string, ...tags: Tag[]]> = {
+  ak820: ['AJAZZ', 'screen', 'perKey', 'knob'],
+  'ak820-crs': ['AJAZZ', 'wireless'],
+  'ajazz-generic': ['AJAZZ', 'perKey', 'layers'],
+  'ak680-max': ['AJAZZ', 'he', 'perKey', 'layers'],
+  'rk-c87he': ['Royal Kludge', 'he', 'perKey', 'layers'],
+  'mad68-he': ['MADLIONS', 'he', 'perKey', 'layers'],
+  gmk87: ['Zuoya', 'screen', 'rgb'],
+  cool68: ['Dareu', 'he', 'perKey', 'layers'],
+  via: ['', 'layers', 'rgb'],
+  vial: ['', 'layers', 'rgb'],
+  zmk: ['', 'split', 'layers'],
+  'keyboardio-model-100': ['Keyboardio', 'split', 'layers'],
+  'dygma-defy': ['Dygma', 'split', 'layers'],
+  hmk: ['', 'he', 'layers'],
+  'dareu-cool60': ['Dareu', 'rgb'],
+  'drunkdeer-a75': ['DrunkDeer', 'he', 'perKey'],
+  'nuphy-air60he': ['NuPhy', 'he', 'perKey'],
+  'monsgeek-fun60': ['MonsGeek', 'he', 'rgb', 'layers'],
+  'aula-win60he': ['AULA', 'he', 'perKey', 'layers'],
+  'logitech-g810': ['Logitech', 'perKey'],
+  'alienware-aw410k': ['Alienware', 'perKey'],
+  'cherry-mx3s': ['Cherry', 'perKey'],
+  'roccat-vulcan': ['Roccat', 'perKey'],
+  'fnatic-streak': ['Fnatic', 'perKey'],
+  'mountain-everest': ['Mountain', 'perKey'],
+  'corsair-k100': ['Corsair', 'perKey', 'layers'],
+  'cooler-master-mk750': ['Cooler Master', 'perKey'],
+  'hyperx-origins-60': ['HyperX', 'perKey'],
+  'hyte-keeb-tkl': ['HYTE', 'perKey'],
+  'endorfy-omnis': ['Endorfy', 'perKey'],
+  'asus-azoth': ['ASUS', 'perKey', 'layers'],
+  lamparray: ['', 'perKey'],
+  razer: ['Razer', 'perKey', 'layers'],
+  aj139: ['AJAZZ', 'mouse'],
+  aj179: ['AJAZZ', 'mouse', 'rgb'],
+  'aula-f75': ['AULA', 'rgb', 'layers'],
+  'aula-f99-usb': ['AULA', 'rgb', 'layers'],
+  'aula-f99-bt': ['AULA', 'wireless', 'perKey', 'layers'],
+  'aula-f87s': ['AULA', 'perKey', 'layers'],
+  'rk-r75': ['Royal Kludge', 'perKey', 'knob', 'layers'],
+  rk61: ['Royal Kludge', 'perKey', 'layers'],
+  mk870: ['FL Esports', 'perKey', 'layers'],
+};
+/** Demos per step; the first ones cover every kind of editor. */
+const STEP = 12;
+
 export function DemoPicker() {
   const t = useT();
   const { conn, connectDemo } = useKeyboard();
@@ -214,48 +279,51 @@ export function DemoPicker() {
     setQuery('');
     setBrand('');
   };
-  const demos = DEMO_KINDS.map((kind) => ({
-    kind,
-    label: t(`demo.${kind}` as MessageKey),
-    brand: kind.startsWith('aula-')
-      ? 'AULA'
-      : kind.startsWith('rk')
-        ? 'RK'
-        : kind.startsWith('ak') || kind.startsWith('aj')
-          ? 'AJAZZ'
-          : kind.startsWith('nuphy-')
-            ? 'NuPhy'
-            : kind === 'cool68' || kind === 'dareu-cool60'
-              ? 'Dareu'
-              : '',
-    id: kind === 'ak820-crs' ? '1A2C:8FFF' : kind,
-    detail:
-      kind === 'ak820-crs'
-        ? '1A2C:8FFF'
-        : kind === 'aj139' || kind === 'aj179'
-          ? t('demo.pointer')
-          : t('demo.keyboard'),
-  }));
+  const demos = DEMO_KINDS.map((kind) => {
+    const [maker, ...tags] = DEMO_INFO[kind];
+    return {
+      kind,
+      label: t(`demo.${kind}`),
+      brand: maker,
+      id: kind === 'ak820-crs' ? '1A2C:8FFF' : kind,
+      tags,
+      usb: '',
+    };
+  });
   const profiles = VIA_PROFILES.map((p) => ({
     kind: `via:${p.id}` as const,
     label: p.name,
     brand: p.brand,
     id: p.id,
-    detail: t('demo.layers', { count: p.layers.length }) + ' · ' + p.id,
+    tags: [
+      ...(p.hallEffect ? (['he'] as const) : (['layers'] as const)),
+      ...(p.encoderSlot !== null ? (['knob'] as const) : []),
+    ] as Tag[],
+    usb: p.id,
   }));
   const matches = [...demos, ...profiles].filter(
     (p) =>
       normalize(p.label + p.id).includes(search) || normalize(p.brand + p.label).includes(search),
   );
   const options = matches.filter((p) => !brand || brand === p.brand);
-  const brands = [...new Set(['', ...demos.map((d) => d.brand), ...profiles.map((p) => p.brand)])];
+  const { shown, left, all } = useSteps(options, STEP, `${brand}:${query}`);
+  const counts = new Map<string, number>();
+  for (const p of [...demos, ...profiles]) counts.set(p.brand, (counts.get(p.brand) ?? 0) + 1);
+  // A brand with one demo is found by search; a filter for it would only add noise.
+  const brands = [
+    '',
+    ...[...counts]
+      .filter(([b, n]) => b && n > 1)
+      .sort((a, b) => b[1] - a[1])
+      .map(([b]) => b),
+  ];
 
   return (
     <section className="demo-picker" aria-label={t('demo.pick')}>
-      <div className="row wrap between">
+      <div className="section-head">
         <div>
-          <strong>{t('demo.pick')}</strong>
-          <p className="small muted">{t('demo.local')}</p>
+          <h2>{t('demo.pick')}</h2>
+          <p className="muted">{t('demo.local')}</p>
         </div>
         <div className="demo-search">
           <Icon name="search" size={16} />
@@ -292,33 +360,21 @@ export function DemoPicker() {
         {t('demo.count', { count: options.length })}
       </span>
       <div className="demo-options" key={brand + ':' + query}>
-        {options.map(({ kind: k, label, id, brand: maker, detail }) => (
+        {shown.map(({ kind: k, label, tags, usb }) => (
           <button
             key={k}
-            title={maker && k.startsWith('via:') ? id + ' · USB · ANSI RGB' : undefined}
+            title={usb ? `${usb} · USB` : undefined}
             type="button"
-            className="chip"
+            className="demo"
             aria-label={label}
             disabled={conn.status !== 'DISCONNECTED'}
             onClick={() => void connectDemo(k)}
           >
-            <span className="demo-icon">
-              <Icon
-                name={
-                  k === 'aj139' || k === 'aj179'
-                    ? 'mouse'
-                    : k === 'ak820' || k === 'gmk87'
-                      ? 'screen'
-                      : 'keymap'
-                }
-                size={19}
-              />
-            </span>
-            <span>
-              <strong>{label}</strong>
-              <small>{detail}</small>
-            </span>
-            <Icon name="play" size={14} />
+            <BoardOutline kind={k} mouse={tags.includes('mouse')} />
+            <strong>{label}</strong>
+            <small>
+              {[...tags.slice(0, 2).map((tag) => t(TAG_KEY[tag])), usb].filter(Boolean).join(' · ')}
+            </small>
           </button>
         ))}
         {!options.length && (
@@ -330,6 +386,7 @@ export function DemoPicker() {
           </div>
         )}
       </div>
+      <MoreButton left={left} onClick={all} />
     </section>
   );
 }
