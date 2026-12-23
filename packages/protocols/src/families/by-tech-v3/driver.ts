@@ -393,10 +393,12 @@ export class ByTechV3Driver extends BaseKeyboardDriver {
     const layerIdx = this.layerNumber(layer);
     const { positions, posToSlot } = this.positions();
     const map = await this.s().getKeys(layerIdx, positions);
+    const factory = layerIdx === 0 ? factoryCodesForLayout(this.getLayout()) : null;
     const slots: Record<number, KeyAction> = {};
     for (const [pos, code] of map) {
       const slot = posToSlot.get(pos);
-      if (slot !== undefined) slots[slot] = decodeAction(code);
+      if (slot === undefined) continue;
+      slots[slot] = code === factory?.get(slot) ? { kind: 'default' } : decodeAction(code);
     }
     return { layer, slots, provenance: 'device', updatedAt: new Date().toISOString() };
   }

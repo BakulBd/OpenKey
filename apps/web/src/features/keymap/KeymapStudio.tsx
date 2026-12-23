@@ -14,8 +14,10 @@ import {
   markApplied,
   pushHistory,
   redo,
+  slotsToSend,
   undo,
   usageName,
+  withoutDefaults,
 } from '@openkey/core';
 import type {
   FeatureId,
@@ -35,6 +37,7 @@ import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { KeyPicker } from './KeyPicker.js';
 import { DefinitionPanel } from './DefinitionPanel.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
+import { KeyPairs, hasKeyPairs } from '../shared/KeyPairs.js';
 import { KEYCODE_EVENT } from '../../app/CommandPalette.js';
 import { href } from '../../app/router.js';
 
@@ -61,9 +64,11 @@ const needsDefinition = (d: unknown): boolean => !!(d as Partial<NeedsDefinition
 
 export default function KeymapStudio() {
   const t = useT();
-  const { device, apply, gate } = useKeyboard();
+  const { device, apply, gate, read } = useKeyboard();
   const [layer, setLayer] = useState<LayerId>(() => device?.driver.initialLayer ?? 'base');
   const [histories, setHistories] = useState<Partial<Record<LayerId, History<Slots>>>>({});
+  /** What untouched keys do, where the keyboard says so (its Fn functions). */
+  const [factory, setFactory] = useState<Partial<Record<LayerId, Slots>>>({});
   const [provenance, setProvenance] = useState<KeymapState['provenance']>('mirror');
   const [selected, setSelected] = useState<number | null>(null);
   const [query, setQuery] = useState('');
@@ -88,6 +93,7 @@ export default function KeymapStudio() {
     (d) => d.getKeymap(layer),
     (s) => {
       setProvenance(s.provenance);
+      setFactory((x) => ({ ...x, [layer]: s.factory }));
       setHistories((x) => ({ ...x, [layer]: createHistory<Slots>({ ...s.slots }) }));
     },
     !!h || waiting,
@@ -144,7 +150,7 @@ export default function KeymapStudio() {
     action?.kind === 'keyboard' &&
     action.usage === usage &&
     action.modifiers === 0;
-  const kinds = device.driver.getKeyActionKinds();
+  const kinds = device.driver.getKeyActionKinds(layer);
   const layers = device.driver.getLayerIds();
   const layerName = (l: LayerId) =>
     device.driver.getLayerLabel(l) ??
@@ -164,6 +170,17 @@ export default function KeymapStudio() {
   const support = caps[feature(layer)];
   const g = gate(feature(layer));
   const describe = (a: KeyAction) => describeAction(a, usageName);
+  const own = (slot: number): KeyAction | undefined => {
+    const action = h.present[slot];
+    return action?.kind === 'default' ? undefined : action;
+  };
+  /** What to print on a key: its own action, or the factory's where the keyboard names it. */
+  const shownAction = (slot: number) => own(slot) ?? factory[layer]?.[slot];
+  /** Like `describe`, and for an untouched key what it does. */
+  const describeKey = (a: KeyAction) => {
+    const original = a.kind === 'default' && selected !== null && factory[layer]?.[selected];
+    return original ? t('keymap.defaultIs', { action: describe(original) }) : describe(a);
+  };
   const locked = (slot: number) => layer === 'fn' && !!keyBySlot(layout, slot)?.fnLocked;
 
   const setAction = (a: KeyAction) => {
@@ -206,7 +223,13 @@ export default function KeymapStudio() {
           }),
         );
       },
-      apply: (slots) => device.driver.setKeymap({ layer, slots, provenance: 'mirror' }),
+      apply: (slots) =>
+        device.driver.setKeymap({
+          layer,
+          slots: slotsToSend(h.applied, slots),
+          provenance: 'mirror',
+        }),
+      normalize: withoutDefaults,
       // Only a firmware read counts as verification; a remembered mirror would fake it.
       ...(support.read === 'device'
         ? { readbackFromDevice: async () => (await device.driver.getKeymap(layer)).slots }
@@ -215,6 +238,21 @@ export default function KeymapStudio() {
     const r = await apply(feature(layer), tx, h.applied, h.present);
     track.record(r);
     if (r && (r.outcome === 'VERIFIED' || r.outcome === 'SENT_UNVERIFIED')) setH(markApplied(h));
+  };
+
+  /** A key pair is stored in the key map: read it again, and keep edits made in the meantime. */
+  const reload = async () => {
+    const fresh = await read(t('keymap.read'), (d) => d.getKeymap('base'));
+    if (!fresh) return;
+    setHistories((x) => {
+      const edits = x.base ? keymapChanges(x.base.applied, x.base.present) : [];
+      const next = createHistory<Slots>({ ...fresh.slots });
+      const edited = Object.fromEntries(edits.map((e) => [e.slot, e.after]));
+      return {
+        ...x,
+        base: edits.length ? pushHistory(next, { ...next.present, ...edited }) : next,
+      };
+    });
   };
 
   const restoreDefaults = async () => {
@@ -227,6 +265,15 @@ export default function KeymapStudio() {
     track.record(r);
     if (r && r.outcome !== 'FAILED' && r.outcome !== 'REJECTED')
       setH(markApplied(pushHistory(h, {}), {}));
+  };
+
+  const shapes = device.driver.getKeyShapes?.() ?? [];
+  /** Nothing is sent: OpenKey remembers the shape and reads the keys again. */
+  const changeShape = async (id: string) => {
+    await device.driver.setKeyShape?.(id);
+    setSelected(null);
+    setFactory({});
+    setHistories({});
   };
 
   const label = (slot: number) => keyBySlot(layout, slot)?.label ?? `#${slot}`;
@@ -289,64 +336,92 @@ export default function KeymapStudio() {
           >
             <Icon name="redo" />
           </button>
+          {shapes.length > 0 && (
+            <label className="inline-select">
+              {t('keymap.shape')}
+              <select
+                value={device.driver.keyShape}
+                // The other shape numbers some keys differently: apply or undo edits first.
+                disabled={totalPending > 0}
+                onChange={(e) => void changeShape(e.target.value)}
+              >
+                {shapes.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {t(s.shape === 'iso' ? 'keymap.shapeIso' : 'keymap.shapeAnsi')}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <SourceNote source={provenance === 'device' ? 'device' : 'mirror'} />
         </div>
       </div>
       <WriteGateNote gate={g} />
       <div className="studio">
-        <Card className="studio-board">
-          <KeyboardView
-            scrollHint={t('kb.scrollHint')}
-            layout={layout}
-            label={t('keymap.boardLabel', { name: layout.name })}
-            selected={selected}
-            legend={(k) => {
-              const action = h.present[k.slot];
-              return action && !matchesLegend(k.usage, action) ? describe(action) : undefined;
-            }}
-            shortLegend={(k) => {
-              const action = h.present[k.slot];
-              if (via && action?.kind === 'special' && action.code === 1) return '▽';
-              return action && capAction(action, capUsageName);
-            }}
-            highlight={(k) =>
-              !actionsEqual(h.present[k.slot] ?? DEFAULT, h.applied[k.slot] ?? DEFAULT)
-            }
-            locked={(k) => locked(k.slot)}
-            onKey={(k) => select(k.slot)}
-          />
-          <div className="legend-help small muted">
-            <span>
-              <span className="swatch staged" /> {t('keymap.stagedLegend')}
-            </span>
-            {layout.keys.some((k) => k.label) && (
+        <div className="studio-main">
+          <Card className="studio-board">
+            <KeyboardView
+              scrollHint={t('kb.scrollHint')}
+              layout={layout}
+              label={t('keymap.boardLabel', { name: layout.name })}
+              selected={selected}
+              legend={(k) => {
+                const action = shownAction(k.slot);
+                return action && !matchesLegend(k.usage, action) ? describe(action) : undefined;
+              }}
+              mapped={(k) => !!own(k.slot)}
+              shortLegend={(k) => {
+                const action = shownAction(k.slot);
+                if (via && action?.kind === 'special' && action.code === 1) return '▽';
+                return action && capAction(action, capUsageName);
+              }}
+              highlight={(k) =>
+                !actionsEqual(h.present[k.slot] ?? DEFAULT, h.applied[k.slot] ?? DEFAULT)
+              }
+              locked={(k) => locked(k.slot)}
+              onKey={(k) => select(k.slot)}
+            />
+            <div className="legend-help small muted">
               <span>
-                <span className="swatch mapped" /> {t('keymap.mappedLegend')}
+                <span className="swatch staged" /> {t('keymap.stagedLegend')}
               </span>
+              {layout.keys.some((k) => k.label) && (
+                <span>
+                  <span className="swatch mapped" /> {t('keymap.mappedLegend')}
+                </span>
+              )}
+              {via &&
+                Object.values(h.present).some((a) => a.kind === 'special' && a.code === 1) && (
+                  <span>▽ {t('keymap.transparent')}</span>
+                )}
+              {layer === 'fn' && layout.keys.some((k) => k.fnLocked) && (
+                <span>
+                  <span className="swatch locked" /> {t('keymap.lockedLegend')}
+                </span>
+              )}
+            </div>
+            {physical.length > 0 && (
+              <ul className="physical small">
+                {physical.map((f) => (
+                  <li key={f}>
+                    <strong>{t(`feature.${f}`)}:</strong>{' '}
+                    {caps[f].value ?? t(`status.${caps[f].status}`)}
+                    {f === 'encoder' && caps[f].write === false && (
+                      <span className="muted"> — {t('keymap.encoderFixed')}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
             )}
-            {via && Object.values(h.present).some((a) => a.kind === 'special' && a.code === 1) && (
-              <span>▽ {t('keymap.transparent')}</span>
+          </Card>
+          {/* Magnetic boards have the pairs next to their switch settings. */}
+          {layer === 'base' &&
+            totalPending === 0 &&
+            !caps.actuation.write &&
+            hasKeyPairs(device.driver) && (
+              <KeyPairs feature="keymap" onChanged={() => void reload()} />
             )}
-            {layer === 'fn' && layout.keys.some((k) => k.fnLocked) && (
-              <span>
-                <span className="swatch locked" /> {t('keymap.lockedLegend')}
-              </span>
-            )}
-          </div>
-          {physical.length > 0 && (
-            <ul className="physical small">
-              {physical.map((f) => (
-                <li key={f}>
-                  <strong>{t(`feature.${f}`)}:</strong>{' '}
-                  {caps[f].value ?? t(`status.${caps[f].status}`)}
-                  {f === 'encoder' && caps[f].write === false && (
-                    <span className="muted"> — {t('keymap.encoderFixed')}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+        </div>
         <div ref={inspector} className="studio-side">
           <Card
             title={
@@ -362,11 +437,11 @@ export default function KeymapStudio() {
                 <div className="key-now" aria-live="polite">
                   <div>
                     <span className="muted small">{t('keymap.assigned')}</span>
-                    <strong>{describe(current)}</strong>
+                    <strong>{describeKey(current)}</strong>
                   </div>
                   {keyChanged ? (
                     <span className="pill staged-pill">
-                      {t('keymap.changedFrom', { was: describe(appliedAction) })}
+                      {t('keymap.changedFrom', { was: describeKey(appliedAction) })}
                     </span>
                   ) : via ? (
                     <SourceNote source="device" />
@@ -403,8 +478,10 @@ export default function KeymapStudio() {
                   macroSlots={macroSlots}
                   query={query}
                   onQuery={setQuery}
-                  specials={device.driver.getSpecialActions()}
+                  specials={device.driver.getSpecialActions(layer)}
                   layerCount={layers.length}
+                  dynamicMm={device.driver.dynamicKeyMm}
+                  ownUsage={key?.usage ?? 0}
                 />
               </>
             )}

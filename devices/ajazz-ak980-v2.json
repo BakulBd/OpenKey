@@ -1,0 +1,64 @@
+{
+  "$schema": "./device.schema.json",
+  "id": "ajazz-ak980-v2",
+  "model": "AJAZZ AK980 V2",
+  "notes": "96% board with a knob and a 240×135 screen on the AJAZZ Windows-driver protocol. Its USB product string is not published, so the owner picks the model on the device page. The keyboard keeps one animation, and every clock packet shows the clock page.",
+  "vendorIds": ["0x0C45"],
+  "productIds": ["0x8009"],
+  "productNames": [],
+  "firmwareRange": {
+    "min": null,
+    "max": null,
+    "tested": []
+  },
+  "usagePages": ["0xFF13", "0xFF68"],
+  "usages": {
+    "0xFF13": ["0x01"],
+    "0xFF68": ["0x61"]
+  },
+  "protocolFamily": "sonix-feature",
+  "variant": "ak980-v2",
+  "layout": "ajazz-ak980-v2",
+  "transportModes": {
+    "usb": {
+      "configuration": "partial",
+      "evidence": "donglover69/sonix-keyboard-studio (MIT) and YellowHearth1's AK980 V2 notes: lighting, per-key colours, options, both key layers, macros, clock and screen tested on the keyboard by the sources; not yet run by OpenKey."
+    },
+    "2.4ghz": {
+      "configuration": "unsupported",
+      "evidence": "The 0C45:FEFE receiver only reports the battery and sets the clock (command pages FF60); the vendor driver does not configure the keyboard over it either."
+    },
+    "bluetooth": {
+      "configuration": "unsupported",
+      "evidence": "This firmware family does not accept configuration over Bluetooth."
+    }
+  },
+  "tft": {
+    "width": 240,
+    "height": 135,
+    "maxFrames": 140,
+    "slots": 1,
+    "headerBytes": 256,
+    "chunkBytes": 4096,
+    "delayUnitMs": 2
+  },
+  "rgb": {
+    "brightnessMax": 5,
+    "speedMax": 5,
+    "defaultEffect": null,
+    "perKey": true
+  },
+  "macros": {
+    "slots": 100,
+    "storageBytes": 3584,
+    "eventBudgetBytes": 2700
+  },
+  "knob": {
+    "configurable": false,
+    "note": "The knob is firmware-controlled: Fn + knob press switches between volume and the screen menu."
+  },
+  "evidence": [
+    "donglover69/sonix-keyboard-studio (MIT): model table and key layout from the vendor rgb-keyboard.xml",
+    "YellowHearth1's AK980 V2 protocol notes (facts only): USB interfaces, commands and what was tested on the keyboard"
+  ]
+}

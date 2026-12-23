@@ -1,5 +1,13 @@
 import { ProtocolError, modifierBitForUsage } from '@openkey/core';
-import type { KeyAction, KeyboardLayout, MouseAction, PerKeyRgb, Rgb } from '@openkey/core';
+import type {
+  KeyAction,
+  KeyboardLayout,
+  MacroPlayMode,
+  MouseAction,
+  PerKeyRgb,
+  Rgb,
+} from '@openkey/core';
+import { PAGE_MARKER } from './constants.js';
 
 /**
  * Key matrix and per-key colours of BY Tech ("BeiYing") boards, from RK's own web driver
@@ -22,6 +30,11 @@ export const MATRIX_BYTES = MATRIX_KEYS * 4;
 export const LED_COUNT = 126;
 export const COLOR_BYTES = LED_COUNT * 3;
 export const SELF_DEFINE_EFFECT = 18;
+/**
+ * AULA and AJAZZ boards (`Fw=24`, `MatrixLen=128`, `CRC=1`) keep 128 entries per layer; the last one is
+ * the end marker `00 00 5A A5`. A block without it is not written back.
+ */
+export const MARKED_MATRIX_BYTES = 512;
 
 export const MatrixCmd = {
   GET_KEY_MATRIX: 0x83,
@@ -36,7 +49,15 @@ export const WIN_TABLE = 0;
 export const matrixParameter = (layer: number, table = WIN_TABLE): number =>
   (layer & 0x03) | ((table & 0x01) << 2);
 
-const TYPE = { KEYBOARD: 0, MOUSE: 1, MEDIA: 2, SPECIAL: 7, LIGHTING: 8, FN: 0x0d } as const;
+const TYPE = {
+  KEYBOARD: 0,
+  MOUSE: 1,
+  MEDIA: 2,
+  MACRO: 3,
+  SPECIAL: 7,
+  LIGHTING: 8,
+  FN: 0x0d,
+} as const;
 
 const MOUSE: Record<string, number> = {
   left: 1,
@@ -179,6 +200,38 @@ export function describeCode(code: number): string | null {
   return null;
 }
 
+/**
+ * Macro keys of the AULA and AJAZZ boards: `[3, mode, count, macro]`. Mode 1 plays the macro `count`
+ * times, 2 repeats it while the key is held, 4 repeats it until a key is pressed.
+ */
+const MACRO_MODE: Record<MacroPlayMode, number> = {
+  once: 1,
+  repeat: 1,
+  'while-held': 2,
+  toggle: 4,
+};
+
+export function encodeMacroKey(a: Extract<KeyAction, { kind: 'macro' }>): number {
+  const count = a.mode === 'repeat' ? Math.round(a.repeat) : 1;
+  if (count < 1 || count > 0xff) throw new ProtocolError('A macro can repeat 1 to 255 times.');
+  if (a.index < 0 || a.index > 0xff) throw new ProtocolError('Macro number out of range.');
+  return ((TYPE.MACRO << 24) | (MACRO_MODE[a.mode] << 16) | (count << 8) | a.index) >>> 0;
+}
+
+/** The macro action a code stands for, or null for any other code. */
+export function decodeMacroKey(code: number): KeyAction | null {
+  if (code >>> 24 !== TYPE.MACRO) return null;
+  const play = (code >>> 16) & 0xff;
+  const count = Math.max(1, (code >>> 8) & 0xff);
+  const mode: MacroPlayMode | undefined =
+    play === 1
+      ? count > 1
+        ? 'repeat'
+        : 'once'
+      : ({ 2: 'while-held', 4: 'toggle' } as const)[play];
+  return mode ? { kind: 'macro', index: code & 0xff, mode, repeat: count } : null;
+}
+
 /** True for the keyboard's Fn keys, which OpenKey never changes. */
 export const isFnCode = (code: number): boolean => code >>> 24 === TYPE.FN;
 
@@ -192,6 +245,18 @@ export function writeMatrix(codes: readonly number[]): Uint8Array {
   const out = new Uint8Array(MATRIX_BYTES);
   const v = new DataView(out.buffer);
   codes.forEach((c, i) => v.setUint32(i * 4, c >>> 0));
+  return out;
+}
+
+export const hasMatrixMarker = (raw: Uint8Array): boolean =>
+  raw.length === MARKED_MATRIX_BYTES &&
+  raw[MARKED_MATRIX_BYTES - 2] === PAGE_MARKER[0] &&
+  raw[MARKED_MATRIX_BYTES - 1] === PAGE_MARKER[1];
+
+/** A block read from the keyboard with new codes for its keys; everything after them stays as read. */
+export function patchMatrix(raw: Uint8Array, codes: readonly number[]): Uint8Array {
+  const out = raw.slice();
+  out.set(writeMatrix(codes));
   return out;
 }
 

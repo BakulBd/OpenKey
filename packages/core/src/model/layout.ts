@@ -34,6 +34,12 @@ export interface KeyboardLayout {
   source: string;
 }
 
+/** Wide Enter and long left Shift (ANSI), or tall Enter and a key beside left Shift (ISO). */
+export interface KeyShape {
+  id: string;
+  shape: 'ansi' | 'iso';
+}
+
 type Box = Pick<PhysicalKey, 'x' | 'y' | 'w' | 'h' | 'angle'>;
 const round = (v: number) => Math.round(v * 1e4) / 1e4;
 

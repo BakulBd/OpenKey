@@ -47,4 +47,19 @@ describe('how a keyboard is connected, as far as its name tells', () => {
     expect(transportHintFromIdentity(0x0b05, 0x1ace, 'ROG Omni')).toBe('2.4ghz');
     expect(transportHintFromIdentity(0x3299, 0x0012, 'Endorfy Omnis')).toBe('usb');
   });
+
+  it('tells AJAZZ cables from the receivers that share their USB ID', () => {
+    const at = (name: string, ids: [number, number], pages: number[]) =>
+      groupHidDevices([device(name, pages, ids)])[0]!.transportHint;
+    const APPLE: [number, number] = [0x05ac, 0x024f];
+    expect(at('AK650', APPLE, TYPING)).toBe('usb');
+    expect(at('AK832', APPLE, [...TYPING, 0xff13])).toBe('usb');
+    expect(at('Keyboard', APPLE, [...TYPING, 0xff60])).toBe('2.4ghz');
+    // The receivers of AJAZZ's web driver, and the Bluetooth link of its Windows driver.
+    for (const pid of [0xfef8, 0xfefa, 0xfefc, 0xfefd])
+      expect(at('AJAZZ AK820MAX', [0x0c45, pid], TYPING)).toBe('2.4ghz');
+    expect(at('AJAZZ AK820MAX', [0x0c45, 0xfefe], TYPING)).toBe('2.4ghz');
+    expect(at('AK980', [0x0c45, 0xfefe], [...TYPING, 0xff60])).toBe('2.4ghz');
+    expect(at('AK820', [0x0c45, 0xfefe], TYPING)).toBe('bluetooth');
+  });
 });

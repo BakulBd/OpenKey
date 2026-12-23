@@ -1211,6 +1211,75 @@ section(async () => {
   await ctx.close();
 });
 
+// AJAZZ AK980 V2 PRO demo: a tap-and-hold key, a pair of opposite keys and the factory's Fn functions.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[ak980 v2] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'AJAZZ AK980 V2 PRO (8K, screen)');
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/keymap');
+  const key = (name) => page.locator(`.kb-key[aria-label^="${name}"]`).first();
+  await key('Caps').click();
+  await page.getByLabel('When tapped').selectOption({ label: 'Esc' });
+  await page.getByLabel('When held').selectOption({ label: 'Left Alt' });
+  await page.getByRole('button', { name: /^Review 1 change/ }).click();
+  await expectVerifiedDemoWrite(page);
+  await page.locator('.kb-key[aria-label*="Esc / hold: Left Alt (200 ms)"]').waitFor();
+  // The pair is stored in the key map: both keys must show it at once, and lose it again.
+  await page.getByRole('button', { name: 'W + S (forward and back)' }).click();
+  await page.getByRole('button', { name: 'Apply key pair' }).click();
+  await page.locator('.pair-list').getByText('W + S').waitFor();
+  const paired = page.locator('.kb-key[aria-label*="SOCD"]');
+  await paired.nth(1).waitFor();
+  await page.getByRole('button', { name: 'Remove pair' }).click();
+  await paired.first().waitFor({ state: 'detached' });
+  await page.getByRole('tab', { name: 'Fn layer' }).click();
+  await page.locator('.kb-key.is-locked[aria-label="F3: Mute"]').waitFor();
+  if (await page.locator('.kb-key.is-mapped').count())
+    failures.push('AK980 V2: factory Fn functions look like changes of the owner');
+  if (shots) await page.screenshot({ path: `${shots}/ak980-v2-fn.png`, fullPage: true });
+  results.push('ak980 v2 demo: tap-and-hold, key pair and factory Fn functions');
+  await ctx.close();
+});
+
+// Magnetic AJAZZ AK820 MAX demo: sliders in the keyboard's own steps, read back unchanged.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[ak820 he] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'AJAZZ AK820 MAX (NACODEX, HE)');
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/actuation');
+  await page.getByRole('button', { name: 'Select WASD' }).click();
+  await page.getByRole('button', { name: 'FPS (0.4 mm, RT)' }).click();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expectVerifiedDemoWrite(page);
+  const fast = await page.locator('.kb-key .kb-sub').filter({ hasText: '0.4 RT' }).count();
+  if (fast !== 4) failures.push(`AK820 MAX HE: ${fast} keys show 0.4 RT, expected 4`);
+  // This firmware knows neither a switch type nor continuous Rapid Trigger.
+  for (const label of ['Switch type', 'Continuous Rapid Trigger'])
+    if (await page.getByLabel(label).count()) failures.push(`AK820 MAX HE offers “${label}”`);
+  if (shots) await page.screenshot({ path: `${shots}/ak820-he.png`, fullPage: true });
+  // On the AK680 MAX a pair gives its second key the first one's distances; the page must show it.
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'AJAZZ AK680 MAX (HE)');
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/actuation');
+  await page.locator('.kb-key[aria-label^="A:"], .kb-key[aria-label="A"]').first().click();
+  await page.getByRole('button', { name: 'FPS (0.40 mm, RT)' }).click();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expectVerifiedDemoWrite(page);
+  const quick = page.locator('.kb-key .kb-sub').filter({ hasText: '0.40 RT' });
+  await page.getByRole('button', { name: 'Apply key pair' }).click();
+  await page.locator('.pair-list').getByText('A + D').waitFor();
+  await quick.nth(1).waitFor();
+  results.push('ak820 max he demo: 0.4 mm with Rapid Trigger written and verified');
+  await ctx.close();
+});
+
 // AJAZZ AJ139 V2 MC mouse demo: debounce read from the mouse, changed, written and read back.
 section(async () => {
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });

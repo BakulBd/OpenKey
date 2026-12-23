@@ -17,7 +17,7 @@ import {
   runTransaction,
   writeDecision,
 } from '@openkey/core';
-import type { SupportBundle } from '@openkey/core';
+import type { FeatureId, KeyboardDriver, SupportBundle } from '@openkey/core';
 import { MockHidDevice } from '@openkey/hid';
 import type { MockBehavior, MockTraffic } from '@openkey/hid';
 import {
@@ -99,7 +99,7 @@ describe('rule 1: an unknown device receives nothing', () => {
 
   it('a numbered 31-byte vendor collection (fixture B) is not an AA/55 command pipe', () => {
     const g = offlineGroup(diagnostic(FIXTURE_B).device!);
-    expect(sonixAa55.configInterface(g)).toBeUndefined();
+    expect(sonixAa55.commandChannel(g)).toBeUndefined();
   });
 });
 
@@ -375,6 +375,50 @@ describe('rule 8: every front end gets the same write policy', () => {
     const d = guardWrites(kb.driver, () => ({ simulated: false, experimentalEnabled: true }));
     await expect(d.setGameMode(true)).rejects.toSatisfy(
       (e) => isOpenKeyError(e) && e.code === 'SAFETY_BLOCKED',
+    );
+  });
+
+  /** A driver that only records its calls, with the given features writable (untested). */
+  const recorder = async (writable: readonly FeatureId[], methods: readonly string[]) => {
+    const { emptyCapabilities, guardWrites } = await import('@openkey/core');
+    const caps = emptyCapabilities();
+    for (const f of writable)
+      caps[f] = feature(FeatureStatus.SUPPORTED, {
+        write: true,
+        confidence: Evidence.INFERRED,
+        safety: SafetyLevel.SAFE_PERSISTENT,
+      });
+    const calls: string[] = [];
+    const driver = { getCapabilities: () => caps } as unknown as KeyboardDriver;
+    for (const m of methods)
+      Object.assign(driver, { [m]: () => Promise.resolve(void calls.push(m)) });
+    const guarded = (experimentalEnabled: boolean) =>
+      guardWrites(driver, () => ({ simulated: false, experimentalEnabled })) as unknown as Record<
+        string,
+        (...args: unknown[]) => Promise<void>
+      >;
+    return { calls, guarded };
+  };
+  const blocked = (e: unknown) => isOpenKeyError(e) && e.code === 'SAFETY_BLOCKED';
+
+  it('covers the writes that only some families have: dead zones, key pairs, tap-hold keys', async () => {
+    const methods = ['setGlobalDb', 'setSwitchAxis', 'setDks', 'setSocdPair', 'setModTap'];
+    const { calls, guarded } = await recorder(['actuation', 'keymap'], methods);
+    for (const m of methods) await expect(guarded(false)[m]!()).rejects.toSatisfy(blocked);
+    expect(calls).toEqual([]);
+    for (const m of methods) await guarded(true)[m]!();
+    expect(calls).toEqual(methods);
+  });
+
+  it('judges a settings packet by the settings it carries', async () => {
+    const { calls, guarded } = await recorder(['pollingRate'], ['setSystemSettings']);
+    const write = (s: object) => guarded(true).setSystemSettings!(s);
+    // Sleep, debounce and the like are not writable here; the polling rate alone is.
+    await expect(write({ sleepTime: 5 })).rejects.toSatisfy(blocked);
+    await write({ pollingRateHz: 1000 });
+    expect(calls).toEqual(['setSystemSettings']);
+    await expect(guarded(false).setSystemSettings!({ pollingRateHz: 1000 })).rejects.toSatisfy(
+      blocked,
     );
   });
 });

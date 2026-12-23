@@ -84,8 +84,8 @@ export function parseKeyName(name: string): number {
 /**
  * Action spec grammar (CLI and docs):
  *   default | disabled | key:<k>[+<k>…] | consumer:<name|0xNN> | mouse:<left|right|middle|back|forward|wheel-up|wheel-down>
- *   macro:<slot>[:once|repeat:<n>|toggle] | raw:<hex bytes>
- * Examples: key:a, key:ctrl+c, consumer:mute, mouse:wheel-up, macro:0:repeat:3
+ *   macro:<slot>[:once|repeat:<n>|toggle] | taphold:<tap>:<hold>[:<ms>] | toggle:<k> | raw:<hex bytes>
+ * Examples: key:a, key:ctrl+c, consumer:mute, mouse:wheel-up, macro:0:repeat:3, taphold:esc:lctrl:200
  */
 export function parseActionSpec(spec: string): KeyAction {
   const [kind, ...rest] = spec.split(':');
@@ -124,6 +124,12 @@ export function parseActionSpec(spec: string): KeyAction {
         repeat: Number(count),
       };
     }
+    case 'taphold': {
+      const [tap = '', hold = '', ms = '200'] = arg.split(':');
+      return { kind: 'tap-hold', tap: parseKeyName(tap), hold: parseKeyName(hold), ms: Number(ms) };
+    }
+    case 'toggle':
+      return { kind: 'key-toggle', usage: parseKeyName(arg) };
     case 'raw':
       return {
         kind: 'raw',

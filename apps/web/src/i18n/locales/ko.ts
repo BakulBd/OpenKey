@@ -311,6 +311,44 @@ const m: Partial<Messages> = {
   'landing.any.tester': '모든 키 테스트',
   'landing.any.tester.d': '키를 한 번씩 눌러 어떤 키가 작동하는지 확인하세요.',
   'landing.dir.typing': '타자 연습',
+
+  'act.socd.key1': '첫 번째 키',
+  'act.socd.key2': '두 번째 키',
+  'act.socd.remove': '쌍 삭제',
+  'keymap.chooseKey': '키 선택',
+  'keymap.tapHold': '탭과 길게 누르기',
+  'keymap.tapKey': '짧게 누를 때',
+  'keymap.holdKey': '길게 누를 때',
+  'keymap.holdMs': '{ms}ms 후 길게 누른 것으로 인식',
+  'keymap.tapHoldHint':
+    '키 하나에 두 가지 기능을 넣습니다. 예: 짧게 누르면 Esc, 길게 누르면 왼쪽 Ctrl.',
+  'keymap.onOff': '켜기/끄기 키',
+  'keymap.onOffKey': '눌린 채로 둘 키',
+  'keymap.onOffHint': '한 번 누르면 선택한 키가 눌린 상태로 유지되고, 다시 누르면 풀립니다.',
+  'keymap.defaultIs': '기본값: {action}',
+
+  'keymap.shape': 'Enter 키',
+  'keymap.shapeAnsi': '가로형 (ANSI)',
+  'keymap.shapeIso': '세로형 (ISO)',
+
+  'keymap.dynamic': '다이내믹 키 입력',
+  'keymap.dynamicHint':
+    '한 번 누를 때 깊이에 따라 최대 네 개의 키를 보낼 수 있습니다. 예를 들어 W를 살짝 누르면 걷고 끝까지 누르면 달립니다.',
+  'keymap.dynamicStart': '설정하기',
+  'keymap.dynamicFirst': '첫 번째 깊이: {mm} mm',
+  'keymap.dynamicSecond': '두 번째 깊이: {mm} mm',
+  'keymap.dynamicKey': '키 {n}',
+  'keymap.dynamicRemove': '키 {n} 제거',
+  'keymap.dynamicDown': '{mm} mm 아래로 누를 때',
+  'keymap.dynamicUp': '{mm} mm 위로 올라올 때',
+  'keymap.dynamicAdd': '키 추가',
+  'keymap.dynamicHold':
+    '홀드는 다음 깊이까지 키를 누른 상태로 둡니다. 더 오래 누르려면 그 깊이에서도 홀드를 선택하세요.',
+  'keymap.dynamicEmpty':
+    '탭이나 홀드를 한 번 이상 선택하세요. 선택하지 않으면 이 키는 아무 동작도 하지 않습니다.',
+  'keymap.stage.none': '없음',
+  'keymap.stage.tap': '탭',
+  'keymap.stage.hold': '홀드',
 };
 
 export default m;

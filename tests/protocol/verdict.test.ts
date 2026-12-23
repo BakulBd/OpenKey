@@ -132,7 +132,7 @@ describe('detection verdict', () => {
     );
     const { verdict } = await verdictFor(physical(dev.group()));
     expect(verdict.kind).toBe('INSPECT_ONLY');
-    expect(verdict.reasons[0]).toMatch(/single-colour/);
+    expect(verdict.reasons[0]).toMatch(/single colour/);
   });
 
   it('AMBIGUOUS: two adapters identify the device equally; OpenKey does not choose', async () => {

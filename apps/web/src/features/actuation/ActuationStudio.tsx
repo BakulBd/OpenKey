@@ -1,6 +1,7 @@
 import { useEditorRead } from '../shared/useEditorRead.js';
 import { useEffect, useState } from 'react';
-import type { KeyboardLayout, Transaction } from '@openkey/core';
+import { travelScale } from '@openkey/core';
+import type { KeyTravel, KeyboardLayout, Transaction } from '@openkey/core';
 import type { hmk, via } from '@openkey/protocols';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useNamedLayout } from '../../state/useNamedLayout.js';
@@ -9,6 +10,7 @@ import { Card, Field, FileButton, PageHeader, SourceNote, Toggle } from '../../c
 import { KeyboardView } from '../../components/KeyboardView.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
+import { KeyPairs, hasKeyPairs } from '../shared/KeyPairs.js';
 
 type Actuation = hmk.HmkActuation & { locked?: boolean };
 
@@ -24,13 +26,13 @@ interface ActuationHost {
   getActuations(): Promise<Actuation[]>;
   setActuations(changes: Record<number, Actuation>): Promise<void>;
   getLayout(): KeyboardLayout;
+  /** What the switches accept, when the keyboard says so. */
+  readonly travelMm?: KeyTravel;
+  /** Rapid Trigger can stay on until the key is fully released. */
+  readonly continuousRt?: boolean;
+  readonly deadZoneRangeMm?: { min: number; max: number };
   getGlobalDb?: () => Promise<GlobalDeadzoneConfig>;
   setGlobalDb?: (db: GlobalDeadzoneConfig) => Promise<void>;
-  setSocdPair?: (
-    keyA: number,
-    keyB: number,
-    mode: 'last-input' | 'key-b' | 'key-a' | 'neutral',
-  ) => Promise<void>;
   setSwitchAxis?: (keyIds: readonly number[], axisId: number) => Promise<void>;
 }
 
@@ -52,6 +54,38 @@ const SWITCH_PROFILES: readonly SwitchProfile[] = [
 /** 0–255 of the key travel as a percentage and millimetres for the selected switch travel. */
 const pct = (v: number) => Math.round((v / 255) * 100);
 const mmFor = (v: number, maxMm: number) => ((v / 255) * maxMm).toFixed(2);
+
+/** The slider's units: Keychron's tenths, the keyboard's own steps, or the bare 0–255 scale. */
+function distanceScale(host: ActuationHost | undefined, switchMm: number) {
+  const he = host?.analogTravel;
+  if (he)
+    return {
+      min: he.min,
+      max: he.max,
+      rtMax: 39,
+      /** The keyboard names its own distances, so there is no switch type to choose. */
+      exact: true,
+      toStep: he.toStep,
+      fromStep: he.fromStep,
+      mm: (v: number) => (he.toStep(v) / 10).toFixed(1),
+    };
+  if (host?.travelMm) {
+    const { mm, ...scale } = travelScale(host.travelMm);
+    const digits = host.travelMm.step < 0.1 ? 2 : 1;
+    return { ...scale, exact: true, mm: (v: number) => mm(scale.toStep(v)).toFixed(digits) };
+  }
+  const plain = (v: number) => v;
+  return {
+    min: 1,
+    max: 255,
+    rtMax: 128,
+    exact: false,
+    toStep: plain,
+    fromStep: plain,
+    mm: (v: number) => mmFor(v, switchMm),
+  };
+}
+
 const same = (a?: Actuation, b?: Actuation) => JSON.stringify(a) === JSON.stringify(b);
 const isStep = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 255;
 const isActuation = (a: Actuation) =>
@@ -104,7 +138,7 @@ const ACTUATION_PRESETS: readonly {
  */
 export default function ActuationStudio() {
   const t = useT();
-  const { device, apply, gate, notify } = useKeyboard();
+  const { device, apply, gate, notify, read } = useKeyboard();
   const host = device?.driver as unknown as ActuationHost | undefined;
   const layout = useNamedLayout();
   const [applied, setApplied] = useState<Actuation[] | null>(null);
@@ -112,10 +146,6 @@ export default function ActuationStudio() {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [switchProfileId, setSwitchProfileId] = useState('standard');
   const [globalDb, setGlobalDb] = useState<GlobalDeadzoneConfig | null>(null);
-  const [socdPair, setSocdPair] = useState<'ad' | 'ws'>('ad');
-  const [socdMode, setSocdMode] = useState<'last-input' | 'neutral' | 'key-a' | 'key-b'>(
-    'last-input',
-  );
   const [testerActive, setTesterActive] = useState(false);
   const [lastTap, setLastTap] = useState<{ key: string; holdMs: number; downAt: number } | null>(
     null,
@@ -123,9 +153,11 @@ export default function ActuationStudio() {
 
   const profile = SWITCH_PROFILES.find((p) => p.id === switchProfileId) ?? SWITCH_PROFILES[0]!;
   const he = host?.analogTravel;
-  const toStep = (v: number) => he?.toStep(v) ?? v;
-  const fromStep = (n: number) => he?.fromStep(n) ?? n;
-  const mm = (v: number) => (he ? (toStep(v) / 10).toFixed(1) : mmFor(v, profile.maxMm));
+  const scale = distanceScale(host, profile.maxMm);
+  const { toStep, fromStep, mm } = scale;
+  const snap = (v: number) => fromStep(Math.max(scale.min, Math.min(scale.max, toStep(v))));
+  /** A Rapid Trigger distance may be a single step; 0 means off. */
+  const rtSnap = (v: number) => v && fromStep(Math.max(1, Math.min(scale.rtMax, toStep(v))));
 
   const pending = useEditorRead(
     t('act.read'),
@@ -172,6 +204,7 @@ export default function ActuationStudio() {
     };
   }, [testerActive]);
 
+  const deadZone = host?.deadZoneRangeMm ?? { min: 0.05, max: 1 };
   const changed = values && applied ? values.filter((v, i) => !same(v, applied[i])).length : 0;
   const track = useChangeTracking('actuation', ['actuation', 'rapidTrigger'], changed);
   if (!device || !host?.getActuations) return null;
@@ -184,11 +217,13 @@ export default function ActuationStudio() {
       values.map((v, i) => {
         if (!selected.has(i) || v.locked) return v;
         const next = { ...v, ...patch };
-        if (he) {
-          next.continuous = false;
-          for (const key of ['actuationPoint', 'rtDown', 'rtUp'] as const)
-            next[key] = fromStep(toStep(next[key]));
-        }
+        if (!host.continuousRt) next.continuous = false;
+        if (!scale.exact) return next;
+        // Only what the keyboard can store: whole steps, and both Rapid Trigger distances or none.
+        for (const key of ['actuationPoint', 'rtDown', 'rtUp'] as const)
+          if (patch[key] !== undefined)
+            next[key] = key === 'actuationPoint' ? snap(next[key]) : rtSnap(next[key]);
+        if (next.rtDown && !next.rtUp) next.rtUp = next.rtDown;
         return next;
       }),
     );
@@ -210,6 +245,14 @@ export default function ActuationStudio() {
     const r = await apply('actuation', tx, applied, values);
     track.record(r);
     if (r && (r.outcome === 'VERIFIED' || r.outcome === 'SENT_UNVERIFIED')) setApplied(values);
+  };
+
+  /** A pair gives its second key the first one's distances: read them again, and keep other edits. */
+  const reload = async () => {
+    const fresh = await read(t('act.read'), () => host.getActuations());
+    if (!fresh) return;
+    setApplied(fresh);
+    setValues((v) => fresh.map((f, i) => (v?.[i] && !same(v[i], applied[i]) ? v[i] : f)));
   };
 
   const exportProfile = () => {
@@ -269,16 +312,17 @@ export default function ActuationStudio() {
             const now = applied[i]!;
             if (now.locked) return now;
             if (!isActuation(a) || (he && !he.valid(a))) throw new Error('Invalid settings');
+            const own = scale.exact && !he;
             return {
               ...now,
-              actuationPoint: a.actuationPoint,
-              rtDown: a.rtDown,
-              rtUp: a.rtUp,
-              continuous: !he && a.continuous,
+              actuationPoint: own ? snap(a.actuationPoint) : a.actuationPoint,
+              rtDown: own ? rtSnap(a.rtDown) : a.rtDown,
+              rtUp: own ? rtSnap(a.rtUp || a.rtDown) : a.rtUp,
+              continuous: !!host.continuousRt && a.continuous,
             };
           }),
         );
-        if (!he && parsed.switchProfile) setSwitchProfileId(parsed.switchProfile);
+        if (!scale.exact && parsed.switchProfile) setSwitchProfileId(parsed.switchProfile);
         if (deadzone && globalDb) setGlobalDb(deadzone);
         notify({
           kind: 'ok',
@@ -355,7 +399,7 @@ export default function ActuationStudio() {
           <p className="small">
             {t('act.keychron', { model: device.info.model, n: host.analogProfile! })}
           </p>
-        ) : (
+        ) : scale.exact ? null : (
           <div className="form-grid">
             <Field label={t('act.switch')}>
               <select value={switchProfileId} onChange={(e) => setSwitchProfileId(e.target.value)}>
@@ -409,7 +453,7 @@ export default function ActuationStudio() {
             <span className="small muted">{t('act.presets')}</span>
             {ACTUATION_PRESETS.map((p) => (
               <button key={p.id} type="button" className="chip" onClick={() => update(p.patch)}>
-                {t(p.labelKey, { mm: mm(p.patch.actuationPoint) })}
+                {t(p.labelKey, { mm: mm(snap(p.patch.actuationPoint)) })}
               </button>
             ))}
           </div>
@@ -420,8 +464,8 @@ export default function ActuationStudio() {
             >
               <input
                 type="range"
-                min={he?.min ?? 1}
-                max={he?.max ?? 255}
+                min={scale.min}
+                max={scale.max}
                 value={toStep(first.actuationPoint)}
                 onChange={(e) => update({ actuationPoint: fromStep(Number(e.target.value)) })}
               />
@@ -447,7 +491,7 @@ export default function ActuationStudio() {
                 <input
                   type="range"
                   min={1}
-                  max={he ? 39 : 128}
+                  max={scale.rtMax}
                   value={toStep(first.rtDown)}
                   onChange={(e) => update({ rtDown: fromStep(Number(e.target.value)) })}
                 />
@@ -459,13 +503,13 @@ export default function ActuationStudio() {
               >
                 <input
                   type="range"
-                  min={he ? 1 : 0}
-                  max={he ? 39 : 128}
+                  min={scale.exact ? 1 : 0}
+                  max={scale.rtMax}
                   value={toStep(first.rtUp)}
                   onChange={(e) => update({ rtUp: fromStep(Number(e.target.value)) })}
                 />
               </Field>
-              {!he && (
+              {host.continuousRt && (
                 <Toggle
                   label={t('act.continuous')}
                   hint={t('act.continuousHint')}
@@ -484,8 +528,8 @@ export default function ActuationStudio() {
             <Field label={t('act.dead.top', { v: globalDb.pressDeadMm.toFixed(2) })}>
               <input
                 type="range"
-                min={5}
-                max={100}
+                min={deadZone.min * 100}
+                max={deadZone.max * 100}
                 value={Math.round(globalDb.pressDeadMm * 100)}
                 onChange={(e) =>
                   setGlobalDb({ ...globalDb, pressDeadMm: Number(e.target.value) / 100 })
@@ -495,8 +539,8 @@ export default function ActuationStudio() {
             <Field label={t('act.dead.bottom', { v: globalDb.releaseDeadMm.toFixed(2) })}>
               <input
                 type="range"
-                min={5}
-                max={100}
+                min={deadZone.min * 100}
+                max={deadZone.max * 100}
                 value={Math.round(globalDb.releaseDeadMm * 100)}
                 onChange={(e) =>
                   setGlobalDb({ ...globalDb, releaseDeadMm: Number(e.target.value) / 100 })
@@ -514,7 +558,7 @@ export default function ActuationStudio() {
                   label: t('act.dead.apply'),
                   acknowledged: true,
                   apply: (next: GlobalDeadzoneConfig) => host.setGlobalDb!(next),
-                  readbackFromDevice: host.getGlobalDb,
+                  readbackFromDevice: () => host.getGlobalDb!(),
                 },
                 undefined,
                 globalDb,
@@ -525,51 +569,8 @@ export default function ActuationStudio() {
           </button>
         </Card>
       )}
-      {host.setSocdPair && (
-        <Card title={t('act.socd')}>
-          <p className="small muted">{t('act.socd.text')}</p>
-          <div className="form-grid">
-            <Field label={t('act.socd.pair')}>
-              <select value={socdPair} onChange={(e) => setSocdPair(e.target.value as 'ad' | 'ws')}>
-                <option value="ad">{t('act.socd.ad')}</option>
-                <option value="ws">{t('act.socd.ws')}</option>
-              </select>
-            </Field>
-            <Field label={t('act.socd.mode')}>
-              <select
-                value={socdMode}
-                onChange={(e) =>
-                  setSocdMode(e.target.value as 'last-input' | 'neutral' | 'key-a' | 'key-b')
-                }
-              >
-                <option value="last-input">{t('act.socd.last')}</option>
-                <option value="neutral">{t('act.socd.neutral')}</option>
-                <option value="key-a">{t('act.socd.first')}</option>
-                <option value="key-b">{t('act.socd.second')}</option>
-              </select>
-            </Field>
-          </div>
-          <button
-            type="button"
-            className="btn small"
-            onClick={() => {
-              // Standard HID usages: A=0x04, D=0x07, W=0x1A, S=0x16
-              const [kA, kB] = socdPair === 'ad' ? [0x04, 0x07] : [0x1a, 0x16];
-              void apply(
-                'actuation',
-                {
-                  label: t('act.socd.apply'),
-                  acknowledged: true,
-                  apply: () => host.setSocdPair!(kA, kB, socdMode),
-                },
-                undefined,
-                { kA, kB, socdMode },
-              );
-            }}
-          >
-            {t('act.socd.apply')}
-          </button>
-        </Card>
+      {hasKeyPairs(device.driver) && (
+        <KeyPairs feature="actuation" onChanged={() => void reload()} />
       )}
       <Card
         title={t('act.tap')}
@@ -591,7 +592,7 @@ export default function ActuationStudio() {
         <Card title={t('act.safe')}>
           <ol className="steps small">
             <li>{t('act.safe.backup')}</li>
-            <li>{t('act.safe.swap')}</li>
+            {globalDb && <li>{t('act.safe.swap')}</li>}
             <li>{t('act.safe.replug')}</li>
           </ol>
           <p className="small muted">{t('act.safe.never')}</p>

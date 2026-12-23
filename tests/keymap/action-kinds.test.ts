@@ -12,6 +12,13 @@ const SAMPLE: Record<KeyActionKind, KeyAction> = {
   mouse: { kind: 'mouse', action: 'left' },
   macro: { kind: 'macro', index: 0, mode: 'once', repeat: 0 },
   layer: { kind: 'layer', layer: 1, mode: 'momentary' },
+  'tap-hold': { kind: 'tap-hold', tap: 0x04, hold: 0xe0, ms: 200 },
+  'key-toggle': { kind: 'key-toggle', usage: 0x04 },
+  dynamic: {
+    kind: 'dynamic',
+    depths: [1.6, 3, 3, 1.6],
+    keys: [{ usage: 0x04, stages: ['hold', 'hold', 'hold', 'none'] }],
+  },
   special: { kind: 'special', code: 1 },
   raw: { kind: 'raw', bytes: [1, 2, 3, 4] },
 };

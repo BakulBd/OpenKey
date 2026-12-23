@@ -9,6 +9,7 @@ export * from './hid-usages.js';
 export * from './model/device.js';
 export * from './model/capabilities.js';
 export * from './model/keymap.js';
+export * from './model/travel.js';
 export * from './model/layout.js';
 export * from './model/named-layout.js';
 export * from './model/lighting.js';

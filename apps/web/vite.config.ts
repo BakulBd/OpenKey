@@ -168,7 +168,7 @@ export default defineConfig({
               name: 'protocols-ajazz-aula-rk',
               test(id) {
                 const path = normalizePath(id);
-                if (path.endsWith('/hub-aa55/web-index.json')) return true;
+                if (/\/sonix-aa55\/(web|maker)-index\.json$/.test(path)) return true;
                 if (path.endsWith('-data.ts')) return false;
                 return /\/families\/(sonix-feature|sonix-aa55|hub-aa55|aula-receiver|by-tech|rk-classic|sparklink|winbond)\/.+\.ts$/.test(
                   path,

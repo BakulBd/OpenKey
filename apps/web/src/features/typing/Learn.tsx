@@ -3,7 +3,7 @@ import { Icon } from '../../components/Icon.js';
 import { useI18n } from '../../i18n/i18n.js';
 import { readPref, writePref } from '../../state/prefs.js';
 import { printed } from './board.js';
-import { Guide } from './Board.js';
+import { Guide } from './KeyGuide.js';
 import { LESSONS, addKeys, lessonText, testText, weakKeys } from './engine.js';
 import type { Summary } from './engine.js';
 import { Hint } from './Hint.js';

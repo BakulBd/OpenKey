@@ -27,7 +27,8 @@ interface HintRule {
 const RULES: readonly HintRule[] = [
   {
     id: 'winbond-oem',
-    title: 'Winbond / Nuvoton OEM keyboard firmware (FL Esports, Pulsar, AULA WIN60/68 HE …)',
+    title:
+      'Winbond / Nuvoton OEM keyboard firmware (FL Esports, Pulsar, AULA WIN60/68 HE, AJAZZ × NACODEX …)',
     channel: {
       usagePage: 0xff1b,
       usage: 0x91,
@@ -39,24 +40,27 @@ const RULES: readonly HintRule[] = [
       { vendorId: 0x0416, productId: 0xc345, name: 'FL Esports MK870 (Nuvoton M252)' },
       { vendorId: 0x0416, productId: 0xb23c, name: 'Pulsar PCMK TKL / KT108 (Nuvoton NUC121)' },
       { vendorId: 0x2e3c, productId: 0xc365, name: 'AULA WIN60 HE / WIN68 HE (Hall-effect)' },
+      { vendorId: 0x0416, productId: 0x7372, name: 'AJAZZ AK820 MAX (NACODEX, Hall-effect)' },
     ],
     facts: [
       '64-byte frames on output report 1; byte 1 is the command, the keyboard answers on input report 1',
       'commands from the official driver: 01 handshake, 07 lighting (07 01 reads it), 08 side/logo light, 09 per-key colours, 18 key map, 14 profile reset',
       'LEDs and keys share one 6 × 22 matrix (132 positions); Fn is matrix index 121',
+      'magnetic boards: 21 … 18 with mode 00 / 0C / 0D writes actuation and Rapid Trigger to every key marked in a 22-byte column mask, 18 05 row column reads one key',
       'never sent by OpenKey: 0B enters the firmware updater, 16 writes the serial number, 22 LCD firmware',
     ],
     sources: [
       'FL Esports driver V1.06.16 (official; facts only)',
       'Mqlvin/keyboard-colour (MIT)',
       'gist DanielGibson/cd92c5faa6b2e0426351dc44193c6182 (facts only)',
+      'sgtflixy/AulaControl (Apache-2.0; facts only) and lawnninja/ajazz820ctl (MIT)',
     ],
   },
   {
     id: 'sonix-ajazz',
     title: 'AJAZZ / AULA Windows-driver protocol (Sonix)',
     channel: { usagePage: 0xff13, feature: { reportId: 0, size: 64 } },
-    vendorIds: [0x0c45],
+    vendorIds: [0x0c45, 0x05ac],
     facts: [
       '64-byte feature reports on FF13; bulk data on FF68 output reports of 4096 bytes',
       'session commands 04 18 start, 04 02 save, 04 F0 finish; the model is chosen by the USB product string',
@@ -115,7 +119,7 @@ const RULES: readonly HintRule[] = [
   },
   {
     id: 'by-tech',
-    title: 'BY Tech OEM protocol (AULA F75/F87/F99, RK R75)',
+    title: 'BY Tech OEM protocol (AULA F75/F87/F99/F108, AJAZZ AK870 V2, RK R75)',
     channel: { usagePage: 0xff00, feature: { reportId: 6, size: 519 } },
     vendorIds: [0x258a],
     facts: [
@@ -372,12 +376,12 @@ const RULES: readonly HintRule[] = [
   },
   {
     id: 'semico',
-    title: 'SEMICO keyboard firmware (AJAZZ AK992)',
+    title: 'SEMICO keyboard firmware (AJAZZ and AULA single-colour keyboards)',
     channel: { usagePage: 0xff01, feature: { reportId: 7, size: 7 } },
     facts: [
       'feature report 7 of 7 bytes: FF FF mode brightness speed 00 direction; no read command',
     ],
-    sources: ['J0hnBloodborne/rea-jazz (MIT)'],
+    sources: ['J0hnBloodborne/rea-jazz (MIT)', 'garrythedude/AK820 (MIT)'],
   },
 ];
 

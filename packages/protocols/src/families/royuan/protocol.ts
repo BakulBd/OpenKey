@@ -24,14 +24,20 @@ export const royuanProtocol: ProtocolDefinition = {
   apiVersion: ADAPTER_API_VERSION,
   id: ROYUAN_PROTOCOL_ID,
   manifest: {
-    version: '0.1.0',
+    version: '0.2.0',
     status: 'community',
     transports: { input: ['usb', '2.4ghz', 'bluetooth'], configuration: ['usb'] },
     verification:
-      'Identification and lighting implemented from sharkfin’s hardware-tested protocol notes; not yet run by OpenKey on a ROYUAN board.',
+      'Written from ROYUAN’s own web driver and sharkfin’s hardware-tested notes, and tested on a simulator with every listed board. Not yet run by OpenKey on a ROYUAN keyboard.',
     safety:
-      'Identification is two reads (asked first). Lighting is written in both command sets; key maps on yc500 (single-slot writes) and gen2 (whole layer, as RK’s own web driver writes it); Hall-effect actuation and Rapid Trigger on magnetic gen2 boards (0xE5/0x65); every write is read back. Reset, erase and boot opcodes are refused by the packet builder.',
+      'Identification is two reads (asked first). Every write is read back: lighting, key maps, Fn layers, macros, per-key colours, sleep and debounce times, and actuation with Rapid Trigger on magnetic boards. A listed keyboard only gets what the maker’s app has for it; Fn keys are never replaced. Reset, erase and boot opcodes are refused by the packet builder.',
     provenance: [
+      {
+        source: 'official-driver',
+        reference:
+          'ROYUAN’s own web driver iotdriver.qmk.top, version 2.1.105 (facts only): list of 1,221 device numbers with key drawing, factory key and Fn tables, light effects and features; both command sets; Fn-layer, macro, per-key colour, sleep, debounce and magnetic-switch commands',
+        status: Evidence.INFERRED,
+      },
       {
         source: 'public-reverse-engineering',
         reference:
@@ -47,16 +53,16 @@ export const royuanProtocol: ProtocolDefinition = {
       {
         source: 'official-driver',
         reference:
-          'Official MonsGeek / Akko web driver web.monsgeek.com (facts only): RY5088/gen2 Hall-effect magnetism commands 0xE5 (GET_MAGNETISM) and 0x65 (SET_MAGNETISM) for per-key actuation, Rapid Trigger and key mode',
+          'Official MonsGeek / Akko web driver web.monsgeek.com (facts only): commands 0xE5 and 0x65 for actuation, Rapid Trigger and key mode of magnetic boards',
         status: Evidence.INFERRED,
       },
     ],
     license: 'MIT',
     limitations: [
-      'Lighting, base key map (plus Fn layer on yc500) and per-key Hall-effect actuation & Rapid Trigger on magnetic gen2 boards. Macros, sleep, debounce and the screen are not written: their opcodes differ between the command sets, and RK’s web driver gives gen2 report-rate and profile writes the same opcode.',
-      'Some boards swap “fixed colour” and “rainbow”, and a few have wider brightness or speed ranges.',
+      'A keyboard the maker’s app does not list gets lighting, its key map and, on gen2, actuation; its keys are drawn as a grid and labelled by what they type.',
+      '23 listed boards use other key commands, and 9 scale their distances by the version of a radio chip: those parts stay untouched.',
+      'Dynamic keystroke, mod-tap and snap keys of magnetic boards are kept but not edited. Report rate and the screen are not written.',
       'USB cable only; the 2.4 GHz receiver relays packets with its own protocol.',
-      'The keyboard picture is a generic 75 % layout; models are named by the USB product string.',
     ],
     fixtures: [],
     verifiedIdentities: [],
@@ -65,12 +71,11 @@ export const royuanProtocol: ProtocolDefinition = {
   family: ROYUAN_PROTOCOL_ID,
   priority: 45,
   supportedDevices:
-    'Keyboards with the ROYUAN vendor collection FFFF:0002 / FFFF:0001 and a 64-byte feature report, mostly USB VID 3151 or 0461',
-  supportedFirmware:
-    'yc500 and gen2 / RY5088 command sets (lighting, key maps, Hall-effect actuation & Rapid Trigger)',
+    'Keyboards with the ROYUAN vendor collection FFFF:0002 / FFFF:0001 and a 64-byte feature report, mostly USB VID 3151 or 0461; 1,221 of them by their device number',
+  supportedFirmware: 'yc500 and gen2 / RY5088 command sets',
   requiredUsagePages: [USAGE_PAGE],
   requiredReports: ['FFFF:0002 feature id0 64B'],
-  evidence: ['dniminenn/sharkfin docs/PROTOCOL.md'],
+  evidence: ['ROYUAN web driver iotdriver.qmk.top', 'dniminenn/sharkfin docs/PROTOCOL.md'],
   probePlan: {
     operations: [
       {
@@ -163,6 +168,7 @@ export const royuanProtocol: ProtocolDefinition = {
     if (!ch) throw new Error('ROYUAN channel missing');
     return new RoyuanDriver(group, ch, Number(opts.probe?.facts.deviceId ?? 0), {
       open: async (i) => new LoggingTransport(await group.openInterface(i), opts.log),
+      store: opts.store,
       ...(opts.cmdDelayMs !== undefined ? { delayMs: opts.cmdDelayMs } : {}),
       ...(opts.sleep ? { sleep: opts.sleep } : {}),
     });

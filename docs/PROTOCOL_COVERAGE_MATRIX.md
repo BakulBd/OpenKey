@@ -76,7 +76,7 @@ Live static analysis of `https://drive2.rkgaming.com` (`assets/index-Cq0ERv1u.js
 
 ### P0 — Stock-Firmware & Multi-Brand Compatibility
 
-- **Sharkfin / ROYUAN** (`royuan`): **Implemented + Expanded** — `yc500` & `gen2`/`RY5088` RGB, keymaps, Hall-effect actuation & RT (`0xE5`/`0x65`), plus 21 additional verified USB IDs (MSI STRIKE 700 HE, Cherry MX 8.2 TMR/K5 HE, Trust GXT873/1873, Akko 3098B/5075 V3/5087 V3, VGN Neon75 HE / Epomaker HE75 V2, MonsGeek MG108B, Kysona KM82 HE, VKMS MAG68/75/NB68/VK75/VK99, ABKO AR87G, SPM PL87WA/PL108W).
+- **Sharkfin / ROYUAN** (`royuan`): **Implemented + Expanded** — `yc500` & `gen2`/`RY5088` RGB, keymaps with Fn layers, macros, Hall-effect actuation & RT (`0xE5`/`0x65`); since December 2026 all 1,221 boards ROYUAN's own web driver lists for these command sets, by device number; plus 21 additional verified USB IDs (MSI STRIKE 700 HE, Cherry MX 8.2 TMR/K5 HE, Trust GXT873/1873, Akko 3098B/5075 V3/5087 V3, VGN Neon75 HE / Epomaker HE75 V2, MonsGeek MG108B, Kysona KM82 HE, VKMS MAG68/75/NB68/VK75/VK99, ABKO AR87G, SPM PL87WA/PL108W).
 - **OpenRGB** (`evision`, `razer-chroma`, `corsair-cue`, `corsair-bragi`, `asus-rog`, `cherry-rgb`, `roccat-vulcan`, `fnatic-streak`, `mountain-everest`, `bloody-b820r`, `hyperx-alloy-origins`, `ducky-rgb`, `steelseries-apex`): **Implemented** across 13 dedicated clean-room WebHID adapters.
 - **Rangoli / RK Classic & RK Configurator** (`rk-classic`, `by-tech`, `sparklink`, `rk-m87-receiver`): **Implemented** across 78 classic RK boards + BY Tech R75/M87 + 27 SparkLink KB2 HE models.
 

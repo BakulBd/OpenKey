@@ -8,6 +8,9 @@ import proQmk from '../../../devices/ak820-pro-qmk.json' with { type: 'json' };
 import f108Pro from '../../../devices/aula-f108-pro.json' with { type: 'json' };
 import ak35i from '../../../devices/ajazz-ak35i-v3-max.json' with { type: 'json' };
 import ak35iV4 from '../../../devices/ajazz-ak35i-v4.json' with { type: 'json' };
+import ak980V2 from '../../../devices/ajazz-ak980-v2.json' with { type: 'json' };
+import ak650 from '../../../devices/ajazz-ak650.json' with { type: 'json' };
+import ak832Pro from '../../../devices/ajazz-ak832-pro.json' with { type: 'json' };
 import nova75 from '../../../devices/aula-nova75.json' with { type: 'json' };
 import layoutMax from './layouts/ak820-max.json' with { type: 'json' };
 import layoutPro from './layouts/ak820-pro.json' with { type: 'json' };
@@ -15,12 +18,17 @@ import layoutProOnline from './layouts/ak820-pro-online.json' with { type: 'json
 import layoutAk35iV4 from './layouts/ajazz-ak35i-v4-iso-de.json' with { type: 'json' };
 import layoutNova75 from './layouts/aula-nova75.json' with { type: 'json' };
 import layoutAk820Rgb from './layouts/ajazz-ak820-rgb.json' with { type: 'json' };
+import layoutNacodex from './layouts/ajazz-ak820-max-nacodex.json' with { type: 'json' };
+import layoutAk980V2 from './layouts/ajazz-ak980-v2.json' with { type: 'json' };
 import layoutRkR75 from './layouts/rk-r75.json' with { type: 'json' };
 import layoutDareuCool68 from './layouts/dareu-cool68.json' with { type: 'json' };
 import layoutRkC60 from './layouts/rk-c60.json' with { type: 'json' };
 import layoutDrunkDeerA75 from './layouts/drunkdeer-a75.json' with { type: 'json' };
 import { ansiLayout } from './layouts/ansi.js';
 import { ak820CrsLayout } from './layouts/ak820-max-crs.js';
+import { SONIX_LAYOUTS } from './layouts/sonix.js';
+import { SONIX_BOARDS } from './sonix-boards.js';
+import type { SonixBoard } from './sonix-boards.js';
 
 export type ConfigurationSupport = 'supported' | 'partial' | 'unsupported' | 'unknown';
 
@@ -49,6 +57,8 @@ export interface ModelProfile {
     headerBytes: number;
     chunkBytes: number | null;
     delayUnitMs: number;
+    /** Shortest frame time the model shows (default: one unit). */
+    minDelayMs?: number;
     /**
      * Upload framing. `max` (default): 256-byte header, IMAGE sub-command = slot, SAVE — verified on
      * the AK820 MAX. `pro`: AK820 Pro firmware as community tools describe it (see the ledger).
@@ -62,8 +72,57 @@ export interface ModelProfile {
     perKey: boolean;
   } | null;
   macros: { slots: number; storageBytes: number | null; eventBudgetBytes?: number } | null;
-  knob: { configurable: boolean; note: string };
+  /** `present: false`: the maker's picture shows no knob. */
+  knob: { configurable: boolean; note: string; present?: boolean };
   evidence: string[];
+}
+
+const hex = (n: number): string => `0x${n.toString(16).toUpperCase().padStart(4, '0')}`;
+
+/** The full definition of a board of the AJAZZ Windows-driver family from its table row. */
+function sonixProfile(b: SonixBoard): ModelProfile {
+  const levels = b.levels ?? 5;
+  const evidence = `${b.driver}: model file with the USB identity ${hex(b.vendorId)}:${hex(b.productId)} ${b.names.map((n) => `“${n}”`).join(' or ')}, key table${b.screen ? ', screen size' : ''} and level range`;
+  return {
+    id: b.id,
+    model: `${b.brand} ${b.model}`,
+    vendorIds: [hex(b.vendorId)],
+    productIds: [hex(b.productId)],
+    productNames: [...b.names],
+    firmwareRange: { min: null, max: null, tested: [] },
+    usagePages: ['0xFF13', '0xFF68'],
+    usages: { '0xFF13': ['0x01'], '0xFF68': ['0x61'] },
+    protocolFamily: 'sonix-feature',
+    variant: b.id,
+    layout: b.id,
+    transportModes: {
+      usb: { configuration: 'supported', evidence },
+      '2.4ghz': { configuration: 'unknown', evidence: 'Not studied for this board.' },
+      bluetooth: {
+        configuration: 'unsupported',
+        evidence: 'This firmware family does not accept configuration over Bluetooth.',
+      },
+    },
+    tft: b.screen
+      ? {
+          width: b.screen[0],
+          height: b.screen[1],
+          maxFrames: b.screen[2],
+          slots: 1,
+          headerBytes: 256,
+          chunkBytes: 4096,
+          delayUnitMs: 2,
+        }
+      : null,
+    rgb: { brightnessMax: levels, speedMax: levels, defaultEffect: 11, perKey: true },
+    macros: { slots: 100, storageBytes: 3584, eventBudgetBytes: 2700 },
+    knob: {
+      configurable: false,
+      note: 'The vendor program has no knob setting.',
+      ...(b.knob ? {} : { present: false }),
+    },
+    evidence: [evidence],
+  };
 }
 
 export const PROFILES: readonly ModelProfile[] = [
@@ -77,6 +136,10 @@ export const PROFILES: readonly ModelProfile[] = [
   ak35i,
   ak35iV4,
   nova75,
+  ak980V2,
+  ak650,
+  ak832Pro,
+  ...SONIX_BOARDS.map(sonixProfile),
 ] as unknown as ModelProfile[];
 
 /** AULA F108 Pro key indices (= LED indices) from the vendor's rgb-keyboard.xml (parsiya/f108-pro key-map.md). */
@@ -195,6 +258,9 @@ export const LAYOUTS: Record<string, KeyboardLayout> = {
   'aula-nova75': layoutNova75 as KeyboardLayout,
   'ajazz-ak35i-v4-iso-de': layoutAk35iV4 as KeyboardLayout,
   'ajazz-ak820-rgb': layoutAk820Rgb as KeyboardLayout,
+  'ajazz-ak820-max-nacodex': layoutNacodex as KeyboardLayout,
+  'ajazz-ak980-v2': layoutAk980V2 as KeyboardLayout,
+  ...SONIX_LAYOUTS,
   'rk-r75': layoutRkR75 as KeyboardLayout,
   'dareu-cool68': layoutDareuCool68 as KeyboardLayout,
   'rk-c60': layoutRkC60 as KeyboardLayout,
@@ -208,19 +274,6 @@ export const LAYOUTS: Record<string, KeyboardLayout> = {
     source:
       'Key and LED indices from the vendor rgb-keyboard.xml as published by parsiya/f108-pro (MIT); standard ANSI geometry.',
   }),
-  'aula-f99': (() => {
-    let idx = 0;
-    return ansiLayout({
-      id: 'aula-f99',
-      name: 'AULA F99 (compact 96%, 99 keys)',
-      size: 'compact99',
-      rightMods: 'fn',
-      // CDev3632 / BY Tech 126-slot table (slot defaults to light).
-      light: () => idx++,
-      source:
-        'Compact 99-key ANSI geometry from AULA F99 manual, pradyumnac/aula-f99-controller (MIT), and bakiakyol/aula-f75-hub (MIT) CDev3632 126-slot table.',
-    });
-  })(),
 };
 
 const hexNum = (s: string): number => parseInt(s, 16);
@@ -284,3 +337,6 @@ export * from './catalog.js';
 export * from './layouts/ansi.js';
 export * from './guide.js';
 export * from './protocol-hints.js';
+export * from './royuan-app.js';
+export * from './sonix-boards.js';
+export { BY_TECH_PICTURES } from './layouts/sonix.js';

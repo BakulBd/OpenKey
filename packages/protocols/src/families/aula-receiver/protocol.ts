@@ -38,9 +38,12 @@ import type {
   ProtocolDefinition,
 } from '../../registry.js';
 import { ADAPTER_API_VERSION } from '../../registry.js';
-import { decodeAction } from '../by-tech/matrix.js';
+import { AULA_TABLES, aulaLayout, aulaTables, fittingTables } from '../by-tech/aula.js';
+import type { AulaTable } from '../by-tech/aula.js';
+import { decodeAction, readMatrix } from '../by-tech/matrix.js';
 import {
   AULA_SLEEP,
+  AULA_WIRELESS_CUSTOM,
   BY_TECH_MODELS,
   effectCatalog,
   identityHex,
@@ -92,7 +95,7 @@ const PALETTE_COLORS = 7;
 const MATRIX_KEYS = 126;
 const CUSTOM_RGB_LEN = MATRIX_KEYS * 3; // 378 bytes: R[126], G[126], B[126]
 const KEYMAP_BYTES = MATRIX_KEYS * 4; // 504 bytes: 126 × 4B
-const CUSTOM_EFFECT_HW = 32;
+const CUSTOM_EFFECT_HW = AULA_WIRELESS_CUSTOM;
 const LED_WIN_LOCK_OFFSET = 0x0f;
 const PALETTE_IDENTITY_OFFSET = 483;
 
@@ -567,6 +570,8 @@ export class AulaReceiverSession {
 }
 
 export interface AulaDriverOptions {
+  /** Key tables the board may have, the likeliest first; its own keys decide once they are read. */
+  tables?: readonly AulaTable[];
   /** Battery % already read during the 0x4A probe, avoiding a duplicate read on connect. */
   initialBattery?: number | null;
   /** How the board was identified ('identity' = 0x05 model code; 'profile' = 0x4A). */
@@ -589,6 +594,7 @@ export class AulaReceiverDriver extends BaseKeyboardDriver {
   private profileBattery: number | null;
   private readonly identifiedVia: 'identity' | 'profile';
   private readonly sleep?: (ms: number) => Promise<void>;
+  private readonly tables: readonly AulaTable[];
 
   constructor(
     private readonly group: HidDeviceGroup,
@@ -603,6 +609,7 @@ export class AulaReceiverDriver extends BaseKeyboardDriver {
     this.profileBattery = opts.initialBattery ?? null;
     this.identifiedVia = opts.identifiedVia ?? (identity.length >= 6 ? 'identity' : 'profile');
     this.sleep = opts.sleep;
+    this.tables = opts.tables ?? [];
   }
 
   private s(): AulaReceiverSession {
@@ -639,8 +646,19 @@ export class AulaReceiverDriver extends BaseKeyboardDriver {
     await s?.transport.close().catch(() => undefined);
   }
 
+  private get name(): string {
+    return this.model ? `${this.model.brand} ${this.model.model}` : 'AULA keyboard';
+  }
+
+  private table: AulaTable | undefined;
+  private layout: KeyboardLayout | null = null;
+
+  /** Keys and lights numbered as the keyboard numbers them, from the vendor's own key table. */
   getLayout(): KeyboardLayout {
-    return getLayout(this.model?.layoutId ?? 'aula-f99');
+    if (this.layout) return this.layout;
+    const table = this.table ?? this.tables[0];
+    this.layout = table ? aulaLayout(`aula-${table.id}`, this.name, table) : getLayout('ak820-pro');
+    return this.layout;
   }
 
   private get batteryLevel(): number | null {
@@ -762,7 +780,6 @@ export class AulaReceiverDriver extends BaseKeyboardDriver {
   }
 
   async getDeviceInfo(): Promise<DeviceInfo> {
-    const name = this.model ? `${this.model.brand} ${this.model.model}` : 'AULA keyboard';
     const level = this.batteryLevel;
     const fields: DeviceInfo['fields'] = [];
     if (this.identity.length >= 6) {
@@ -777,13 +794,13 @@ export class AulaReceiverDriver extends BaseKeyboardDriver {
       fields.push({
         key: 'modelFromName',
         label: 'Model (from Bluetooth name)',
-        value: name,
+        value: this.name,
         confidence: Evidence.INFERRED,
         source: 'product string after 0x4A profile reply',
       });
     }
     return {
-      model: `${name} (${this.linkLabel})`,
+      model: `${this.name} (${this.linkLabel})`,
       profileId: 'aula-receiver',
       identity: this.group.identity,
       firmware: {
@@ -1064,14 +1081,18 @@ export class AulaReceiverDriver extends BaseKeyboardDriver {
         'Could not read the complete keymap table over wireless; try again or connect via USB.',
       );
     }
-    const slots: Record<number, KeyAction> = {};
-    for (const k of this.getLayout().keys) {
-      if (k.slot < 0 || k.slot >= MATRIX_KEYS) continue;
-      const off = k.slot * 4;
-      const code =
-        ((raw[off]! << 24) | (raw[off + 1]! << 16) | (raw[off + 2]! << 8) | raw[off + 3]!) >>> 0;
-      slots[k.slot] = decodeAction(code);
+    const codes = readMatrix(raw);
+    if (layer === 'base') {
+      // Models that share a code differ in a key or two: take the table that fits this one.
+      const table = fittingTables(this.tables, codes)[0];
+      if (table && table !== this.table) {
+        this.table = table;
+        this.layout = null;
+      }
     }
+    const slots: Record<number, KeyAction> = {};
+    for (const k of this.getLayout().keys)
+      if (k.slot >= 0 && k.slot < MATRIX_KEYS) slots[k.slot] = decodeAction(codes[k.slot]!);
     return { layer, slots, provenance: 'device' };
   }
 
@@ -1345,6 +1366,7 @@ export const aulaReceiverProtocol: ProtocolDefinition = {
       {
         initialBattery,
         identifiedVia,
+        tables: await aulaTables(model?.aulaTables ?? ['f99', ...AULA_TABLES]),
         ...(opts.sleep ? { sleep: opts.sleep } : {}),
       },
     );

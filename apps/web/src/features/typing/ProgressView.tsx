@@ -5,7 +5,7 @@ import { KeyboardView } from '../../components/KeyboardView.js';
 import { Card, EmptyState } from '../../components/ui.js';
 import { useI18n } from '../../i18n/i18n.js';
 import { codeOf, printed } from './board.js';
-import { useTypingBoard } from './Board.js';
+import { useTypingBoard } from './KeyGuide.js';
 import type { KeyResult } from './engine.js';
 import { typingLayout } from './keys.js';
 import type { LayoutId } from './keys.js';

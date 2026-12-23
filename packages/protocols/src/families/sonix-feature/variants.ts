@@ -1,6 +1,31 @@
-import { getProfile } from '@openkey/devices';
+import { SONIX_BOARDS, getProfile, sonixBoard } from '@openkey/devices';
 import type { ModelProfile } from '@openkey/devices';
-import type { TftGeometry } from '@openkey/core';
+import type { DeviceIdentity, FeatureId, SystemSettings, TftGeometry } from '@openkey/core';
+
+/** Commands that can be known for a model one by one; lighting is known for all of them. */
+export type CommandGroup = 'perKey' | 'keymap' | 'macros' | 'settings' | 'clock' | 'screen';
+
+/** How a model differs from the AK820 MAX, whose vendor program the adapter follows. */
+export interface ModelLimits {
+  /** The only commands seen on this model; the driver refuses every other one. Absent: all known. */
+  known?: readonly CommandGroup[];
+  /** Settings the vendor program of this model does not have. */
+  missing?: readonly FeatureId[];
+  /** Where the commands were seen. */
+  source: string;
+  /** AK35i V4: packets are repeated exactly as captured (no SAVE after a read, every LED listed). */
+  exact?: boolean;
+  /** Brightness and speed sent with the per-key effect; the AK820 MAX program sends none. */
+  customLevels?: number;
+  /** What the vendor software shows before anything was set. */
+  settings?: SystemSettings;
+  /** The settings packet marks the key locks as on only when one of them is. */
+  lockFlag?: boolean;
+}
+
+/** False for a command nobody has seen on this model. */
+export const isKnown = (limits: ModelLimits | undefined, group: CommandGroup): boolean =>
+  limits?.known?.includes(group) ?? true;
 
 export interface SonixFeatureVariant {
   id: string;
@@ -9,23 +34,65 @@ export interface SonixFeatureVariant {
   known: boolean;
   /** The owner named the model, because the keyboard only reports a generic USB name. */
   chosen?: boolean;
-  /**
-   * Only the lighting commands were captured for this model, so the driver sends those exactly as the
-   * vendor software does and refuses everything else (keymap, macros, settings, clock, screen).
-   */
-  lightingOnly?: boolean;
+  /** Absent: every command of the family is known for this model. */
+  limits?: ModelLimits;
 }
 
+/** The first generation of the vendor program (2022–2024): same commands, small packet differences. */
+const firstGeneration = (program: string, customLevels: number): ModelLimits => ({
+  source: `${program} (vendor program, read for its packets)`,
+  customLevels,
+  lockFlag: true,
+});
+
+const LIMITS: Record<string, ModelLimits> = {
+  'ajazz-ak35i-v4': {
+    known: ['perKey'],
+    exact: true,
+    source: 'fixtures/rgb/ak35i-v4-owner-rgb-captures.json (vendor software, USB)',
+  },
+  'ajazz-ak832-pro': {
+    ...firstGeneration('AJAZZ AK832 Pro driver of 2023-05', 5),
+    settings: { sleepTime: 2, keyResponseTime: 2 },
+  },
+  'infiverse-infi75': firstGeneration('INFI75 Driver 1.1', 5),
+  'epomaker-ek68': firstGeneration('EPOMAKER EK68 Driver 1.1', 15),
+  'epomaker-ek68-iso': {
+    ...firstGeneration('EPOMAKER EK68 ISO Driver', 15),
+    missing: ['keyResponse'],
+    settings: { keyResponseTime: 0 },
+  },
+  'reccazr-kw75': {
+    ...firstGeneration('RECCAZR KW75 Driver', 15),
+    missing: ['keyResponse'],
+    settings: { keyResponseTime: 0 },
+  },
+};
+
 /**
- * Models that report a generic product string ("USB KEYBOARD"), so only their owner can name them.
- * Never matched by name, PID or fingerprint: other keyboards share all three.
+ * Models whose product string is generic ("USB KEYBOARD", "Gaming Keyboard") or not published, so
+ * only their owner can name them. Never matched by name, PID or fingerprint: other keyboards share
+ * all three.
  */
-const CHOOSABLE: readonly { profile: string; lightingOnly: boolean }[] = [
-  { profile: 'ajazz-ak35i-v4', lightingOnly: true },
+const CHOOSABLE: readonly string[] = [
+  'ajazz-ak35i-v4',
+  'ajazz-ak980-v2',
+  'ajazz-ak832-pro',
+  ...SONIX_BOARDS.filter((b) => b.ask).map((b) => b.id),
 ];
 
-export function modelChoices(): { id: string; model: string }[] {
-  return CHOOSABLE.map((c) => ({ id: c.profile, model: getProfile(c.profile)!.model }));
+/** What the adapter needs from a USB identity to name the model. */
+export type UsbName = Pick<DeviceIdentity, 'vendorId' | 'productId' | 'productName'>;
+
+/** The models an owner can pick, those whose vendor program lists this USB identity first. */
+export function modelChoices(id: UsbName): { id: string; model: string }[] {
+  const listed = (p: ModelProfile) =>
+    p.productNames.includes(id.productName.trim()) &&
+    p.vendorIds.some((v) => Number(v) === id.vendorId) &&
+    p.productIds.some((v) => Number(v) === id.productId);
+  return CHOOSABLE.map((c) => getProfile(c)!)
+    .sort((a, b) => Number(listed(b)) - Number(listed(a)))
+    .map(({ id: choice, model }) => ({ id: choice, model }));
 }
 
 const BY_PRODUCT: Record<string, string> = {
@@ -33,6 +100,7 @@ const BY_PRODUCT: Record<string, string> = {
   AK820: 'ak820-pro',
   'AULA F108Pro': 'aula-f108-pro',
   'AULA-NOVA75': 'aula-nova75',
+  AK650: 'ajazz-ak650',
 };
 
 /**
@@ -44,39 +112,53 @@ const BY_PRODUCT: Record<string, string> = {
 export const SCREEN_CHOICES: readonly TftGeometry[] = [
   {
     id: '128x128',
-    label: '128 × 128 — AK820 MAX / Pro, AKS075, AULA F75 Max',
+    label: '128 × 128 — AK820 MAX / Pro, AK650, AKS075, AULA F75 Max, Vibe75',
     width: 128,
     height: 128,
     maxFrames: 140,
   },
   {
     id: '240x135',
-    label: '240 × 135 — AULA F108 Pro, NOVA75, AK35i V3 MAX',
+    label: '240 × 135 — AK980 V2, AK35i V3 MAX, AULA F108 Pro, NOVA75',
     width: 240,
     height: 135,
     // The smallest cap among these boards (NOVA75: 107; F108 Pro: 141), so no choice overruns one.
     maxFrames: 107,
   },
+  {
+    id: '135x240',
+    label: '135 × 240 (upright) — AULA EA75 MAX, INFI75',
+    width: 135,
+    height: 240,
+    maxFrames: 141,
+  },
+  { id: '160x96', label: '160 × 96 — AK832 Pro', width: 160, height: 96, maxFrames: 255 },
+  {
+    id: '96x160',
+    label: '96 × 160 (upright) — Mechlands Vibe99',
+    width: 96,
+    height: 160,
+    maxFrames: 255,
+  },
+  { id: '320x170', label: '320 × 170 — Epomaker G84 Pro', width: 320, height: 170, maxFrames: 75 },
 ];
 
 /**
  * PID 0x8009 is a generic Sonix PID shared by many AJAZZ boards (AK820, AK980 PRO, NS87 …), so the
  * USB product string – the same key the official drivers use – selects the model parameters.
  */
-export function resolveVariant(productName: string, chosenId?: string | null): SonixFeatureVariant {
-  const id = BY_PRODUCT[productName.trim()];
-  const profile = id ? getProfile(id) : undefined;
-  if (profile) return { id: profile.variant, profile, known: true };
-  const choice = CHOOSABLE.find((c) => c.profile === chosenId);
-  if (choice) {
-    const chosen = getProfile(choice.profile)!;
-    return {
-      id: chosen.variant,
-      profile: chosen,
-      known: false,
-      chosen: true,
-      lightingOnly: choice.lightingOnly,
-    };
-  }
-  return { id: 'generic', profile: getProfile('ak820-max-plus')!, known: false };
+export function resolveVariant(usb: UsbName, chosenId?: string | null): SonixFeatureVariant {
+  const board = sonixBoard(usb.vendorId, usb.productId, usb.productName);
+  const id = BY_PRODUCT[usb.productName.trim()] ?? (board?.ask ? undefined : board?.id);
+  const named = id ?? CHOOSABLE.find((c) => c === chosenId);
+  const profile = named ? getProfile(named) : undefined;
+  if (!profile) return { id: 'generic', profile: getProfile('ak820-max-plus')!, known: false };
+  const limits = LIMITS[profile.id];
+  return {
+    id: profile.variant,
+    profile,
+    known: !!id,
+    ...(id ? {} : { chosen: true }),
+    ...(limits ? { limits } : {}),
+  };
 }

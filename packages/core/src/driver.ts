@@ -2,7 +2,7 @@ import { UnsupportedFeatureError } from './errors.js';
 import type { Capabilities, FeatureId } from './model/capabilities.js';
 import type { BatteryStatus, DeviceInfo, TransportMode } from './model/device.js';
 import type { KeyActionKind, KeymapState, LayerId } from './model/keymap.js';
-import type { KeyboardLayout } from './model/layout.js';
+import type { KeyShape, KeyboardLayout } from './model/layout.js';
 import type { EffectCatalog, LightZone, PerKeyRgb, RgbConfig } from './model/lighting.js';
 import type { Macro, MacroLimits } from './model/macros.js';
 import type { SettingsSchema, SystemSettings } from './model/settings.js';
@@ -47,12 +47,22 @@ export interface KeyboardDriver {
   getDeviceInfo(): Promise<DeviceInfo>;
   getCapabilities(): Capabilities;
   getLayout(): KeyboardLayout;
+  /**
+   * Shapes this keyboard can have, when it cannot say itself which one it is (its firmware holds the
+   * keys of both). Empty or missing when there is nothing to choose.
+   */
+  getKeyShapes?(): readonly KeyShape[];
+  readonly keyShape?: string | undefined;
+  /** Remembers the shape the owner named. Never sends a report. */
+  setKeyShape?(id: string): Promise<void>;
 
   /**
    * Key action kinds this adapter can encode. The keymap editor offers only these; anything else
-   * would fail at write time. `raw` is never offered: it only preserves encodings read from the device.
+   * would fail at write time. Some keyboards take different ones per layer. `raw` is never offered: it only preserves encodings read from the device.
    */
-  getKeyActionKinds(): readonly KeyActionKind[];
+  getKeyActionKinds(layer?: LayerId): readonly KeyActionKind[];
+  /** How far the switches travel in mm, where keys can be dynamic keystrokes (`dynamic` actions). */
+  readonly dynamicKeyMm?: number | undefined;
   /** Layer selected on connection when the keyboard reports an OS switch position. */
   readonly initialLayer?: LayerId;
   /** Layers the editor offers, in order. Two-layer boards return `base` and `fn`. */
@@ -61,9 +71,10 @@ export interface KeyboardDriver {
   getLayerLabel(layer: LayerId): string | undefined;
   /**
    * Firmware-specific functions offered for assignment as `special` actions (e.g. QMK "Transparent",
-   * lighting keys). Never includes functions that reboot or erase the keyboard.
+   * lighting keys). Never includes functions that reboot or erase the keyboard. Some keyboards offer
+   * them on one layer only.
    */
-  getSpecialActions(): readonly { code: number; label: string }[];
+  getSpecialActions(layer?: LayerId): readonly { code: number; label: string }[];
   getKeymap(layer?: LayerId): Promise<KeymapState>;
   setKeymap(state: KeymapState): Promise<void>;
   getFnLayer(): Promise<KeymapState>;
@@ -146,7 +157,7 @@ export abstract class BaseKeyboardDriver implements KeyboardDriver {
   abstract getCapabilities(): Capabilities;
   abstract getLayout(): KeyboardLayout;
 
-  getKeyActionKinds(): readonly KeyActionKind[] {
+  getKeyActionKinds(_layer?: LayerId): readonly KeyActionKind[] {
     // Conservative default: an adapter must declare anything beyond plain keys.
     return ['default', 'keyboard'];
   }
@@ -154,7 +165,7 @@ export abstract class BaseKeyboardDriver implements KeyboardDriver {
     const c = this.getCapabilities();
     return c.fnLayer.write || c.fnLayer.read !== 'none' ? ['base', 'fn'] : ['base'];
   }
-  getSpecialActions(): readonly { code: number; label: string }[] {
+  getSpecialActions(_layer?: LayerId): readonly { code: number; label: string }[] {
     return [];
   }
   getLayerLabel(_layer: LayerId): string | undefined {

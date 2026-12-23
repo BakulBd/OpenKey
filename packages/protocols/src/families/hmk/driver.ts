@@ -41,6 +41,8 @@ export class HmkDriver extends BaseKeyboardDriver {
   firmwareVersion = 0;
   profile = 0;
   meta: HmkMetadata | null = null;
+  /** Duck-typed: Rapid Trigger can stay on until the key is fully released. */
+  readonly continuousRt = true;
 
   constructor(
     private readonly group: HidDeviceGroup,

@@ -74,8 +74,11 @@ describe('AJAZZ AK35i V4', () => {
     const { driver, sim, store } = await setup();
     expect(await driver.getDeviceInfo()).toMatchObject({
       model: 'Unrecognised AK820-family keyboard "USB KEYBOARD"',
-      modelChoices: [{ id: V4, model: 'AJAZZ AK35i V4 (ISO)' }],
       chosenModel: null,
+    });
+    expect((await driver.getDeviceInfo()).modelChoices).toContainEqual({
+      id: V4,
+      model: 'AJAZZ AK35i V4 (ISO)',
     });
     await driver.chooseModel(V4);
     expect(await driver.getDeviceInfo()).toMatchObject({

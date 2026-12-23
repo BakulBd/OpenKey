@@ -318,6 +318,44 @@ const m: Partial<Messages> = {
   'landing.any.tester': 'Prueba cada tecla',
   'landing.any.tester.d': 'Pulsa cada tecla una vez y mira cuáles funcionan.',
   'landing.dir.typing': 'Práctica de mecanografía',
+
+  'act.socd.key1': 'Primera tecla',
+  'act.socd.key2': 'Segunda tecla',
+  'act.socd.remove': 'Quitar pareja',
+  'keymap.chooseKey': 'Elige una tecla',
+  'keymap.tapHold': 'Pulsar y mantener',
+  'keymap.tapKey': 'Al pulsar',
+  'keymap.holdKey': 'Al mantener',
+  'keymap.holdMs': 'Cuenta como mantenida tras {ms} ms',
+  'keymap.tapHoldHint':
+    'Una tecla con dos funciones, por ejemplo Esc al pulsar y Ctrl izquierdo al mantener.',
+  'keymap.onOff': 'Tecla de encendido/apagado',
+  'keymap.onOffKey': 'Tecla que queda pulsada',
+  'keymap.onOffHint':
+    'Pulsa una vez y la tecla elegida queda pulsada. Pulsa otra vez para soltarla.',
+  'keymap.defaultIs': 'Predeterminado: {action}',
+
+  'keymap.shape': 'Tecla Intro',
+  'keymap.shapeAnsi': 'Ancha (ANSI)',
+  'keymap.shapeIso': 'Alta (ISO)',
+
+  'keymap.dynamic': 'Pulsación dinámica',
+  'keymap.dynamicHint':
+    'Una pulsación puede enviar hasta cuatro teclas, cada una a su profundidad. Por ejemplo, W a medias camina y W a fondo corre.',
+  'keymap.dynamicStart': 'Configurar',
+  'keymap.dynamicFirst': 'Primera profundidad: {mm} mm',
+  'keymap.dynamicSecond': 'Segunda profundidad: {mm} mm',
+  'keymap.dynamicKey': 'Tecla {n}',
+  'keymap.dynamicRemove': 'Quitar la tecla {n}',
+  'keymap.dynamicDown': 'Al bajar de {mm} mm',
+  'keymap.dynamicUp': 'Al subir de {mm} mm',
+  'keymap.dynamicAdd': 'Añadir otra tecla',
+  'keymap.dynamicHold':
+    'Mantener deja la tecla pulsada hasta la profundidad siguiente. Elige Mantener también allí para que dure más.',
+  'keymap.dynamicEmpty': 'Elige Toque o Mantener al menos una vez; si no, esta tecla no hará nada.',
+  'keymap.stage.none': 'Nada',
+  'keymap.stage.tap': 'Toque',
+  'keymap.stage.hold': 'Mantener',
 };
 
 export default m;

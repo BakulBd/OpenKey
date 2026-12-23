@@ -4,6 +4,7 @@ import {
   FeatureStatus,
   ProtocolError,
   SafetyLevel,
+  clamp,
   configurable,
   emptyCapabilities,
   feature,
@@ -30,20 +31,19 @@ import { ADAPTER_API_VERSION } from '../../registry.js';
 
 /**
  * SEMICO keyboard firmware of the wired single-colour AJAZZ AK992 (USB 1A2C:9C00, manufacturer
- * "SEMICO"). Facts from J0hnBloodborne/rea-jazz (MIT; FINDINGS.md, ak992.py), traced from the vendor
- * app and the firmware's command parser and tested on the keyboard by the source:
+ * "SEMICO") and AK820 (1A2C:9605). Facts from J0hnBloodborne/rea-jazz (MIT; FINDINGS.md, ak992.py),
+ * traced from the vendor app and the firmware's command parser, and garrythedude/AK820 (MIT); each
+ * source tested its keyboard:
  *
  * - one feature report, ID 0x07, 7 data bytes, on vendor collection FF01:0001;
- * - lighting: `FF FF <mode-1> <brightness-1> <speed-1> 00 <direction>`, modes 1–20, levels 1–5;
+ * - lighting: `FF FF <mode-1> <brightness-1> <speed-1> 00 <direction>`, modes 1–20, levels 1–5; the
+ *   AK820 takes the brightness as 1–4 with 0 for off, and has no mode 2;
  * - the firmware stores the mode in an EEPROM, so OpenKey sends at most one mode change a second;
  * - `EE …` sets the firmware-update flag and is never sent; nothing can be read back.
  */
 export const SEMICO_PROTOCOL_ID = 'semico-lighting';
 export const REPORT_ID = 0x07;
 export const REPORT_BYTES = 7;
-export const MODELS: readonly { vendorId: number; productId: number; model: string }[] = [
-  { vendorId: 0x1a2c, productId: 0x9c00, model: 'AJAZZ AK992 (wired, single colour)' },
-];
 /** Prefixes OpenKey never sends: the firmware-update flag. */
 const FORBIDDEN = [0xee];
 export const MIN_MODE_INTERVAL_MS = 1000;
@@ -72,6 +72,126 @@ export const MODES: readonly [number, string][] = [
   [20, 'Sine wave'],
 ];
 
+/** Modes of the AK820, named by its source after what firmware 1.16 shows. */
+export const AK820_MODES: readonly [number, string][] = [
+  [1, 'Static'],
+  [3, 'Breathing'],
+  [4, 'Rotation'],
+  [5, 'Wave'],
+  [6, 'Flow'],
+  [7, 'Shimmer'],
+  [8, 'Raindrops'],
+  [9, 'Echo on press'],
+  [10, 'Flash on press'],
+  [11, 'Trails'],
+  [12, 'Ripple on press'],
+  [13, 'Bloom'],
+  [14, 'Running fire'],
+  [15, 'Vortex'],
+  [16, 'Snake'],
+  [17, 'Stars'],
+  [18, 'River'],
+  [19, 'Diagonal'],
+  [20, 'Sine wave'],
+];
+
+/** The AK870's driver names its modes differently, and its firmware runs other effects on some. */
+export const AK870_MODES: readonly [number, string][] = [
+  [1, 'Steady'],
+  [3, 'Breathing'],
+  [4, 'Press and fade'],
+  [5, 'Flowing light'],
+  [6, 'Raindrops'],
+  [7, 'Neon stream'],
+  [8, 'Glittering'],
+  [9, 'Bright points'],
+  [10, 'Row lights up'],
+  [11, 'Key lights up'],
+  [12, 'Ripples'],
+  [13, 'Bloom'],
+  [14, 'Marquee'],
+  [15, 'Vortex'],
+  [16, 'Snake'],
+  [17, 'Stars'],
+  [18, 'Retro snake'],
+  [19, 'Diagonal'],
+  [20, 'Spreading wings'],
+];
+
+export interface SemicoModel {
+  vendorId: number;
+  productId: number;
+  model: string;
+  modes: readonly [number, string][];
+  /** Levels offered; the lowest is sent as 0. */
+  brightness: { min: number; max: number };
+  /** Lighting shown before OpenKey wrote anything: the keyboard cannot report it. */
+  assumed: { effect: number; brightness: number; speed: number };
+  /** Preset recorded with Fn on the keyboard. */
+  customEffect?: number;
+  /** Keyboard picture; the 75 % one where none is named. */
+  layoutId?: string;
+  source: string;
+}
+
+export const AK992: SemicoModel = {
+  vendorId: 0x1a2c,
+  productId: 0x9c00,
+  model: 'AJAZZ AK992 (wired, single colour)',
+  modes: MODES,
+  brightness: { min: 1, max: 5 },
+  assumed: { effect: 5, brightness: 5, speed: 4 },
+  customEffect: 2,
+  source: 'J0hnBloodborne/rea-jazz (tested on the keyboard by the source)',
+};
+export const AK820: SemicoModel = {
+  vendorId: 0x1a2c,
+  productId: 0x9605,
+  model: 'AJAZZ AK820 (wired, single colour)',
+  modes: AK820_MODES,
+  brightness: { min: 0, max: 4 },
+  assumed: { effect: 5, brightness: 4, speed: 4 },
+  source: 'garrythedude/AK820 (MIT; tested on the keyboard by the source, firmware 1.16)',
+};
+/** The packet builder of these three drivers was read from the programs themselves. */
+const fromDriver = (
+  productId: number,
+  model: string,
+  driver: string,
+  more: Partial<SemicoModel> = {},
+): SemicoModel => ({
+  vendorId: 0x1a2c,
+  productId,
+  model,
+  modes: AK820_MODES,
+  brightness: { min: 1, max: 5 },
+  assumed: { effect: 5, brightness: 5, speed: 4 },
+  source: `${driver}: device list, modes and levels from its files, lighting packet from the program`,
+  ...more,
+});
+export const AK832 = fromDriver(
+  0x7701,
+  'AJAZZ AK832 (white backlight, cable)',
+  'official AJAZZ AK832 driver V1.1',
+);
+export const F75 = fromDriver(
+  0x9407,
+  'AULA F75 (wired, single colour)',
+  'official AULA F75 Wired driver 1.0.3.4',
+);
+export const AK870 = fromDriver(
+  0x980a,
+  'AJAZZ AK870 (wired, mixed colours)',
+  'official AJAZZ AK870 driver V1.0',
+  {
+    modes: AK870_MODES,
+    brightness: { min: 1, max: 6 },
+    assumed: { effect: 5, brightness: 6, speed: 4 },
+    layoutId: 'ajazz-ak870-v2',
+  },
+);
+export const MODELS: readonly SemicoModel[] = [AK992, AK820, AK832, F75, AK870];
+
 const isChannel = (c: HidCollection) =>
   c.usagePage === 0xff01 &&
   c.featureReports.some((r) => r.reportId === REPORT_ID && r.size === REPORT_BYTES);
@@ -81,11 +201,17 @@ const modelOf = (g: HidDeviceGroup) =>
   MODELS.find((m) => m.vendorId === g.identity.vendorId && m.productId === g.identity.productId);
 
 /** The mode packet (without the report ID). */
-export function modePacket(mode: number, brightness: number, speed: number): Uint8Array {
-  if (!MODES.some(([m]) => m === mode))
+export function modePacket(
+  mode: number,
+  brightness: number,
+  speed: number,
+  model: SemicoModel = AK992,
+): Uint8Array {
+  if (!model.modes.some(([m]) => m === mode))
     throw new ProtocolError(`Mode ${mode} is not one of the keyboard’s modes.`);
-  const lvl = (n: number) => Math.max(1, Math.min(5, Math.round(n)));
-  const p = Uint8Array.of(0xff, 0xff, mode - 1, lvl(brightness) - 1, lvl(speed) - 1, 0x00, 0x00);
+  const { min, max } = model.brightness;
+  const bright = clamp(brightness, min, max) - min;
+  const p = Uint8Array.of(0xff, 0xff, mode - 1, bright, clamp(speed, 1, 5) - 1, 0x00, 0x00);
   if (FORBIDDEN.includes(p[0]!)) throw new ProtocolError('Refusing a firmware-update command.');
   return p;
 }
@@ -95,11 +221,12 @@ export class SemicoDriver extends BaseKeyboardDriver {
   readonly transport: TransportMode;
   private t: HidTransport | null = null;
   private lastWrite = Number.NEGATIVE_INFINITY;
+  readonly model: string;
 
   constructor(
     private readonly group: HidDeviceGroup,
     private readonly iface: HidInterfaceInfo,
-    readonly model: string,
+    private readonly spec: SemicoModel,
     private readonly opts: {
       store: StateStore;
       open: (i: HidInterfaceInfo) => Promise<HidTransport>;
@@ -108,6 +235,7 @@ export class SemicoDriver extends BaseKeyboardDriver {
   ) {
     super();
     this.transport = group.transportHint;
+    this.model = spec.model;
   }
 
   private get key(): string {
@@ -125,7 +253,7 @@ export class SemicoDriver extends BaseKeyboardDriver {
   }
 
   getLayout(): KeyboardLayout {
-    return getLayout('ak820-pro');
+    return getLayout(this.spec.layoutId ?? 'ak820-pro');
   }
 
   getCapabilities(): Capabilities {
@@ -137,13 +265,13 @@ export class SemicoDriver extends BaseKeyboardDriver {
     });
     c.rgb = configurable('mirror', true, Evidence.INFERRED, {
       safety: SafetyLevel.CAUTION,
-      source: 'J0hnBloodborne/rea-jazz (tested on the keyboard by the source)',
-      value: '19 built-in effects and the Fn-recorded preset, brightness and speed 1–5',
+      source: this.spec.source,
+      value: `${this.spec.modes.filter(([id]) => id !== this.spec.customEffect).length} built-in effects${this.spec.customEffect ? ' and the Fn-recorded preset' : ''}, brightness ${this.spec.brightness.min}–${this.spec.brightness.max} and speed 1–5`,
       note: 'The keyboard cannot report its lighting; OpenKey shows what it last wrote. One change a second at most (the mode is saved to the keyboard’s memory).',
     });
     c.perKeyRgb = feature(FeatureStatus.NOT_SUPPORTED, {
       confidence: Evidence.OBSERVED,
-      note: 'Single-colour backlight; per-key commands were tested by the source with no effect.',
+      note: 'Single-colour backlight; per-key commands were tested on the AK992 with no effect.',
     });
     c.keymap = feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
       confidence: Evidence.INFERRED,
@@ -171,31 +299,29 @@ export class SemicoDriver extends BaseKeyboardDriver {
 
   override getRgbEffects(): EffectCatalog {
     return {
-      effects: MODES.map(([id, name]) => ({
+      effects: this.spec.modes.map(([id, name]) => ({
         id,
         name,
         controls: {
           color: false,
           colorful: false,
           brightness: true,
-          speed: id !== 1 && id !== 2,
+          speed: id !== 1 && id !== this.spec.customEffect,
           direction: [],
         },
       })),
-      brightness: { min: 1, max: 5 },
+      brightness: this.spec.brightness,
       speed: { min: 1, max: 5 },
-      customEffect: 2,
+      ...(this.spec.customEffect ? { customEffect: this.spec.customEffect } : {}),
     };
   }
 
   override async getRgbConfig(): Promise<RgbConfig> {
     return (
       (await this.opts.store.get<RgbConfig>(this.key)) ?? {
-        effect: 5,
+        ...this.spec.assumed,
         color: { r: 255, g: 255, b: 255 },
         colorful: false,
-        brightness: 5,
-        speed: 4,
         direction: 'right',
       }
     );
@@ -203,7 +329,7 @@ export class SemicoDriver extends BaseKeyboardDriver {
 
   override async setRgbConfig(c: RgbConfig): Promise<void> {
     if (!this.t) throw new ProtocolError('Not connected');
-    const packet = modePacket(c.effect, c.brightness, c.speed);
+    const packet = modePacket(c.effect, c.brightness, c.speed, this.spec);
     const wait = this.lastWrite + MIN_MODE_INTERVAL_MS - Date.now();
     if (wait > 0) await (this.opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(wait);
     await this.t.sendFeatureReport(REPORT_ID, packet);
@@ -220,7 +346,7 @@ export const semicoProtocol: ProtocolDefinition = {
     status: 'community',
     transports: { input: ['usb'], configuration: ['usb'] },
     verification:
-      'Lighting packet traced from the vendor app and the firmware parser, and tested on an AK992 by the source. Not yet run by OpenKey.',
+      'Lighting packet traced from the vendor app and the firmware parser, and tested on an AK992 and an AK820 by the sources. Not yet run by OpenKey.',
     safety:
       'Write-only protocol: identification is the vendor’s own model list plus the exact report layout, and nothing is sent while detecting. Only the lighting command is ever sent, at most once a second; the firmware-update command is refused.',
     provenance: [
@@ -229,24 +355,37 @@ export const semicoProtocol: ProtocolDefinition = {
         reference: 'J0hnBloodborne/rea-jazz FINDINGS.md and ak992.py (MIT)',
         status: Evidence.INFERRED,
       },
+      {
+        source: 'public-reverse-engineering',
+        reference:
+          'garrythedude/AK820 (MIT): packet, modes, brightness 0–4 and factory lighting of 1A2C:9605',
+        status: Evidence.INFERRED,
+      },
+      {
+        source: 'official-driver',
+        reference:
+          'AJAZZ AK832 V1.1, AULA F75 Wired 1.0.3.4 and AJAZZ AK870 V1.0 Windows drivers (facts only): USB IDs, modes, levels, and the same FF FF mode brightness speed packet',
+        status: Evidence.INFERRED,
+      },
     ],
     license: 'MIT',
     limitations: [
-      'Built-in effects, brightness and speed only; the AK992 backlight is single-colour.',
+      'Built-in effects, brightness and speed only; the backlight has one colour.',
       'The keyboard cannot report its settings; OpenKey shows what it last wrote.',
       'The 2.4 GHz and RGB AK992 versions use another command header and are not covered.',
     ],
     fixtures: [],
     verifiedIdentities: [],
   },
-  name: 'SEMICO keyboard firmware (AJAZZ AK992)',
+  name: 'SEMICO keyboard firmware (AJAZZ and AULA single-colour keyboards)',
   family: SEMICO_PROTOCOL_ID,
   priority: 42,
-  supportedDevices: 'AJAZZ AK992 wired single-colour (1A2C:9C00)',
-  supportedFirmware: 'SEMICO firmware 700N (device 0x0116)',
+  supportedDevices:
+    'AJAZZ AK992 (1A2C:9C00), AK820 (1A2C:9605), AK832 white (1A2C:7701), AK870 mixed colours (1A2C:980A); AULA F75 wired, single colour (1A2C:9407)',
+  supportedFirmware: 'SEMICO firmware 700N (device 0x0116); AK820 firmware 1.16',
   requiredUsagePages: [0xff01],
   requiredReports: ['FF01 feature id 7 7B'],
-  evidence: ['J0hnBloodborne/rea-jazz'],
+  evidence: ['J0hnBloodborne/rea-jazz', 'garrythedude/AK820'],
   probePlan: {
     operations: [],
     autoConsent: (g) =>
@@ -306,7 +445,7 @@ export const semicoProtocol: ProtocolDefinition = {
     const ch = channel(group);
     const model = modelOf(group);
     if (!ch || !model) throw new Error('Not a SEMICO keyboard');
-    return new SemicoDriver(group, ch, model.model, {
+    return new SemicoDriver(group, ch, model, {
       store: opts.store,
       open: async (i) => new LoggingTransport(await group.openInterface(i), opts.log),
       ...(opts.sleep ? { sleep: opts.sleep } : {}),

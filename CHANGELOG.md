@@ -1,5 +1,66 @@
 # Changelog
 
+## Unreleased — AJAZZ, AULA, Akko, MonsGeek and many more
+
+Everything new here is simulator-tested and has not run on real hardware. It stays behind the experimental switch.
+Sources: docs/SOURCES_REVIEW.md ("AJAZZ keyboards, December 2026").
+
+**More keyboards**
+
+- **ROYUAN boards**: 1,221 boards (924 models) of Akko, MonsGeek, Epomaker, Attack Shark, YUNZII, KiiBOOM, Gamakay, Keydous and
+  about 90 other makers. OpenKey asks the keyboard for its device number and shows the right keys. They have lighting, per-key
+  colours, key maps with Fn layers, macros, sleep and debounce times; magnetic boards also actuation point and Rapid Trigger.
+- **The app AULA, Epomaker, LEOBOG, EWEADN, GANSS, Womier and about 28 other makers share**: 404 boards, on the cable and through their
+  receivers.
+- **Every keyboard of AJAZZ's web driver**: 72 boards and 46 receiver entries instead of a handful, among them AK820, AK820 MAX,
+  AK680 MAX, AK870MC, AK980 Pro, AK980 MAX, AK980 V2 Pro, AK029, AK039, ALUX75 Pro, SK98, MK87 and QS87. Each has its own key
+  drawing, effects, screen size and polling rates.
+- **24 more boards of the AK820 MAX kind**: AJAZZ AKS075 and AK870 V2; AULA F75 Max and EA75 MAX; Epomaker EA75, EK68, G84 Pro, HE75
+  Tri, TH99 and TH108; Feker Alice60 and Galaxy70, 80 and 100; INFI75; Vibe75 and Vibe99; RECCAZR KW75. Key maps, macros,
+  lighting, per-key colours and screens, some also with an ISO version.
+- **AK980 V2, AK650 and AK832 Pro**: key maps, macros, lighting, per-key colours, clock and screen, on the cable. The AK832 Pro
+  also has its sleep time, key response and key locks.
+- **AK820 MAX by NACODEX (magnetic)**: lighting, actuation point, Rapid Trigger, base key map, macros and the Win, Alt+Tab and
+  Alt+F4 locks.
+- **AULA F75, F87, F87 PRO, F99, F99 Pro, F108 and AJAZZ AK870 V2 on the cable**: key maps with the Fn layer, macros, free colours for
+  each effect and the Win lock.
+- **Keyboards with one light colour**: AJAZZ AK820 and AK832, AK870 with mixed colours, wired AULA F75.
+- More demos, among them AK980 V2 PRO, the magnetic AK820 MAX, Attack Shark X68 HE, Akko 5075B Plus and Epomaker RT100.
+
+**New in the editors**
+
+- Keys with two jobs (one when tapped, one when held) and on/off keys, in the key map editor and the command line.
+- Dynamic keystrokes on magnetic boards of the AJAZZ web driver and the makers' app: up to four keys at four depths of one press.
+- Pairs of opposite keys (SOCD, Snap Tap) from any two keys, not only A + D and W + S. Existing pairs are listed and can be
+  removed. Keyboards without magnetic switches have them on the Keymap page.
+- The Fn layer shows what each key does from the factory, and offers the keyboard's own functions such as Bluetooth 1.
+- The three functions of a knob can be changed like keys.
+- Where one model is sold as ANSI and ISO, you pick your Enter key on the Keymap page.
+
+**Magnetic switches**
+
+- The sliders move in the steps the keyboard really has, and show millimetres without asking for the switch type.
+- Continuous Rapid Trigger is offered only where the firmware has it.
+
+**Fixed**
+
+- **MonsGeek, Akko and other newer ROYUAN boards**: the actuation point and Rapid Trigger were written in the wrong unit. They are
+  now written in 0.01 mm, as ROYUAN's own web driver does.
+- ROYUAN boards: Fn layer commands carried the profile number, and speed and the rainbow setting were wrong on some boards.
+- **AULA WIN60 HE and WIN68 HE**: the actuation point was written to the wrong key. It now goes to the keys you chose, in
+  the packet the web driver sends, and Rapid Trigger is read and written too.
+- AULA keyboards through their wireless adapter painted the wrong keys.
+- AJAZZ web-driver boards: some keyboards without magnetic switches were shown with them; Rapid Trigger was shown as off
+  while on; light directions were swapped; 8000 Hz, sleep time and Game mode were offered where the keyboard has none;
+  the macro space was wrong; pictures were always sent as 128 × 128.
+- "Default" in the key map editor now puts back what the key does from the factory.
+- Painting a few keys no longer clears the colours of the others, and switches the keyboard to its per-key effect.
+- An unlisted keyboard of this family no longer gets the AK820 Pro's key drawing.
+- An AK650 on its cable was taken for a 2.4 GHz receiver, and some receivers for a cable.
+- Dead zones and key pairs now follow the same write rules as everything else, and dead zones are read back.
+- The Linux rules file covers all keyboards of the catalogue again.
+- Files whose names differ only in upper and lower case broke the build on Windows and macOS.
+
 ## Unreleased — December 2026: more keyboards, lighting that stays on, easier start
 
 Everything new here is simulator-tested and has not run on real hardware. It stays behind the

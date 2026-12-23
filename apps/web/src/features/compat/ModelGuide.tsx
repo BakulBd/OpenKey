@@ -1,4 +1,4 @@
-import { VIA_PROFILES } from '@openkey/devices/catalog';
+import { OTHER_MAKERS, VIA_PROFILES } from '@openkey/devices/catalog';
 import { href } from '../../app/router.js';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useEffect, useMemo, useState } from 'react';
@@ -9,7 +9,7 @@ import { useT } from '../../i18n/i18n.js';
 import type { MessageKey } from '../../i18n/i18n.js';
 import { MoreButton, useSteps } from '../../components/steps.js';
 import { LEVEL_CLASS } from './levels.js';
-import { guideText, profileText, searcher, viaText } from './search.js';
+import { guideText, profileText, revisionsFor, searcher, viaText } from './search.js';
 
 const GROUPS: GuideEntry['group'][] = ['bangladesh', 'asia', 'via', 'gaming', 'enthusiast'];
 const REV_CLASS: Record<RevisionStatus, string> = {
@@ -22,19 +22,27 @@ const REV_CLASS: Record<RevisionStatus, string> = {
 
 const PER_GROUP = 6;
 const VIA_SHOWN = 24;
+const CODES_NAMED = 6;
 
-function GuideRow({ e }: { e: GuideEntry }) {
+function GuideRow({ e, q }: { e: GuideEntry; q: string }) {
   const t = useT();
+  const revisions = q ? revisionsFor(e, searcher(q)) : (e.revisions ?? []);
+  // Boards without a brand share an entry; a search names the ones it found.
+  const codes = [...new Set(revisions.map((r) => r.name.split(', ')[0]))];
+  const name =
+    e.brand !== OTHER_MAKERS
+      ? `${e.brand} ${e.model}`
+      : codes.length <= CODES_NAMED
+        ? codes.join(', ')
+        : e.model;
   return (
     <li>
-      <h4 className="row-name">
-        {e.brand} {e.model}
-      </h4>
+      <h4 className="row-name">{name}</h4>
       <div className="row-text">
         <p>{e.note}</p>
-        {e.revisions && e.revisions.length > 0 && (
+        {revisions.length > 0 && (
           <details className="revisions">
-            <summary>{t('guide.revisions', { n: e.revisions.length })}</summary>
+            <summary>{t('guide.revisions', { n: revisions.length })}</summary>
             <div className="table-wrap">
               <table className="tbl small">
                 <thead>
@@ -46,8 +54,8 @@ function GuideRow({ e }: { e: GuideEntry }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {e.revisions.map((r) => (
-                    <tr key={r.name}>
+                  {revisions.map((r) => (
+                    <tr key={`${r.name}|${r.chip}`}>
                       <td>
                         {r.name}
                         {r.tell && <div className="muted">{r.tell}</div>}
@@ -94,7 +102,7 @@ function GuideGroup({ group, list, q }: { group: string; list: GuideEntry[]; q: 
       <h3 className="guide-group">{t(`guide.group.${group}` as MessageKey)}</h3>
       <ul className="rows">
         {shown.map((e) => (
-          <GuideRow key={`${e.brand}-${e.model}`} e={e} />
+          <GuideRow key={`${e.brand}-${e.model}`} e={e} q={q} />
         ))}
       </ul>
       <MoreButton left={left} onClick={all} />

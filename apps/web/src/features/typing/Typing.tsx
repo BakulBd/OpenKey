@@ -8,7 +8,7 @@ import { LAYOUT_IDS, detectLayout, isLayoutId, layoutName } from './keys.js';
 import type { LayoutId } from './keys.js';
 import { Learn } from './Learn.js';
 import type { LessonId } from './Learn.js';
-import { Progress } from './Progress.js';
+import { Progress } from './ProgressView.js';
 import { useTypingData } from './progress.js';
 import type { TypingData } from './progress.js';
 import { SpeedTest } from './SpeedTest.js';

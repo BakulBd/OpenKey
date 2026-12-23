@@ -14,6 +14,8 @@ export interface KeyboardViewProps {
   legend?: (key: PhysicalKey) => string | undefined;
   /** Optional cap-sized form of `legend`, shown only where `legend` is. The accessible name and tooltip retain the full legend. */
   shortLegend?: (key: PhysicalKey) => string | undefined;
+  /** Whether `legend` is a change of the key (default) or only says what it does anyway. */
+  mapped?: (key: PhysicalKey) => boolean;
   /** Key fill colour (per-key RGB). */
   fill?: (key: PhysicalKey) => string | undefined;
   /** Marks keys with a changed or staged value. */
@@ -79,6 +81,7 @@ export function KeyboardView({
   selected,
   legend,
   shortLegend,
+  mapped,
   fill,
   highlight,
   pressed,
@@ -184,7 +187,7 @@ export function KeyboardView({
                 isSelected(k) ? 'is-selected' : '',
                 highlight?.(k) ? 'is-staged' : '',
                 pressed?.(k) ? 'is-pressed' : '',
-                sub && k.label ? 'is-mapped' : '',
+                sub && k.label && (mapped?.(k) ?? true) ? 'is-mapped' : '',
                 isLocked ? 'is-locked' : '',
               ].join(' ');
               // Boards whose firmware sends no printed legends show the assigned action as the legend.

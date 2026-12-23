@@ -1,6 +1,6 @@
-import { CATALOG, VIA_PROFILES } from '@openkey/devices/catalog';
+import { CATALOG, OTHER_MAKERS, VIA_PROFILES } from '@openkey/devices/catalog';
 import type { CatalogEntry, CatalogStatus, ViaProfile } from '@openkey/devices/catalog';
-import type { GuideEntry, GuideLevel } from '@openkey/devices/guide';
+import type { GuideEntry, GuideLevel, ModelRevision } from '@openkey/devices/guide';
 import type { ViaBoard } from '@openkey/devices/via-index';
 
 export const usbId = (e: { vendorId: number; productId: number }): string =>
@@ -27,7 +27,14 @@ function rank(name: string, query: string): number {
 }
 
 export const guideText = (e: GuideEntry): string =>
-  [e.brand, e.model, ...(e.revisions ?? []).flatMap((r) => [r.name, r.chip, ...r.ids])].join(' ');
+  [e.brand, e.model, ...(e.revisions ?? []).map(revisionText)].join(' ');
+const revisionText = (r: ModelRevision): string => [r.name, r.chip, ...r.ids].join(' ');
+/** The revisions a search is about, or all of them where it is about the model. */
+export function revisionsFor(e: GuideEntry, match: (text: string) => boolean): ModelRevision[] {
+  const all = e.revisions ?? [];
+  const hits = e.brand === OTHER_MAKERS ? all.filter((r) => match(revisionText(r))) : [];
+  return hits.length ? hits : all;
+}
 export const profileText = (p: ViaProfile): string => `${p.name} ${p.id}`;
 /** The catalogue files Royal Kludge boards under both of its names. */
 export const brandOf = (e: CatalogEntry): string => (e.brand === 'RK' ? 'Royal Kludge' : e.brand);
@@ -58,7 +65,11 @@ export function findKeyboards(
     if (!hits.has(key)) hits.set(key, h);
   };
   for (const e of guide)
-    if (match(guideText(e)))
+    if (e.brand === OTHER_MAKERS)
+      // Sold under many names: the model code is all there is to go by.
+      for (const r of (e.revisions ?? []).filter((r) => match(r.name)))
+        add({ name: r.name.split(', ')[0]!, detail: e.note, state: e.level, kind: 'level' });
+    else if (match(guideText(e)))
       add({ name: `${e.brand} ${e.model}`, detail: e.note, state: e.level, kind: 'level' });
   for (const p of VIA_PROFILES)
     if (match(profileText(p))) add({ name: p.name, detail: p.id, state: 'via', kind: 'level' });
@@ -81,5 +92,5 @@ export const BRANDS: readonly { brand: string; count: number }[] = [
   ),
 ]
   .map(([brand, count]) => ({ brand, count }))
-  .filter((b) => b.brand !== 'Generic')
+  .filter((b) => b.brand !== 'Generic' && b.brand !== OTHER_MAKERS)
   .sort((a, b) => b.count - a.count || a.brand.localeCompare(b.brand));

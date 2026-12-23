@@ -1,0 +1,6246 @@
+[
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "2.4G Dongle",
+    "brand": "",
+    "models": [
+      "X135E",
+      "PG Slicker SE",
+      "GM03 PRO"
+    ],
+    "receiver": true,
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "2.4G Wireless Receiver",
+    "brand": "",
+    "models": [
+      "Epomaker TH108 PRO",
+      "XIBERIA DEEP80",
+      "Epomaker TH87 ISO",
+      "Womier WK98"
+    ],
+    "receiver": true,
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "AMG65 Dongle",
+    "brand": "LEOBOG",
+    "models": [
+      "LEOBOG AMG65"
+    ],
+    "receiver": true,
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "AMG65 Dongle KR",
+    "brand": "LEOBOG",
+    "models": [
+      "LEOBOG AMG65 KR"
+    ],
+    "receiver": true,
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "DEEP80",
+    "brand": "XIBERIA",
+    "models": [
+      "XIBERIA DEEP80"
+    ],
+    "keys": 84,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "EP0MAKER TH108 JP",
+    "brand": "Epomaker",
+    "models": [
+      "Epomaker TH108 JP"
+    ],
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "ES75-MAG",
+    "brand": "GANSS",
+    "models": [
+      "GANSS ES75-MAG"
+    ],
+    "keys": 80,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "Epomaker Glow75",
+    "brand": "Epomaker",
+    "models": [
+      "Epomaker Glow75"
+    ],
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "Epomaker TH108",
+    "brand": "Epomaker",
+    "models": [
+      "Epomaker TH108"
+    ],
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "Epomaker TH108 KR",
+    "brand": "Epomaker",
+    "models": [
+      "Epomaker TH108 KR"
+    ],
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "Epomaker TH108 PRO",
+    "brand": "Epomaker",
+    "models": [
+      "Epomaker TH108 PRO"
+    ],
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "Epomaker TH87",
+    "brand": "Epomaker",
+    "models": [
+      "Epomaker TH87"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "F99 MAX Dongle",
+    "brand": "AULA",
+    "models": [
+      "AULA F99 MAX"
+    ],
+    "receiver": true,
+    "keys": 97,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "GS3104T PRO",
+    "brand": "GANSS",
+    "models": [
+      "GANSS GS3104T PRO"
+    ],
+    "keys": 110,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "GS3104T-PRO 2.4G",
+    "brand": "GANSS",
+    "models": [
+      "GANSS GS3104T-PRO"
+    ],
+    "receiver": true,
+    "keys": 110,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "GS3108T-PRO",
+    "brand": "GANSS",
+    "models": [
+      "GANSS GS3108T-PRO"
+    ],
+    "keys": 109,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "GS3108T-PRO 2.4G",
+    "brand": "GANSS",
+    "models": [
+      "GANSS GS3108T-PRO"
+    ],
+    "receiver": true,
+    "keys": 109,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "Glow75 2.4G",
+    "brand": "Epomaker",
+    "models": [
+      "Epomaker Glow75"
+    ],
+    "receiver": true,
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "KD98",
+    "brand": "",
+    "models": [
+      "KD98"
+    ],
+    "keys": 98,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "PG Slicker SE Gaming Keyboard",
+    "brand": "",
+    "models": [
+      "PG Slicker SE"
+    ],
+    "keys": 99,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "QY X98",
+    "brand": "",
+    "models": [
+      "QY X98"
+    ],
+    "keys": 100,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "QY X98Pro",
+    "brand": "",
+    "models": [
+      "QY X98 Pro"
+    ],
+    "keys": 100,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "USB Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "VK 75 Wireless Receiver",
+    "brand": "Valkyrie",
+    "models": [
+      "Valkyrie 75"
+    ],
+    "receiver": true,
+    "keys": 80,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "VK99 Wireless Receiver",
+    "brand": "Valkyrie",
+    "models": [
+      "Valkyrie 99"
+    ],
+    "receiver": true,
+    "keys": 102,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "VK99Pro Wireless Receiver",
+    "brand": "Valkyrie",
+    "models": [
+      "Valkyrie 99 Pro"
+    ],
+    "receiver": true,
+    "keys": 98,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "Valkyrie 75",
+    "brand": "Valkyrie",
+    "models": [
+      "Valkyrie 75"
+    ],
+    "keys": 80,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "Valkyrie-99",
+    "brand": "Valkyrie",
+    "models": [
+      "Valkyrie 99"
+    ],
+    "keys": 102,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "Valkyrie-99pro",
+    "brand": "Valkyrie",
+    "models": [
+      "Valkyrie 99 Pro"
+    ],
+    "keys": 98,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "Womier WK98",
+    "brand": "Womier",
+    "models": [
+      "Womier WK98"
+    ],
+    "keys": 100,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "X135E",
+    "brand": "",
+    "models": [
+      "X135E"
+    ],
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "ZORNHER CG870",
+    "brand": "ZORNHER",
+    "models": [
+      "ZORNHER CG870"
+    ],
+    "keys": 88,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 591,
+    "productName": "ZUOHE980",
+    "brand": "ZUOHE",
+    "models": [
+      "ZUOHE 980"
+    ],
+    "keys": 97,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 592,
+    "productName": "Epomaker TH87 ISO",
+    "brand": "Epomaker",
+    "models": [
+      "Epomaker TH87 ISO"
+    ],
+    "keys": 88,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 592,
+    "productName": "GM03 PRO",
+    "brand": "",
+    "models": [
+      "GM03 PRO"
+    ],
+    "keys": 97,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 594,
+    "productName": "DP-KD-65A-010100-GZR",
+    "brand": "",
+    "models": [
+      "DP-KD-65A-010100-GZR"
+    ],
+    "keys": 66,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 594,
+    "productName": "KD-65A-300100-GZR",
+    "brand": "",
+    "models": [
+      "KD-65A-300100-GZR"
+    ],
+    "keys": 66,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 598,
+    "productName": "IO Type 68 Magnetic BL",
+    "brand": "IO",
+    "models": [
+      "IO Type 68 Magnetic BL"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 598,
+    "productName": "IO Type 68 Magnetic WH",
+    "brand": "IO",
+    "models": [
+      "IO Type 68 Magnetic WH"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 598,
+    "productName": "IO Type 68 Pro BL",
+    "brand": "IO",
+    "models": [
+      "IO Type 68 Pro BL"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 598,
+    "productName": "IO Type 68 Pro ICE",
+    "brand": "IO",
+    "models": [
+      "IO Type 68 Pro ICE"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 598,
+    "productName": "IO Type 68 Pro WH",
+    "brand": "IO",
+    "models": [
+      "IO Type 68 Pro WH"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 598,
+    "productName": "IO Type68 Pro",
+    "brand": "IO",
+    "models": [
+      "IO Type 68 Pro"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 598,
+    "productName": "NK68-Pro-WL-BL",
+    "brand": "",
+    "models": [
+      "NK68-Pro-WL-BL"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 598,
+    "productName": "NK68-Pro-WL-WH",
+    "brand": "",
+    "models": [
+      "NK68-Pro-WL-WH"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 598,
+    "productName": "RSQ-20057",
+    "brand": "",
+    "models": [
+      "RSQ-20057"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 599,
+    "productName": "NK68-Pro-WL-BL",
+    "brand": "",
+    "models": [
+      "NK68-Pro-WL-BL"
+    ],
+    "keys": 69,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 1452,
+    "productId": 599,
+    "productName": "NK68-Pro-WL-WH",
+    "brand": "",
+    "models": [
+      "NK68-Pro-WL-WH"
+    ],
+    "keys": 69,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "AJAZZ KEYBOARD",
+    "brand": "AJAZZ",
+    "models": [],
+    "keys": 80,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "AX980 Keyboard",
+    "brand": "",
+    "models": [
+      "AX980"
+    ],
+    "keys": 99,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "CD108 HB",
+    "brand": "",
+    "models": [
+      "CD108 HB"
+    ],
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "Epomaker TH108 ISO",
+    "brand": "Epomaker",
+    "models": [
+      "Epomaker TH108 ISO"
+    ],
+    "keys": 109,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "Epomaker TH87 JIS",
+    "brand": "Epomaker",
+    "models": [
+      "Epomaker TH87 JIS"
+    ],
+    "keys": 91,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "GK108",
+    "brand": "",
+    "models": [
+      "GK108"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "GT Keyboard",
+    "brand": "",
+    "models": [
+      "GT"
+    ],
+    "keys": 90,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "KW75",
+    "brand": "",
+    "models": [
+      "KW75"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "Langtu T87-USB",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU T87"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "Light67 keyboard",
+    "brand": "",
+    "models": [
+      "Light67"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "M87",
+    "brand": "",
+    "models": [
+      "M87"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "MUSE M101",
+    "brand": "",
+    "models": [
+      "MUSE M101"
+    ],
+    "keys": 101,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "MUSE-M98",
+    "brand": "XIBERIA",
+    "models": [
+      "XIBERIA MUSE-M98"
+    ],
+    "keys": 99,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "Mechanical Switch Gaming Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "Mechlands Vibe108",
+    "brand": "Mechlands",
+    "models": [
+      "Mechlands Vibe108"
+    ],
+    "keys": 107,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "Meta98",
+    "brand": "",
+    "models": [
+      "Meta98"
+    ],
+    "keys": 99,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "QY X98Pro",
+    "brand": "",
+    "models": [
+      "QY X98 Pro"
+    ],
+    "keys": 83,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "SN006 Gaming Keyboard",
+    "brand": "",
+    "models": [
+      "SN006"
+    ],
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "Terra Nostra",
+    "brand": "",
+    "models": [
+      "Terra Nostra"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "Terra Nova",
+    "brand": "",
+    "models": [
+      "Terra Nova"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "USB Device",
+    "brand": "",
+    "models": [],
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "X75 Pro",
+    "brand": "XIBERIA",
+    "models": [
+      "XIBERIA X75 Pro"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "X85",
+    "brand": "",
+    "models": [
+      "X85"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "X87",
+    "brand": "XIBERIA",
+    "models": [
+      "XIBERIA X87"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "YK67Pro",
+    "brand": "iBlancod",
+    "models": [
+      "iBlancod YK67 Pro"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32775,
+    "productName": "AJAZZ KEYBOARD",
+    "brand": "AJAZZ",
+    "models": [],
+    "keys": 80,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32775,
+    "productName": "Gaming keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 107,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32775,
+    "productName": "USB Device",
+    "brand": "",
+    "models": [],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "AJAZZ",
+    "brand": "AJAZZ",
+    "models": [],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "AJAZZ NS87",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ NS87"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "AK820 MAX",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK820 MAX"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "COX CS108PRO",
+    "brand": "COX",
+    "models": [
+      "COX CS108PRO"
+    ],
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "DP-KD-83A-110100-GOX",
+    "brand": "",
+    "models": [
+      "DP-KD-83A-110100-GOX"
+    ],
+    "keys": 83,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "EWEADN-V99",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN V99"
+    ],
+    "keys": 95,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "Epomaker G84 Pro",
+    "brand": "Epomaker",
+    "models": [
+      "Epomaker G84 Pro"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "Epomaker TH108 PRO",
+    "brand": "Epomaker",
+    "models": [
+      "Epomaker TH108 PRO"
+    ],
+    "keys": 105,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "FXR-HKW-110 keyboard",
+    "brand": "",
+    "models": [
+      "FXR-HKW-110"
+    ],
+    "keys": 96,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "GS3101T-PRO",
+    "brand": "GANSS",
+    "models": [
+      "GANSS GS3101T-PRO"
+    ],
+    "keys": 102,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "GX998WR",
+    "brand": "",
+    "models": [
+      "GX998WR"
+    ],
+    "keys": 99,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "KT84 RGB",
+    "brand": "",
+    "models": [
+      "KT84 RGB"
+    ],
+    "keys": 83,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "MK160",
+    "brand": "",
+    "models": [
+      "MK160"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "SG9068",
+    "brand": "",
+    "models": [
+      "SG9068"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "SN011 Gaming Keyboard",
+    "brand": "",
+    "models": [
+      "SN011"
+    ],
+    "keys": 86,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "SN015 GamingKeyboard",
+    "brand": "",
+    "models": [
+      "SN015"
+    ],
+    "keys": 99,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "USB Device",
+    "brand": "",
+    "models": [],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "USB keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "Wired Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 83,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "Womier-SK30",
+    "brand": "Womier",
+    "models": [
+      "Womier SK30"
+    ],
+    "keys": 30,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "X75 Pro",
+    "brand": "XIBERIA",
+    "models": [
+      "XIBERIA X75 Pro"
+    ],
+    "keys": 79,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32778,
+    "productName": "ALU85A",
+    "brand": "",
+    "models": [
+      "ALU85A"
+    ],
+    "keys": 85,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32778,
+    "productName": "AULA F99 MAX",
+    "brand": "AULA",
+    "models": [
+      "AULA F99 MAX"
+    ],
+    "keys": 97,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32778,
+    "productName": "Epomaker TH99PRO",
+    "brand": "Epomaker",
+    "models": [
+      "Epomaker TH99PRO"
+    ],
+    "keys": 98,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32778,
+    "productName": "GS3075T",
+    "brand": "GANSS",
+    "models": [
+      "GANSS GS3075T"
+    ],
+    "keys": 84,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32778,
+    "productName": "KD85A",
+    "brand": "",
+    "models": [
+      "KD85A"
+    ],
+    "keys": 84,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32778,
+    "productName": "LEOBOG AMG65",
+    "brand": "LEOBOG",
+    "models": [
+      "LEOBOG AMG65"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32778,
+    "productName": "LEOBOG AMG65 KR",
+    "brand": "LEOBOG",
+    "models": [
+      "LEOBOG AMG65 KR"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32778,
+    "productName": "PJ05 KEYBOARD",
+    "brand": "",
+    "models": [
+      "PJ05"
+    ],
+    "keys": 102,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32778,
+    "productName": "Q104LCD",
+    "brand": "",
+    "models": [
+      "Q104LCD"
+    ],
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32778,
+    "productName": "Q97LCD",
+    "brand": "",
+    "models": [
+      "Q97LCD"
+    ],
+    "keys": 97,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32778,
+    "productName": "USB KEYBOARD",
+    "brand": "",
+    "models": [],
+    "keys": 99,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32778,
+    "productName": "Wired Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 83,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32778,
+    "productName": "Womier M98",
+    "brand": "Womier",
+    "models": [
+      "Womier M98"
+    ],
+    "keys": 99,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32790,
+    "productName": "IO Type 68 SE BL",
+    "brand": "IO",
+    "models": [
+      "IO Type 68 SE BL"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32790,
+    "productName": "IO Type 68 SE WH",
+    "brand": "IO",
+    "models": [
+      "IO Type 68 SE WH"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32790,
+    "productName": "NK87-BL",
+    "brand": "",
+    "models": [
+      "NK87-BL"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32790,
+    "productName": "NK87-ICE",
+    "brand": "",
+    "models": [
+      "NK87-ICE"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32790,
+    "productName": "NK87-WH",
+    "brand": "",
+    "models": [
+      "NK87-WH"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32792,
+    "productName": "USB Device",
+    "brand": "",
+    "models": [],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32793,
+    "productName": "AK980 PRO",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK980 PRO"
+    ],
+    "keys": 98,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32793,
+    "productName": "Keyboard AMECHKB",
+    "brand": "",
+    "models": [
+      "AMECHKB"
+    ],
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32803,
+    "productName": "AJAZZ KEYBOARD",
+    "brand": "AJAZZ",
+    "models": [],
+    "keys": 80,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32803,
+    "productName": "USB Device",
+    "brand": "",
+    "models": [],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32809,
+    "productName": "AJAZZ KEYBOARD",
+    "brand": "AJAZZ",
+    "models": [],
+    "keys": 99,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32816,
+    "productName": "Ato87",
+    "brand": "VTER",
+    "models": [
+      "VTER Ato87"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32816,
+    "productName": "ES75T",
+    "brand": "GANSS",
+    "models": [
+      "GANSS ES75T"
+    ],
+    "keys": 80,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32816,
+    "productName": "Fighting68",
+    "brand": "VTER",
+    "models": [
+      "VTER Fighting68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32816,
+    "productName": "Fighting98",
+    "brand": "VTER",
+    "models": [
+      "VTER Fighting98"
+    ],
+    "keys": 98,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32816,
+    "productName": "Gaming Keyboard",
+    "brand": "Womier",
+    "models": [],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32816,
+    "productName": "M68HE Keyboard",
+    "brand": "Womier",
+    "models": [
+      "Womier M68HE"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32816,
+    "productName": "STING68 LITE",
+    "brand": "VTER",
+    "models": [
+      "VTER STING68 LITE"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32817,
+    "productName": "AULA F65M",
+    "brand": "AULA",
+    "models": [
+      "AULA F65M"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32817,
+    "productName": "SG2810",
+    "brand": "LEOBOG",
+    "models": [
+      "LEOBOG SG2810"
+    ],
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32817,
+    "productName": "SI-2699C",
+    "brand": "",
+    "models": [
+      "SI-2699C"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32817,
+    "productName": "SI-2810",
+    "brand": "LEOBOG",
+    "models": [
+      "LEOBOG SI-2810"
+    ],
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32817,
+    "productName": "STING68 LITE",
+    "brand": "VTER",
+    "models": [
+      "VTER STING68 LITE"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32818,
+    "productName": "8K Gaming Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32818,
+    "productName": "AULA F65",
+    "brand": "AULA",
+    "models": [
+      "AULA F65"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32818,
+    "productName": "MINI 60 HE",
+    "brand": "AULA",
+    "models": [
+      "AULA MINI 60 HE"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32819,
+    "productName": "AKS068",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AKS068"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32820,
+    "productName": "KB-820C",
+    "brand": "",
+    "models": [
+      "KB-820C"
+    ],
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32821,
+    "productName": "EWEADN BAT61",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN BAT61"
+    ],
+    "keys": 63,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32821,
+    "productName": "EWEADN BAT68",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN BAT68"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32822,
+    "productName": "Battle68Pro",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN Battle68 Pro"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32822,
+    "productName": "EWEADN BAT61",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN BAT61"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32822,
+    "productName": "EWEADN BAT68",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN BAT68"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32822,
+    "productName": "Smart875e HE",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN Smart875e HE"
+    ],
+    "keys": 84,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32822,
+    "productName": "Tank68 HE",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN Tank68 HE"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32823,
+    "productName": "EWEADN BAT68",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN BAT68"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32825,
+    "productName": "A80 PRO",
+    "brand": "",
+    "models": [
+      "A80 PRO"
+    ],
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32825,
+    "productName": "SI-2810C",
+    "brand": "LEOBOG",
+    "models": [
+      "LEOBOG SI-2810C"
+    ],
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32832,
+    "productName": "M68HE Keyboard",
+    "brand": "Womier",
+    "models": [
+      "Womier M68HE"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32833,
+    "productName": "M68HE Keyboard",
+    "brand": "Womier",
+    "models": [
+      "Womier M68HE"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32835,
+    "productName": "EK368HE",
+    "brand": "",
+    "models": [
+      "EK368HE"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32835,
+    "productName": "Onikua keyboard G67",
+    "brand": "Onikua",
+    "models": [
+      "Onikua G67"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32835,
+    "productName": "SG8957",
+    "brand": "",
+    "models": [
+      "SG8957"
+    ],
+    "keys": 105,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32836,
+    "productName": "AJAZZ AK680 MAX",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK680 MAX"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32836,
+    "productName": "AJAZZ AK680MC",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK680MC"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32837,
+    "productName": "AK820MAX",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK820 MAX"
+    ],
+    "keys": 86,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32837,
+    "productName": "Tank68 HE",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN Tank68 HE"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32838,
+    "productName": "AJAZZ AK680 MAX",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK680 MAX"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32838,
+    "productName": "RK773",
+    "brand": "Royal Kludge",
+    "models": [
+      "Royal Kludge RK773"
+    ],
+    "keys": 88,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32838,
+    "productName": "SG8957",
+    "brand": "",
+    "models": [
+      "SG8957"
+    ],
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32839,
+    "productName": "Onikua keyboard G67",
+    "brand": "Onikua",
+    "models": [
+      "Onikua G67"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32839,
+    "productName": "USB KEYBOARD",
+    "brand": "",
+    "models": [],
+    "keys": 102,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32840,
+    "productName": "RK739",
+    "brand": "Royal Kludge",
+    "models": [
+      "Royal Kludge RK739"
+    ],
+    "keys": 101,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32841,
+    "productName": "RK631",
+    "brand": "Royal Kludge",
+    "models": [
+      "Royal Kludge RK631"
+    ],
+    "keys": 69,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32849,
+    "productName": "Ato87",
+    "brand": "VTER",
+    "models": [
+      "VTER Ato87"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32849,
+    "productName": "Fighting68",
+    "brand": "VTER",
+    "models": [
+      "VTER Fighting68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32849,
+    "productName": "Jeet65",
+    "brand": "VTER",
+    "models": [
+      "VTER Jeet65"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32849,
+    "productName": "Jeet68",
+    "brand": "VTER",
+    "models": [
+      "VTER Jeet68"
+    ],
+    "keys": 66,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32849,
+    "productName": "Jeet75",
+    "brand": "VTER",
+    "models": [
+      "VTER Jeet75"
+    ],
+    "keys": 80,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32849,
+    "productName": "STING87",
+    "brand": "VTER",
+    "models": [
+      "VTER STING87"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32849,
+    "productName": "Vooting30",
+    "brand": "VTER",
+    "models": [
+      "VTER Vooting30"
+    ],
+    "keys": 36,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32850,
+    "productName": "Jeet65",
+    "brand": "VTER",
+    "models": [
+      "VTER Jeet65"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32851,
+    "productName": "GK68",
+    "brand": "",
+    "models": [
+      "GK68"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32853,
+    "productName": "AJAZZ ALUX87 PRO",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ ALUX87 PRO"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32853,
+    "productName": "M68HE Keyboard",
+    "brand": "Womier",
+    "models": [
+      "Womier M68HE"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32854,
+    "productName": "AJAZZ AK680 MAX",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK680 MAX"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32855,
+    "productName": "Gaming Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 97,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32865,
+    "productName": "GT60He",
+    "brand": "",
+    "models": [
+      "GT60He"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32867,
+    "productName": "Looting63",
+    "brand": "LATENPOW",
+    "models": [
+      "LATENPOW Looting63"
+    ],
+    "keys": 63,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32867,
+    "productName": "Lukit63",
+    "brand": "LATENPOW",
+    "models": [
+      "LATENPOW Lukit63"
+    ],
+    "keys": 63,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32867,
+    "productName": "Sunny75",
+    "brand": "LATENPOW",
+    "models": [
+      "LATENPOW Sunny75"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32867,
+    "productName": "Sunny80 HE",
+    "brand": "LATENPOW",
+    "models": [
+      "LATENPOW Sunny80 HE"
+    ],
+    "keys": 84,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32867,
+    "productName": "looting60 pro",
+    "brand": "LATENPOW",
+    "models": [
+      "LATENPOW Looting60 Pro"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32867,
+    "productName": "looting66 pro",
+    "brand": "LATENPOW",
+    "models": [
+      "LATENPOW Looting66 Pro"
+    ],
+    "keys": 66,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32867,
+    "productName": "looting68 pro",
+    "brand": "LATENPOW",
+    "models": [
+      "LATENPOW Looting68 Pro"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32867,
+    "productName": "looting75 pro",
+    "brand": "LATENPOW",
+    "models": [
+      "LATENPOW Looting75 Pro"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32867,
+    "productName": "red star 980",
+    "brand": "LATENPOW",
+    "models": [
+      "LATENPOW Red star 980"
+    ],
+    "keys": 97,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32869,
+    "productName": "M68HE Keyboard",
+    "brand": "Womier",
+    "models": [
+      "Womier M68HE"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32874,
+    "productName": "EWEADN BAT68",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN BAT68"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32874,
+    "productName": "KG964",
+    "brand": "",
+    "models": [
+      "KG964"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32875,
+    "productName": "EWEADN BAT68",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN BAT68"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32879,
+    "productName": "GK6902GW-PRO",
+    "brand": "",
+    "models": [
+      "GK6902GW-PRO"
+    ],
+    "keys": 66,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32879,
+    "productName": "GK8622GW",
+    "brand": "",
+    "models": [
+      "GK8622GW"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32879,
+    "productName": "IROK ND63",
+    "brand": "IROK",
+    "models": [
+      "IROK ND63"
+    ],
+    "keys": 64,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32879,
+    "productName": "IYX MU68 ULTRA",
+    "brand": "IYX",
+    "models": [
+      "IYX MU68 ULTRA"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32881,
+    "productName": "EWEADN BAT68",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN BAT68"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32885,
+    "productName": "ZAP68",
+    "brand": "",
+    "models": [
+      "ZAP68"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32887,
+    "productName": "MC68",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU MC68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32888,
+    "productName": "MC68",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU MC68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32889,
+    "productName": "BGX63",
+    "brand": "",
+    "models": [
+      "BGX63"
+    ],
+    "keys": 64,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32889,
+    "productName": "MC68",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU MC68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32893,
+    "productName": "GamingKeyboard",
+    "brand": "",
+    "models": [],
+    "keys": 64,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32893,
+    "productName": "YYX64K",
+    "brand": "",
+    "models": [
+      "YYX64K"
+    ],
+    "keys": 64,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32894,
+    "productName": "EWEADN BAT68",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN BAT68"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32895,
+    "productName": "Tank68 HE",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN Tank68 HE"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32896,
+    "productName": "BOOM68 Pro-USB",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU BOOM68 Pro"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32896,
+    "productName": "EWEADN BAT68",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN BAT68"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32897,
+    "productName": "BOOM68Ultra-USB",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU BOOM68 Ultra"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32897,
+    "productName": "QSENN DT35 104",
+    "brand": "QSENN",
+    "models": [
+      "QSENN DT35 104"
+    ],
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32899,
+    "productName": "BOOM68Ultra-USB",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU BOOM68 Ultra"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32901,
+    "productName": "HK8301G",
+    "brand": "",
+    "models": [
+      "HK8301G"
+    ],
+    "keys": 83,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32903,
+    "productName": "HERO68",
+    "brand": "",
+    "models": [
+      "HERO68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32905,
+    "productName": "MC68",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU MC68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32906,
+    "productName": "BOOM68 Pro",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU BOOM68 Pro"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32908,
+    "productName": "cz-206",
+    "brand": "",
+    "models": [
+      "CZ-206"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32910,
+    "productName": "KX68HE",
+    "brand": "",
+    "models": [
+      "KX68HE"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32912,
+    "productName": "FirstBlood B67",
+    "brand": "FirstBlood",
+    "models": [
+      "FirstBlood B67"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32914,
+    "productName": "CIDOO C60",
+    "brand": "CIDOO",
+    "models": [
+      "CIDOO C60"
+    ],
+    "keys": 63,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32914,
+    "productName": "Epomaker HE80",
+    "brand": "Epomaker",
+    "models": [
+      "Epomaker HE80"
+    ],
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32914,
+    "productName": "VARO VM87HE",
+    "brand": "VARO",
+    "models": [
+      "VARO VM87HE"
+    ],
+    "keys": 88,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32915,
+    "productName": "MK75Keyboard",
+    "brand": "",
+    "models": [
+      "MK75"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32916,
+    "productName": "MC68",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU MC68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32917,
+    "productName": "MC68",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU MC68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32918,
+    "productName": "GS3068C",
+    "brand": "GANSS",
+    "models": [
+      "GANSS GS3068C"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32919,
+    "productName": "61KEY-CZ Gaming keyboard",
+    "brand": "iBlancod",
+    "models": [
+      "iBlancod 61KEY-CZ"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32920,
+    "productName": "61KEY-CZ Gaming keyboard",
+    "brand": "iBlancod",
+    "models": [
+      "iBlancod 61KEY-CZ"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32921,
+    "productName": "Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32922,
+    "productName": "TH068 Keyboard",
+    "brand": "",
+    "models": [
+      "TH068"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32924,
+    "productName": "EWEADN BAT68",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN BAT68"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32925,
+    "productName": "EWEADN BAT68",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN BAT68"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32926,
+    "productName": "EWEADN BAT68",
+    "brand": "EWEADN",
+    "models": [
+      "EWEADN BAT68"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32927,
+    "productName": "STAR75-MAG",
+    "brand": "GANSS",
+    "models": [
+      "GANSS STAR75-MAG"
+    ],
+    "keys": 80,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32929,
+    "productName": "A80RT U",
+    "brand": "LEOBOG",
+    "models": [
+      "LEOBOG A80RT U"
+    ],
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32929,
+    "productName": "GK8750W",
+    "brand": "",
+    "models": [
+      "GK8750W"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32929,
+    "productName": "GMCE68_COOLX_ANSI",
+    "brand": "",
+    "models": [
+      "GMCE68 COOLX"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32929,
+    "productName": "GMCE68_EVO_ANSI",
+    "brand": "",
+    "models": [
+      "GMCE68 EVO"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32929,
+    "productName": "GMCE68_FLARE_ANSI",
+    "brand": "",
+    "models": [
+      "GMCE68 FLARE"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32929,
+    "productName": "GMCE68_MOCHA_ANSI",
+    "brand": "",
+    "models": [
+      "GMCE68 MOCHA"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32929,
+    "productName": "GMCE68_RETRO_ANSI",
+    "brand": "",
+    "models": [
+      "GMCE68 RETRO"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32929,
+    "productName": "GMCE68_RIDDLE_ANSI",
+    "brand": "",
+    "models": [
+      "GMCE68 RIDDLE"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32929,
+    "productName": "MINI60HE MAX",
+    "brand": "AULA",
+    "models": [
+      "AULA MINI60HE MAX"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32929,
+    "productName": "T87Ultra-USB",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU T87 Ultra"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32929,
+    "productName": "X87Pro",
+    "brand": "",
+    "models": [
+      "X87 Pro"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32930,
+    "productName": "A80RT",
+    "brand": "LEOBOG",
+    "models": [
+      "LEOBOG A80RT"
+    ],
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32930,
+    "productName": "F68 PRO",
+    "brand": "",
+    "models": [
+      "F68 PRO"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32930,
+    "productName": "K87",
+    "brand": "",
+    "models": [
+      "K87"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32930,
+    "productName": "MINI 60 HE PRO",
+    "brand": "AULA",
+    "models": [
+      "AULA MINI 60 HE PRO"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32930,
+    "productName": "RSQ-20058",
+    "brand": "",
+    "models": [
+      "RSQ-20058"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32931,
+    "productName": "Luminor 68",
+    "brand": "GATTMOO",
+    "models": [
+      "GATTMOO Luminor 68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32931,
+    "productName": "USB Keyboard",
+    "brand": "GATTMOO",
+    "models": [],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32932,
+    "productName": "Jet75",
+    "brand": "",
+    "models": [
+      "Jet75"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32932,
+    "productName": "MCHOSE H75",
+    "brand": "MCHOSE",
+    "models": [
+      "MCHOSE H75"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32932,
+    "productName": "TK200",
+    "brand": "",
+    "models": [
+      "TK200"
+    ],
+    "keys": 83,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32933,
+    "productName": "AK820MAX",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK820 MAX"
+    ],
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32934,
+    "productName": "ET-7531",
+    "brand": "",
+    "models": [
+      "ET-7531"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32935,
+    "productName": "MC68",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU MC68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32936,
+    "productName": "MC68",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU MC68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32937,
+    "productName": "K202S-C",
+    "brand": "",
+    "models": [
+      "K202S-C"
+    ],
+    "keys": 94,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32938,
+    "productName": "MC68",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU MC68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32939,
+    "productName": "MC68",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU MC68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32940,
+    "productName": "Gaming keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 80,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32941,
+    "productName": "Gaming Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 88,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32941,
+    "productName": "QSENN Q75 8K",
+    "brand": "QSENN",
+    "models": [
+      "QSENN Q75 8K"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32941,
+    "productName": "QSENN Q99 8K",
+    "brand": "QSENN",
+    "models": [
+      "QSENN Q99 8K"
+    ],
+    "keys": 99,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32942,
+    "productName": "Gaming Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32943,
+    "productName": "HK8703G",
+    "brand": "",
+    "models": [
+      "HK8703G"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32943,
+    "productName": "KA61 Gaming Keyboard",
+    "brand": "",
+    "models": [
+      "KA61"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32944,
+    "productName": "AJAZZ KEYBOARD",
+    "brand": "AJAZZ",
+    "models": [],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32944,
+    "productName": "Gaming Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32945,
+    "productName": "MINI60HE MAX",
+    "brand": "AULA",
+    "models": [
+      "AULA MINI60HE MAX"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32945,
+    "productName": "QSENN MQ104 8K",
+    "brand": "QSENN",
+    "models": [
+      "QSENN MQ104 8K"
+    ],
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32945,
+    "productName": "USB Device",
+    "brand": "",
+    "models": [],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32946,
+    "productName": "MINI 60 HE PRO",
+    "brand": "AULA",
+    "models": [
+      "AULA MINI 60 HE PRO"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32946,
+    "productName": "X87",
+    "brand": "",
+    "models": [
+      "X87"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32947,
+    "productName": "KB603C-RGB",
+    "brand": "",
+    "models": [
+      "KB603C-RGB"
+    ],
+    "keys": 99,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32948,
+    "productName": "Mechanical Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32949,
+    "productName": "BOOM68-USB",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU BOOM68"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32949,
+    "productName": "Mechanical Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32949,
+    "productName": "TK300",
+    "brand": "",
+    "models": [
+      "TK300"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32950,
+    "productName": "Mechanical Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32951,
+    "productName": "Tanto WRS",
+    "brand": "",
+    "models": [
+      "Tanto WRS"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32952,
+    "productName": "AJAZZ ALUX75",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ ALUX75"
+    ],
+    "keys": 82,
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32952,
+    "productName": "G69",
+    "brand": "",
+    "models": [
+      "G69"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32953,
+    "productName": "AJAZZ ALUX75 PRO",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ ALUX75 PRO"
+    ],
+    "keys": 82,
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32954,
+    "productName": "AJAZZ ALUX75",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ ALUX75"
+    ],
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32954,
+    "productName": "G61-MAG",
+    "brand": "GANSS",
+    "models": [
+      "GANSS G61-MAG"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32954,
+    "productName": "G64-MAG",
+    "brand": "",
+    "models": [
+      "G64-MAG"
+    ],
+    "keys": 64,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32954,
+    "productName": "G68-MAG",
+    "brand": "",
+    "models": [
+      "G68-MAG"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32954,
+    "productName": "GS3068-MAG",
+    "brand": "",
+    "models": [
+      "GS3068-MAG"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32954,
+    "productName": "GemRise USB Analog Keyboard",
+    "brand": "",
+    "models": [
+      "GemRise Analog"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32954,
+    "productName": "HE68 Gaming Keyboard",
+    "brand": "",
+    "models": [
+      "HE68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32954,
+    "productName": "HM6113",
+    "brand": "",
+    "models": [
+      "HM6113"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32954,
+    "productName": "USB Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32955,
+    "productName": "AJAZZ AK680MC",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK680MC"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32955,
+    "productName": "AJAZZ ALUX75 PRO",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ ALUX75 PRO"
+    ],
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32957,
+    "productName": "MINI 60",
+    "brand": "",
+    "models": [
+      "MINI 60"
+    ],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32958,
+    "productName": "KG964",
+    "brand": "",
+    "models": [
+      "KG964"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32958,
+    "productName": "USB KEYBOARD",
+    "brand": "",
+    "models": [],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32959,
+    "productName": "GP75",
+    "brand": "",
+    "models": [
+      "GP75"
+    ],
+    "keys": 80,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32960,
+    "productName": "GamingKeyboard",
+    "brand": "",
+    "models": [],
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32960,
+    "productName": "NK68-HE",
+    "brand": "",
+    "models": [
+      "NK68-HE"
+    ],
+    "keys": 69,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32962,
+    "productName": "HE33",
+    "brand": "",
+    "models": [
+      "HE33"
+    ],
+    "keys": 33,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32962,
+    "productName": "KD82 Gaming Keyboard",
+    "brand": "",
+    "models": [
+      "KD82"
+    ],
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32963,
+    "productName": "AJAZZ AKS068 PRO",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AKS068 PRO"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32964,
+    "productName": "SN009 Gaming Keyboard",
+    "brand": "",
+    "models": [
+      "SN009"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32966,
+    "productName": "USB Driver",
+    "brand": "",
+    "models": [],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32967,
+    "productName": "Gaming Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 83,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32967,
+    "productName": "X87",
+    "brand": "",
+    "models": [
+      "X87"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32968,
+    "productName": "KA61 Gaming Keyboard",
+    "brand": "",
+    "models": [
+      "KA61"
+    ],
+    "keys": 62,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32969,
+    "productName": "NK68-HE-BL",
+    "brand": "",
+    "models": [
+      "NK68-HE-BL"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32969,
+    "productName": "NK68-HE-ICE",
+    "brand": "",
+    "models": [
+      "NK68-HE-ICE"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32969,
+    "productName": "NK68-HE-WH",
+    "brand": "",
+    "models": [
+      "NK68-HE-WH"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32970,
+    "productName": "AJAZZ AK680 V2",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK680 V2"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32970,
+    "productName": "Gaming Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32971,
+    "productName": "AJAZZ AK680MC",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK680MC"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32971,
+    "productName": "AJAZZ ALUX87 PRO",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ ALUX87 PRO"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32971,
+    "productName": "Fantech Atom HE68 PRO",
+    "brand": "Fantech",
+    "models": [
+      "Fantech Atom HE68 PRO"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32971,
+    "productName": "Nemwen GM830",
+    "brand": "",
+    "models": [
+      "NEWMEN GM830"
+    ],
+    "keys": 83,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32972,
+    "productName": "AJAZZ ALUX87 PRO",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ ALUX87 PRO"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32972,
+    "productName": "Gaming Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32973,
+    "productName": "AJAZZ ALUX87",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ ALUX87"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32973,
+    "productName": "EK368HE",
+    "brand": "",
+    "models": [
+      "EK368HE"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32973,
+    "productName": "KBPWD101",
+    "brand": "",
+    "models": [
+      "KBPWD101"
+    ],
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32974,
+    "productName": "AJAZZ ALUX87",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ ALUX87"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32974,
+    "productName": "USB Device",
+    "brand": "",
+    "models": [],
+    "keys": 84,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32977,
+    "productName": "USB Driver",
+    "brand": "",
+    "models": [],
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32991,
+    "productName": "GP75",
+    "brand": "",
+    "models": [
+      "GP75"
+    ],
+    "keys": 80,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34816,
+    "productName": "AK980",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK980"
+    ],
+    "keys": 98,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34816,
+    "productName": "FK680",
+    "brand": "",
+    "models": [
+      "FK680"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34816,
+    "productName": "GK65",
+    "brand": "",
+    "models": [
+      "GK65"
+    ],
+    "keys": 66,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34816,
+    "productName": "Gaming Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 98,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34816,
+    "productName": "IYX Polar 75",
+    "brand": "IYX",
+    "models": [
+      "IYX Polar 75"
+    ],
+    "keys": 81,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34816,
+    "productName": "K75",
+    "brand": "",
+    "models": [
+      "K75"
+    ],
+    "keys": 80,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34816,
+    "productName": "K84",
+    "brand": "",
+    "models": [
+      "K84"
+    ],
+    "keys": 84,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34816,
+    "productName": "K980",
+    "brand": "",
+    "models": [
+      "K980"
+    ],
+    "keys": 98,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34816,
+    "productName": "NK84 RT",
+    "brand": "",
+    "models": [
+      "NK84 RT"
+    ],
+    "keys": 84,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34817,
+    "productName": "BK-F104 PRO",
+    "brand": "",
+    "models": [
+      "BK-F104 PRO"
+    ],
+    "keys": 106,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34817,
+    "productName": "DEEP80",
+    "brand": "",
+    "models": [
+      "DEEP80"
+    ],
+    "keys": 84,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34817,
+    "productName": "FK5363-B",
+    "brand": "",
+    "models": [
+      "FK5363-B"
+    ],
+    "keys": 107,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34817,
+    "productName": "KEYBOARD",
+    "brand": "",
+    "models": [],
+    "keys": 106,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34817,
+    "productName": "Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34817,
+    "productName": "LX106  Ulter",
+    "brand": "",
+    "models": [
+      "LX106 Ulter"
+    ],
+    "keys": 106,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34817,
+    "productName": "MBM",
+    "brand": "",
+    "models": [
+      "MBM"
+    ],
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34817,
+    "productName": "QSENN Q104 8K",
+    "brand": "QSENN",
+    "models": [
+      "QSENN Q104 8K"
+    ],
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34817,
+    "productName": "QSENN Q99 8K",
+    "brand": "QSENN",
+    "models": [
+      "QSENN Q99 8K"
+    ],
+    "keys": 98,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34817,
+    "productName": "SPK107_8K",
+    "brand": "",
+    "models": [
+      "SPK107 8K"
+    ],
+    "keys": 106,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34817,
+    "productName": "WK107_8K",
+    "brand": "",
+    "models": [
+      "WK107 8K"
+    ],
+    "keys": 106,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34817,
+    "productName": "WK98_8K",
+    "brand": "",
+    "models": [
+      "WK98 8K"
+    ],
+    "keys": 98,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34818,
+    "productName": "AJAZZ AK980 MAX",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK980 MAX"
+    ],
+    "keys": 97,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34818,
+    "productName": "ATK A87Pro",
+    "brand": "ATK",
+    "models": [
+      "ATK A87 Pro"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34818,
+    "productName": "SG9079",
+    "brand": "",
+    "models": [
+      "SG9079"
+    ],
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34818,
+    "productName": "SG9086",
+    "brand": "",
+    "models": [
+      "SG9086"
+    ],
+    "keys": 102,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34818,
+    "productName": "USB Device",
+    "brand": "",
+    "models": [],
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34818,
+    "productName": "USB Keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34818,
+    "productName": "X87",
+    "brand": "",
+    "models": [
+      "X87"
+    ],
+    "keys": 84,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34818,
+    "productName": "x108",
+    "brand": "",
+    "models": [
+      "X108"
+    ],
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34818,
+    "productName": "x108 Keyboard",
+    "brand": "",
+    "models": [
+      "X108"
+    ],
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34822,
+    "productName": "Gaming keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 35329,
+    "productName": "AOC K68",
+    "brand": "AOC",
+    "models": [
+      "AOC K68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 35329,
+    "productName": "SPAWN",
+    "brand": "",
+    "models": [
+      "SPAWN"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "2.4G Wireless Receiver",
+    "brand": "",
+    "models": [
+      "X108"
+    ],
+    "receiver": true,
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "A0C K68 Dongle",
+    "brand": "AOC",
+    "models": [
+      "AOC K68"
+    ],
+    "receiver": true,
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "A80RT U Dongle",
+    "brand": "LEOBOG",
+    "models": [
+      "LEOBOG A80RT U"
+    ],
+    "receiver": true,
+    "keys": 82,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "AJAZZ AK980 MAX 2.4G",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK980 MAX"
+    ],
+    "receiver": true,
+    "keys": 97,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "AJAZZ ALUX87 PRO Dongle",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ ALUX87 PRO"
+    ],
+    "receiver": true,
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "AOC K68 Dongle",
+    "brand": "AOC",
+    "models": [
+      "AOC K68"
+    ],
+    "receiver": true,
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "AULA F108ProV2C Dongle",
+    "brand": "AULA",
+    "models": [
+      "AULA F108 Pro V2C"
+    ],
+    "receiver": true,
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "AULA F87ProV2C Dongle",
+    "brand": "AULA",
+    "models": [
+      "AULA F87 Pro V2C"
+    ],
+    "receiver": true,
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "BGX63 2.4G",
+    "brand": "",
+    "models": [
+      "BGX63"
+    ],
+    "receiver": true,
+    "keys": 64,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "BOOM68Ultra-2.4G",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU BOOM68 Ultra"
+    ],
+    "receiver": true,
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "DEEP80",
+    "brand": "",
+    "models": [
+      "DEEP80"
+    ],
+    "receiver": true,
+    "keys": 84,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "HS USB Dongle",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AKS068 PRO"
+    ],
+    "receiver": true,
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "MINI60HE MAX Dongle",
+    "brand": "AULA",
+    "models": [
+      "AULA MINI60HE MAX"
+    ],
+    "receiver": true,
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "MINI68HE MAX Dongle",
+    "brand": "AULA",
+    "models": [
+      "AULA MINI68HE MAX"
+    ],
+    "receiver": true,
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "MQ104 8K 2.4G",
+    "brand": "QSENN",
+    "models": [
+      "QSENN MQ104 8K"
+    ],
+    "receiver": true,
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "QSENN 2.4G 8K",
+    "brand": "QSENN",
+    "models": [
+      "QSENN 8K"
+    ],
+    "receiver": true,
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "T87Ultra-2.4G",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU T87 Ultra"
+    ],
+    "receiver": true,
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "X108 Wireless Receiver",
+    "brand": "",
+    "models": [
+      "X108"
+    ],
+    "receiver": true,
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "X87Pro",
+    "brand": "",
+    "models": [
+      "X87 Pro"
+    ],
+    "receiver": true,
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65277,
+    "productName": "AJAZZ AK680MC 2.4G",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK680MC"
+    ],
+    "receiver": true,
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "2.4G Dongle",
+    "brand": "",
+    "models": [
+      "AJAZZ AK820 MAX",
+      "AJAZZ AK980 PRO",
+      "XIBERIA X75 Pro",
+      "Meta98",
+      "MUSE M101",
+      "XIBERIA MUSE-M98",
+      "EWEADN V99",
+      "MUSE-M98",
+      "WK98 8K",
+      "QY X98 Pro",
+      "Epomaker TH108 JP",
+      "Epomaker TH108 PRO",
+      "KD82",
+      "SN011",
+      "SN009",
+      "SN015",
+      "PJ05",
+      "FXR-HKW-110",
+      "Womier SK30",
+      "K68",
+      "LEOBOG A65",
+      "SI-2910",
+      "Q104LCD",
+      "Q97LCD",
+      "iBlancod YK67 Pro",
+      "KW75",
+      "GX998WR",
+      "FK5363-B"
+    ],
+    "receiver": true,
+    "keys": 108,
+    "hardware": {
+      "rgb": false
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "2.4G Wireless Device",
+    "brand": "",
+    "models": [],
+    "receiver": true,
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "2.4G Wireless Receiver",
+    "brand": "",
+    "models": [
+      "Epomaker TH108 ISO",
+      "Epomaker G84 Pro",
+      "Womier M98",
+      "Epomaker TH99PRO",
+      "Mechlands Vibe108",
+      "Light67",
+      "Epomaker TH87 JIS",
+      "AX980"
+    ],
+    "receiver": true,
+    "keys": 112,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "AJAZZ AK680MC 2.4G",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK680MC"
+    ],
+    "receiver": true,
+    "keys": 68,
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "AJAZZ ALUX75 PRO 2.4G",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ ALUX75 PRO"
+    ],
+    "receiver": true,
+    "keys": 82,
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "AJAZZ NS87 2.4G",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ NS87"
+    ],
+    "receiver": true,
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "AK680 MAX 2.4G",
+    "brand": "AJAZZ",
+    "models": [
+      "AJAZZ AK680 MAX"
+    ],
+    "receiver": true,
+    "keys": 68,
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "ALU85A 2.4G",
+    "brand": "",
+    "models": [
+      "ALU85A"
+    ],
+    "receiver": true,
+    "keys": 85,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "AULA F108ProV2D Dongle",
+    "brand": "AULA",
+    "models": [
+      "AULA F108 Pro V2D"
+    ],
+    "receiver": true,
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "AULA F87ProV2D Dongle",
+    "brand": "AULA",
+    "models": [
+      "AULA F87 Pro V2D"
+    ],
+    "receiver": true,
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "AULA F87ProV2Z Dongle",
+    "brand": "AULA",
+    "models": [
+      "AULA F87 Pro V2Z"
+    ],
+    "receiver": true,
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "BOOM68 Pro 2.4G",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU BOOM68 Pro"
+    ],
+    "receiver": true,
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "BOOM68Pro-2.4G",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU BOOM68 Pro"
+    ],
+    "receiver": true,
+    "keys": 67,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "COX 2.4G",
+    "brand": "COX",
+    "models": [
+      "COX"
+    ],
+    "receiver": true,
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "Epomaker TH108 JP",
+    "brand": "Epomaker",
+    "models": [
+      "Epomaker TH108 JP"
+    ],
+    "receiver": true,
+    "keys": 112,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "F68 PRO 2.4G",
+    "brand": "",
+    "models": [
+      "F68 PRO"
+    ],
+    "receiver": true,
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "Fantech Atom HE68 PRO",
+    "brand": "Fantech",
+    "models": [
+      "Fantech Atom HE68 PRO"
+    ],
+    "receiver": true,
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "GS3075T 2.4G",
+    "brand": "GANSS",
+    "models": [
+      "GANSS GS3075T"
+    ],
+    "receiver": true,
+    "keys": 84,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "GS3101T-PRO 2.4G",
+    "brand": "GANSS",
+    "models": [
+      "GANSS GS3101T-PRO"
+    ],
+    "receiver": true,
+    "keys": 102,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "GT Keyboard",
+    "brand": "",
+    "models": [
+      "GT"
+    ],
+    "receiver": true,
+    "keys": 90,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "HERO68 2.4G",
+    "brand": "",
+    "models": [
+      "HERO68"
+    ],
+    "receiver": true,
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "IO Type 68 Pro 2.4G",
+    "brand": "IO",
+    "models": [
+      "IO Type 68 Pro"
+    ],
+    "receiver": true,
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "KD83 2.4G Dongle",
+    "brand": "",
+    "models": [
+      "KD83"
+    ],
+    "receiver": true,
+    "keys": 83,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "Langtu T87-2.4G",
+    "brand": "LANGTU",
+    "models": [
+      "LANGTU T87"
+    ],
+    "receiver": true,
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "MINI 60 HE Dongle",
+    "brand": "AULA",
+    "models": [
+      "AULA MINI 60 HE"
+    ],
+    "receiver": true,
+    "keys": 61,
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "MINI 60 HE PRO Dongle",
+    "brand": "AULA",
+    "models": [
+      "AULA MINI 60 HE PRO"
+    ],
+    "receiver": true,
+    "keys": 61,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "MSI FORGE GK700 TKL WIRELESS",
+    "brand": "MSI",
+    "models": [
+      "MSI FORGE GK700 TKL WIRELESS"
+    ],
+    "receiver": true,
+    "keys": 98,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "NK68 2.4G",
+    "brand": "",
+    "models": [
+      "NK68"
+    ],
+    "receiver": true,
+    "keys": 69,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3504,
+    "productId": 59976,
+    "productName": "MSI FORGE GK700 TKL WIRELESS Keyboard",
+    "brand": "MSI",
+    "models": [
+      "MSI FORGE GK700 TKL WIRELESS"
+    ],
+    "keys": 98,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 10406,
+    "productId": 10015,
+    "productName": "ORA Fortrek",
+    "brand": "Fortrek",
+    "models": [
+      "ORA Fortrek"
+    ],
+    "keys": 62,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 10406,
+    "productId": 10015,
+    "productName": "USB Device",
+    "brand": "",
+    "models": [],
+    "keys": 62,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 10406,
+    "productId": 10018,
+    "productName": "MINI68HE MAX",
+    "brand": "AULA",
+    "models": [
+      "AULA MINI68HE MAX"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 14502,
+    "productId": 10000,
+    "productName": "AULA F87ProV2Z",
+    "brand": "AULA",
+    "models": [
+      "AULA F87 Pro V2Z"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 14502,
+    "productId": 10000,
+    "productName": "Leobog A65",
+    "brand": "LEOBOG",
+    "models": [
+      "LEOBOG A65"
+    ],
+    "keys": 66,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 14502,
+    "productId": 10001,
+    "productName": "AULA F87ProV2D",
+    "brand": "AULA",
+    "models": [
+      "AULA F87 Pro V2D"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 14502,
+    "productId": 10001,
+    "productName": "MUSE-M98",
+    "brand": "",
+    "models": [
+      "MUSE-M98"
+    ],
+    "keys": 95,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 14502,
+    "productId": 10001,
+    "productName": "R85UItra",
+    "brand": "",
+    "models": [
+      "R85UItra"
+    ],
+    "keys": 79,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 14502,
+    "productId": 10001,
+    "productName": "SI-2910",
+    "brand": "",
+    "models": [
+      "SI-2910"
+    ],
+    "keys": 84,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 14502,
+    "productId": 10002,
+    "productName": "AULA F87ProV2C",
+    "brand": "AULA",
+    "models": [
+      "AULA F87 Pro V2C"
+    ],
+    "keys": 87,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 14502,
+    "productId": 10002,
+    "productName": "Archon AK74",
+    "brand": "Archon",
+    "models": [
+      "Archon AK74"
+    ],
+    "keys": 104,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 14502,
+    "productId": 10003,
+    "productName": "Gaming keyboard",
+    "brand": "",
+    "models": [],
+    "keys": 80,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 14502,
+    "productId": 10003,
+    "productName": "K68",
+    "brand": "",
+    "models": [
+      "K68"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 14502,
+    "productId": 10003,
+    "productName": "K68 Pro",
+    "brand": "",
+    "models": [
+      "K68 Pro"
+    ],
+    "keys": 68,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 14502,
+    "productId": 10010,
+    "productName": "AULA F108V2D",
+    "brand": "AULA",
+    "models": [
+      "AULA F108 V2D"
+    ],
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 14502,
+    "productId": 10011,
+    "productName": "AULA F108V2C",
+    "brand": "AULA",
+    "models": [
+      "AULA F108 V2C"
+    ],
+    "keys": 108,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  }
+]

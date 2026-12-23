@@ -68,6 +68,17 @@ export function viaProfilesMarkdown(current: string): string {
   return current.replace(TABLE, `$1\n${summary}\n\n${table(head, rows)}\n$2`);
 }
 
+/** Models of one brand that the guide says the same about share a row. */
+function rowsOf(list: readonly GuideEntry[]): GuideEntry[][] {
+  const rows = new Map<string, GuideEntry[]>();
+  for (const e of list) {
+    const key = [e.brand, e.level, e.note, e.sources ? e.model : ''].join('|');
+    rows.set(key, [...(rows.get(key) ?? []), e]);
+  }
+  return [...rows.values()];
+}
+const names = (row: readonly GuideEntry[]) => row.map((e) => e.model).join(', ');
+
 export function modelGuideMarkdown(): string {
   const out = [
     '# Is my keyboard supported?',
@@ -91,7 +102,11 @@ export function modelGuideMarkdown(): string {
       '',
       table(
         ['Keyboard', 'Support', 'Details'],
-        list.map((e) => [`${e.brand} ${e.model}`, LEVEL[e.level], e.note]),
+        rowsOf(list).map((row) => [
+          `${row[0]!.brand} ${names(row)}`,
+          LEVEL[row[0]!.level],
+          row[0]!.note,
+        ]),
       ),
     );
   }
@@ -136,6 +151,27 @@ const SEARCHED_EMPTY = [
   'Royal Kludge RK68, RK71, RK89, RK96, RK100, RK104 (all in the classic RK model list, so configurable without a separate source)',
 ];
 
+const revisionText = (r: ModelRevision): string =>
+  `${r.name}${r.ids.length ? ` (${r.ids.join(', ')})` : ''} — ${r.chip}: ${REV[r.status]}`;
+
+/** Revisions of a row; a long list is written once for each chip. */
+function revisionsText(row: readonly GuideEntry[]): string {
+  const all = row.flatMap((e) => e.revisions ?? []);
+  if (all.length < 7) return all.map(revisionText).join('; ') || '—';
+  const chips = new Map<string, ModelRevision[]>();
+  for (const r of all) {
+    const key = `${r.chip}: ${REV[r.status]}`;
+    chips.set(key, [...(chips.get(key) ?? []), r]);
+  }
+  return [...chips]
+    .map(([chip, list]) => {
+      const ids = [...new Set(list.flatMap((r) => r.ids))].sort();
+      const models = list.map((r) => r.name.replace(/, cable$/, '')).join(', ');
+      return `${chip}, ${ids.join(', ')}${row.length > 1 ? '' : ` — ${models}`}`;
+    })
+    .join('; ');
+}
+
 export function researchInventoryMarkdown(): string {
   const brands = [...new Set(MODEL_GUIDE.map((e) => e.brand))];
   const out = [
@@ -158,26 +194,17 @@ export function researchInventoryMarkdown(): string {
       '',
       table(
         ['Model', 'OpenKey', 'Revisions (chip: status)', 'Sources (licence)', 'To verify'],
-        list.map((e) => [
-          e.model,
-          LEVEL[e.level],
-          e.revisions?.length
-            ? e.revisions
-                .map(
-                  (r) =>
-                    `${r.name}${r.ids.length ? ` (${r.ids.join(', ')})` : ''} — ${r.chip}: ${REV[r.status]}`,
-                )
-                .join('; ')
-            : '—',
-          e.sources?.length
-            ? e.sources
-                .map(
-                  (s) =>
-                    `[${s.repo}](https://github.com/${s.repo}) (${s.license ?? 'no licence'}): ${s.covers}`,
-                )
-                .join('; ')
-            : '—',
-          needed(e),
+        rowsOf(list).map((row) => [
+          names(row),
+          LEVEL[row[0]!.level],
+          revisionsText(row),
+          row[0]!.sources
+            ?.map(
+              (s) =>
+                `[${s.repo}](https://github.com/${s.repo}) (${s.license ?? 'no licence'}): ${s.covers}`,
+            )
+            .join('; ') || '—',
+          needed(row[0]!),
         ]),
       ),
     );

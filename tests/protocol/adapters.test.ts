@@ -218,7 +218,11 @@ describe('AK820 MAX PLUS fingerprint (real descriptors + hardware handshake capt
 
 describe('AK820 capability regression (USB)', () => {
   const sim = new sonixFeature.SonixFeatureSimulator();
-  const variant = sonixFeature.resolveVariant('AK820 MAX');
+  const variant = sonixFeature.resolveVariant({
+    vendorId: 0x0c45,
+    productId: 0x8009,
+    productName: 'AK820 MAX',
+  });
   const caps = sonixFeature.sonixFeatureCapabilities(variant, 'usb', 0x8009);
   const real = { simulated: false, experimentalEnabled: false };
   /** Verified on the owner's AK820 MAX PLUS (fixtures/verification/ak820-max-plus-owner-test-hw.json). */
@@ -250,7 +254,11 @@ describe('AK820 capability regression (USB)', () => {
 
   it('verification applies only to the tested unit and link', () => {
     const other = (pid: number, t: 'usb' | '2.4ghz', name = 'AK820 MAX') =>
-      sonixFeature.sonixFeatureCapabilities(sonixFeature.resolveVariant(name), t, pid);
+      sonixFeature.sonixFeatureCapabilities(
+        sonixFeature.resolveVariant({ vendorId: 0x0c45, productId: pid, productName: name }),
+        t,
+        pid,
+      );
     for (const c of [
       other(0x800a, 'usb'),
       other(0x8009, '2.4ghz'),

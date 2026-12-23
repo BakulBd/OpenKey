@@ -318,6 +318,45 @@ const m: Partial<Messages> = {
   'landing.any.tester': 'Проверьте каждую клавишу',
   'landing.any.tester.d': 'Нажмите каждую клавишу один раз и узнайте, какие работают.',
   'landing.dir.typing': 'Тренировка печати',
+
+  'act.socd.key1': 'Первая клавиша',
+  'act.socd.key2': 'Вторая клавиша',
+  'act.socd.remove': 'Удалить пару',
+  'keymap.chooseKey': 'Выберите клавишу',
+  'keymap.tapHold': 'Нажатие и удержание',
+  'keymap.tapKey': 'При нажатии',
+  'keymap.holdKey': 'При удержании',
+  'keymap.holdMs': 'Считается удержанием через {ms} мс',
+  'keymap.tapHoldHint':
+    'Одна клавиша с двумя функциями: например, Esc при нажатии и левый Ctrl при удержании.',
+  'keymap.onOff': 'Клавиша вкл/выкл',
+  'keymap.onOffKey': 'Какую клавишу удерживать',
+  'keymap.onOffHint':
+    'Одно нажатие — и выбранная клавиша остаётся нажатой. Ещё одно нажатие отпускает её.',
+  'keymap.defaultIs': 'По умолчанию: {action}',
+
+  'keymap.shape': 'Клавиша Enter',
+  'keymap.shapeAnsi': 'Широкая (ANSI)',
+  'keymap.shapeIso': 'Высокая (ISO)',
+
+  'keymap.dynamic': 'Динамическое нажатие',
+  'keymap.dynamicHint':
+    'Одно нажатие может отправить до четырёх клавиш, каждую на своей глубине. Например, W слегка — идти, W до упора — бежать.',
+  'keymap.dynamicStart': 'Настроить',
+  'keymap.dynamicFirst': 'Первая глубина: {mm} мм',
+  'keymap.dynamicSecond': 'Вторая глубина: {mm} мм',
+  'keymap.dynamicKey': 'Клавиша {n}',
+  'keymap.dynamicRemove': 'Убрать клавишу {n}',
+  'keymap.dynamicDown': 'Вниз ниже {mm} мм',
+  'keymap.dynamicUp': 'Вверх выше {mm} мм',
+  'keymap.dynamicAdd': 'Добавить клавишу',
+  'keymap.dynamicHold':
+    '«Удержание» держит клавишу нажатой до следующей глубины. Чтобы держать её дольше, выберите «Удержание» и там.',
+  'keymap.dynamicEmpty':
+    'Выберите «Касание» или «Удержание» хотя бы один раз, иначе клавиша ничего не будет делать.',
+  'keymap.stage.none': 'Ничего',
+  'keymap.stage.tap': 'Касание',
+  'keymap.stage.hold': 'Удержание',
 };
 
 export default m;

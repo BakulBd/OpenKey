@@ -1,0 +1,65 @@
+{
+  "$schema": "./device.schema.json",
+  "id": "ajazz-ak832-pro",
+  "model": "AJAZZ AK832 Pro",
+  "notes": "Board with a 160×96 screen. On the cable it reports USB ID 05AC:024F and the name \"Gaming Keyboard\", which other keyboards use too, so the owner picks the model on the device page.",
+  "vendorIds": ["0x05AC"],
+  "productIds": ["0x024F"],
+  "productNames": ["Gaming Keyboard"],
+  "firmwareRange": {
+    "min": null,
+    "max": null,
+    "tested": []
+  },
+  "usagePages": ["0xFF13", "0xFF68"],
+  "usages": {
+    "0xFF13": ["0x01"],
+    "0xFF68": ["0x61"]
+  },
+  "protocolFamily": "sonix-feature",
+  "variant": "ak832-pro",
+  "layout": "ajazz-ak832-pro",
+  "transportModes": {
+    "usb": {
+      "configuration": "supported",
+      "evidence": "Official AK832 Pro driver (2023-05): device.xml names 05AC:024F \"Gaming Keyboard\", KeyboardLayout.xml gives the keys; key map, macro, per-key, settings, clock and screen packets read from its program. Lighting, settings, clock and screen tested on the keyboard by leonardofundora's AK832 Pro app (MIT)."
+    },
+    "2.4ghz": {
+      "configuration": "unsupported",
+      "evidence": "leonardofundora's AK832 Pro app: the keyboard cannot be configured wirelessly."
+    },
+    "bluetooth": {
+      "configuration": "unsupported",
+      "evidence": "This firmware family does not accept configuration over Bluetooth."
+    }
+  },
+  "tft": {
+    "width": 160,
+    "height": 96,
+    "maxFrames": 255,
+    "slots": 1,
+    "headerBytes": 256,
+    "chunkBytes": 4096,
+    "delayUnitMs": 2,
+    "minDelayMs": 30
+  },
+  "rgb": {
+    "brightnessMax": 5,
+    "speedMax": 5,
+    "defaultEffect": 11,
+    "perKey": true
+  },
+  "macros": {
+    "slots": 100,
+    "storageBytes": 3584,
+    "eventBudgetBytes": 2700
+  },
+  "knob": {
+    "configurable": false,
+    "note": "The vendor program has no knob setting."
+  },
+  "evidence": [
+    "Official AJAZZ AK832 Pro driver, DeviceDriver.exe of 2023-05-12 (device.xml, KeyboardLayout.xml)",
+    "leonardofundora's AJAZZ AK832 Pro app (MIT)"
+  ]
+}

@@ -270,6 +270,9 @@ export function encodeKeycode(a: KeyAction, v: KeycodeVersion): number {
       return a.code & 0xffff;
     case 'default':
     case 'raw':
+    case 'tap-hold':
+    case 'dynamic':
+    case 'key-toggle':
       throw new UnencodableKeyError(`${a.kind} has no QMK keycode`);
   }
 }

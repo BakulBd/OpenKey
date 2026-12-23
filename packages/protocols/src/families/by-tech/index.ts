@@ -10,3 +10,6 @@ export * from './simulator.js';
 export * from './rkkeys.js';
 export * from './matrix.js';
 export * from './rkweb.js';
+export * from './aula.js';
+export * from './palette.js';
+export * from './macros.js';

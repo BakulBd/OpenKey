@@ -50,20 +50,28 @@ The model-by-model list with revisions and USB IDs is [MODEL_GUIDE.md](MODEL_GUI
 states are in [HARDWARE_TEST_MATRIX.md](HARDWARE_TEST_MATRIX.md#adapters-added-on-2026-10-17-no-hardware-run-yet).
 None of these is hardware-tested by OpenKey yet (🟨). Boards added in December 2026 are at the end:
 
-| Family                                          | Configuration links | Read back  | Notes                                                                          |
-| ----------------------------------------------- | ------------------- | ---------- | ------------------------------------------------------------------------------ |
-| HID LampArray                                   | USB, 2.4 GHz        | layout     | colours not readable (standard); Windows Dynamic Lighting must be off          |
-| Razer Chroma                                    | USB, 2.4 GHz        | brightness | effects stored; per-key until the next effect                                  |
-| Wooting RGB SDK                                 | USB                 | —          | colours not stored                                                             |
-| Logitech HID++ 2.0                              | USB, Lightspeed     | battery    | colours not stored; G HUB may take them back                                   |
-| SteelSeries Apex                                | USB, 2.4 GHz        | —          | three firmware generations                                                     |
-| EVision, Bloody B820R, Ducky One 2              | USB                 | —          | Ducky: unplug to restore its effects                                           |
-| AULA F87S / AJAZZ AK680 (AA/55)                 | USB, 2.4 GHz (F87S) | yes        | per-key on the F87S                                                            |
-| AJAZZ AK992 (SEMICO)                            | USB                 | —          | one change a second                                                            |
-| AJAZZ AJ179 mouse                               | USB, 2.4 GHz        | yes        | shared settings on both links                                                  |
-| HyperX Alloy and Origins (7 models)             | USB                 | —          | colours are refreshed while on; the keyboard's own lighting returns afterwards |
-| Cooler Master (15 models)                       | USB                 | —          | colours not stored; can give the lighting back                                 |
-| XPG Summoner, HYTE Keeb TKL                     | USB                 | —          | unplug to restore their effects                                                |
-| Keyboardio, Dygma                               | USB serial          | key map    | macros and colours stay in Chrysalis or Bazecor                                |
-| AJAZZ AK35i V4 (German ISO)                     | USB                 | per-key    | lighting only                                                                  |
-| Endorfy Omnis, KeebMonkey WK870, BYGG CSB-ICL01 | USB                 | yes        | stored by the keyboard; logo and edge lights unchanged                         |
+| Family                                                         | Configuration links | Read back           | Notes                                                                          |
+| -------------------------------------------------------------- | ------------------- | ------------------- | ------------------------------------------------------------------------------ |
+| HID LampArray                                                  | USB, 2.4 GHz        | layout              | colours not readable (standard); Windows Dynamic Lighting must be off          |
+| Razer Chroma                                                   | USB, 2.4 GHz        | brightness          | effects stored; per-key until the next effect                                  |
+| Wooting RGB SDK                                                | USB                 | —                   | colours not stored                                                             |
+| Logitech HID++ 2.0                                             | USB, Lightspeed     | battery             | colours not stored; G HUB may take them back                                   |
+| SteelSeries Apex                                               | USB, 2.4 GHz        | —                   | three firmware generations                                                     |
+| EVision, Bloody B820R, Ducky One 2                             | USB                 | —                   | Ducky: unplug to restore its effects                                           |
+| AULA F87S 8K (AA/55)                                           | USB, 2.4 GHz        | yes                 | per-key colours and knob ring                                                  |
+| AJAZZ web-driver boards (72)                                   | USB, 2.4 GHz        | yes                 | features differ per board, see [MODEL_GUIDE.md](MODEL_GUIDE.md)                |
+| AJAZZ AK820 MAX by NACODEX                                     | USB                 | yes, except key map | magnetic; base key map and macros are write-only                               |
+| AJAZZ AK980 V2                                                 | USB                 | per-key             | owner picks the model                                                          |
+| AJAZZ AK650, AK832 Pro                                         | USB                 | per-key             | key maps, macros, lighting, clock and screen; AK832 Pro also settings          |
+| 24 AJAZZ, AULA, Epomaker, Feker and other Sonix boards         | USB                 | per-key             | the makers' Windows drivers; key maps, macros, lighting, screens               |
+| AULA, Epomaker, LEOBOG, EWEADN … (404 boards)                  | USB, 2.4 GHz        | yes                 | the app about 34 makers share; features differ per board                       |
+| ROYUAN boards (924 models of 99 makers)                        | USB                 | yes                 | Akko, MonsGeek, Epomaker, Attack Shark …; recognised by device number          |
+| AULA F75, F87, F99, F108, AJAZZ AK870 V2                       | USB                 | yes                 | key maps with Fn layer, macros, per-key and effect colours                     |
+| AJAZZ AK992, AK820, AK832, AK870, AULA F75 one colour (SEMICO) | USB                 | —                   | one change a second                                                            |
+| AJAZZ AJ179 mouse                                              | USB, 2.4 GHz        | yes                 | shared settings on both links                                                  |
+| HyperX Alloy and Origins (7 models)                            | USB                 | —                   | colours are refreshed while on; the keyboard's own lighting returns afterwards |
+| Cooler Master (15 models)                                      | USB                 | —                   | colours not stored; can give the lighting back                                 |
+| XPG Summoner, HYTE Keeb TKL                                    | USB                 | —                   | unplug to restore their effects                                                |
+| Keyboardio, Dygma                                              | USB serial          | key map             | macros and colours stay in Chrysalis or Bazecor                                |
+| AJAZZ AK35i V4 (German ISO)                                    | USB                 | per-key             | lighting only                                                                  |
+| Endorfy Omnis, KeebMonkey WK870, BYGG CSB-ICL01                | USB                 | yes                 | stored by the keyboard; logo and edge lights unchanged                         |

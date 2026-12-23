@@ -9,7 +9,12 @@ import {
   REPORT_BYTES,
   SETTINGS_PAGE_BYTES,
 } from './constants.js';
-import { COLOR_BYTES, MATRIX_BYTES, MatrixCmd } from './matrix.js';
+import type { AulaTable } from './aula.js';
+import { MACRO_LIMITS, MacroCmd } from './macros.js';
+import { COLOR_BYTES, MARKED_MATRIX_BYTES, MATRIX_BYTES, MatrixCmd } from './matrix.js';
+import { FIRMWARE_COLORS } from './page.js';
+import { PALETTE_BYTES, PaletteCmd } from './palette.js';
+import { rkFactory } from './rkkeys.js';
 import { AULA_LAYOUT, slotOffset } from './page.js';
 import type { PageLayout } from './page.js';
 
@@ -40,6 +45,24 @@ export const F99_PAGE = (() => {
   }
   return p;
 })();
+
+/** The colour page as an F87 PRO left the factory: the same seven colours for effects 1 to 13. */
+export function factoryPalette(): Uint8Array {
+  const p = new Uint8Array(PALETTE_BYTES);
+  for (let effect = 1; effect <= 13; effect++)
+    FIRMWARE_COLORS.forEach(([, r, g, b], i) => p.set([r, g, b], (effect * 7 + i) * 3));
+  p.set([0x5a, 0xa5], 506);
+  return p;
+}
+
+/** A layer of an AULA board as it left the factory, with the end marker. */
+export function factoryBlock(table: AulaTable, layer: number): Uint8Array {
+  const out = new Uint8Array(MARKED_MATRIX_BYTES);
+  const v = new DataView(out.buffer);
+  for (const [index, code] of rkFactory(table.keys, layer)) v.setUint32(index * 4, code);
+  out.set([0x5a, 0xa5], MARKED_MATRIX_BYTES - 2);
+  return out;
+}
 
 /** HID layout of the RK R75 RGB vendor interface (sysfs report descriptor, 258A:015E). */
 export function byTechInterfaces(reportId = 6): {
@@ -102,6 +125,8 @@ export interface ByTechSimulatorOptions {
   /** Where the simulated firmware keeps its fields (for learn-mode tests of unknown models). */
   layout?: PageLayout;
   reportId?: number;
+  /** The key table of an AULA or AJAZZ board: its keys, colour page and macro store. */
+  aula?: AulaTable;
   /** Simulated battery percentage for `GET_POWER (0x87/0x02)`, or null to simulate wired-only. */
   battery?: number | null;
   /**
@@ -137,6 +162,11 @@ export class ByTechSimulator {
   /** The per-key colour table (three planes of 126). */
   colors = new Uint8Array(COLOR_BYTES);
   readonly colorWrites: Uint8Array[] = [];
+  /** The colour page, on boards that have one. */
+  palette: Uint8Array | null = null;
+  readonly macros = new Uint8Array(MACRO_LIMITS.storageBytes);
+  /** Every command that changes something, in order. */
+  readonly order: number[] = [];
   /** False models a keyboard that ignores matrix and colour writes (read-back must catch it). */
   keepsWrites = true;
   /** Number of upcoming GET_LED reads that return a page with a corrupted end marker. */
@@ -151,6 +181,10 @@ export class ByTechSimulator {
     this.battery = opts.battery === undefined ? 95 : opts.battery;
     this.shortReplies = opts.shortReplies ?? false;
     this.prefixReportId = opts.prefixReportId ?? false;
+    if (opts.aula) {
+      for (const layer of [0, 1]) this.matrices.set(layer, factoryBlock(opts.aula, layer));
+      this.palette = factoryPalette();
+    }
     const ifs = byTechInterfaces(reportId);
     const vendor: MockBehavior = {
       onFeatureSet: (id, data) => {
@@ -200,6 +234,8 @@ export class ByTechSimulator {
       throw new Error(`sim: command report must be ${REPORT_BYTES} bytes`);
     const [cmd, param] = [data[0]!, data[1]!];
     const len = data[5]! | (data[6]! << 8);
+    const index = data[4]!;
+    if (!(cmd & 0x80)) this.order.push(cmd);
     if (cmd === Cmd.GET_INFO && param === INFO_IDENTITY) return this.answer(cmd, this.modelCode);
     if (cmd === Cmd.GET_LED) {
       const p = this.page.slice(0, len);
@@ -237,6 +273,20 @@ export class ByTechSimulator {
       const c = data.slice(HEADER_BYTES, HEADER_BYTES + len);
       this.colorWrites.push(c);
       if (this.keepsWrites && c.length === COLOR_BYTES) this.colors = c;
+      return;
+    }
+    if (cmd === PaletteCmd.GET && this.palette) return this.answer(cmd, this.palette.slice(0, len));
+    if (cmd === PaletteCmd.SET && this.palette) {
+      if (this.keepsWrites) this.palette = data.slice(HEADER_BYTES, HEADER_BYTES + len);
+      return;
+    }
+    if (cmd === MacroCmd.GET)
+      return this.answer(cmd, this.macros.slice(index * 512, index * 512 + len));
+    if (cmd === MacroCmd.SET) {
+      if (!this.keepsWrites) return;
+      this.macros.set(data.slice(HEADER_BYTES, HEADER_BYTES + len), index * 512);
+      // The firmware's own marker, wherever the store is written.
+      this.macros.set([0x5a, 0xa5], 126);
       return;
     }
     // Anything else is not a command OpenKey sends; the firmware ignores it.

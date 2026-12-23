@@ -1430,6 +1430,42 @@ const m: Partial<Messages> = {
   'settings.clearBody':
     'এই ব্রাউজারে রাখা প্রোফাইল, ব্যাকআপ, ছবি, টাইপিংয়ের অগ্রগতি ও পছন্দগুলো মুছে যাবে। কিবোর্ডে কিছু বদলাবে না। এটি ফেরানো যায় না।',
   'config.keptLocally': 'আপনার পরিবর্তন এখানেই আছে; কিবোর্ডে কিছু পাঠানো হয়নি।',
+
+  'act.socd.key1': 'প্রথম কী',
+  'act.socd.key2': 'দ্বিতীয় কী',
+  'act.socd.remove': 'জোড়া সরান',
+  'keymap.chooseKey': 'একটি কী বেছে নিন',
+  'keymap.tapHold': 'ট্যাপ ও হোল্ড',
+  'keymap.tapKey': 'ট্যাপ করলে',
+  'keymap.holdKey': 'চেপে ধরলে',
+  'keymap.holdMs': '{ms} মি.সে. পর চেপে ধরা হিসেবে গণ্য হবে',
+  'keymap.tapHoldHint': 'এক কী-তে দুই কাজ, যেমন ট্যাপ করলে Esc আর চেপে ধরলে বাঁ Ctrl।',
+  'keymap.onOff': 'অন/অফ কী',
+  'keymap.onOffKey': 'যে কী চাপা থাকবে',
+  'keymap.onOffHint': 'একবার চাপলে বেছে নেওয়া কী চাপা থাকে। আবার চাপলে ছেড়ে দেয়।',
+  'keymap.defaultIs': 'ডিফল্ট: {action}',
+
+  'keymap.shape': 'Enter কী',
+  'keymap.shapeAnsi': 'চওড়া (ANSI)',
+  'keymap.shapeIso': 'লম্বা (ISO)',
+
+  'keymap.dynamic': 'ডায়নামিক কীস্ট্রোক',
+  'keymap.dynamicHint':
+    'একবার চাপলে আলাদা গভীরতায় চারটি পর্যন্ত কী পাঠানো যায়। যেমন, W হালকা চাপলে হাঁটা আর পুরো চাপলে দৌড়।',
+  'keymap.dynamicStart': 'সেট করুন',
+  'keymap.dynamicFirst': 'প্রথম গভীরতা: {mm} মিমি',
+  'keymap.dynamicSecond': 'দ্বিতীয় গভীরতা: {mm} মিমি',
+  'keymap.dynamicKey': 'কী {n}',
+  'keymap.dynamicRemove': 'কী {n} সরান',
+  'keymap.dynamicDown': '{mm} মিমি পেরিয়ে নামলে',
+  'keymap.dynamicUp': '{mm} মিমি পেরিয়ে উঠলে',
+  'keymap.dynamicAdd': 'আরেকটি কী যোগ করুন',
+  'keymap.dynamicHold':
+    'হোল্ড দিলে পরের গভীরতা পর্যন্ত কী চাপা থাকে। আরও বেশি সময় রাখতে সেখানেও হোল্ড বেছে নিন।',
+  'keymap.dynamicEmpty': 'অন্তত একবার ট্যাপ বা হোল্ড বেছে নিন, নইলে এই কী কিছুই করবে না।',
+  'keymap.stage.none': 'কিছু না',
+  'keymap.stage.tap': 'ট্যাপ',
+  'keymap.stage.hold': 'হোল্ড',
 };
 
 export default m;

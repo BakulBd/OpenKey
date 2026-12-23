@@ -100,6 +100,83 @@ its own lighting when updates stop. Ducky, XPG and HYTE need to be unplugged.
 A repeat that fails ends the repeating, so an unplugged keyboard does not produce endless errors. Repeats are left out of
 the packet log unless they fail.
 
+## `winbond-lighting`: magnetic boards
+
+AULA WIN60/68 HE (`2E3C:C365`) and the AJAZZ AK820 MAX by NACODEX (`0416:7372`) set their switches with command `21` on
+`FF1B:0091`:
+
+- write `21 00 00 00 18 MODE`, then 22 bytes (one for each column of the 6 × 22 key grid, bit = row) that choose the keys, then
+  actuation, actuation, press, release at 28–31 with their high bytes at 32–35. MODE is `00` without Rapid Trigger, `0C` with
+  one distance, `0D` with two.
+- read `21 00 00 00 18 05 ROW COL`; the answer has the mode at 6, actuation at 7, press at 9 and release at 10.
+
+One step is 0.01 mm on the AULA boards. The AK820 MAX says in its status which unit it uses (0.1 mm on the captured one), and
+whether it has per-key colours and polling rates; OpenKey offers only what the status names, and waits for the status to
+leave "saving" after a change. Keys that carry several actions are left alone. The packets that reset the keyboard and the
+calibration commands are never sent.
+
+The AK820 MAX also takes a base key map (`18`, 132 entries of four bytes) and ten macros. It cannot report either, so OpenKey
+writes the whole layer from its factory table with the changed keys put in. Its Fn layer and dynamic keystrokes are not written.
+
+## `semico-lighting`: AJAZZ and AULA with one light colour
+
+One feature packet sets mode, brightness and speed; nothing can be read back. The AK820 (`1A2C:9605`) takes the brightness as
+1–4 with 0 for off, and has no mode 2. From the vendors' Windows drivers: AK832 with white light (`1A2C:7701`), wired AULA F75
+(`1A2C:9407`) and the wired AK870 with fixed mixed colours (`1A2C:980A`, brightness 1–6, its own effect list).
+
+## `by-tech`: AULA and AJAZZ boards on the cable
+
+The frames are described in [AULA_F99.md](../AULA_F99.md). AULA F75, F87, F87 PRO, F99, F99 Pro, F108
+and AJAZZ AK870 V2 (`258A:010C`) add:
+
+- **Key maps.** Factory tables come from the vendors' Windows drivers (`pnpm aula-keys`). One model code can stand for several
+  shapes: OpenKey keeps the tables that fit the layer it reads, and asks the owner where ANSI and ISO hold the same keys.
+- **Macros.** Read `85`, write `05`: up to 16 entries of offset and size, then records with the name in UTF-16 and four bytes for
+  each event (`up << 7 | type << 4 | wait`, wait, wait, code). No record may lie across bytes 126–127, where the firmware keeps
+  its own mark.
+- **Colours.** Read `8A`, write `0A`, 512 bytes: seven colours for each effect, from byte 21 × effect.
+
+## `royuan`: ROYUAN boards
+
+Akko, MonsGeek, Epomaker, Attack Shark, YUNZII, KiiBOOM, Gamakay, Keydous and about 90 other makers use this firmware. The facts
+come from ROYUAN's own web driver ([iotdriver.qmk.top](https://iotdriver.qmk.top), 2.1.105, read as text) and from
+[Sharkfin](https://github.com/dniminenn/sharkfin), whose author tested the basic commands on keyboards.
+
+**Which keyboard it is.** Hundreds of models share a USB ID. The identify command `8F` answers with a 32-bit number, and the app
+lists every keyboard under that number. `pnpm royuan-app <main_*.js>` turns the list into `boards.json`: 1,221 wired keyboards with
+name, key drawing, factory key and Fn tables, light effects, travel and the settings the app shows. A keyboard that is not listed
+gets lighting and its key map, with the keys drawn as a grid and labelled by what they type.
+
+**Packets.** 64-byte feature reports on `FFFF:0002`, checksum `FF − sum` over bytes 0–6 at byte 7, or over 0–7 at byte 8 for
+lighting. There are two command sets; the list says which one a keyboard has.
+
+| Use               | yc500                                                  | gen2                                                                         |
+| ----------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| active profile    | `85`                                                   | `84`                                                                         |
+| key map           | read `89 profile page`, write one key `13 profile key` | read `8A profile FF page 0`, write the layer `0A profile FF page len last 0` |
+| Fn layer          | read `90 layer page`, write one key `15 layer key`     | read `90 system layer FF page`, write `10 system layer FF page 38 last`      |
+| macros            | read `8B macro page`, write `16 macro page 38 last`    | same read, write `0B`                                                        |
+| per-key colours   | read `8C 0 page`, write `0C 0 80 01 page`              | read `8C picture FF page`, write `0C picture FF page len last`               |
+| lighting          | `87` / `07`                                            | `87` / `07`                                                                  |
+| sleep times       | `92` / `12`                                            | `91` / `11`                                                                  |
+| debounce time     | `91` / `11`, byte 2                                    | `86` / `06`, byte 1                                                          |
+| magnetic switches | `E5` / `65`, one byte                                  | `E5` / `65`, two bytes                                                       |
+
+- **Fn layers** do not belong to a profile. gen2 keeps separate ones for Windows (system 0) and Mac (1).
+- **Lighting** is `mode, 4 − speed, brightness, choice << 4 | flag, R, G, B`. The flag is 7 for the chosen colour and 8 for rainbow
+  on most boards, the other way round on 146, and the same for both on 62. Mode 13 shows the per-key colours. Modes 20–22 and 25
+  wait for a program on the computer and are never set.
+- **Macros** are 256 bytes: how often to play, then `code, down << 7 | wait`, with a longer wait in two more bytes. The repeat count
+  belongs to the macro, so two keys cannot play the same macro a different number of times.
+- **Sleep** is four times in seconds: lights off on Bluetooth and 2.4 GHz, sleep on both.
+- **Magnetic switches** have one array for each value: `0` actuation, `1` where the key lets go, `2` and `3` the Rapid Trigger distances,
+  `7` the key's mode (bit 7 = Rapid Trigger, the low bits other functions, which OpenKey keeps). gen2 counts 0.01 mm. yc500 counts
+  0.1 mm, and its actuation starts at 0.1 mm for a stored 0. OpenKey used to write one byte of 0.1 mm to gen2 boards, which was wrong.
+
+**Left alone.** 23 listed boards use other key commands and 9 scale their distances by the version of their radio chip. Dynamic
+keystrokes, mod-tap and snap keys, the report rate and the 2.4 GHz receivers are not written. Reset, erase and boot commands (`01`,
+`02`, `AC`, `2C`, `7F`, `30`) are refused by the packet builder.
+
 ## Not supported
 
 SinoWealth-based "AK820 MAX" (`258A:010C`, `3554:FA09`, feature report ID 6) – one community source only.

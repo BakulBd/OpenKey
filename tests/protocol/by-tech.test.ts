@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   Evidence,
@@ -11,7 +13,7 @@ import {
 } from '@openkey/core';
 import { MockHidDevice, stripFeatureReportId } from '@openkey/hid';
 import { byTech, createDefaultRegistry, openDriver } from '@openkey/protocols';
-import { noSleep } from '../helpers.js';
+import { ROOT, noSleep } from '../helpers.js';
 
 const { ByTechSimulator, F75_PAGE, F99_IDENTITY, F99_PAGE, R75_IDENTITY } = byTech;
 const R75 = { vendorId: 0x258a, productId: 0x015e, productName: 'Gaming Keyboard' };
@@ -141,7 +143,7 @@ describe('BY Tech OEM protocol: AULA lighting', () => {
       colorful: false,
       color: { r: 255, g: 0, b: 0 },
     });
-    expect(driver.getRgbEffects().effects.find((e) => e.id === 21)?.name).toBe('Off');
+    expect(driver.getRgbEffects().effects.find((e) => e.id === 0)?.name).toBe('Off');
     expect((await driver.getSystemSettings()).sleepTime).toBe(10);
   });
 
@@ -318,9 +320,10 @@ describe('BY Tech OEM protocol: R75 key map and per-key colours (RK web driver)'
     expect(driver.getLayerIds()).toEqual(['base', 'fn', 'layer2']);
     const km = await driver.getKeymap('base');
     expect(km.provenance).toBe('device');
-    expect(km.slots[0]).toEqual({ kind: 'keyboard', usage: 0x29, modifiers: 0 });
-    expect(km.slots[4]).toEqual({ kind: 'keyboard', usage: 0xe1, modifiers: 0 });
-    expect(km.slots[65]).toEqual({ kind: 'special', code: 0x0d000000, label: 'Fn' });
+    // Esc and left Shift hold their own function, as RK's key table has it.
+    expect(km.slots[0]).toEqual({ kind: 'default' });
+    expect(km.slots[4]).toEqual({ kind: 'default' });
+    expect(km.slots[65]).toEqual({ kind: 'default' }); // Fn
     await driver.setKeymap({
       layer: 'base',
       slots: {
@@ -546,7 +549,6 @@ describe('BY Tech OEM protocol: Issue #19 AULA F99 wired (258A:010C) & macOS Web
     });
     const { driver } = await connect(sim);
     expect(driver.displayName).toBe('AULA F99');
-    expect(driver.getLayout().id).toBe('aula-f99');
     expect(driver.getLayout().keys).toHaveLength(99);
 
     const info = await driver.getDeviceInfo();
@@ -576,11 +578,11 @@ describe('BY Tech OEM protocol: Issue #19 AULA F99 wired (258A:010C) & macOS Web
     });
 
     const sys = await driver.getSystemSettings();
-    expect(sys).toEqual({ sleepTime: 10, keyResponseTime: 1 });
+    expect(sys).toEqual({ sleepTime: 10, keyResponseTime: 1, disableWinKey: false });
     await driver.setSystemSettings({ sleepTime: 20, keyResponseTime: 3 });
     expect(sim.page[0x18]).toBe(20);
     expect(sim.page[0x03]).toBe(3);
-    expect(await driver.getSystemSettings()).toEqual({ sleepTime: 20, keyResponseTime: 3 });
+    expect(await driver.getSystemSettings()).toMatchObject({ sleepTime: 20, keyResponseTime: 3 });
     await expect(driver.setSystemSettings({ keyResponseTime: 9 })).rejects.toThrow(/debounce/);
   });
 
@@ -591,5 +593,295 @@ describe('BY Tech OEM protocol: Issue #19 AULA F99 wired (258A:010C) & macOS Web
     const cfg = await driver.getRgbConfig();
     expect(cfg.effect).toBe(1);
     expect(sim.transientBadLedReads).toBe(0);
+  });
+});
+
+describe('BY Tech OEM protocol: AULA and AJAZZ key maps, colours and macros', () => {
+  const code = (...tail: number[]) => Uint8Array.of(3, 0, 0, 0, ...tail);
+  const word = (b: Uint8Array, slot: number) =>
+    new DataView(b.buffer, b.byteOffset).getUint32(slot * 4);
+
+  async function board(table: string, modelCode: Uint8Array, page = F99_PAGE) {
+    const [aula] = await byTech.aulaTables([table]);
+    const sim = new ByTechSimulator({ modelCode, page, aula: aula! });
+    return { sim, ...(await connect(sim)) };
+  }
+
+  it('knows every model by its code, and draws each with as many keys as its table has', async () => {
+    const boards = [
+      ['f75', code(0, 0xcd), 'AULA F75', 80],
+      ['f75', code(0, 0xe1), 'AULA F75 Wired', 80],
+      ['f75-kr', code(1, 0x91), 'AULA F75 KR', 80],
+      ['f87', code(0, 0x8f), 'AULA F87', 87],
+      ['f87', code(1, 0x0b), 'AULA F87 PRO', 87],
+      ['f99', code(0, 0xa4), 'AULA F99', 99],
+      ['f99-pro', code(1, 0x58), 'AULA F99 Pro', 99],
+      ['f108', code(1, 0xba), 'AULA F108', 108],
+      ['ak870-v2', code(3, 0x4d), 'AJAZZ AK870 V2 (wired)', 87],
+    ] as const;
+    for (const [table, id, name, keys] of boards) {
+      const { driver } = await board(table, id);
+      expect(driver.displayName).toBe(name);
+      const layout = driver.getLayout();
+      expect(layout.keys, name).toHaveLength(keys);
+      expect(new Set(layout.keys.map((k) => k.light)).size, name).toBe(keys);
+      expect(
+        layout.keys.filter((k) => k.slot < 0).map((k) => k.label),
+        name,
+      ).toEqual(['Fn']);
+      expect(driver.getCapabilities().keymap.write, name).toBe(true);
+      const { slots } = await driver.getKeymap('base');
+      // The Korean board's language key has no code in the vendor's file.
+      const other = Object.entries(slots).filter(([, a]) => a.kind !== 'default');
+      expect(
+        other.map(([slot]) => slot),
+        name,
+      ).toEqual(table === 'f75-kr' ? ['59'] : []);
+    }
+  });
+
+  it('fits a stock F75: every key at its factory function on both layers', async () => {
+    const { layers } = JSON.parse(
+      readFileSync(path.join(ROOT, 'fixtures/keymap/aula-f75-stock.json'), 'utf8'),
+    ) as { layers: string[] };
+    const sim = new ByTechSimulator({ modelCode: code(0, 0xcd) });
+    layers.forEach((hex, layer) => {
+      const block = new Uint8Array(512);
+      block.set(Buffer.from(hex, 'hex'));
+      block.set([0x5a, 0xa5], 510);
+      sim.matrices.set(layer, block);
+    });
+    const { driver, store } = await connect(sim);
+    // This one has Alt and Fn right of the space bar, where the vendor's file has Fn and Ctrl.
+    expect(driver.keyShape).toBe('f75-fn59');
+    const layout = driver.getLayout();
+    expect(layout.keys.find((k) => k.light === 53)!.label).toBe('Alt');
+    expect(layout.keys.find((k) => k.light === 59)!.label).toBe('Fn');
+    for (const layer of ['base', 'fn'] as const) {
+      const { slots } = await driver.getKeymap(layer);
+      const changed = Object.entries(slots).filter(([, a]) => a.kind !== 'default');
+      expect(changed, layer).toEqual([]);
+    }
+    // Its firmware also holds the ISO keys, so the owner names the shape; it is remembered.
+    expect(driver.getKeyShapes().map((s) => s.shape)).toEqual(['ansi', 'iso']);
+    await driver.setKeyShape('f75-iso');
+    expect(driver.getLayout().keys).toHaveLength(81);
+    const iso = Object.values((await driver.getKeymap('base')).slots);
+    expect(iso.every((a) => a.kind === 'default')).toBe(true);
+    expect((await connect(sim, ['by-tech'], store)).driver.keyShape).toBe('f75-iso');
+    expect(sim.order).toEqual([]);
+  });
+
+  it('follows the Fn key when the vendor’s file and the keyboard differ', async () => {
+    const { driver } = await board('f75', code(0, 0xcd));
+    expect(driver.keyShape).toBe('f75');
+    expect(driver.getLayout().keys.find((k) => k.label === 'Fn')!.light).toBe(53);
+    expect(driver.getKeyShapes()).toEqual([]);
+  });
+
+  it('offers no key map when the keyboard holds other keys than its table, or no end marker', async () => {
+    // An F108's keys behind an F75's model code.
+    const wrong = await board('f108', code(0, 0xcd));
+    expect(wrong.driver.getCapabilities().keymap).toMatchObject({ write: false });
+    expect(wrong.driver.getCapabilities().rgb.write).toBe(true);
+    await expect(wrong.driver.getKeymap()).rejects.toThrow(/not available/);
+    const [aula] = await byTech.aulaTables(['f75']);
+    const sim = new ByTechSimulator({ aula: aula! });
+    sim.matrices.get(0)!.fill(0, 508);
+    expect((await connect(sim)).driver.getCapabilities().keymap.write).toBe(false);
+  });
+
+  it('changes one key, keeps the rest of the 512-byte block, and gives the factory key back', async () => {
+    const { sim, driver } = await board('f75', code(0, 0xcd), F75_PAGE);
+    sim.matrices.get(0)![126 * 4] = 0x77;
+    const before = sim.matrices.get(0)!.slice();
+    const set = (slot: number, action: Parameters<typeof driver.setKeymap>[0]['slots'][number]) =>
+      driver.setKeymap({ layer: 'base', slots: { [slot]: action }, provenance: 'device' });
+    await set(3, { kind: 'keyboard', usage: 0x29, modifiers: 0 });
+    const w = sim.matrixWrites.at(-1)!;
+    expect(w.parameter).toBe(0);
+    expect(w.data).toHaveLength(512);
+    expect(word(w.data, 3)).toBe(0x29);
+    expect([...w.data].flatMap((v, i) => (v === before[i] ? [] : [i]))).toEqual([15]);
+    await set(3, { kind: 'default' });
+    expect(sim.matrices.get(0)).toEqual(before);
+    await expect(set(53, { kind: 'keyboard', usage: 4, modifiers: 0 })).rejects.toThrow(/Fn keys/);
+  });
+
+  it('shows an empty Fn entry as the plain key, and never writes “off” there', async () => {
+    const { sim, driver } = await board('f75', code(0, 0xcd), F75_PAGE);
+    expect(driver.getLayerIds()).toEqual(['base', 'fn']);
+    const fn = await driver.getKeymap('fn');
+    expect(fn.slots[9]).toEqual({ kind: 'default' }); // A
+    expect(fn.slots[7]).toEqual({ kind: 'default' }); // 1
+    expect(fn.factory![7]).toMatchObject({ kind: 'special', label: 'Bluetooth 1' });
+    expect(fn.factory![9]).toBeUndefined();
+    const set = (slot: number, action: Parameters<typeof driver.setKeymap>[0]['slots'][number]) =>
+      driver.setKeymap({ layer: 'fn', slots: { [slot]: action }, provenance: 'device' });
+    await set(9, { kind: 'consumer', usage: 0xcd });
+    expect(sim.matrixWrites.at(-1)!.parameter).toBe(1);
+    expect(word(sim.matrices.get(1)!, 9)).toBe(0x020000cd);
+    await set(9, { kind: 'default' });
+    expect(word(sim.matrices.get(1)!, 9)).toBe(0);
+    await set(7, { kind: 'consumer', usage: 0xcd });
+    await set(7, { kind: 'default' });
+    expect(word(sim.matrices.get(1)!, 7)).toBe(0x07000005);
+    await expect(set(9, { kind: 'disabled' })).rejects.toThrow(/cannot be switched off/);
+    expect(driver.getKeyActionKinds('fn')).not.toContain('disabled');
+    expect(driver.getKeyActionKinds('base')).toContain('disabled');
+    // Emptied by another program: not the factory function, and kept as it is.
+    sim.matrices.get(1)!.fill(0, 7 * 4, 8 * 4);
+    const emptied = (await driver.getKeymap('fn')).slots;
+    expect(emptied[7]).toMatchObject({ kind: 'raw', label: 'Same as without Fn' });
+    const writes = sim.matrixWrites.length;
+    await driver.setKeymap({ layer: 'fn', slots: emptied, provenance: 'device' });
+    expect(sim.matrixWrites).toHaveLength(writes);
+  });
+
+  it('reads the older F99 file the same way as its sister models', async () => {
+    const [f99, f87] = await byTech.aulaTables(['f99', 'f87']);
+    const a = byTech.rkFactory(f99!.keys, 1);
+    const b = byTech.rkFactory(f87!.keys, 1);
+    // F1 (6 on the F99, 12 on the F87) … F12, then the keys both have at the same place.
+    for (let i = 0; i < 12; i++) expect(a.get(6 + i * 6), `F${i + 1}`).toBe(b.get(12 + i * 6));
+    for (const i of [0, 1, 7, 13, 19, 8, 14, 20, 26, 33, 34, 11]) expect(a.get(i)).toBe(b.get(i));
+  });
+
+  it('chooses the per-key effect first and sends the colours after it', async () => {
+    const { sim, driver } = await board('f87', code(1, 0x0b));
+    const cat = driver.getRgbEffects();
+    expect(cat.customEffect).toBe(21);
+    expect(cat.offEffect).toBe(0);
+    await driver.setPerKeyRgb({ 9: { r: 1, g: 2, b: 3 } });
+    expect(sim.order).toEqual([0x04, 0x06]);
+    expect([sim.page[0x09], sim.page[0x0a], sim.page[0x0b]]).toEqual([1, 21, 0x20]);
+    expect((await driver.getPerKeyRgb())[9]).toEqual({ r: 1, g: 2, b: 3 });
+    // Any other effect clears the per-key flag again.
+    await driver.setRgbConfig({ ...(await driver.getRgbConfig()), effect: 2, colorful: true });
+    expect([sim.page[0x09], sim.page[0x0a]]).toEqual([0, 2]);
+    await driver.setRgbConfig({ ...(await driver.getRgbConfig()), effect: 0 });
+    expect(sim.page[0x0a]).toBe(0);
+  });
+
+  it('leaves out the effects the vendor hides for the model', async () => {
+    const ids = async (table: string, id: Uint8Array) =>
+      (await board(table, id)).driver.getRgbEffects().effects.map((e) => e.id);
+    expect(await ids('f87', code(1, 0x0b))).toEqual([
+      1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 15, 16, 17, 0,
+    ]);
+    expect(await ids('f99-pro', code(1, 0x58))).toContain(6);
+  });
+
+  it('shows any colour by storing it in the effect’s own colour list', async () => {
+    const { sim, driver } = await board('f75', code(0, 0xcd), F75_PAGE);
+    expect(driver.getRgbEffects().palette).toBeUndefined();
+    const now = await driver.getRgbConfig();
+    const orange = { r: 255, g: 96, b: 0 };
+    const other = sim.palette!.slice();
+    await driver.setRgbConfig({ ...now, effect: 2, color: orange, colorful: false });
+    expect(sim.order).toEqual([0x0a, 0x04]);
+    expect(await driver.getRgbConfig()).toMatchObject({ effect: 2, color: orange });
+    expect([...sim.palette!].filter((v, i) => v !== other[i]).length).toBe(1);
+    // Red, the colour it stood in for, comes back when it is chosen again.
+    await driver.setRgbConfig({
+      ...now,
+      effect: 2,
+      color: { r: 255, g: 0, b: 0 },
+      colorful: false,
+    });
+    expect(sim.palette).toEqual(other);
+    // Without a colour page only the firmware's seven colours are offered.
+    const plain = await connect(new ByTechSimulator());
+    expect(plain.driver.getRgbEffects().palette).toHaveLength(7);
+  });
+
+  it('locks the Win key with one byte', async () => {
+    const { sim, driver } = await board('f75', code(0, 0xcd), F75_PAGE);
+    expect((await driver.getSystemSettings()).disableWinKey).toBe(false);
+    await driver.setSystemSettings({ disableWinKey: true });
+    expect(byTech.diffPages(F75_PAGE, sim.page)).toEqual([{ offset: 0x0f, before: 0, after: 1 }]);
+    expect((await driver.getSystemSettings()).disableWinKey).toBe(true);
+  });
+
+  it('builds the macro store: table, UTF-16 name, events with the wait after them', () => {
+    const store = byTech.encodeMacros([
+      {
+        index: 1,
+        name: 'Hi',
+        events: [
+          { type: 'key', usage: 0xe1, down: true },
+          { type: 'delay', ms: 20 },
+          { type: 'key', usage: 0x0b, down: true },
+          { type: 'key', usage: 0x0b, down: false },
+          { type: 'delay', ms: 70000 },
+          { type: 'key', usage: 0xe1, down: false },
+          { type: 'mouse', button: 'right', down: true },
+          { type: 'mouse', button: 'right', down: false },
+        ],
+      },
+    ]);
+    expect(toHex(store)).toBe(
+      [
+        '08 00 01 00 09 00 1d 00', // number 0 is empty, number 1 has 29 bytes from 9
+        '00',
+        '04 48 00 69 00',
+        '10 00 14 e1 00 00 0a 0b 81 11 70 0b 90 00 0a e1',
+        '20 00 0a 02 a0 00 0a 02',
+      ].join(' '),
+    );
+  });
+
+  it('keeps every macro clear of the two bytes the firmware uses itself', () => {
+    const events = Array.from({ length: 10 }, (_, i) => ({
+      type: 'key' as const,
+      usage: 4,
+      down: i % 2 === 0,
+    }));
+    const store = byTech.encodeMacros(
+      Array.from({ length: 16 }, (_, index) => ({ index, name: `m${index}`, events })),
+    );
+    const v = new DataView(store.buffer);
+    for (let i = 0; i < 16; i++) {
+      const [at, size] = [v.getUint16(i * 4, true), v.getUint16(i * 4 + 2, true)];
+      expect(at >= 128 || at + size <= 126, `macro ${i}`).toBe(true);
+      expect(at + size).toBeLessThanOrEqual(store.length);
+    }
+  });
+
+  it('writes macros, reads them back, and puts one on a key', async () => {
+    const { sim, driver } = await board('f75', code(0, 0xcd), F75_PAGE);
+    const macro = {
+      index: 0,
+      name: 'Copy',
+      events: Array.from({ length: 160 }, (_, i) => ({
+        type: 'key' as const,
+        usage: 0x06,
+        down: i % 2 === 0,
+      })),
+    };
+    await driver.setMacros([macro]);
+    expect(sim.order).toEqual([0x05, 0x05]); // 653 bytes: two packages
+    expect(await driver.getMacros()).toEqual([macro]);
+    await driver.setKeymap({
+      layer: 'base',
+      slots: {
+        9: { kind: 'macro', index: 0, mode: 'repeat', repeat: 3 },
+        15: { kind: 'macro', index: 0, mode: 'while-held', repeat: 1 },
+        21: { kind: 'macro', index: 0, mode: 'toggle', repeat: 1 },
+      },
+      provenance: 'device',
+    });
+    const b = sim.matrices.get(0)!;
+    expect([word(b, 9), word(b, 15), word(b, 21)]).toEqual([0x03010300, 0x03020100, 0x03040100]);
+    expect((await driver.getKeymap()).slots[9]).toEqual({
+      kind: 'macro',
+      index: 0,
+      mode: 'repeat',
+      repeat: 3,
+    });
+    sim.keepsWrites = false;
+    await expect(driver.setMacros([{ ...macro, name: 'Cut' }])).rejects.toSatisfy(
+      (e) => isOpenKeyError(e) && e.code === 'READBACK_MISMATCH',
+    );
   });
 });

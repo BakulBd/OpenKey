@@ -11,6 +11,46 @@ resemblance never unlocks a write: every adapter still identifies the keyboard f
 Depth: **read** = source read for this review and cross-checked against OpenKey; **skimmed** = layout and
 key files looked at; **licence only** = licence and activity checked, not read in depth this session.
 
+## AJAZZ keyboards, December 2026
+
+Read on 2026-12-23. Code was not copied from any of them; the facts are written down in [protocol/](protocol/).
+
+| Source                                                                                          | Licence     | Used for                                                                                             |
+| ----------------------------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------- |
+| AJAZZ web driver (ajazz.driveall.cn), read as text                                              | proprietary | keys, effects, rates, screens, travel and advanced keys of 72 boards and 46 receiver entries         |
+| [w32394045-dotcom/ajazz-mk87](https://github.com/w32394045-dotcom/ajazz-mk87)                   | MIT         | MK87 tested on the keyboard: directions, screen byte order, Fn functions                             |
+| [fraustiz/freejazz](https://github.com/fraustiz/freejazz)                                       | MIT         | AK980 MAX: settings bytes, magnetic table                                                            |
+| [somenever/not-ajazz-ak680-max-webhid](https://github.com/somenever/not-ajazz-ak680-max-webhid) | GPL-3.0     | AK680 MAX: facts only                                                                                |
+| [lawnninja/ajazz820ctl](https://github.com/lawnninja/ajazz820ctl)                               | MIT         | AK820 MAX by NACODEX: status, lighting, actuation, locks, key grid, which packets reset the keyboard |
+| [sgtflixy/AulaControl](https://github.com/sgtflixy/AulaControl)                                 | Apache-2.0  | capture of AULA's own actuation write, which showed that OpenKey addressed the wrong key             |
+| [donglover69/sonix-keyboard-studio](https://github.com/donglover69/sonix-keyboard-studio)       | MIT         | AK980 V2: key and LED numbers from the vendor's key table                                            |
+| YellowHearth1's AK980 V2 notes                                                                  | —           | AK980 V2: interfaces and what was tested on the keyboard, facts only                                 |
+| [Wint3rNight/ak650-linux](https://github.com/Wint3rNight/ak650-linux), geraeldo's clock notes   | none        | AK650: facts only                                                                                    |
+| leonardofundora's AK832 Pro app                                                                 | MIT         | AK832 Pro: screen size, packets                                                                      |
+| [garrythedude/AK820](https://github.com/garrythedude/AK820)                                     | MIT         | AK820 with one light colour: modes and brightness, tested on firmware 1.16                           |
+
+**Corrections to OpenKey** that came out of it: light directions (right 0, left 1, up 2, down 3); Rapid Trigger is on when a distance
+is set, not when a flag is; byte 1 of the settings locks the Win key; the macro space is 512 bytes unless the keyboard
+says its number is real; polling rates, sleep and screens differ per board.
+
+**The makers' own programs**, read as files and never run. They closed what the public projects left open:
+
+| Program                                                               | Used for                                                                                                             |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| AULA "F99 MAX" driver, the app about 34 makers share                  | 404 boards on the cable, 183 receiver entries, 170 key arrangements; the same commands as AJAZZ's web driver         |
+| ROYUAN web driver ([iotdriver.qmk.top](https://iotdriver.qmk.top))    | 1,221 boards by device number, both command sets, Fn layers, macros, magnetic switch units                           |
+| Windows drivers of AJAZZ, AULA, Epomaker, Feker, Infiverse and others | key and LED numbers of the AK650, AK832 Pro and 24 more Sonix boards; SEMICO models; key tables of the AULA F series |
+| AJAZZ web driver                                                      | the 16-byte record of a dynamic keystroke                                                                            |
+
+[Roserrosie/f87pro-web-driver](https://github.com/Roserrosie/f87pro-web-driver) and
+[bakiakyol/aula-f75-hub](https://github.com/bakiakyol/aula-f75-hub) (both MIT) tested key maps, macros and effect colours on an
+F87 PRO and an F75. [lawnninja/ajazz820ctl](https://github.com/lawnninja/ajazz820ctl) (MIT) documents the key map and macros of the
+NACODEX AK820 MAX.
+
+**Not closed:** multi-point keys (shown, not edited); dynamic keystrokes, mod-tap and snap keys on ROYUAN boards and dynamic
+keystrokes on the NACODEX AK820 MAX; ROYUAN's older command set (27 boards) and its receivers; AJAZZ AK35i V3, AK820 wired,
+Alice80, EK98, iK85 Plus and JJK21, which use another program.
+
 ## OpenRGB, Kaleidoscope and the AK35i V4 captures (2026-12-23)
 
 Revisions read: OpenRGB `a4d6ce2`, Kaleidoscope `d07904a`, Bazecor `d1760fe`. GPL sources are used for
@@ -471,8 +511,7 @@ sources (openrazer, OpenRGB, Solaar, somenever, thanks4opensource) are used for 
 - **AJ179 buttons and macros.** Rockeyxx/aj179-linux (MIT): button table `09` and macro upload `08`,
   checked on the mouse by the source.
 - **Not closed:** the AK992 key map (rea-jazz documents the upload framing but not the key encoding,
-  untested), the BY Tech key map and per-key colours (sources disagree), the AK820 single-colour
-  (`1A2C:9605`, no packet source), Corsair (no research yet).
+  untested), Corsair (no research yet). The BY Tech key maps and the AK820 with one light colour were closed in December 2026.
 
 ### RK's web driver (drive.rkgaming.com), October 2026
 
@@ -513,7 +552,7 @@ Both are WebHID apps; their bundles were read as text for facts.
   and wireless sleep `12`/`92`; the gen2 table ("keyboard3123") matches RK's (profile `84`, key map
   `8A`, Fn `90`/`10`, debounce `06`/`86` at byte 1, sleep `11`/`91`) and corrects RK's: profile write
   is `04`, report rate `03`. Debounce limits are per board (`deBounce` 10 or 20 ms; boards with
-  `deBounceMin: 0` store ms − 1), in a 3,023-entry device table keyed by a record number. OpenKey
-  could not confirm that number is the one its identify read returns, so debounce is not written yet.
+  `deBounceMin: 0` store ms − 1), in a 3,023-entry device table keyed by a record number. ROYUAN's own
+  web driver shows that it is the number the identify read returns; debounce has been written since December 2026.
 - **RK web driver, ROYUAN module:** the gen2 key-map write `0A` (`profile FF page length last
 layer`, 56 data bytes per packet, nine packets) and modifier combinations `00 00 mod key`.

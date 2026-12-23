@@ -7,6 +7,7 @@ import {
   PacketLog,
   isDiagnosticsDriver,
   isOpenKeyError,
+  travelScale,
   writeDecision,
 } from '@openkey/core';
 import type { Direction } from '@openkey/core';
@@ -720,16 +721,68 @@ describe('Winbond keyboards (FL Esports MK870)', () => {
       // Per-key Hall-effect actuation (0x21 read/write/read-back)
       const wb = driver as winbond.WinbondDriver;
       const before = await wb.getActuations();
-      expect(before[68]!.actuationPoint).toBe(winbond.aulaHeRawToScale255(40));
+      expect(before[68]).toEqual({ actuationPoint: 26, rtDown: 0, rtUp: 0, continuous: false });
+      expect(before[7]!.locked).toBe(true); // no key at this place of the grid
 
       await wb.setActuations({
         68: { actuationPoint: 50, rtDown: 0, rtUp: 0, continuous: false },
       });
       const after = await wb.getActuations();
-      expect(after[68]!.actuationPoint).toBe(
-        winbond.aulaHeRawToScale255(winbond.scale255ToAulaHeRaw(50)),
-      );
+      expect(after[68]!.actuationPoint).toBe(50);
+      expect(after[69]).toEqual(before[69]);
       await driver.disconnect();
+    });
+
+    it('writes the packet of the official web driver for one key, a group and Rapid Trigger', async () => {
+      const { sim, driver } = await connect(
+        new WinbondSimulator({
+          vendorId: 0x2e3c,
+          productId: 0xc365,
+          productName: 'AULA WIN60 HE',
+        }),
+      );
+      // The web driver's own write for key A (AulaControl capture aula_03_actuation_A_026):
+      // 0.26 mm with Rapid Trigger at 0.24 mm.
+      const golden = new Uint8Array(63);
+      golden.set([0x21, 0, 0, 0, 0x18, 0x0c]);
+      golden[6 + 2] = 1 << 3; // column 2, row 3: key A
+      golden.set([0x1a, 0x1a, 0x18, 0x18], 28);
+      expect(
+        winbond.writeTriggerPacket([68], { mode: 0x0c, travel: 0x1a, press: 0x18, release: 0x18 }),
+      ).toEqual(golden);
+
+      const wb = driver as winbond.WinbondDriver;
+      const writes = () => sim.packets.filter((p) => p[0] === 0x21 && p[5] !== 0x05);
+      const { fromStep } = travelScale(wb.travelMm!);
+      const at = (mm: number) => fromStep(Math.round(mm / wb.travelMm!.step));
+      const rt = { actuationPoint: at(1.32), rtDown: at(0.26), rtUp: at(0.4), continuous: false };
+      await wb.setActuations({ 45: rt, 46: rt, 68: { ...rt, rtUp: rt.rtDown } });
+      // Keys with the same distances share one packet; Q and W are columns 1 and 2 of row 2.
+      expect(writes().map((p) => [p[5], ...p.subarray(6, 9)])).toEqual([
+        [0x0d, 0, 4, 4],
+        [0x0c, 0, 0, 8],
+      ]);
+      // The millimetres on the slider are the hundredths in the packet, not a rounded neighbour.
+      expect([...writes()[0]!.subarray(28, 32)]).toEqual([132, 132, 26, 40]);
+      const back = await wb.getActuations();
+      expect([back[45], back[46]]).toEqual([rt, rt]);
+      expect(back[68]).toEqual({ ...rt, rtUp: rt.rtDown });
+      expect(back[47]!.rtDown).toBe(0);
+    });
+
+    it('leaves keys with several actions alone', async () => {
+      const sim = new WinbondSimulator({
+        vendorId: 0x2e3c,
+        productId: 0xc365,
+        productName: 'AULA WIN60 HE',
+      });
+      sim.triggers[68]!.mode = 0x03;
+      const wb = (await connect(sim)).driver as winbond.WinbondDriver;
+      const before = await wb.getActuations();
+      expect(before[68]!.locked).toBe(true);
+      sim.packets.length = 0;
+      await wb.setActuations({ 68: { ...before[68]!, actuationPoint: 90 } });
+      expect(sim.packets).toEqual([]);
     });
 
     it('draws the 60% board with its own key indices and never offers a key-map write', async () => {
@@ -768,6 +821,213 @@ describe('Winbond keyboards (FL Esports MK870)', () => {
       expect(win68.keys).toHaveLength(68);
       const other = Object.fromEntries(win68.keys.map((k) => [k.id, k.light]));
       expect(other).toMatchObject({ Esc: 22, A: 68, RShift: null, Fn: null, PgUp: null });
+    });
+  });
+
+  describe('AJAZZ × NACODEX AK820 MAX (0416:7372, magnetic)', () => {
+    const nacodex = async (prepare?: (sim: InstanceType<typeof WinbondSimulator>) => void) => {
+      const sim = new WinbondSimulator(winbond.NACODEX_IDENTITY);
+      prepare?.(sim);
+      const c = await connect(sim);
+      return { ...c, driver: c.driver as winbond.WinbondDriver };
+    };
+
+    it('is recognised without a packet and drawn with its own 82 keys', async () => {
+      const { detection, detectionTraffic, driver } = await nacodex();
+      expect(detection.selected?.protocolId).toBe('winbond-lighting');
+      expect(detectionTraffic).toBe(0);
+      expect((await driver.getDeviceInfo()).firmware.version).toBe('V1.13.17');
+      const { keys, width, height } = driver.getLayout();
+      expect(keys).toHaveLength(82);
+      expect(new Set(keys.map((k) => k.light)).size).toBe(82);
+      keys.forEach((a, i) => {
+        expect(a.x + a.w <= width && a.y + a.h <= height, a.label).toBe(true);
+        for (const b of keys.slice(i + 1))
+          expect(
+            a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h,
+            `${a.label} overlaps ${b.label}`,
+          ).toBe(false);
+      });
+      const caps = driver.getCapabilities();
+      for (const f of ['rgb', 'actuation', 'rapidTrigger', 'winLock', 'altLocks'] as const)
+        expect(caps[f], f).toMatchObject({ read: 'device', write: true });
+      // The status of a real one says that it has neither per-key colours nor a polling rate to set.
+      for (const f of ['perKeyRgb', 'pollingRate', 'fnLayer'] as const)
+        expect(caps[f].write, f).toBeFalsy();
+    });
+
+    /** The 132 entries of the last base layer the keyboard received. */
+    const written = (sim: InstanceType<typeof WinbondSimulator>) => {
+      const pages = sim.packets.filter((p) => p[0] === 0x18).slice(-10);
+      expect(pages.map((p) => [...p.subarray(1, 5)])).toEqual(
+        Array.from({ length: 10 }, (_, n) => [0, 0, n, n < 9 ? 56 : 24]),
+      );
+      const bytes = pages.flatMap((p) => [...p.subarray(5, 5 + p[4]!)]);
+      return Array.from({ length: 132 }, (_, i) => bytes.slice(i * 4, i * 4 + 4));
+    };
+
+    it('writes the whole base layer, every unchanged key spelled out', async () => {
+      const { sim, driver } = await nacodex();
+      expect(driver.getLayerIds()).toEqual(['base']);
+      expect(driver.getKeyActionKinds()).not.toContain('disabled');
+      await driver.setKeymap({
+        layer: 'base',
+        provenance: 'mirror',
+        slots: {
+          66: { kind: 'keyboard', usage: 0x29, modifiers: 0 },
+          68: { kind: 'keyboard', usage: 0x06, modifiers: 0x01 },
+          69: { kind: 'special', code: 0x13 },
+          121: { kind: 'keyboard', usage: 0x04, modifiers: 0 },
+        },
+      });
+      const entries = written(sim);
+      expect(entries[66]).toEqual([0, 0x29, 0, 0]);
+      expect(entries[68]).toEqual([0x13, 0xe0, 0x06, 0]);
+      expect(entries[69]).toEqual([0x07, 0x13, 0, 0]);
+      expect(entries[121]).toEqual([1, 0, 0, 0]);
+      // The knob, as ajazz820ctl and the official desktop driver write it.
+      expect(entries.slice(16, 22).map((e) => e.slice(0, 2))).toEqual([
+        [7, 0x12],
+        [7, 0x11],
+        [7, 0x10],
+        [2, 2],
+        [3, 1],
+        [3, 0],
+      ]);
+      const changed = [66, 68, 69, 121];
+      for (const k of driver.getLayout().keys.filter((k) => !changed.includes(k.slot)))
+        expect(entries[k.slot], k.label).toEqual([0, k.usage, 0, 0]);
+      expect(entries.filter((e) => e.some(Boolean))).toHaveLength(82 + 6);
+      await driver.restoreDefaults('keymap');
+      expect(written(sim)[66]).toEqual([0, 0x39, 0, 0]);
+      expect(sim.packets.some((p) => p[0] === 0x19)).toBe(false);
+    });
+
+    it('stores a macro with its slot number, before the key that plays it', async () => {
+      const { sim, driver } = await nacodex();
+      const tap = (usage: number) => [
+        { type: 'key' as const, usage, down: true },
+        { type: 'delay' as const, ms: 20 },
+        { type: 'key' as const, usage, down: false },
+      ];
+      await driver.setMacros([{ index: 2, name: 'Hi', events: tap(0x0b) }]);
+      sim.packets.length = 0;
+      await driver.setKeymap({
+        layer: 'base',
+        provenance: 'mirror',
+        slots: { 68: { kind: 'macro', index: 2, mode: 'repeat', repeat: 3 } },
+      });
+      expect([...sim.macroRecords.get(2)!.subarray(0, 16)]).toEqual([
+        2, 1, 0, 8, 0, 3, 0, 0, 0x0b, 0x10, 0, 20, 0x0b, 0, 0, 0,
+      ]);
+      const a = driver.getLayout().keys.find((k) => k.slot === 68)!;
+      expect(written(sim)[68]).toEqual([0x10, a.usage, 2, 0]);
+      const order = sim.packets.map((p) => p[0]);
+      expect(order.lastIndexOf(0x19)).toBeLessThan(order.indexOf(0x18));
+      const long = Array.from({ length: 21 }, () => tap(4)).flat();
+      await expect(driver.setMacros([{ index: 2, name: 'Long', events: long }])).rejects.toThrow(
+        /at most 40/,
+      );
+    });
+
+    it('refuses the Fn layer, a switched-off key and a place without a key', async () => {
+      const { sim, driver } = await nacodex();
+      sim.packets.length = 0;
+      const state = { layer: 'base' as const, provenance: 'mirror' as const };
+      await expect(driver.setKeymap({ ...state, layer: 'fn', slots: {} })).rejects.toThrow(/Fn/);
+      await expect(
+        driver.setKeymap({ ...state, slots: { 68: { kind: 'disabled' } } }),
+      ).rejects.toThrow(/switched-off/);
+      for (const slot of [1, 16])
+        await expect(
+          driver.setKeymap({
+            ...state,
+            slots: { [slot]: { kind: 'keyboard', usage: 4, modifiers: 0 } },
+          }),
+        ).rejects.toThrow(/no key/);
+      expect(sim.packets).toEqual([]);
+    });
+
+    it('keeps the brightness before the speed, and the byte whose meaning is unknown', async () => {
+      const { sim, driver } = await nacodex((s) => (s.lighting[17] = 7));
+      const effects = driver.getRgbEffects().effects.map((e) => e.name);
+      expect(effects).toContain('Rolling');
+      expect(effects).not.toContain('Music response (needs the vendor app’s audio)');
+      const config = {
+        effect: 0x05,
+        color: { r: 1, g: 2, b: 3 },
+        color2: { r: 4, g: 5, b: 6 },
+        colorful: false,
+        brightness: 4,
+        speed: 1,
+        direction: 'right' as const,
+      };
+      await driver.setRgbConfig(config);
+      expect([...sim.lighting.subarray(5, 8)]).toEqual([0x05, 4, 1]);
+      expect(sim.lighting[17]).toBe(7);
+      expect(await driver.getRgbConfig()).toMatchObject({ effect: 5, brightness: 4, speed: 1 });
+    });
+
+    it('sets switch points and Rapid Trigger within the range the keyboard reports', async () => {
+      const { sim, driver } = await nacodex();
+      const travel = driver.travelMm!;
+      expect(travel.full).toBe(4);
+      expect([travel.min, travel.max, travel.step]).toEqual([0.1, 4, 0.1]);
+      // 1.5 mm, Rapid Trigger 0.3 mm down and 0.5 mm up, in steps of 0.1 mm.
+      const key = { actuationPoint: 96, rtDown: 19, rtUp: 32, continuous: false };
+      await driver.setActuations({ 68: key });
+      expect(sim.triggers[68]).toEqual({ mode: 0x0d, travel: 15, press: 3, release: 5 });
+      expect((await driver.getActuations())[68]).toEqual(key);
+      await driver.setActuations({ 68: { ...key, actuationPoint: 255, rtDown: 0, rtUp: 0 } });
+      expect(sim.triggers[68]).toEqual({ mode: 0, travel: 40, press: 0, release: 0 });
+    });
+
+    it('changes the polling rate and one lock, and leaves the other settings alone', async () => {
+      const { sim, driver } = await nacodex((s) => {
+        s.locks = [0, 1, 1, 0, 0, 1, 1];
+        s.hasPollingRate = true;
+      });
+      expect(await driver.getSystemSettings()).toEqual({
+        disableWinKey: false,
+        disableAltF4: true,
+        disableAltTab: false,
+        pollingRateHz: 8000,
+      });
+      await driver.setSystemSettings({ disableWinKey: true, pollingRateHz: 1000 });
+      expect(sim.locks).toEqual([1, 1, 1, 0, 0, 1, 1]);
+      expect(sim.pollingRate).toBe(1);
+      expect(driver.getSettingsSchema().pollingRateHz?.map((o) => o.value)).toEqual([
+        1000, 2000, 4000, 8000,
+      ]);
+      sim.packets.length = 0;
+      await driver.setSystemSettings({ disableWinKey: true });
+      expect(sim.packets.some((p) => p[0] === 0x14)).toBe(false);
+      await expect(driver.setPollingRate(500)).rejects.toThrow(/500 Hz/);
+    });
+
+    it('never sends the packets that reset or calibrate this keyboard', async () => {
+      const { sim, driver } = await nacodex((s) => (s.hasCustomLight = true));
+      await driver.setSystemSettings({ disableAltF4: true, disableAltTab: true });
+      await driver.setPerKeyRgb({ 68: { r: 1, g: 2, b: 3 } });
+      await driver.setKeymap({ layer: 'base', slots: {}, provenance: 'mirror' });
+      await driver.setActuations({
+        68: { actuationPoint: 90, rtDown: 0, rtUp: 0, continuous: false },
+      });
+      expect(await driver.getPerKeyRgb()).toMatchObject({ 68: { r: 1, g: 2, b: 3 } });
+      for (const p of sim.packets) {
+        if (p[0] === 0x14) expect([p[1], p[5]]).toEqual([0, 0]);
+        if (p[0] === 0x21) expect([0x00, 0x04, 0x05, 0x09, 0x0c, 0x0d]).toContain(p[5]);
+        expect([0x01, 0x07, 0x09, 0x0a, 0x0d, 0x14, 0x18, 0x21]).toContain(p[0]);
+      }
+    });
+
+    it('hides per-key colours when the firmware has none', async () => {
+      const { sim, driver } = await nacodex();
+      expect(driver.getCapabilities().perKeyRgb.status).toBe('NOT_SUPPORTED');
+      expect(driver.getRgbEffects().effects.some((e) => e.id === 0x0a)).toBe(false);
+      sim.packets.length = 0;
+      await expect(driver.setPerKeyRgb({})).rejects.toThrow();
+      expect(sim.packets).toEqual([]);
     });
   });
 });

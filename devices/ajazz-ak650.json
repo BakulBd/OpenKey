@@ -1,0 +1,65 @@
+{
+  "$schema": "./device.schema.json",
+  "id": "ajazz-ak650",
+  "model": "AJAZZ AK650 / AK650 Pro",
+  "notes": "65% board with a knob and a 128×128 screen. It uses USB ID 05AC:024F on the cable, which many 2.4 GHz receivers use too, and is told apart by its product string \"AK650\".",
+  "vendorIds": ["0x05AC"],
+  "productIds": ["0x024F"],
+  "productNames": ["AK650"],
+  "firmwareRange": {
+    "min": null,
+    "max": null,
+    "tested": []
+  },
+  "usagePages": ["0xFF13", "0xFF68"],
+  "usages": {
+    "0xFF13": ["0x01"],
+    "0xFF68": ["0x61"]
+  },
+  "protocolFamily": "sonix-feature",
+  "variant": "ak650",
+  "layout": "ajazz-ak650",
+  "transportModes": {
+    "usb": {
+      "configuration": "supported",
+      "evidence": "Official AK650 driver V1.0: config.xml names 05AC:024F \"AK650\"; rgb-keyboard.xml gives the keys, the screen and the level range; its program sends the same command set as the AK820 MAX one. Lighting, clock and screen tested on the keyboard by Wint3rNight/ak650-linux (no licence; facts only)."
+    },
+    "2.4ghz": {
+      "configuration": "unknown",
+      "evidence": "No capture through the receiver exists."
+    },
+    "bluetooth": {
+      "configuration": "unsupported",
+      "evidence": "This firmware family does not accept configuration over Bluetooth."
+    }
+  },
+  "tft": {
+    "width": 128,
+    "height": 128,
+    "maxFrames": 192,
+    "slots": 1,
+    "headerBytes": 256,
+    "chunkBytes": 4096,
+    "delayUnitMs": 2
+  },
+  "rgb": {
+    "brightnessMax": 5,
+    "speedMax": 5,
+    "defaultEffect": 11,
+    "perKey": true
+  },
+  "macros": {
+    "slots": 100,
+    "storageBytes": 3584,
+    "eventBudgetBytes": 2700
+  },
+  "knob": {
+    "configurable": false,
+    "note": "The vendor program has no knob setting."
+  },
+  "evidence": [
+    "Official AJAZZ AK650 driver V1.0 (DeviceDriver.exe, config.xml, layouts/rgb-keyboard.xml)",
+    "Wint3rNight/ak650-linux (no licence; facts only)",
+    "geraeldo's AK650 clock protocol notes (no licence; facts only)"
+  ]
+}

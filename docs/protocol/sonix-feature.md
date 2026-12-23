@@ -13,6 +13,21 @@ The **AJAZZ AK35i V4 (German ISO)** uses the same lighting commands, confirmed b
 driver (`fixtures/rgb/ak35i-v4-owner-rgb-captures.json`). It reports only the name "USB KEYBOARD", so the owner picks the model.
 Its key map, macros, settings, clock and screen were not captured and stay blocked.
 
+More boards use these commands:
+
+- **AK980 V2**: everything of the family, with 97 keys and a 240 × 135 screen. It keeps one animation of up to 140 frames.
+- **AK650** (128 × 128 screen) and **AK832 Pro** (160 × 96 screen): lighting, per-key colours, key maps, macros and clock; the
+  AK832 Pro also has settings, and byte 1 of them is on only while a key lock is on. Public projects tested the lighting, clock and
+  screen on the keyboard; the key tables come from the vendor's own Windows drivers.
+- **24 boards from the makers' Windows drivers**, which are builds of the same program: AJAZZ AKS075 and AK870 V2 (with and without
+  a screen); AULA F75 Max (ANSI and German ISO) and EA75 MAX; Epomaker EA75, EK68 (ANSI and UK ISO), G84 Pro, HE75 Tri, TH99 (ANSI
+  and German ISO) and TH108; Feker Alice60, Galaxy70, Galaxy80 and Galaxy100; Infiverse INFI75; Mechlands Vibe75 and Vibe99;
+  RECCAZR KW75. USB names, key and LED numbers, screen sizes and level ranges are in
+  [`sonix-boards.ts`](../../packages/devices/src/sonix-boards.ts). Tested on the simulator only.
+
+The AK650 and AK832 Pro answer as `05AC:024F` on the cable, an identity many 2.4 GHz receivers use too. The AK650 is recognised
+by its product name; owners of an AK980 V2 or AK832 Pro pick the model on the device page.
+
 ## Transport
 
 | Item                | Value                                                                                                                    | Evidence                                              | Confidence         |

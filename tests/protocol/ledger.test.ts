@@ -39,7 +39,11 @@ describe('sonix-feature evidence ledger', () => {
 
   it('no capability claims more evidence than the commands it depends on', () => {
     const caps = sonixFeature.sonixFeatureCapabilities(
-      sonixFeature.resolveVariant('AK820 MAX'),
+      sonixFeature.resolveVariant({
+        vendorId: 0x0c45,
+        productId: 0x8009,
+        productName: 'AK820 MAX',
+      }),
       'usb',
       0x8009,
     );

@@ -48,22 +48,8 @@ import {
   requests,
 } from './codec.js';
 import type { HubEffect, HubInfo, TransferOptions } from './codec.js';
-import {
-  MACRO_INDEX_BYTES,
-  MACRO_SLOTS,
-  MAGNETIC_RT_BYTES,
-  MAGNETIC_RT_SLOTS,
-} from '../sonix-aa55/constants.js';
-import {
-  aa55MmToScale255,
-  decodeMacroBlock,
-  decodeMagneticAxisRt,
-  encodeMacrosAa55,
-  encodeMagneticAxisRt,
-  hasValidMagneticRt,
-  scale255ToAa55Mm,
-} from '../sonix-aa55/codecs.js';
-import type { Aa55Actuation } from '../sonix-aa55/codecs.js';
+import { MACRO_INDEX_BYTES, MACRO_SLOTS } from '../sonix-aa55/constants.js';
+import { decodeMacroBlock, encodeMacrosAa55 } from '../sonix-aa55/codecs.js';
 import { hubLayout } from './models.js';
 import type { HubModel, HubZone } from './models.js';
 
@@ -118,9 +104,9 @@ export class HubSession {
 const builtIn = (n: number) => `Built-in effect ${n}`;
 
 /**
- * AULA F87S 8K and AJAZZ AK680 V2 / MAX: device info and battery; lighting effect, colour,
- * brightness and speed where the keyboard answers the lighting read; per-key colours on models whose
- * LED map is confirmed. Everything is read from the keyboard, changed in place and read back.
+ * AULA F87S 8K: device info and battery; keys, Fn layer and macros; lighting effect, colour,
+ * brightness and speed where the keyboard answers the lighting read; per-key colours and the knob
+ * ring and side bars. Everything is read from the keyboard, changed in place and read back.
  */
 export class HubDriver extends BaseKeyboardDriver {
   readonly protocolId = HUB_PROTOCOL_ID;
@@ -129,11 +115,9 @@ export class HubDriver extends BaseKeyboardDriver {
   info: HubInfo | null = null;
   /** Whether the keyboard answered the lighting read with a valid block. */
   lighting = false;
-  /** Whether the keyboard answered the Hall-effect RT read (`0x17`) with valid strokes. */
-  hasMagnetism = false;
   /** Zones whose block the keyboard returned on connection. */
   private zonesRead: HubZone[] = [];
-  private readonly layout: KeyboardLayout | null;
+  private readonly layout: KeyboardLayout;
 
   constructor(
     private readonly group: HidDeviceGroup,
@@ -162,7 +146,7 @@ export class HubDriver extends BaseKeyboardDriver {
   }
 
   private get perKey(): boolean {
-    return !!this.model.ledMap && this.bodyMatches && this.lighting;
+    return this.bodyMatches && this.lighting;
   }
 
   async connect(): Promise<void> {
@@ -177,17 +161,8 @@ export class HubDriver extends BaseKeyboardDriver {
     this.lighting = !!block && isEffectBlock(block) && this.bodyMatches;
     this.zonesRead = [];
     if (this.bodyMatches)
-      for (const z of this.model.zones ?? [])
+      for (const z of this.model.zones)
         if (await this.session.read(z.read, ZONE_BYTES).catch(() => null)) this.zonesRead.push(z);
-    if (
-      this.bodyMatches &&
-      (this.model.name.includes('AK680') || this.model.web?.routes.includes('performance'))
-    ) {
-      const mag = await this.session
-        .read(Cmd.GET_MAGNETIC_AXIS_RT, MAGNETIC_RT_BYTES, 0, 250)
-        .catch(() => null);
-      this.hasMagnetism = hasValidMagneticRt(mag, this.info.rtPrecision);
-    }
   }
 
   async disconnect(): Promise<void> {
@@ -197,21 +172,12 @@ export class HubDriver extends BaseKeyboardDriver {
   }
 
   getLayout(): KeyboardLayout {
-    return (
-      this.layout ?? {
-        id: 'hub',
-        name: this.model.name,
-        width: 1,
-        height: 1,
-        keys: [],
-        source: 'no layout is confirmed for this model',
-      }
-    );
+    return this.layout;
   }
 
   getCapabilities(): Capabilities {
     const c = emptyCapabilities();
-    const ev = this.model.ledMap ? Evidence.OBSERVED : Evidence.INFERRED;
+    const ev = Evidence.OBSERVED;
     const src = this.model.source;
     c.deviceInfo = feature(FeatureStatus.READ_ONLY, {
       read: 'device',
@@ -243,14 +209,12 @@ export class HubDriver extends BaseKeyboardDriver {
       ? configurable('device', true, ev, {
           safety: SafetyLevel.SAFE_PERSISTENT,
           source: src,
-          value: `${Object.keys(this.model.ledMap!).length} keys`,
-          note: this.model.ledAssumed
-            ? 'LEDs are numbered like the keys, as on the AULA F87S, but not confirmed on this board: if colours land on the wrong keys, report it. The whole table is read, changed, written back and read again.'
-            : 'The whole 128-slot table is read, changed and written back, then read again.',
+          value: `${Object.keys(this.model.ledMap).length} keys`,
+          note: 'The whole 128-slot table is read, changed and written back, then read again.',
         })
       : feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
           confidence: Evidence.INFERRED,
-          note: other ?? 'The LED map of this model is not confirmed yet.',
+          note: other ?? 'The keyboard did not answer the lighting read; lighting is left alone.',
         });
     if (this.zonesRead.length)
       c.lightZones = configurable(
@@ -291,24 +255,7 @@ export class HubDriver extends BaseKeyboardDriver {
     } else
       c.keymap = feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
         confidence: Evidence.INFERRED,
-        note: other ?? 'The key numbers of this model are not known yet.',
-      });
-    if (this.hasMagnetism) {
-      const magSrc = 'AJAZZ web driver (ajazz.driveall.cn, GET/SET_MAGNETIC_AXIS_RT 0x17/0x27)';
-      c.actuation = configurable('device', true, Evidence.INFERRED, {
-        safety: SafetyLevel.SAFE_PERSISTENT,
-        source: magSrc,
-        note: 'Per-key Hall-effect actuation point (0.10–4.00 mm) read from 0x17 and verified back after 0x27 writes.',
-      });
-      c.rapidTrigger = configurable('device', true, Evidence.INFERRED, {
-        safety: SafetyLevel.SAFE_PERSISTENT,
-        source: magSrc,
-        note: 'Per-key Rapid Trigger press/release sensitivity and Continuous RT (Rampage mode), verified by read-back.',
-      });
-    } else if (this.model.name.includes('AK680'))
-      c.actuation = feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
-        confidence: Evidence.INFERRED,
-        note: 'This AK680 revision did not answer the 0x17 magnetic RT table; use the AJAZZ web driver.',
+        ...(other ? { note: other } : {}),
       });
     return c;
   }
@@ -370,11 +317,8 @@ export class HubDriver extends BaseKeyboardDriver {
       });
     return {
       effects,
-      brightness: {
-        min: this.model.web?.brightness?.[0] ?? 0,
-        max: this.model.web?.brightness?.[1] ?? BRIGHTNESS_MAX,
-      },
-      speed: { min: this.model.web?.speed?.[0] ?? 0, max: this.model.web?.speed?.[1] ?? 5 },
+      brightness: { min: 0, max: BRIGHTNESS_MAX },
+      speed: { min: 0, max: 5 },
       ...(this.perKey ? { customEffect: CUSTOM_MODE } : {}),
     };
   }
@@ -419,7 +363,7 @@ export class HubDriver extends BaseKeyboardDriver {
   private requirePerKey(): Record<string, number> {
     if (!this.perKey)
       throw new ProtocolError('Per-key colours are not available on this keyboard or link.');
-    return this.model.ledMap!;
+    return this.model.ledMap;
   }
 
   override async getPerKeyRgb(): Promise<PerKeyRgb> {
@@ -483,9 +427,9 @@ export class HubDriver extends BaseKeyboardDriver {
     }
   }
 
-  /** Key maps: a model whose key numbers are known, and the keyboard the receiver relays is it. */
+  /** Key maps: only while the keyboard the receiver relays is the expected model. */
   private get keymapOk(): boolean {
-    return !!this.model.keys && this.bodyMatches;
+    return this.bodyMatches;
   }
 
   private requireKeymap(): void {
@@ -502,13 +446,9 @@ export class HubDriver extends BaseKeyboardDriver {
     return this.macrosOk ? [...kinds, 'macro'] : kinds;
   }
 
-  /** Macro storage: key maps work, the keyboard reports macro space and the web driver offers it. */
+  /** Macro storage: key maps work, and the keyboard reports macro space. */
   private get macrosOk(): boolean {
-    return (
-      this.keymapOk &&
-      (this.info?.macroSpace ?? 0) > MACRO_INDEX_BYTES &&
-      (!this.model.web || this.model.web.routes.includes('macro'))
-    );
+    return this.keymapOk && (this.info?.macroSpace ?? 0) > MACRO_INDEX_BYTES;
   }
 
   override getMacroLimits(): MacroLimits {
@@ -614,7 +554,7 @@ export class HubDriver extends BaseKeyboardDriver {
   /** Reads the layer's table, changes the given keys, writes it whole and reads it again. */
   override async setKeymap(state: KeymapState): Promise<void> {
     this.requireKeymap();
-    const fnSlot = this.model.keys!['Fn'];
+    const fnSlot = this.model.keys['Fn'];
     const before = await this.s().read(this.tableCmd(state.layer, false), KEY_TABLE_BYTES);
     const next = before.slice();
     const changed: number[] = [];
@@ -651,59 +591,5 @@ export class HubDriver extends BaseKeyboardDriver {
     const slots: Record<number, { kind: 'default' }> = {};
     for (const k of this.getLayout().keys) if (k.slot >= 0) slots[k.slot] = { kind: 'default' };
     await this.setKeymap({ layer, slots, provenance: 'mirror' });
-  }
-
-  /** Duck-typed Hall-effect actuation reader (`GET_MAGNETIC_AXIS_RT`, cmd 0x17). */
-  async getActuations(): Promise<Aa55Actuation[]> {
-    if (!this.hasMagnetism)
-      throw new ProtocolError('This keyboard does not report a magnetic RT table.');
-    const prec = this.info?.rtPrecision ?? 0;
-    const entries = decodeMagneticAxisRt(
-      await this.s().read(Cmd.GET_MAGNETIC_AXIS_RT, MAGNETIC_RT_BYTES),
-      prec,
-    );
-    return entries.map((e) => ({
-      actuationPoint: aa55MmToScale255(e.triggerKeyStroke),
-      rtDown: e.isWholeFast ? aa55MmToScale255(e.pressRT) : 0,
-      rtUp: e.isWholeFast ? aa55MmToScale255(e.releaseRT) : 0,
-      continuous: e.isWholeFast && e.isRampageMode,
-    }));
-  }
-
-  /** Duck-typed Hall-effect actuation writer (`SET_MAGNETIC_AXIS_RT`, cmd 0x27) with read-back. */
-  async setActuations(changes: Record<number, Aa55Actuation>): Promise<void> {
-    if (!this.hasMagnetism)
-      throw new ProtocolError('This keyboard does not report a magnetic RT table.');
-    const prec = this.info?.rtPrecision ?? 0;
-    const entries = decodeMagneticAxisRt(
-      await this.s().read(Cmd.GET_MAGNETIC_AXIS_RT, MAGNETIC_RT_BYTES),
-      prec,
-    );
-    for (const [slotStr, v] of Object.entries(changes)) {
-      const slot = Number(slotStr);
-      if (slot < 0 || slot >= MAGNETIC_RT_SLOTS) continue;
-      const cur = entries[slot]!;
-      const rtOn = v.rtDown > 0 || v.rtUp > 0;
-      entries[slot] = {
-        axisType: cur.axisType,
-        isWholeFast: rtOn,
-        isRampageMode: rtOn && v.continuous,
-        triggerKeyStroke: Math.max(0.1, scale255ToAa55Mm(v.actuationPoint)),
-        pressRT: rtOn ? Math.max(0.05, scale255ToAa55Mm(v.rtDown)) : cur.pressRT,
-        releaseRT: rtOn ? Math.max(0.05, scale255ToAa55Mm(v.rtUp)) : cur.releaseRT,
-      };
-    }
-    const payload = encodeMagneticAxisRt(entries, prec);
-    await this.s().transfer(Cmd.SET_MAGNETIC_AXIS_RT, payload);
-    const back = await this.s().read(Cmd.GET_MAGNETIC_AXIS_RT, MAGNETIC_RT_BYTES);
-    for (const slotStr of Object.keys(changes)) {
-      const slot = Number(slotStr);
-      if (slot < 0 || slot >= MAGNETIC_RT_SLOTS) continue;
-      for (let b = 0; b < 8; b++) {
-        if (back[slot * 8 + b] !== payload[slot * 8 + b]) {
-          throw new ReadbackMismatchError(`Keyboard did not keep actuation for key slot ${slot}.`);
-        }
-      }
-    }
   }
 }

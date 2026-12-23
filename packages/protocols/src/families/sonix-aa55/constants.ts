@@ -1,7 +1,8 @@
 /**
- * AJAZZ online-driver protocol ("sonix-aa55"), reimplemented from the official web driver
- * https://ajazz.driveall.cn (bundle layout-classic-CcyMQaqB.js, 2026-09-11): frame builder `ht`,
- * response parser `hd`, transfer loop `ya`, response waiter `so`, command enum `Ye`.
+ * Sonix online-driver protocol ("sonix-aa55"): AJAZZ's web driver and the app of about 40 other
+ * makers. Reimplemented from the official web driver https://ajazz.driveall.cn (bundle
+ * layout-classic-CcyMQaqB.js, 2026-09-11): frame builder `ht`, response parser `hd`, transfer loop
+ * `ya`, response waiter `so`, command enum `Ye`.
  */
 
 export const OUT_MAGIC = 0xaa;
@@ -32,6 +33,8 @@ export const Cmd = {
   GET_MACRO: 21,
   GET_FN_KEY: 22,
   GET_MAGNETIC_AXIS_RT: 23,
+  GET_MAGNETIC_AXIS_DKS: 24,
+  GET_LIGHT_BOX: 27,
   GET_DEFAULT_FN_KEY_MATRIX: 28,
   GET_DEFAULT_KEY_MATRIX: 31,
   SET_GAME_MODE: 33,
@@ -41,6 +44,8 @@ export const Cmd = {
   SET_MACRO: 37,
   SET_FN_KEY: 38,
   SET_MAGNETIC_AXIS_RT: 39,
+  SET_MAGNETIC_AXIS_DKS: 40,
+  SET_LIGHT_BOX: 43,
   SET_TEMPORARY_COMMAND_DATA: 52,
   SET_LED_USER_ANIMATION: 65,
   SET_TFT_USER_ANIMATION: 80,
@@ -67,6 +72,7 @@ export const BLOCKED_COMMANDS = new Set<number>([
   132,
   133,
   134, // OTA_*: system info, verify, ENTER_BOOT, send firmware, SN, switch partition, set SN
+  136, // OTA_SELECT_UPGRADE_TARGET
 ]);
 
 export const CMD_NAMES: Record<number, string> = Object.fromEntries(
@@ -76,6 +82,8 @@ export const CMD_NAMES: Record<number, string> = Object.fromEntries(
 export const DEVICE_INFO_BYTES = 48;
 export const GAME_MODE_BYTES = 56;
 export const LED_EFFECT_BYTES = 16;
+/** The light box: mode, R, G, B, 0 …, colour mode (byte 8), brightness, speed. */
+export const LIGHT_BOX_BYTES = 24;
 export const KEY_TABLE_BYTES = 512;
 export const KEY_SLOTS = 128;
 export const CUSTOM_LED_BYTES = 512;
@@ -86,6 +94,9 @@ export const DEFAULT_MACRO_SPACE = 512;
 /** `nZ`/`rZ`: Hall-effect actuation & Rapid Trigger table (128 keys × 8 bytes = 1024 B). */
 export const MAGNETIC_RT_SLOTS = 128;
 export const MAGNETIC_RT_BYTES = MAGNETIC_RT_SLOTS * 8;
+/** Dynamic keystrokes: 64 records of 16 bytes. */
+export const DKS_RECORDS = 64;
+export const DKS_BYTES = DKS_RECORDS * 16;
 
 /** Polling rate wire values in `gameModeInfo.reportRate` (`ajazz.driveall.cn`). */
 export const AA55_POLLING_RATES: readonly { hz: number; code: number }[] = [

@@ -324,6 +324,44 @@ const m: Partial<Messages> = {
   'landing.any.tester': 'Tester chaque touche',
   'landing.any.tester.d': 'Appuyez une fois sur chaque touche pour voir lesquelles fonctionnent.',
   'landing.dir.typing': 'S’exercer à taper',
+
+  'act.socd.key1': 'Première touche',
+  'act.socd.key2': 'Deuxième touche',
+  'act.socd.remove': 'Supprimer la paire',
+  'keymap.chooseKey': 'Choisir une touche',
+  'keymap.tapHold': 'Appui court et long',
+  'keymap.tapKey': 'Appui court',
+  'keymap.holdKey': 'Appui long',
+  'keymap.holdMs': 'Compte comme appui long après {ms} ms',
+  'keymap.tapHoldHint':
+    'Une touche, deux fonctions : par exemple Échap en appui court et Ctrl gauche en appui long.',
+  'keymap.onOff': 'Touche marche/arrêt',
+  'keymap.onOffKey': 'Touche à maintenir',
+  'keymap.onOffHint': 'Un appui garde la touche choisie enfoncée. Un nouvel appui la relâche.',
+  'keymap.defaultIs': 'Par défaut : {action}',
+
+  'keymap.shape': 'Touche Entrée',
+  'keymap.shapeAnsi': 'Large (ANSI)',
+  'keymap.shapeIso': 'Haute (ISO)',
+
+  'keymap.dynamic': 'Frappe dynamique',
+  'keymap.dynamicHint':
+    'Un appui peut envoyer jusqu’à quatre touches, chacune à sa profondeur. Par exemple, W à moitié enfoncé marche, W à fond court.',
+  'keymap.dynamicStart': 'Configurer',
+  'keymap.dynamicFirst': 'Première profondeur : {mm} mm',
+  'keymap.dynamicSecond': 'Deuxième profondeur : {mm} mm',
+  'keymap.dynamicKey': 'Touche {n}',
+  'keymap.dynamicRemove': 'Retirer la touche {n}',
+  'keymap.dynamicDown': 'En descendant sous {mm} mm',
+  'keymap.dynamicUp': 'En remontant au-dessus de {mm} mm',
+  'keymap.dynamicAdd': 'Ajouter une touche',
+  'keymap.dynamicHold':
+    'Maintenir garde la touche enfoncée jusqu’à la profondeur suivante. Choisissez aussi Maintenir à cet endroit pour la garder plus longtemps.',
+  'keymap.dynamicEmpty':
+    'Choisissez Frappe ou Maintenir au moins une fois, sinon cette touche ne fera rien.',
+  'keymap.stage.none': 'Rien',
+  'keymap.stage.tap': 'Frappe',
+  'keymap.stage.hold': 'Maintenir',
 };
 
 export default m;

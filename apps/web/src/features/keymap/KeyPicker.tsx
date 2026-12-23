@@ -9,6 +9,8 @@ import type {
 } from '@openkey/core';
 import { useT } from '../../i18n/i18n.js';
 import { Icon } from '../../components/Icon.js';
+import { DynamicKeystroke } from './DynamicKeystroke.js';
+import { KeySelect } from './KeySelect.js';
 
 const GROUPS: KeycodeGroup[] = [
   'letters',
@@ -27,6 +29,9 @@ const GROUPS: KeycodeGroup[] = [
   'special',
 ];
 
+/** What the web drivers start with: left Ctrl while held, after a fifth of a second. */
+const HOLD_START = { kind: 'tap-hold', hold: 0xe0, ms: 200 } as const;
+
 /**
  * Searchable action picker. Only action kinds the active adapter can encode are offered, so a choice
  * here can never fail at write time for being unsupported. Keycode names are HID legends; group names
@@ -41,6 +46,8 @@ export function KeyPicker({
   onQuery,
   specials = [],
   layerCount = 2,
+  dynamicMm,
+  ownUsage = 0,
 }: {
   value: KeyAction;
   onChange: (a: KeyAction) => void;
@@ -52,6 +59,10 @@ export function KeyPicker({
   specials?: readonly { code: number; label: string }[];
   /** Layer keys are offered for layers that exist. */
   layerCount?: number;
+  /** Travel of the switches, where a key can be a dynamic keystroke. */
+  dynamicMm?: number | undefined;
+  /** HID usage of the key being edited. */
+  ownUsage?: number;
 }) {
   const t = useT();
   const [group, setGroup] = useState<KeycodeGroup | 'all'>('all');
@@ -144,6 +155,58 @@ export function KeyPicker({
             </label>
           ))}
         </fieldset>
+      )}
+
+      {kinds.includes('tap-hold') && (
+        <fieldset className="macro-bind">
+          <legend>{t('keymap.tapHold')}</legend>
+          <div className="row wrap">
+            <KeySelect
+              label={t('keymap.tapKey')}
+              value={value.kind === 'tap-hold' ? value.tap : undefined}
+              onPick={(tap) =>
+                onChange({ ...(value.kind === 'tap-hold' ? value : HOLD_START), tap })
+              }
+            />
+            {value.kind === 'tap-hold' && (
+              <>
+                <KeySelect
+                  label={t('keymap.holdKey')}
+                  value={value.hold}
+                  onPick={(hold) => onChange({ ...value, hold })}
+                />
+                <label className="picker-key">
+                  <span className="small muted">{t('keymap.holdMs', { ms: value.ms })}</span>
+                  <input
+                    type="range"
+                    min={10}
+                    max={1000}
+                    step={10}
+                    value={value.ms}
+                    onChange={(e) => onChange({ ...value, ms: Number(e.target.value) })}
+                  />
+                </label>
+              </>
+            )}
+          </div>
+          <p className="small muted">{t('keymap.tapHoldHint')}</p>
+        </fieldset>
+      )}
+
+      {kinds.includes('key-toggle') && (
+        <fieldset className="macro-bind">
+          <legend>{t('keymap.onOff')}</legend>
+          <KeySelect
+            label={t('keymap.onOffKey')}
+            value={value.kind === 'key-toggle' ? value.usage : undefined}
+            onPick={(usage) => onChange({ kind: 'key-toggle', usage })}
+          />
+          <p className="small muted">{t('keymap.onOffHint')}</p>
+        </fieldset>
+      )}
+
+      {dynamicMm !== undefined && kinds.includes('dynamic') && (
+        <DynamicKeystroke value={value} onChange={onChange} maxMm={dynamicMm} own={ownUsage} />
       )}
 
       {macroSlots > 0 && kinds.includes('macro') && (

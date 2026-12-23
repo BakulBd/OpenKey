@@ -13,10 +13,12 @@ import {
   macroToText,
   planRestore,
   rgbToHex,
+  slotsToSend,
   parseSupportBundle,
   validateBackup,
   validMacros,
   validateMacro,
+  withoutDefaults,
 } from '@openkey/core';
 import type {
   Direction,
@@ -91,7 +93,8 @@ Global options
   --device <index|key>  --protocol <id>  --allow-probe <adapter-id>  --json  --verbose  --yes
   --experimental  --debug
   --profile ak820-max-crs   Confirm the AK820 Max Plus paired with a shared 1A2C:8FFF receiver
-  --profile ajazz-ak35i-v4  Name an AK35i V4 that only reports "USB KEYBOARD" (remembered; "none" forgets)
+  --profile <model>         Name a keyboard whose USB name does not say its model: ajazz-ak35i-v4,
+                            ajazz-ak980-v2 or ajazz-ak832-pro (remembered; "none" forgets)
   OPENKEY_DEBUG=1 prints every HID report.
 `;
 
@@ -350,21 +353,23 @@ async function cmdKeymap(
     }
     if (sub === 'set' || sub === 'reset') {
       if (sub === 'set' && !args.length) throw new Error('Specify at least one key assignment.');
-      if (sub === 'reset' && !d.getKeyActionKinds().includes('default'))
+      if (sub === 'reset' && !d.getKeyActionKinds(layer).includes('default'))
         throw new Error(
           'This keyboard cannot restore factory assignments. Restore a saved keymap instead.',
         );
       const current = await d.getKeymap(layer);
-      const next: KeymapState =
-        sub === 'reset'
-          ? { layer, slots: {}, provenance: 'mirror' }
-          : { layer, slots: { ...current.slots }, provenance: 'mirror' };
+      const before = withoutDefaults(current.slots);
+      const next: KeymapState = {
+        layer,
+        slots: sub === 'reset' ? {} : { ...before },
+        provenance: 'mirror',
+      };
       for (const a of sub === 'set' ? args : []) {
         const [keyName, spec] = a.split('=');
         if (!keyName || !spec) throw new Error(`Expected <key>=<action>, got "${a}"`);
         const key = findKey(layout, keyName);
         const action = parseActionSpec(spec);
-        if (!d.getKeyActionKinds().includes(action.kind))
+        if (!d.getKeyActionKinds(layer).includes(action.kind))
           throw new Error(`Unsupported key action: ${action.kind}`);
         if (action.kind === 'default') delete next.slots[key.slot];
         else next.slots[key.slot] = action;
@@ -378,7 +383,7 @@ async function cmdKeymap(
       )
         return;
       console.log(`Backup: ${await autoBackup(d)}`);
-      await d.setKeymap(next);
+      await d.setKeymap({ ...next, slots: slotsToSend(before, next.slots) });
       console.log('Keymap written.');
       return;
     }

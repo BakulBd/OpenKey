@@ -5,8 +5,9 @@ import {
   sleep as realSleep,
   toHex,
 } from '@openkey/core';
-import type { HidTransport } from '@openkey/hid';
+import type { HidCollection, HidTransport } from '@openkey/hid';
 import { maxReportSize } from '@openkey/hid';
+import { Mutex } from '../common/mutex.js';
 import {
   BLOCKED_COMMANDS,
   CMD_NAMES,
@@ -86,29 +87,43 @@ export interface TransferOptions {
   responseCmd?: number;
   /** Clear the last-packet flag on every packet (first phase of two-phase writes). */
   isNeedLastPacketFlag?: boolean;
+  /** The reply carries the packet's address (every command except screen chunks). */
   checkAddr?: boolean;
-  skipResponse?: boolean;
 }
 
-/** Port of the official transfer loop `ya` on top of an HidTransport. */
+/** Port of the official transfer loop `ya` on top of an HidTransport, one transfer at a time. */
 export class Aa55Link {
   readonly packetSize: number;
   /** Output report ID declared by the collection (0 when none). */
   readonly reportId: number;
+  /** Replies may take this long: the web driver waits 2 s for everything on newer firmware. */
+  minTimeoutMs = 0;
   private readonly sleep: (ms: number) => Promise<void>;
+  private readonly mutex = new Mutex();
+  /** The keyboard repeats the packet address in its replies. */
+  private echoesAddr = false;
 
   constructor(
     readonly transport: HidTransport,
-    opts: { sleep?: (ms: number) => Promise<void>; packetSize?: number } = {},
+    opts: {
+      sleep?: (ms: number) => Promise<void>;
+      packetSize?: number;
+      /** The command collection; the first one of the interface when not given. */
+      collection?: HidCollection;
+    } = {},
   ) {
+    const reports = (opts.collection ?? transport.info.collections[0])?.outputReports ?? [];
     this.packetSize =
-      opts.packetSize ??
-      (maxReportSize(transport.info.collections[0]?.outputReports ?? [], REPORT_ID) ||
-        DEFAULT_PACKET_BYTES);
+      opts.packetSize ?? (maxReportSize(reports, REPORT_ID) || DEFAULT_PACKET_BYTES);
     this.sleep = opts.sleep ?? realSleep;
-    this.reportId = transport.info.collections[0]?.outputReports[0]?.reportId ?? REPORT_ID;
+    this.reportId = reports[0]?.reportId ?? REPORT_ID;
   }
 
+  /**
+   * The reply to a packet. A keyboard that repeats the address must repeat this packet's: anything
+   * else is a late answer to an earlier packet. The web driver does not check, so a keyboard that
+   * always answers with address 0 is accepted as well.
+   */
   private async waitFor(cmd: number, timeoutMs: number, addr?: number): Promise<ParsedResponse> {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
@@ -118,65 +133,67 @@ export class Aa55Link {
       if (!r) continue;
       const p = parseResponse(r);
       if (!p || p.cmd !== cmd) continue;
-      if (addr !== undefined && p.addr !== addr) continue;
-      return p;
+      if (addr === undefined) return p;
+      if (p.addr === addr) {
+        if (addr) this.echoesAddr = true;
+        return p;
+      }
+      if (p.addr === 0 && !this.echoesAddr) return p;
     }
   }
 
-  async transfer(o: TransferOptions): Promise<ParsedResponse[]> {
+  transfer(o: TransferOptions): Promise<ParsedResponse[]> {
     if (BLOCKED_COMMANDS.has(o.cmd))
-      throw new SafetyBlockedError(
-        `Command 0x${o.cmd.toString(16)} is blocked by the OpenKey safety policy`,
+      return Promise.reject(
+        new SafetyBlockedError(
+          `Command 0x${o.cmd.toString(16)} is blocked by the OpenKey safety policy`,
+        ),
       );
+    return this.mutex.run(() => this.exchange(o));
+  }
+
+  private async exchange(o: TransferOptions): Promise<ParsedResponse[]> {
     const contentSize = o.contentSize ?? 24;
     const header = o.headerCount ?? HEADER_BYTES;
     const per = this.packetSize - header;
     const chunks = Math.ceil(contentSize / per);
     const responses: ParsedResponse[] = [];
     const retries = o.maxRetries ?? DEFAULT_RETRIES;
+    const timeoutMs = Math.max(o.timeoutMs ?? DEFAULT_TIMEOUT_MS, this.minTimeoutMs);
+    if ((o.addrStart ?? 0) + contentSize > 0x10000 && !o.customHeader)
+      throw new ProtocolError('Transfer address out of range.');
     for (let i = 0; i < chunks; i++) {
       const addr = (o.addrStart ?? 0) + i * per;
-      const remaining = contentSize - i * per;
-      const last = (o.isNeedLastPacketFlag ?? true) ? i === chunks - 1 : false;
-      const size = i === chunks - 1 ? remaining : per;
-      const slice = o.data
-        ? o.data.subarray(i * per, Math.min(i * per + per, o.data.length))
-        : undefined;
+      const last = (o.isNeedLastPacketFlag ?? true) && i === chunks - 1;
       const frame = buildFrame(
         o.cmd,
-        size,
+        Math.min(per, contentSize - i * per),
         addr,
-        slice,
+        o.data?.subarray(i * per, i * per + per),
         this.packetSize,
         o.otherHeader,
         o.customHeader,
         last,
       );
-      if (o.skipResponse) {
-        await this.transport.sendOutputReport(this.reportId, frame);
-        continue;
-      }
-      let attempt = 0;
-      for (;;) {
+      for (let attempt = 0; ; attempt++) {
         this.transport.drainInput();
         await this.transport.sendOutputReport(this.reportId, frame);
         try {
           responses.push(
             await this.waitFor(
               o.responseCmd ?? o.cmd,
-              o.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-              o.checkAddr ? addr : undefined,
+              timeoutMs,
+              (o.checkAddr ?? true) ? addr : undefined,
             ),
           );
           break;
-        } catch {
-          if (retries === 0) return responses;
-          if (++attempt > retries) {
+        } catch (e) {
+          if (!(e instanceof TimeoutError)) throw e;
+          if (attempt >= retries)
             throw new ProtocolError(
               `No response to ${CMD_NAMES[o.cmd] ?? o.cmd} after ${retries} retries`,
               { frame: toHex(frame.subarray(0, 16)) },
             );
-          }
           await this.sleep(10);
         }
       }
@@ -191,12 +208,17 @@ export class Aa55Link {
     opts: Partial<TransferOptions> = {},
   ): Promise<Uint8Array> {
     const rs = await this.transfer({ cmd, contentSize, ...opts });
-    const out = new Uint8Array(rs.reduce((n, r) => n + r.data.length, 0));
-    let off = 0;
-    for (const r of rs) {
-      out.set(r.data, off);
-      off += r.data.length;
-    }
-    return out.subarray(0, contentSize);
+    const per = this.packetSize - HEADER_BYTES;
+    const out = new Uint8Array(contentSize);
+    rs.forEach((r, i) => {
+      const want = Math.min(per, contentSize - i * per);
+      if (r.data.length < want)
+        throw new ProtocolError(`Short reply to ${CMD_NAMES[cmd] ?? cmd}`, {
+          got: r.data.length,
+          want,
+        });
+      out.set(r.data.subarray(0, want), i * per);
+    });
+    return out;
   }
 }

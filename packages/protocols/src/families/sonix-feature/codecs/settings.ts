@@ -56,11 +56,12 @@ export const DEFAULT_SETTINGS: Required<
   disableAltF4: false,
 };
 
-export function encodeSettingsData(s: SystemSettings): Uint8Array {
+/** `lockFlag`: byte 1 is set only when a key is locked (AK832 Pro), instead of always. */
+export function encodeSettingsData(s: SystemSettings, lockFlag = false): Uint8Array {
   const v = { ...DEFAULT_SETTINGS, ...s };
   const p = new Uint8Array(PACKET_SIZE);
   p[0] = 0x00;
-  p[1] = 0x01;
+  p[1] = !lockFlag || v.disableAltTab || v.disableAltF4 || v.disableWinKey ? 1 : 0;
   p[SETTINGS_OFFSETS.disableAltTab] = v.disableAltTab ? 1 : 0;
   p[SETTINGS_OFFSETS.disableAltF4] = v.disableAltF4 ? 1 : 0;
   p[SETTINGS_OFFSETS.disableWinKey] = v.disableWinKey ? 1 : 0;

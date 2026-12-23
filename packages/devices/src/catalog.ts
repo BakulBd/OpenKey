@@ -1,3 +1,6 @@
+import ajazzWeb from './ajazz-web.json' with { type: 'json' };
+import makerApp from './maker-app.json' with { type: 'json' };
+import { SONIX_BOARDS } from './sonix-boards.js';
 import { VIA_PROFILES } from './via-profiles.js';
 export { VIA_PROFILES, viaProfileFor, type ViaProfile } from './via-profiles.js';
 
@@ -249,12 +252,12 @@ const NUPHY_HE: readonly [number, string][] = [
 
 /**
  * Popular MonsGeek, Akko, Attack Shark, AJAZZ, Epomaker and RoyalAxe keyboards using
- * the ROYUAN (RongYuan) WebHID protocol (`0x3151` & `0x0461`), from the official
- * MonsGeek / Akko web driver (`web.monsgeek.com`, facts only).
+ * the ROYUAN (RongYuan) WebHID protocol (mostly `0x3151` & `0x0461`), from the official
+ * MonsGeek / Akko web driver (`web.monsgeek.com`) and ROYUAN's own (`iotdriver.qmk.top`), facts only.
  * Columns: [vendorId, productId, brand, model, hallEffect].
  */
 const ROYUAN_WEB_BOARDS: readonly [number, number, string, string, boolean][] = [
-  [0x3151, 0x502f, 'MonsGeek', 'FUN60 PRO / GP75 HE / Epomaker Cypher 81', true],
+  [0x3151, 0x502f, 'MonsGeek', 'FUN60 PRO / GP75 HE / Epomaker Cypher 81 / AJAZZ AK680 MAX', true],
   [0x3151, 0x5030, 'MonsGeek', 'M1 V5 TMR / FUN75 / Attack Shark X68 Ultra', true],
   [0x3151, 0x502d, 'Attack Shark', 'X68 MAX / X68 HE / AJAZZ AK980 MAX / FUN75', true],
   [0x3151, 0x5026, 'Attack Shark', 'X68 Pro HE (2.4 GHz)', true],
@@ -273,6 +276,16 @@ const ROYUAN_WEB_BOARDS: readonly [number, number, string, string, boolean][] = 
   [0x0461, 0x4003, 'Akko', '5075S / 3068B Plus / 5087B Plus / 5108B Plus / MOD007', false],
   [0x3151, 0x4017, 'AJAZZ', 'AK600 Max / AK600 Min', false],
   [0x0461, 0x4002, 'AJAZZ', 'AC081', false],
+  // Only in ROYUAN's own app; it lists several hundred more models on the identities above.
+  [0x3121, 0x502d, 'Mechlands', 'M75 (magnetic)', true],
+  [0x374a, 0xa222, 'Valkyrie', 'MAG75 Max', true],
+  [0x374a, 0xa204, 'Valkyrie', 'VK99 Gaming', true],
+  [0x374a, 0xa219, 'Valkyrie', 'VK99 Gaming (second version)', true],
+  [0x3151, 0x401e, 'ROYUAN', 'FD98T', false],
+  [0xb310, 0x3794, 'ROYUAN', 'K263', false],
+  [0x3151, 0x401b, 'ROYUAN', 'MK-791 Pro', false],
+  [0x3151, 0x402f, 'ROYUAN', 'MONO 8888', false],
+  [0x331a, 0x5023, 'ROYUAN', 'SG8960', true],
 ];
 
 /** Cherry RGB & backlit keyboards (VID 0x046A, OpenRGB CherryKeyboardController, facts only). */
@@ -568,73 +581,107 @@ const RK_WEB_BOARDS: readonly [number, string][] = [
   [0x02d1, 'S104 US1'],
 ];
 
+/** One USB identity of AJAZZ's own web driver (ajazz.driveall.cn), written by `pnpm ajazz-web`. */
+export interface AjazzWebRow {
+  vendorId: number;
+  productId: number;
+  productName: string;
+  /** Every model the web driver opens under this identity. */
+  models: string[];
+  receiver?: boolean;
+  hardware: CatalogHardware;
+}
+
+export const AJAZZ_WEB: readonly AjazzWebRow[] = ajazzWeb;
+
 /**
- * Further AJAZZ boards AJAZZ's own web driver (ajazz.driveall.cn) configures over USB, keyed like the
- * web driver by USB ID and product name (`pnpm ajazz-web`): [product ID, product name, lighting,
- * magnetic-switch pages].
+ * One USB identity of the app that many keyboard makers ship under their own name (AULA's "F99 MAX"
+ * driver and others), written by `pnpm maker-app`. AJAZZ's web driver speaks the same protocol.
  */
-const AJAZZ_WEB_BOARDS: readonly [number, string, boolean, boolean][] = [
-  [0x2729, 'AJAZZ KEYBOARD', true, true],
-  [0x8006, 'AK870MC', true, false],
-  [0x8006, 'Gaming Keyboard', true, false],
-  [0x8006, 'USB Keyboard', true, false],
-  [0x800c, 'AJAZZ KEYBOARD', true, true],
-  [0x800d, 'AJAZZ SK98', true, true],
-  [0x800f, 'AJAZZ SK98', true, true],
-  [0x8016, 'AJAZZ KEYBOARD', true, true],
-  [0x8019, 'AJAZZ KEYBOARD', true, true],
-  [0x801f, 'AJAZZ Keyboard', true, true],
-  [0x8029, 'AK980 PRO', true, false],
-  [0x8033, 'AK820MAX', true, true],
-  [0x8039, 'AK980 PRO', true, false],
-  [0x8043, 'AK980 MAX', true, true],
-  [0x8044, 'AJAZZ AK029', true, true],
-  [0x8044, 'AK820MAX', true, true],
-  [0x8044, 'QS87', true, true],
-  [0x8045, 'AJAZZ AK029', true, true],
-  [0x8046, 'AJAZZ AK029', true, true],
-  [0x8047, 'AJAZZ KEYBOARD', true, false],
-  [0x8049, '820PRO', true, false],
-  [0x8050, 'AK980 MAX', true, true],
-  [0x8051, 'AK980 MAX', true, true],
-  [0x8052, 'AK980 MAX', true, true],
-  [0x8053, 'AK980 MAX', true, true],
-  [0x8054, 'AK980 MAX', true, true],
-  [0x8070, 'AK820MAX', true, true],
-  [0x8099, 'AJAZZ KEYBOARD', true, true],
-  [0x8099, 'AK820', true, false],
-  [0x809b, 'AK820MAX', false, true],
-  [0x80a0, 'AK820MAX', true, true],
-  [0x80b0, 'AJAZZ Keyboard', true, true],
-  [0x80b0, 'AK820MAX', true, true],
-  [0x80b4, 'AJAZZ AK680 MAX', true, true],
-  [0x80b7, 'AJAZZ ALUX75 PRO', true, true],
-  [0x80b7, 'Gaming Keyboard', false, true],
-  [0x80b9, 'AK820 MAX Lightles', false, true],
-  [0x80d5, 'AJAZZ AK039', true, true],
-  [0x80d6, 'AJAZZ AK039', true, true],
-  [0x80d7, 'AJAZZ KEYBOARD', true, true],
-  [0x80f7, 'AJAZZ Keyboard', true, true],
-  [0x810d, 'Gaming Keyboard', true, true],
-  [0x8801, 'AJAZZ KEYBOARD', true, true],
-  [0x8802, 'AJAZZ AK980 V2 PRO', true, true],
-  [0x8802, 'AJAZZ KEYBOARD', true, true],
-  [0x8802, 'AK980 PRO', true, true],
-  [0x8802, 'CSOL Keyboard', true, true],
-  [0x8802, 'MJ84+', true, true],
-  [0x8802, 'gW997mgkb', true, true],
-  [0x8803, 'AJAZZ AK980 V2 PRO', true, true],
-  [0x8803, 'AJAZZ KEYBOARD', true, true],
-  [0x8804, 'AJAZZ KEYBOARD', true, true],
-  [0x8804, 'gW997mgkb', true, true],
-  [0x880d, 'AJAZZ KEYBOARD', true, true],
-  [0x880d, 'AK820', true, true],
-  [0x880e, 'AK820', true, true],
-  [0x880f, 'AK820', true, true],
-  [0x8810, 'AK820', true, true],
-  [0x8811, 'AK820', true, true],
-  [0x8812, 'AK820', true, true],
-];
+export interface MakerAppRow extends AjazzWebRow {
+  /** Empty where neither the app nor the product name says who makes it. */
+  brand: string;
+  /** Number of keys, for boards with nothing but a general name. */
+  keys: number;
+}
+
+export const MAKER_APP: readonly MakerAppRow[] = makerApp;
+
+/** Brand of the keyboards the makers' apps list without saying who sells them. */
+export const OTHER_MAKERS = 'Other makers';
+
+/** Identities with an entry of their own below, because the AJAZZ Windows driver opens them too. */
+const AJAZZ_CURATED = new Set(['8009/AK820', '800a/AK820']);
+
+/**
+ * Boards that other projects reached under more product names than the web driver lists, with what
+ * they add to the evidence. Their entries carry no product name, so any name finds them.
+ */
+const AJAZZ_ANY_NAME: Record<string, string> = {
+  '80b1/AK820MAX': 'baloghd/ak820max-rgb: lighting on the keyboard',
+  '80b2/AJAZZ AK680 MAX':
+    'somenever/not-ajazz-ak680-max-webhid (GPL-3.0, facts only): framing and device info',
+  ...Object.fromEntries(
+    ['80bc', '80c1', '80c2'].map((id) => [
+      `${id}/AJAZZ AK680 V2`,
+      '10ishk/ak680-studio (Apache-2.0): device info and lighting packets on the keyboard',
+    ]),
+  ),
+};
+
+/** "AJAZZ AK820 (2.4 GHz receiver)" and its siblings on one receiver identity, as one model name. */
+function receiverName(models: readonly string[]): string {
+  const names = models.map((m) => m.replace(/^AJAZZ /, '').replace(/ ?\(.*/, ''));
+  if (names.length === 1) return `${names[0]} (2.4 GHz receiver)`;
+  const known = [...new Set(names)].filter((n) => n !== 'keyboard');
+  const list = known.length > 3 ? [...known.slice(0, 3), 'others'] : known;
+  return list.length ? `2.4 GHz receiver (${list.join(', ')})` : '2.4 GHz receiver';
+}
+
+function ajazzWebEntry(row: AjazzWebRow): CatalogEntry | null {
+  const { vendorId, productId, productName, models, receiver, hardware } = row;
+  const id = `${productId.toString(16)}/${productName}`;
+  if (AJAZZ_CURATED.has(id)) return null;
+  const more = AJAZZ_ANY_NAME[id];
+  const model = receiver ? receiverName(models) : models[0]!.replace(/^AJAZZ /, '');
+  return {
+    brand: 'AJAZZ',
+    vendorId,
+    productId,
+    ...(more ? {} : { productName }),
+    model: model.charAt(0).toUpperCase() + model.slice(1),
+    link: receiver ? '2.4ghz' : 'usb',
+    mcu: 'Sonix web-driver firmware',
+    family: 'sonix-aa55',
+    status: 'community',
+    hardware,
+    evidence: `AJAZZ’s own web driver (ajazz.driveall.cn): board configuration, key rows and key numbers${more ? `; ${more}` : '; matched by USB ID and product name'}`,
+  };
+}
+
+const MAKER_EVIDENCE =
+  'The app AULA, Epomaker, LEOBOG and other makers ship: board configuration, key numbers and drawing; matched by USB ID and product name';
+
+function makerAppEntry(row: MakerAppRow): CatalogEntry {
+  const { vendorId, productId, productName, brand, models, receiver, keys, hardware } = row;
+  const bare = models.map((m) => (brand ? m.replace(`${brand} `, '') : m));
+  const model = receiver
+    ? receiverName(bare)
+    : (bare[0] ?? `${productName} (${keys} keys)`.replace(/^\w/, (c) => c.toUpperCase()));
+  return {
+    brand: brand || OTHER_MAKERS,
+    vendorId,
+    productId,
+    productName,
+    model,
+    link: receiver ? '2.4ghz' : 'usb',
+    mcu: 'Sonix web-driver firmware',
+    family: 'sonix-aa55',
+    status: 'community',
+    hardware,
+    evidence: MAKER_EVIDENCE,
+  };
+}
 
 /** Kaleidoscope keyboards in application mode, configured over USB serial (Focus). */
 const KALEIDOSCOPE: readonly [number, number, string, string, string][] = [
@@ -647,7 +694,7 @@ const KALEIDOSCOPE: readonly [number, number, string, string, string][] = [
   [0x35ef, 0x0012, 'Dygma', 'Defy (wireless)', 'RP2040 / nRF52833'],
 ];
 
-export const CATALOG: readonly CatalogEntry[] = [
+const ENTRIES: readonly CatalogEntry[] = [
   ...KALEIDOSCOPE.map(([vendorId, productId, brand, model, mcu]): CatalogEntry => ({
     brand,
     vendorId,
@@ -779,6 +826,36 @@ export const CATALOG: readonly CatalogEntry[] = [
       'Official AULA NOVA75 driver Beta 1.0.0.2 config.xml lists 05AC:024F (MI_03) for 2.4 GHz, and rgb-keyboard.xml enables lighting without the screen there; packets from the official AK820 driver and VitalyArt/Aula-F75-Max-Driver (MIT). A user report from macOS showed no vendor endpoint, which macOS can hide from the browser',
   },
   {
+    brand: 'AJAZZ',
+    vendorId: 0x05ac,
+    productId: 0x024f,
+    productName: 'AK650',
+    model: 'AK650 / AK650 Pro (128×128 screen, knob)',
+    link: 'usb',
+    mcu: 'Sonix',
+    family: 'sonix-feature',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true, tft: true, encoder: true },
+    definition: 'ajazz-ak650',
+    evidence:
+      'Official AK650 driver V1.0: config.xml (05AC:024F "AK650"), key table and the command set of the AK820 MAX program; lighting, clock and screen tested on the keyboard by Wint3rNight/ak650-linux (facts only)',
+  },
+  {
+    brand: 'AJAZZ',
+    vendorId: 0x05ac,
+    productId: 0x024f,
+    productName: 'Gaming Keyboard',
+    model: 'AK832 Pro (160×96 screen; the name is shared, so confirm the model)',
+    link: 'usb',
+    mcu: 'Sonix',
+    family: 'sonix-feature',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true, tft: true },
+    definition: 'ajazz-ak832-pro',
+    evidence:
+      'Official AK832 Pro driver of 2023-05: device.xml (05AC:024F "Gaming Keyboard"), key table and packets; lighting, settings, clock and screen tested on the keyboard by leonardofundora’s app (MIT)',
+  },
+  {
     brand: 'Generic',
     vendorId: 0x05ac,
     productId: 0x024f,
@@ -789,7 +866,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     status: 'research',
     hardware: {},
     evidence:
-      'Used by AJAZZ and AULA receivers among others; the product string decides which receiver it is',
+      'Used by AJAZZ and AULA receivers among others, and by the AJAZZ AK832 Pro on the cable; the product string and the interfaces decide which one it is',
   },
   {
     brand: 'AJAZZ',
@@ -802,18 +879,6 @@ export const CATALOG: readonly CatalogEntry[] = [
     status: 'unsupported',
     hardware: AK820_TFT,
     evidence: 'Official driver: settings not supported over Bluetooth',
-  },
-  {
-    brand: 'AJAZZ',
-    vendorId: 0x0c45,
-    productId: 0x80b1,
-    model: 'AK820 MAX HE (magnetic)',
-    link: 'usb',
-    mcu: 'Sonix',
-    family: 'sonix-aa55',
-    status: 'community',
-    hardware: { rgb: true, hallEffect: true },
-    evidence: 'Online driver config; baloghd/ak820max-rgb',
   },
   {
     brand: 'AJAZZ',
@@ -869,14 +934,33 @@ export const CATALOG: readonly CatalogEntry[] = [
     brand: 'AJAZZ',
     vendorId: 0x1a2c,
     productId: 0x9605,
-    model: 'AK820 wired single-colour',
+    model: 'AK820 (wired, single colour)',
     link: 'usb',
-    mcu: 'CRS',
-    family: 'crs',
-    status: 'research',
-    hardware: {},
-    evidence: 'Official driver "AK820 wired white/blue light V1.0" config.xml',
+    mcu: 'SEMICO',
+    family: 'semico-lighting',
+    status: 'community',
+    hardware: { rgb: false },
+    evidence:
+      'garrythedude/AK820 (MIT): lighting captured and tested on the keyboard (firmware 1.16); official driver "AK820 wired white/blue light V1.0" config.xml',
   },
+  ...(
+    [
+      ['AJAZZ', 0x7701, 'AK832 (white backlight, cable)', 'AK832 tri-mode white V1.1'],
+      ['AULA', 0x9407, 'F75 (wired, single colour)', 'F75 Wired 1.0.3.4'],
+      ['AJAZZ', 0x980a, 'AK870 (wired, mixed colours)', 'AK870 single-mode mixed light V1.0'],
+    ] as const
+  ).map(([brand, productId, model, driver]): CatalogEntry => ({
+    brand,
+    vendorId: 0x1a2c,
+    productId,
+    model,
+    link: 'usb',
+    mcu: 'SEMICO',
+    family: 'semico-lighting',
+    status: 'community',
+    hardware: { rgb: false },
+    evidence: `Official driver "${driver}": USB ID and modes from its config, lighting packet from the program`,
+  })),
   {
     brand: 'AJAZZ',
     vendorId: 0x1a2c,
@@ -919,7 +1003,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     brand: 'AULA',
     vendorId: 0x258a,
     productId: 0x010c,
-    model: 'F75 / F87 / F99 / H108 (wired; the model code tells them apart)',
+    model: 'F75 / F87 / F99 / F108 / H108 (wired; the model code tells them apart)',
     link: 'usb',
     mcu: 'BY Tech (SinoWealth)',
     family: 'by-tech',
@@ -1101,7 +1185,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     evidence:
       'J0hnBloodborne/rea-jazz (MIT): vendor app and firmware parser traced, lighting tested on the keyboard',
   },
-  // ---- AULA F87S 8K and AJAZZ AK680 (web-driver protocol)
+  // ---- AULA F87S 8K (web-driver protocol)
   {
     brand: 'AULA',
     vendorId: 0x38a6,
@@ -1127,46 +1211,9 @@ export const CATALOG: readonly CatalogEntry[] = [
     hardware: { rgb: true, perKeyRgb: true },
     evidence: 'Dylan-1107/aula-f87s-hid (MIT): same commands through the receiver (FF60:0061)',
   },
-  ...[0x80bc, 0x80c1, 0x80c2].map((productId): CatalogEntry => ({
-    brand: 'AJAZZ',
-    vendorId: 0x0c45,
-    productId,
-    model: 'AK680 V2 (magnetic)',
-    link: 'usb',
-    mcu: 'AJAZZ web-driver firmware',
-    family: 'hub-aa55',
-    status: 'community',
-    hardware: { rgb: true, hallEffect: true },
-    evidence: '10ishk/ak680-studio (Apache-2.0): device info and lighting packets on the keyboard',
-  })),
-  {
-    brand: 'AJAZZ',
-    vendorId: 0x0c45,
-    productId: 0x80b2,
-    model: 'AK680 MAX (RGB, magnetic)',
-    link: 'usb',
-    mcu: 'AJAZZ web-driver firmware',
-    family: 'hub-aa55',
-    status: 'community',
-    hardware: { hallEffect: true },
-    evidence: 'somenever/not-ajazz-ak680-max-webhid (GPL-3.0, facts only): framing and device info',
-  },
-  ...AJAZZ_WEB_BOARDS.map(([productId, productName, rgb, hallEffect]): CatalogEntry => ({
-    brand: 'AJAZZ',
-    vendorId: 0x0c45,
-    productId,
-    productName,
-    model: /keyboard|gw997/i.test(productName)
-      ? `Web-driver board 0C45:${productId.toString(16).toUpperCase()} (“${productName}”)`
-      : productName.replace(/^AJAZZ /, ''),
-    link: 'usb',
-    mcu: 'AJAZZ web-driver firmware',
-    family: 'sonix-aa55',
-    status: 'community',
-    hardware: { rgb, perKeyRgb: rgb, ...(hallEffect ? { hallEffect } : {}) },
-    evidence:
-      'AJAZZ’s own web driver (ajazz.driveall.cn): board configuration, key rows and key numbers; matched by USB ID and product name',
-  })),
+  // ---- AJAZZ’s own web driver: every board and receiver it opens
+  ...AJAZZ_WEB.flatMap((row) => ajazzWebEntry(row) ?? []),
+  ...MAKER_APP.map(makerAppEntry),
   // ---- AULA F108 Pro (parsiya/f108-pro, MIT): the AJAZZ Windows-driver protocol
   {
     brand: 'AULA',
@@ -1198,6 +1245,28 @@ export const CATALOG: readonly CatalogEntry[] = [
     evidence:
       'Official AULA NOVA75 driver Beta 1.0.0.2: config.xml (0C45:800A "AULA-NOVA75", MI_00) and layouts/rgb-keyboard.xml (80 keys, screen 240×135 ≤107 frames, brightness/speed 0–6); same protocol as the owner-verified AK820 MAX PLUS',
   },
+  // ---- Other boards of the same vendor program, each with its own model file
+  ...SONIX_BOARDS.flatMap((b) =>
+    b.names.map((productName): CatalogEntry => ({
+      brand: b.brand,
+      vendorId: b.vendorId,
+      productId: b.productId,
+      productName,
+      model: `${b.model}${b.screen ? ` (${b.screen[0]}×${b.screen[1]} screen)` : ''}${b.ask ? '; the name is shared, so confirm the model' : ''}`,
+      link: 'usb',
+      mcu: 'Sonix',
+      family: 'sonix-feature',
+      status: 'community',
+      hardware: {
+        rgb: true,
+        perKeyRgb: true,
+        ...(b.screen ? { tft: true } : {}),
+        ...(b.knob ? { encoder: true } : {}),
+      },
+      definition: b.id,
+      evidence: `${b.driver}: USB identity, key table and level range; its program sends the command set of the AK820 MAX one`,
+    })),
+  ),
   // ---- RK screen and newer boards on the BY Tech platform
   {
     brand: 'RK',
@@ -1317,7 +1386,20 @@ export const CATALOG: readonly CatalogEntry[] = [
     status: 'community',
     hardware: { rgb: true, perKeyRgb: true, hallEffect: true },
     evidence:
-      'Official AULA magnetic web driver (hed.aulacn.com/config/device.json) and sgtflixy/AulaControl: 0x0D info, 0x07 lighting read/write, 0x09 per-key RGB read/write, 0x21 per-key actuation',
+      'Official AULA magnetic web driver (hed.aulacn.com/config/device.json) and sgtflixy/AulaControl: 0x0D info, 0x07 lighting read/write, 0x09 per-key RGB read/write, 0x21 per-key actuation and Rapid Trigger',
+  },
+  {
+    brand: 'AJAZZ',
+    vendorId: 0x0416,
+    productId: 0x7372,
+    model: 'AK820 MAX (NACODEX, magnetic)',
+    link: 'usb',
+    mcu: 'Nuvoton M484',
+    family: 'winbond-lighting',
+    status: 'community',
+    hardware: { rgb: true, hallEffect: true },
+    evidence:
+      'lawnninja/ajazz820ctl (MIT), written for this keyboard: status, lighting, actuation, Rapid Trigger, key locks and the 6 × 22 key grid',
   },
   // ---- EVision firmware boards (OpenRGB, facts only)
   {
@@ -1590,7 +1672,7 @@ export const CATALOG: readonly CatalogEntry[] = [
     status: 'community',
     hardware: { rgb: true, ...(hallEffect ? { hallEffect: true } : {}) },
     evidence:
-      'Official MonsGeek / Akko web driver (web.monsgeek.com): 64-byte feature reports on 0xFFFF (lighting, key maps, 0xE5/0x65 Hall-effect actuation)',
+      'Official MonsGeek / Akko and ROYUAN web drivers (web.monsgeek.com, iotdriver.qmk.top): 64-byte feature reports on 0xFFFF',
   })),
   ...CHERRY.map(([productId, model, perKey]): CatalogEntry => ({
     brand: 'Cherry',
@@ -1826,6 +1908,22 @@ export const CATALOG: readonly CatalogEntry[] = [
     evidence: 'dniminenn/sharkfin (GPL-3.0, USB ID facts only): ROYUAN gen2/yc500 registry',
   })),
 ];
+
+const nameKey = (e: { vendorId: number; productId: number; productName?: string }) =>
+  `${e.vendorId}:${e.productId}:${e.productName ?? ''}`;
+
+/**
+ * Three keyboards of the makers' app carry the exact USB name of a keyboard with the older firmware
+ * (AK820 MAX, AK870 V2, Epomaker TH108). The row with the known model stays; the adapter then asks
+ * before it sends anything.
+ */
+const olderNames = new Set(
+  ENTRIES.filter((e) => e.family !== 'sonix-aa55' && e.productName).map(nameKey),
+);
+
+export const CATALOG: readonly CatalogEntry[] = ENTRIES.filter(
+  (e) => e.evidence !== MAKER_EVIDENCE || !olderNames.has(nameKey(e)),
+);
 
 /** All catalogue entries for an identity. Several entries mean the identity is shared. */
 export function lookupCatalogAll(identity: {

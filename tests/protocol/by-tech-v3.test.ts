@@ -268,8 +268,8 @@ describe('ByTechV3Driver end-to-end (Dareu COOL 68 simulator)', () => {
     expect(driver.getLayerIds()).toEqual(['base', 'fn', 'layer2']);
 
     const base = await driver.getKeymap('base');
-    expect(base.slots[0]).toEqual({ kind: 'keyboard', usage: 41, modifiers: 0 }); // Esc
-    expect(base.slots[63]).toEqual({ kind: 'special', code: 0x0d000000, label: 'Fn' });
+    expect(base.slots[0]).toEqual({ kind: 'default' }); // Esc, which does what it says
+    expect(base.slots[63]).toEqual({ kind: 'default' }); // Fn
 
     // Changing slot 0 (Esc) and slot 14 (Ins -> Volume Up) works and reads back
     await driver.setKeymap({
@@ -307,11 +307,7 @@ describe('ByTechV3Driver end-to-end (Dareu COOL 68 simulator)', () => {
 
     // Restore base layer defaults
     await driver.restoreDefaults('keymap');
-    expect((await driver.getKeymap('base')).slots[0]).toEqual({
-      kind: 'keyboard',
-      usage: 41,
-      modifiers: 0,
-    });
+    expect((await driver.getKeymap('base')).slots[0]).toEqual({ kind: 'default' });
   });
 
   it('writes macros in 56-byte chunks and mirrors them in the local store', async () => {

@@ -297,6 +297,41 @@ const m: Partial<Messages> = {
   'landing.any.tester': '测试每个按键',
   'landing.any.tester.d': '每个键按一次，看看哪些能用。',
   'landing.dir.typing': '打字练习',
+
+  'act.socd.key1': '第一个键',
+  'act.socd.key2': '第二个键',
+  'act.socd.remove': '移除组合',
+  'keymap.chooseKey': '选择按键',
+  'keymap.tapHold': '轻按与长按',
+  'keymap.tapKey': '轻按时',
+  'keymap.holdKey': '长按时',
+  'keymap.holdMs': '按住 {ms} 毫秒后算长按',
+  'keymap.tapHoldHint': '一个键有两种功能，例如轻按是 Esc，长按是左 Ctrl。',
+  'keymap.onOff': '开关键',
+  'keymap.onOffKey': '保持按下的键',
+  'keymap.onOffHint': '按一次，所选按键保持按下；再按一次松开。',
+  'keymap.defaultIs': '默认：{action}',
+
+  'keymap.shape': '回车键',
+  'keymap.shapeAnsi': '横向 (ANSI)',
+  'keymap.shapeIso': '竖向 (ISO)',
+
+  'keymap.dynamic': '动态键程',
+  'keymap.dynamicHint': '按一次键可以在不同深度发送最多四个按键。例如，轻按 W 走路，按到底奔跑。',
+  'keymap.dynamicStart': '设置',
+  'keymap.dynamicFirst': '第一深度：{mm} mm',
+  'keymap.dynamicSecond': '第二深度：{mm} mm',
+  'keymap.dynamicKey': '按键 {n}',
+  'keymap.dynamicRemove': '移除按键 {n}',
+  'keymap.dynamicDown': '下压超过 {mm} mm',
+  'keymap.dynamicUp': '回弹超过 {mm} mm',
+  'keymap.dynamicAdd': '再加一个按键',
+  'keymap.dynamicHold':
+    '“按住”会让按键保持按下直到下一个深度。如需更久，请在下一个深度也选择“按住”。',
+  'keymap.dynamicEmpty': '请至少选择一次“点按”或“按住”，否则此键不起作用。',
+  'keymap.stage.none': '无',
+  'keymap.stage.tap': '点按',
+  'keymap.stage.hold': '按住',
 };
 
 export default m;

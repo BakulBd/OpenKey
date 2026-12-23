@@ -1,6 +1,7 @@
 import { SafetyBlockedError } from './errors.js';
 import type { KeyboardDriver } from './driver.js';
 import type { FeatureId } from './model/capabilities.js';
+import type { SystemSettings } from './model/settings.js';
 import { mayWrite, writeDecision } from './safety.js';
 import type { SafetyContext } from './safety.js';
 
@@ -11,6 +12,12 @@ import type { SafetyContext } from './safety.js';
  */
 export const WRITE_METHODS: Readonly<Record<string, readonly FeatureId[]>> = {
   setActuations: ['actuation', 'rapidTrigger'],
+  setGlobalDb: ['actuation'],
+  setSwitchAxis: ['actuation'],
+  setDks: ['actuation'],
+  setSocdPair: ['actuation', 'keymap'],
+  setModTap: ['keymap'],
+  setToggleKey: ['keymap'],
   setKeymap: ['keymap'],
   setFnLayer: ['fnLayer'],
   setFnLayers: ['fnLayer'],
@@ -33,6 +40,16 @@ export const WRITE_METHODS: Readonly<Record<string, readonly FeatureId[]>> = {
   restoreDefaults: ['factoryDefaults'],
 };
 
+/** Settings a packet may carry beyond the ones above; judged only when the caller passes them. */
+function carriedFeatures(method: string, args: readonly unknown[]): readonly FeatureId[] {
+  if (method !== 'setSystemSettings') return [];
+  const s = (args[0] ?? {}) as Partial<SystemSettings>;
+  const out: FeatureId[] = [];
+  if (s.pollingRateHz !== undefined) out.push('pollingRate');
+  if (s.gameMode !== undefined) out.push('gameMode');
+  return out;
+}
+
 /**
  * Wraps a driver so that every write passes the same policy as the web UI (`writeDecision`),
  * whatever front end calls it. The context is read at call time, so a per-session opt-in applies
@@ -42,17 +59,22 @@ export function guardWrites<D extends KeyboardDriver>(driver: D, context: () => 
   return new Proxy(driver, {
     get(target, prop, receiver) {
       const value = Reflect.get(target, prop, receiver) as unknown;
-      const features = typeof prop === 'string' ? WRITE_METHODS[prop] : undefined;
-      if (!features || typeof value !== 'function') return value;
+      const listed =
+        typeof prop === 'string' && Object.hasOwn(WRITE_METHODS, prop)
+          ? WRITE_METHODS[prop]
+          : undefined;
+      if (!listed || typeof value !== 'function') return value;
       // Every write method is async, so a refusal is a rejected promise, never a synchronous throw.
       return async (...args: unknown[]) => {
         const caps = target.getCapabilities();
         const ctx = context();
-        for (const f of features) {
+        const all = [...listed, ...carriedFeatures(String(prop), args)];
+        // Features the driver does not write at all are skipped for multi-feature methods, so a
+        // settings packet is judged by the settings it actually carries. When none of them can be
+        // written, the first one says why the call is refused.
+        const writable = all.filter((f) => caps[f].write);
+        for (const f of writable.length > 0 ? writable : all.slice(0, 1)) {
           const decision = writeDecision(caps[f], ctx);
-          // Features the driver does not write at all are skipped for multi-feature methods, so a
-          // settings packet is judged by the settings it actually carries.
-          if (features.length > 1 && !caps[f].write) continue;
           if (decision.kind === 'blocked')
             throw new SafetyBlockedError(`${String(prop)} (${f}) is blocked: ${decision.reason}`, {
               feature: f,

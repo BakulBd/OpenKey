@@ -1,4 +1,4 @@
-import { ansiKeys } from '@openkey/devices';
+import { SONIX_BOARDS } from '@openkey/devices';
 import { VIA_PROFILES } from '@openkey/devices/catalog';
 import type { HidDeviceGroup } from '@openkey/hid';
 import type * as ProtocolsModule from '@openkey/protocols';
@@ -15,6 +15,20 @@ export type DemoDevice =
     };
 
 type Protocols = typeof ProtocolsModule;
+
+/** A board of the AJAZZ Windows-driver family, with the USB name it gives itself. */
+const sonix =
+  (id: string) =>
+  (p: Protocols): DemoDevice => {
+    const { vendorId, productId, names } = SONIX_BOARDS.find((b) => b.id === id)!;
+    return {
+      group: new p.sonixFeature.SonixFeatureSimulator({
+        vendorId,
+        productId,
+        productName: names[0]!,
+      }).device.group(),
+    };
+  };
 
 /** `consent`: a simulator cannot be harmed, so its identification read needs no question. */
 const DEMOS: Record<
@@ -34,6 +48,39 @@ const DEMOS: Record<
     group: new p.crs.CrsSimulator().device.group(),
     consent: [p.crs.crsProtocol.id],
   }),
+  'ak980-v2-pro': (p) => ({
+    group: new p.sonixAa55.SonixAa55Simulator(
+      { vendorId: 0x0c45, productId: 0x8803, productName: 'AJAZZ AK980 V2 PRO' },
+      { major: 1, minor: 9 },
+      {
+        frameVersion: 1,
+        // Fn + F1 to F3: media keys, as an example of functions the keyboard has from the factory.
+        factoryFn: [
+          [1, [0x03, 0xea, 0x00, 0x00]],
+          [2, [0x03, 0xe9, 0x00, 0x00]],
+          [3, [0x03, 0xe2, 0x00, 0x00]],
+        ],
+      },
+    ).device.group(),
+  }),
+  'ak820-max-he': (p) => ({
+    group: new p.winbond.WinbondSimulator(p.winbond.NACODEX_IDENTITY).device.group(),
+  }),
+  ak650: (p) => ({
+    group: new p.sonixFeature.SonixFeatureSimulator({
+      vendorId: 0x05ac,
+      productId: 0x024f,
+      productName: 'AK650',
+    }).device.group(),
+  }),
+  aks075: sonix('ajazz-aks075'),
+  'aula-f75-max': sonix('aula-f75-max'),
+  'aula-ea75-max': sonix('aula-ea75-max'),
+  'epomaker-th99-iso': sonix('epomaker-th99-iso-de'),
+  'epomaker-th108': sonix('epomaker-th108'),
+  'epomaker-g84-pro': sonix('epomaker-g84-pro'),
+  'feker-galaxy80': sonix('feker-galaxy80'),
+  'mechlands-vibe99': sonix('mechlands-vibe99'),
   'ak680-max': (p) => ({
     group: new p.sonixAa55.SonixAa55Simulator(
       { vendorId: 0x0c45, productId: 0x80b4, productName: 'AJAZZ AK680 MAX' },
@@ -41,6 +88,10 @@ const DEMOS: Record<
       { hallEffect: true, rtPrecision: 1 },
     ).device.group(),
   }),
+  'aula-f99-max': (p) => maker(p, 0x800a, 'AULA F99 MAX'),
+  'aula-mini60-he-pro': (p) =>
+    maker(p, 0x80b2, 'MINI 60 HE PRO', { hallEffect: true, rtPrecision: 1 }),
+  'leobog-amg65': (p) => maker(p, 0x800a, 'LEOBOG AMG65'),
   'keyboardio-model-100': (p) => kaleidoscope(p, { vendorId: 0x3496, productId: 0x0006 }),
   'dygma-defy': (p) => kaleidoscope(p, { vendorId: 0x35ef, productId: 0x0010 }),
   via: (p) => ({ group: new p.via.ViaSimulator().device.group() }),
@@ -92,18 +143,10 @@ const DEMOS: Record<
       0x00,
     ).device.group(),
   }),
-  'monsgeek-fun60': (p) => {
-    const board = new p.royuan.RoyuanSimulator(
-      'gen2',
-      2600,
-      { vendorId: 0x3151, productId: 0x502f, productName: 'MonsGeek FUN60 PRO' },
-      true,
-    );
-    // The driver learns the keys from the board, so the simulated one holds a real 60 % key map.
-    board.base.fill(0);
-    ansiKeys('60', 'win').forEach((k, slot) => board.base.set([0, 0, k.usage, 0], slot * 4));
-    return { group: board.device.group(), consent: ['royuan'] };
-  },
+  'monsgeek-fun60': (p) => royuanBoard(p, 2305, 0x502f),
+  'attack-shark-x68he': (p) => royuanBoard(p, 2270, 0x502d),
+  'akko-5075b-plus': (p) => royuanBoard(p, 1042, 0x4015),
+  'epomaker-rt100': (p) => royuanBoard(p, 1379, 0x4015),
   'cherry-mx3s': (p) => ({ group: new p.cherry.CherrySimulator().device.group() }),
   'roccat-vulcan': (p) => ({ group: new p.roccatVulcan.RoccatVulcanSimulator().device.group() }),
   'fnatic-streak': (p) => ({ group: new p.fnaticStreak.FnaticStreakSimulator().device.group() }),
@@ -129,23 +172,57 @@ const DEMOS: Record<
   lamparray: (p) => ({
     group: new p.lampArray.LampArraySimulator(p.lampArray.demoLamps()).device.group(),
   }),
-  'aula-f75': (p) => ({
-    group: new p.byTech.ByTechSimulator().device.group(),
-    consent: ['by-tech'],
-  }),
-  'aula-f99-usb': (p) => ({
-    group: new p.byTech.ByTechSimulator({
-      modelCode: p.byTech.F99_IDENTITY,
-      page: p.byTech.F99_PAGE,
-      shortReplies: true,
-    }).device.group(),
-    consent: ['by-tech'],
-  }),
+  'aula-f75': aula('f75-fn59', [0x03, 0, 0, 0, 0, 0xcd]),
+  'aula-f87-pro': aula('f87', [0x03, 0, 0, 0, 0x01, 0x0b]),
+  'aula-f99-usb': aula('f99', [0x03, 0, 0, 0, 0, 0xa4]),
+  'aula-f99-pro': aula('f99-pro', [0x03, 0, 0, 0, 0x01, 0x58]),
+  'aula-f108': aula('f108', [0x03, 0, 0, 0, 0x01, 0xba]),
   'rk-r75': rkR75,
 };
 
+/** An AULA board on a BY Tech controller, with the factory keys of its own table. */
+function aula(table: string, code: readonly number[]) {
+  return async ({ byTech }: Protocols): Promise<DemoDevice> => {
+    const [keys] = await byTech.aulaTables([table]);
+    const f75 = table.startsWith('f75');
+    const sim = new byTech.ByTechSimulator({
+      modelCode: Uint8Array.from(code),
+      page: f75 ? byTech.F75_PAGE : byTech.F99_PAGE,
+      ...(keys ? { aula: keys } : {}),
+    });
+    // A real F75 also holds the two keys only its ISO version has.
+    if (f75) sim.matrices.get(0)?.set([0, 0, 0, 0x32, 0, 0, 0, 0x64], 75 * 4);
+    return { group: sim.device.group(), consent: ['by-tech'] };
+  };
+}
+
+/** A board of the app AULA, Epomaker, LEOBOG and other makers ship. */
+const maker = (
+  p: Protocols,
+  productId: number,
+  productName: string,
+  opts?: ConstructorParameters<Protocols['sonixAa55']['SonixAa55Simulator']>[2],
+): DemoDevice => ({
+  group: new p.sonixAa55.SonixAa55Simulator(
+    { vendorId: 0x0c45, productId, productName },
+    { major: 1, minor: 3 },
+    opts,
+  ).device.group(),
+});
+
 function kaleidoscope(p: Protocols, usb: { vendorId: number; productId: number }): DemoDevice {
   return { channel: p.kaleidoscope.KaleidoscopeSimulator.demo(usb).channel(), usb };
+}
+
+/** A board of ROYUAN's app, by the number it identifies itself with. */
+async function royuanBoard(p: Protocols, id: number, productId: number): Promise<DemoDevice> {
+  const board = (await p.royuan.loadRoyuanBoard(id))!;
+  const sim = p.royuan.RoyuanSimulator.of(board, {
+    vendorId: 0x3151,
+    productId,
+    productName: p.royuan.royuanName(board),
+  });
+  return { group: sim.device.group(), consent: ['royuan'] };
 }
 
 async function rkR75({ byTech }: Protocols): Promise<DemoDevice> {

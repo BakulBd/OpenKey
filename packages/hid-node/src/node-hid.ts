@@ -68,7 +68,9 @@ export function groupNodeHidDevices(
       },
       interfaces: [...paths.values()],
       backend: 'node-hid' as const,
-      transportHint: transportHintFromIdentity(first.vendorId, first.productId, productName),
+      transportHint: transportHintFromIdentity(first.vendorId, first.productId, productName, [
+        ...paths.values(),
+      ]),
       platform: { os: process.platform, paths: [...paths.keys()] },
       async openInterface(iface: HidInterfaceInfo): Promise<HidTransport> {
         const t = new NodeHidTransport(iface);

@@ -2,8 +2,9 @@
  * Fills the "is my keyboard supported?" part of README.md from the device catalogue and the adapter
  * registry, so its numbers never drift from the app. tests/platform/docs.test.ts checks both.
  */
-import { CATALOG, VIA_PROFILES } from '@openkey/devices/catalog';
+import { CATALOG, OTHER_MAKERS, VIA_PROFILES } from '@openkey/devices/catalog';
 import type { CatalogEntry } from '@openkey/devices/catalog';
+import { ROYUAN_APP } from '@openkey/devices';
 import { VIA_BOARDS } from '@openkey/devices/via-index';
 import { SERIAL_PROTOCOLS, createDefaultRegistry, rkClassic } from '@openkey/protocols';
 import { DEMO_KINDS } from '../../../apps/web/src/state/demo-kinds.js';
@@ -31,6 +32,19 @@ const brand =
     names.includes(e.brand);
 const mouse = (e: CatalogEntry) => e.family.includes('mouse');
 
+/** Makers of boards with Sonix's Windows-driver or web-driver firmware that have no row of their own. */
+const sonixMaker = (e: CatalogEntry) =>
+  /^sonix-(aa55|feature)$/.test(e.family) &&
+  !brand('AJAZZ', 'AULA', 'RK', 'Royal Kludge', 'EVision (Redragon, Glorious, AJAZZ …)')(e);
+const SONIX_MAKERS = new Set(
+  CATALOG.filter((e) => sonixMaker(e) && e.brand !== OTHER_MAKERS).map((e) => e.brand),
+).size;
+
+/** Makers in ROYUAN's app; a few hundred of its models are listed without one. */
+const ROYUAN_MAKERS = new Set(ROYUAN_APP.flatMap((r) => r.brand || [])).size;
+
+const thousands = (n: number) => n.toLocaleString('en-US');
+
 const MARK: Record<string, string> = { '●': '✓', '◐': 'some', '·': '' };
 
 const EDITORS: readonly Group[] = [
@@ -52,9 +66,9 @@ const EDITORS: readonly Group[] = [
     marks: '◐●◐◐◐·',
   },
   {
-    keyboards: '**Akko, MonsGeek, MSI, Trust, VGN, Attack Shark** and other ROYUAN boards',
+    keyboards: `**Akko, MonsGeek, Epomaker, Attack Shark, YUNZII, KiiBOOM, Gamakay, Keydous** and ${ROYUAN_MAKERS - 8} other makers: ${ROYUAN_APP.length} models on ROYUAN boards`,
     count: (e) => brand('Attack Shark')(e) || (e.family === 'royuan' && !brand('AJAZZ')(e)),
-    marks: '◐●··◐·',
+    marks: '●●●●◐·',
   },
   { keyboards: '**DrunkDeer** A75, G60, G65, G75', count: brand('DrunkDeer'), marks: '·●●·●·' },
   {
@@ -68,6 +82,11 @@ const EDITORS: readonly Group[] = [
     marks: '◐●◐◐◐·',
   },
   { keyboards: '**AULA** F75, F87, F99, F108, WIN60 HE …', count: brand('AULA'), marks: '◐●◐◐◐◐' },
+  {
+    keyboards: `**Epomaker, LEOBOG, Womier, Feker, Mechlands, GANSS, VTER, LANGTU, LATENPOW** and ${SONIX_MAKERS - 9} other makers`,
+    count: sonixMaker,
+    marks: '●●●●◐◐',
+  },
   {
     keyboards: '**Keyboardio, Dygma** (Kaleidoscope)',
     count: brand('Keyboardio', 'Dygma'),
@@ -113,7 +132,6 @@ const LIGHTING: readonly [string, ...string[]][] = [
 ];
 
 const configurable = CATALOG.filter((e) => e.status !== 'research' && e.status !== 'unsupported');
-const thousands = (n: number) => n.toLocaleString('en-US');
 const hex = (n: number) => n.toString(16).toUpperCase().padStart(4, '0');
 const id = (e: { vendorId: number; productId: number }) => `${hex(e.vendorId)}:${hex(e.productId)}`;
 

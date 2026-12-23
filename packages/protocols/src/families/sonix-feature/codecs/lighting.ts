@@ -141,10 +141,18 @@ export function customModePacket(effect: number): Uint8Array {
   return p;
 }
 
-/** The AK35i V4 vendor software sends the brightness and the trailer with the custom effect too. */
-export function customModePacketWithBrightness(effect: number, brightness: number): Uint8Array {
+/**
+ * The AK35i V4 vendor software sends the brightness and the trailer with the custom effect too, the
+ * first generation of the Windows program also the speed.
+ */
+export function customModePacketWithLevels(
+  effect: number,
+  brightness: number,
+  speed = 0,
+): Uint8Array {
   const p = customModePacket(effect);
   p[LIGHT_OFFSETS.brightness] = brightness & 0xff;
+  p[LIGHT_OFFSETS.speed] = speed & 0xff;
   return withTrailer(p, LIGHT_OFFSETS.trailer);
 }
 

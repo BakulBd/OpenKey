@@ -19,8 +19,8 @@ Browser ── WebHID ──► keyboard
    │    openDriver: only for an identified family · conformance kit · evidence ledgers
    │    diagnostics: offline analysis of exported packages (no I/O possible)
    │    template:  families/example (fictional, never registered)
-   │    adapters: sonix-feature · sonix-aa55 · sonix-dongle · qmk-via · crs-aa55cc33
-   │    planned:  aula-sinowealth · royuan · vial   (descriptor signature only, no I/O)
+   │    adapters: sonix-feature · sonix-aa55 · by-tech · royuan · qmk-via · winbond-lighting …
+   │              (one folder each in packages/protocols/src/families)
    │
    ├─ @openkey/core         capability model · evidence · safety · transaction · history
    │                        connection state machine · backup v2 · diff · support bundle

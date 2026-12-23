@@ -304,7 +304,7 @@ describe('AULA-F99 5.0 over Bluetooth 5.0 (0x3554:0xFA07, issue #18)', () => {
     // Read Base & Fn keymaps (read-only over Bluetooth)
     const baseKm = await driver.getKeymap('base');
     expect(baseKm.layer).toBe('base');
-    expect(Object.keys(baseKm.slots).length).toBe(99);
+    expect(Object.keys(baseKm.slots).length).toBe(98); // every key but Fn
     const fnKm = await driver.getFnLayer();
     expect(fnKm.layer).toBe('fn');
 

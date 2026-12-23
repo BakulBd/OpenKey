@@ -37,6 +37,13 @@ export interface ByTechModel {
    */
   rkKeys?: string;
   /**
+   * Key tables of the vendor's Windows driver that can be this board's (`AULA_TABLES`). The one that
+   * fits the keys the keyboard holds is used; without a fit there is no key map.
+   */
+  aulaTables?: readonly string[];
+  /** Effects the vendor's driver hides for the model (`LedMask`); one was seen to stay dark. */
+  hiddenEffects?: readonly number[];
+  /**
    * RK `LedOptN=animation,speed,brightness,direction,random,colour` flags per effect position; null
    * for a position the configuration leaves out.
    */
@@ -55,32 +62,49 @@ export interface ByTechModel {
   source: string;
 }
 
-const LEISIJI = 'leisiji/AulaSofwareLinux (MIT) README model table and vendor profiles';
+/** `LedMask` 0x22120, and 0x22100 on the F99 Pro. */
+const HIDDEN = [6, 9, 14, 18] as const;
+const HIDDEN_F99_PRO = [9, 14, 18] as const;
+
 const fw24 = (
   identity: string,
+  brand: string,
   model: string,
   brightnessMax: number,
-  layoutId: string,
+  tables: readonly string[],
+  hiddenEffects: readonly number[] = HIDDEN,
 ): ByTechModel => ({
   identity,
-  brand: 'AULA',
+  brand,
   model,
-  layoutId,
+  layoutId: 'aula-keys',
+  aulaTables: tables,
   pageLayout: AULA_LAYOUT,
   effects: 'aula-fw24',
+  hiddenEffects,
   brightnessMax,
-  source: LEISIJI,
+  source: `${brand}’s own Windows driver (KB.ini: Psd, LedMask, key table)`,
 });
 
+const F75_TABLES = ['f75', 'f75-fn59', 'f75-iso'] as const;
+
 export const BY_TECH_MODELS: readonly ByTechModel[] = [
-  fw24('03 00 00 00 00 cd', 'F75', 9, 'ak820-pro'),
-  fw24('03 00 00 00 00 8f', 'F87', 4, 'ak820-pro'),
-  fw24('03 00 00 00 01 0b', 'F87 PRO', 4, 'ak820-pro'),
-  fw24('03 00 00 00 00 a9', 'F87 PRO Wired', 4, 'ak820-pro'),
-  fw24('03 00 00 00 00 a4', 'F99', 4, 'aula-f99'),
-  fw24('03 00 00 00 01 58', 'F99 Pro', 4, 'aula-f99'),
-  fw24('03 00 00 00 00 9a', 'F99 Wired', 4, 'aula-f99'),
-  fw24('03 00 00 00 03 7c', 'H108', 4, 'ak820-pro'),
+  fw24('03 00 00 00 00 cd', 'AULA', 'F75', 9, F75_TABLES),
+  fw24('03 00 00 00 00 e1', 'AULA', 'F75 Wired', 9, F75_TABLES),
+  fw24('03 00 00 00 01 91', 'AULA', 'F75 KR', 9, ['f75-kr', ...F75_TABLES]),
+  fw24('03 00 00 00 00 8f', 'AULA', 'F87', 4, ['f87']),
+  fw24('03 00 00 00 01 0b', 'AULA', 'F87 PRO', 4, ['f87']),
+  fw24('03 00 00 00 00 a9', 'AULA', 'F87 PRO Wired', 4, ['f87']),
+  fw24('03 00 00 00 00 a4', 'AULA', 'F99', 4, ['f99']),
+  fw24('03 00 00 00 01 58', 'AULA', 'F99 Pro', 4, ['f99-pro'], HIDDEN_F99_PRO),
+  fw24('03 00 00 00 00 9a', 'AULA', 'F99 Wired', 4, ['f99']),
+  fw24('03 00 00 00 01 ba', 'AULA', 'F108', 4, ['f108']),
+  {
+    // Its driver could not be read: the lighting is the family's, the keys are tried as an F108's.
+    ...fw24('03 00 00 00 03 7c', 'AULA', 'H108', 4, ['f108']),
+    source: 'leisiji/AulaSofwareLinux (MIT) README model table',
+  },
+  fw24('03 00 00 00 03 4d', 'AJAZZ', 'AK870 V2 (wired)', 4, ['ak870-v2']),
   {
     identity: '0a 00 00 00 00 00',
     brand: 'RK',
@@ -164,9 +188,14 @@ const AULA_FW24_ROWS: readonly [number, string, number, number, number, number, 
   [16, 'Colorful waterfall', 1, 1, 0, 0, 0],
   [17, 'Blossoming', 1, 1, 0, 0, 0],
   [18, 'Rotating storm', 1, 1, 0, 1, 1],
-  [21, 'Off', 0, 0, 0, 0, 0],
+  // Effect 0 has no settings slot and leaves the lights off.
+  [0, 'Off', 0, 0, 0, 0, 0],
 ];
-export const AULA_OFF_EFFECT = 21;
+export const AULA_OFF_EFFECT = 0;
+/** Shows the per-key colour table (`Self-define` in the vendor's effect list). */
+export const AULA_SELF_DEFINE = 21;
+/** The number the AULA receivers use for the same effect. */
+export const AULA_WIRELESS_CUSTOM = 32;
 
 /** BY Tech effect numbers as RK's web driver names them (protocol `BeiYing`). */
 export const BEIYING_EFFECT_NAMES: Readonly<Record<number, string>> = {
@@ -250,19 +279,19 @@ export function rkWebEffectCatalog(model: ByTechModel): EffectCatalog {
 export function effectCatalog(model: ByTechModel): EffectCatalog {
   if (model.effects === 'rk-ledopt') return rkEffectCatalog(model);
   if (model.effects === 'rk-web') return rkWebEffectCatalog(model);
-  const effects: EffectDescriptor[] = AULA_FW24_ROWS.map(
-    ([id, name, speed, light, , random, color]) => ({
-      id,
-      name,
-      controls: {
-        color: !!color,
-        colorful: !!random,
-        brightness: !!light,
-        speed: !!speed,
-        direction: [],
-      },
-    }),
-  );
+  const effects: EffectDescriptor[] = AULA_FW24_ROWS.filter(
+    ([id]) => !model.hiddenEffects?.includes(id),
+  ).map(([id, name, speed, light, , random, color]) => ({
+    id,
+    name,
+    controls: {
+      color: !!color,
+      colorful: !!random,
+      brightness: !!light,
+      speed: !!speed,
+      direction: [],
+    },
+  }));
   return {
     effects,
     brightness: { min: 0, max: model.brightnessMax },

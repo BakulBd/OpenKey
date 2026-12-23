@@ -6,43 +6,52 @@ import {
   emptyCapabilities,
   feature,
 } from '@openkey/core';
-import type { Capabilities, TransportMode } from '@openkey/core';
-import type { SonixFeatureVariant } from './variants.js';
+import type { Capabilities, FeatureId, TransportMode } from '@openkey/core';
+import { isKnown } from './variants.js';
+import type { CommandGroup, ModelLimits, SonixFeatureVariant } from './variants.js';
 
-/**
- * A model whose lighting alone was captured from the vendor software: those commands stay available
- * as experimental writes, and the rest is blocked until it is captured too.
- */
-function lightingOnly(caps: Capabilities, model: string): void {
-  const source = 'fixtures/rgb/ak35i-v4-owner-rgb-captures.json (vendor software, USB)';
-  for (const f of [
-    'keymap',
-    'fnLayer',
-    'macros',
-    'tft',
-    'tftGif',
-    'tftClock',
-    'sleep',
-    'keyResponse',
-    'winLock',
-    'altLocks',
-    'factoryDefaults',
-  ] as const)
-    caps[f] = feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
-      confidence: Evidence.UNKNOWN,
-      note: `Only the lighting of the ${model} has been captured, so OpenKey does not send this command to it.`,
+/** The features each group of commands carries. */
+const FEATURES: Record<CommandGroup, readonly FeatureId[]> = {
+  perKey: ['perKeyRgb', 'realtimeRgb'],
+  keymap: ['keymap', 'fnLayer', 'factoryDefaults'],
+  macros: ['macros'],
+  settings: ['sleep', 'keyResponse', 'winLock', 'altLocks'],
+  clock: ['tftClock'],
+  screen: ['tft', 'tftGif'],
+};
+
+/** Where a model differs: commands nobody has seen stay blocked, the rest cites its own source. */
+function applyLimits(caps: Capabilities, limits: ModelLimits, model: string) {
+  const { known, missing = [], source, exact } = limits;
+  for (const [group, features] of Object.entries(FEATURES) as [CommandGroup, FeatureId[]][])
+    for (const f of features)
+      if (!isKnown(limits, group))
+        caps[f] = feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
+          confidence: Evidence.UNKNOWN,
+          note: `Nobody has published how the ${model} does this, so OpenKey does not send this command to it.`,
+        });
+      else if (caps[f].write) caps[f] = { ...caps[f], source };
+  for (const f of missing)
+    caps[f] = feature(FeatureStatus.NOT_SUPPORTED, {
+      confidence: S,
+      source,
+      note: `The vendor program of the ${model} has no such setting.`,
     });
   caps.rgb = {
     ...caps.rgb,
     source,
-    note: 'Sent exactly as the vendor software does. Not yet confirmed on hardware by OpenKey; effect names come from the AK820 family.',
+    ...(known
+      ? {
+          note: 'Sent as the vendor software does. Not yet confirmed on hardware by OpenKey; effect names come from the AK820 family.',
+        }
+      : {}),
   };
-  caps.perKeyRgb = configurable('mirror', true, Evidence.OBSERVED, {
-    safety: SafetyLevel.CAUTION,
-    source,
-    note: 'The keyboard reports the colours it is showing, dimmed by its brightness, not the stored table. OpenKey shows what it last wrote.',
-  });
-  caps.realtimeRgb = { ...caps.realtimeRgb, source };
+  if (exact)
+    caps.perKeyRgb = configurable('mirror', true, Evidence.OBSERVED, {
+      safety: SafetyLevel.CAUTION,
+      source,
+      note: 'The keyboard reports the colours it is showing, dimmed by its brightness, not the stored table. OpenKey shows what it last wrote.',
+    });
 }
 
 const S = Evidence.OBSERVED;
@@ -83,12 +92,18 @@ export function sonixFeatureCapabilities(
     source: 'descriptors; official driver has no info command',
   });
   // Knob: the OS receives standard Consumer Control usages; no remap exists in the official software.
-  caps.encoder = feature(FeatureStatus.PHYSICALLY_PRESENT, {
-    confidence: S,
-    value: 'Volume up / down, mute (standard HID Consumer Control)',
-    note: 'No knob or wheel mapping exists in the official AK820 MAX/PRO software; a vendor remap command is not known.',
-    source: 'official driver strings/menus; Linux input device "SONiX AK820 MAX Consumer Control"',
-  });
+  caps.encoder =
+    p.knob.present === false
+      ? feature(FeatureStatus.UNKNOWN, {
+          note: `The maker’s picture of the ${p.model} shows no knob. If yours has one, it controls the volume; no setting for it exists in the official software.`,
+        })
+      : feature(FeatureStatus.PHYSICALLY_PRESENT, {
+          confidence: S,
+          value: 'Volume up / down, mute (standard HID Consumer Control)',
+          note: 'No knob or wheel mapping exists in the official AK820 MAX/PRO software; a vendor remap command is not known.',
+          source:
+            'official driver strings/menus; Linux input device "SONiX AK820 MAX Consumer Control"',
+        });
   caps.gameMode = feature(FeatureStatus.NOT_SUPPORTED, {
     confidence: S,
     note: 'The official software has no game-mode command. Use the Win-key / Alt-Tab locks instead.',
@@ -232,6 +247,6 @@ export function sonixFeatureCapabilities(
     source: 'lsusb -v / sysfs bInterval; official driver',
   });
   // debounce, profiles, firmware, actuation …: no evidence either way, so they stay UNKNOWN.
-  if (variant.lightingOnly) lightingOnly(caps, p.model);
+  if (variant.limits) applyLimits(caps, variant.limits, p.model);
   return caps;
 }

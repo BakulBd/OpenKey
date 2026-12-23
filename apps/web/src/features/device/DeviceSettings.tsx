@@ -113,7 +113,7 @@ export default function DeviceSettings() {
               </Field>
             )}
             {schema.pollingRateHz && caps.pollingRate.write && (
-              <Field label={t('mouse.rate')}>
+              <Field label={t('mouse.rate')} hint={caps.pollingRate.note}>
                 <select
                   value={s.pollingRateHz ?? schema.pollingRateHz[0]?.value ?? 1000}
                   onChange={(e) => setS({ ...s, pollingRateHz: Number(e.target.value) })}

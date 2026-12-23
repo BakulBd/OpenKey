@@ -18,6 +18,12 @@ export interface PageLayout {
   effectTable: number;
   /** Optional debounce level offset (0x03 on AULA Fw=24 boards, values 0–4 = Level 1–5). */
   debounce?: number | null;
+  /** 1 while the per-key effect is on, 0 otherwise (AULA Fw=24). */
+  selfDefine?: number;
+  /** Colour group the per-key effect shows, 0x20 + group (AULA Fw=24). */
+  colorGroup?: number;
+  /** Win key lock, 0 or 1 (AULA Fw=24). */
+  winLock?: number;
 }
 
 export const AULA_LAYOUT: PageLayout = {
@@ -25,7 +31,12 @@ export const AULA_LAYOUT: PageLayout = {
   sleep: 0x18,
   effectTable: 0x3a,
   debounce: 0x03,
+  selfDefine: 0x09,
+  colorGroup: 0x0b,
+  winLock: 0x0f,
 };
+/** The first of the keyboard's colour groups, the only one OpenKey uses. */
+const COLOR_GROUP = 0x20;
 /**
  * The same layout, as RK's own web driver (drive.rkgaming.com, protocol `BeiYing`) names the profile
  * fields for its BY Tech boards (`Fw=1`, e.g. the M87): `LedMode` 0x0A, `SleepTime` 0x18, and two bytes
@@ -104,20 +115,31 @@ export function readSlot(
   return { brightness: page[at]!, speed: packed >> 4, color: packed & 0x0f };
 }
 
-/** Returns a patched copy; the input page is never modified. */
+/** Returns a patched copy; the input page is never modified. `perKey` marks the per-key effect. */
 export function patchPage(
   page: Uint8Array,
   layout: PageLayout,
   change: {
     effect?: number;
     slot?: { effect: number } & Partial<SlotSettings>;
+    perKey?: boolean;
     sleep?: number;
     debounce?: number;
+    winLock?: boolean;
   },
 ): Uint8Array {
   assertValidPage(page);
   const out = page.slice();
-  if (change.effect !== undefined) out[layout.effect] = change.effect & 0xff;
+  if (change.effect !== undefined) {
+    out[layout.effect] = change.effect & 0xff;
+    if (layout.selfDefine !== undefined) out[layout.selfDefine] = change.perKey ? 1 : 0;
+    if (change.perKey && layout.colorGroup !== undefined) out[layout.colorGroup] = COLOR_GROUP;
+  }
+  if (change.winLock !== undefined) {
+    if (layout.winLock === undefined)
+      throw new ProtocolError('the Win lock byte is not known for this model');
+    out[layout.winLock] = change.winLock ? 1 : 0;
+  }
   if (change.sleep !== undefined) {
     if (layout.sleep === null)
       throw new ProtocolError('the sleep byte is not known for this model');

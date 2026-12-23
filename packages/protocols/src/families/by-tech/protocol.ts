@@ -13,6 +13,7 @@ import { ADAPTER_API_VERSION } from '../../registry.js';
 import { BY_TECH_PROTOCOL_ID, REPORT_BYTES, REPORT_IDS, SINOWEALTH_VID } from './constants.js';
 import { ByTechDriver } from './driver.js';
 import { identityHex, modelFor } from './models.js';
+import { aulaTables } from './aula.js';
 import { rkByTechKeys } from './rkkeys.js';
 import { rkWebBoard, rkWebModel } from './rkweb.js';
 import { ByTechSession } from './session.js';
@@ -152,7 +153,7 @@ export const byTechProtocol: ProtocolDefinition = {
     verification:
       'Implemented from a third-party implementation verified on an AULA F75. Not yet verified by OpenKey on hardware; writes are experimental and always read back.',
     safety:
-      'Identification is one read request, always asked first. The settings page, key layers and colour table are read, patched, written back and read again; models with an unconfirmed layout are read-only until the owner confirms it with the keyboard’s own shortcuts. Fn keys are never changed. No reset (0x11), macro or firmware command is sent.',
+      'Identification is one read request, always asked first. The settings page, key layers and colour table are read, patched, written back and read again; models with an unconfirmed layout are read-only until the owner confirms it with the keyboard’s own shortcuts. Fn keys are never changed. Macros are written whole and read back. No reset (0x11) or firmware command is sent.',
     provenance: [
       {
         source: 'public-reverse-engineering',
@@ -165,6 +166,18 @@ export const byTechProtocol: ProtocolDefinition = {
         reference:
           'github.com/Roserrosie/f87pro-web-driver docs/PROTOCOL.md, driver/protocol.js (MIT; WebHID short feature-report framing, debounce 0x03 & 5A A5 retry verified on 258A:010C)',
         status: Evidence.INFERRED,
+      },
+      {
+        source: 'official-driver',
+        reference:
+          'AULA F75, F87 Pro, F99, F99 Pro, F108 and AJAZZ AK870 V2 (wired) Windows drivers (facts only): key tables and pictures, Fn functions, effect list, seven stored colours per effect, macro store 0x05/0x85, Win lock',
+        status: Evidence.INFERRED,
+      },
+      {
+        source: 'public-reverse-engineering',
+        reference:
+          'github.com/bakiakyol/aula-f75-hub backup/ (MIT): factory settings and key map of a stock F75, stored as a test fixture',
+        status: Evidence.OBSERVED,
       },
       {
         source: 'official-driver',
@@ -187,19 +200,20 @@ export const byTechProtocol: ProtocolDefinition = {
     ],
     license: 'MIT',
     limitations: [
-      'Key maps (normal, FN1 and FN2 layers) and per-key colours on models whose keys are numbered by the firmware matrix (RK R75, RK M87), from RK’s own web driver and key tables; read from the keyboard and read back after each write. Macros are not implemented.',
+      'Key maps and per-key colours need the model’s key table: RK R75 and M87 (normal, FN1 and FN2 layers), AULA F75, F87, F87 PRO, F99, F99 Pro and F108 and AJAZZ AK870 V2 (normal and Fn layers). All of it is read from the keyboard and read back after each write.',
+      'Macros: AULA and AJAZZ boards only.',
+      'Some models are sold as ANSI and ISO keyboards with the same model code: the owner picks the Enter key on the Keymap page.',
       'Unknown models: read-only until the settings-page layout is confirmed with the keyboard’s own lighting shortcuts.',
       'USB cable only (use the AULA wireless adapter for 2.4 GHz / Bluetooth); on macOS, toggle the keyboard to Windows mode (Fn+W) if it ignores configuration commands.',
-      'The RK R75 and AULA F99 / F99 Pro have dedicated keyboard pictures; other AULA models use a generic 75 % layout.',
     ],
     fixtures: [],
     verifiedIdentities: [],
   },
-  name: 'BY Tech OEM protocol (AULA F75/F87/F99/H108, RK R75 and siblings)',
+  name: 'BY Tech OEM protocol (AULA F75/F87/F99/F108, RK R75 and siblings)',
   family: BY_TECH_PROTOCOL_ID,
   priority: 40,
   supportedDevices:
-    'AULA F75, F87, F87 PRO, F99, F99 Pro, H108 (258A:010C); RK R75 RGB wired (258A:015E); other boards with the same channel',
+    'AULA F75, F87, F87 PRO, F99, F99 Pro, F108, H108 and AJAZZ AK870 V2 wired (258A:010C); RK R75 RGB wired (258A:015E); other boards with the same channel',
   supportedFirmware: 'Vendor firmware with the 519-byte command report',
   requiredUsagePages: [0xff00],
   requiredReports: ['FF00 feature id6 (or id9) 519B'],
@@ -237,6 +251,7 @@ export const byTechProtocol: ProtocolDefinition = {
     return new ByTechDriver(group, ch.iface, ch.reportId, identity, model, {
       rkKeys: model?.rkKeys ? await rkByTechKeys(model.rkKeys) : null,
       rkWeb: web,
+      aula: model?.aulaTables ? await aulaTables(model.aulaTables) : null,
       store: opts.store,
       open: async (iface) => new LoggingTransport(await group.openInterface(iface), opts.log),
       ...(opts.cmdDelayMs !== undefined ? { delayMs: opts.cmdDelayMs } : {}),

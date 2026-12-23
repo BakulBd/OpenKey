@@ -216,7 +216,7 @@ export async function enumerateLinux(
     const transportHint: TransportMode =
       busMode === 'bluetooth'
         ? 'bluetooth'
-        : transportHintFromIdentity(first.vendorId, first.productId, productName);
+        : transportHintFromIdentity(first.vendorId, first.productId, productName, interfaces);
     return {
       key,
       identity: {

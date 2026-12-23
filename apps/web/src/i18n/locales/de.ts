@@ -320,6 +320,45 @@ const m: Partial<Messages> = {
   'landing.any.tester': 'Jede Taste testen',
   'landing.any.tester.d': 'Drücke jede Taste einmal und sieh, welche funktionieren.',
   'landing.dir.typing': 'Tippen üben',
+
+  'act.socd.key1': 'Erste Taste',
+  'act.socd.key2': 'Zweite Taste',
+  'act.socd.remove': 'Paar entfernen',
+  'keymap.chooseKey': 'Taste wählen',
+  'keymap.tapHold': 'Tippen und Halten',
+  'keymap.tapKey': 'Beim Antippen',
+  'keymap.holdKey': 'Beim Halten',
+  'keymap.holdMs': 'Gilt nach {ms} ms als gehalten',
+  'keymap.tapHoldHint':
+    'Eine Taste mit zwei Aufgaben, zum Beispiel Esc beim Antippen und linke Strg beim Halten.',
+  'keymap.onOff': 'Ein/Aus-Taste',
+  'keymap.onOffKey': 'Taste, die gedrückt bleibt',
+  'keymap.onOffHint':
+    'Einmal drücken, und die gewählte Taste bleibt gedrückt. Nochmals drücken lässt sie los.',
+  'keymap.defaultIs': 'Standard: {action}',
+
+  'keymap.shape': 'Eingabetaste',
+  'keymap.shapeAnsi': 'Breit (ANSI)',
+  'keymap.shapeIso': 'Hoch (ISO)',
+
+  'keymap.dynamic': 'Dynamischer Tastendruck',
+  'keymap.dynamicHint':
+    'Ein Druck kann bis zu vier Tasten senden, jede in ihrer eigenen Tiefe. Beispiel: W leicht gedrückt heißt gehen, ganz gedrückt rennen.',
+  'keymap.dynamicStart': 'Einrichten',
+  'keymap.dynamicFirst': 'Erste Tiefe: {mm} mm',
+  'keymap.dynamicSecond': 'Zweite Tiefe: {mm} mm',
+  'keymap.dynamicKey': 'Taste {n}',
+  'keymap.dynamicRemove': 'Taste {n} entfernen',
+  'keymap.dynamicDown': 'Abwärts über {mm} mm',
+  'keymap.dynamicUp': 'Aufwärts über {mm} mm',
+  'keymap.dynamicAdd': 'Weitere Taste hinzufügen',
+  'keymap.dynamicHold':
+    '„Halten“ hält eine Taste bis zur nächsten Tiefe gedrückt. Wähle dort noch einmal „Halten“, damit sie länger gedrückt bleibt.',
+  'keymap.dynamicEmpty':
+    'Wähle mindestens einmal „Tippen“ oder „Halten“, sonst tut diese Taste nichts.',
+  'keymap.stage.none': 'Nichts',
+  'keymap.stage.tap': 'Tippen',
+  'keymap.stage.hold': 'Halten',
 };
 
 export default m;

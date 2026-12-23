@@ -1,0 +1,1078 @@
+[
+  {
+    "vendorId": 3141,
+    "productId": 10025,
+    "productName": "AJAZZ KEYBOARD",
+    "models": [
+      "AJAZZ AK029 ULTRA"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "AK870MC",
+    "models": [
+      "AJAZZ AK870MC"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "Gaming Keyboard",
+    "models": [
+      "AJAZZ keyboard (81 keys)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32774,
+    "productName": "USB Keyboard",
+    "models": [
+      "AJAZZ keyboard (82 keys)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "AJAZZ KEYBOARD",
+    "models": [
+      "AJAZZ keyboard (87 keys, 240×240 screen)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "AK820",
+    "models": [
+      "AJAZZ AK820 (German)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32777,
+    "productName": "AK980 PRO",
+    "models": [
+      "AJAZZ AK980 PRO"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32778,
+    "productName": "820PRO",
+    "models": [
+      "AJAZZ AK820 PRO (German)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32778,
+    "productName": "AK820",
+    "models": [
+      "AJAZZ AK820"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32780,
+    "productName": "AJAZZ KEYBOARD",
+    "models": [
+      "AJAZZ keyboard (101 keys)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32781,
+    "productName": "AJAZZ SK98",
+    "models": [
+      "AJAZZ SK98"
+    ],
+    "hardware": {
+      "rgb": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32783,
+    "productName": "AJAZZ SK98",
+    "models": [
+      "AJAZZ SK98"
+    ],
+    "hardware": {
+      "rgb": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32790,
+    "productName": "AJAZZ KEYBOARD",
+    "models": [
+      "AJAZZ keyboard (87 keys)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32793,
+    "productName": "AJAZZ KEYBOARD",
+    "models": [
+      "AJAZZ keyboard (80 keys, 128×128 screen)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32799,
+    "productName": "AJAZZ Keyboard",
+    "models": [
+      "AJAZZ keyboard (97 keys)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32809,
+    "productName": "AK980 PRO",
+    "models": [
+      "AJAZZ AK980 PRO"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32819,
+    "productName": "AK820MAX",
+    "models": [
+      "AJAZZ AK820 MAX"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32825,
+    "productName": "AK980 PRO",
+    "models": [
+      "AJAZZ AK980 PRO"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32835,
+    "productName": "AK980 MAX",
+    "models": [
+      "AJAZZ AK980 MAX"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32836,
+    "productName": "AJAZZ AK029",
+    "models": [
+      "AJAZZ AK029"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32836,
+    "productName": "AK820MAX",
+    "models": [
+      "AJAZZ AK820 MAX"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32836,
+    "productName": "QS87",
+    "models": [
+      "AJAZZ QS87"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32837,
+    "productName": "AJAZZ AK029",
+    "models": [
+      "AJAZZ AK029"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32838,
+    "productName": "AJAZZ AK029",
+    "models": [
+      "AJAZZ AK029"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32839,
+    "productName": "AJAZZ KEYBOARD",
+    "models": [
+      "AJAZZ MK87"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32841,
+    "productName": "820PRO",
+    "models": [
+      "AJAZZ AK820 PRO (German)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32848,
+    "productName": "AK980 MAX",
+    "models": [
+      "AJAZZ AK980 MAX"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32849,
+    "productName": "AK980 MAX",
+    "models": [
+      "AJAZZ AK980 MAX"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32850,
+    "productName": "AK980 MAX",
+    "models": [
+      "AJAZZ AK980 MAX"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32851,
+    "productName": "AK980 MAX",
+    "models": [
+      "AJAZZ AK980 MAX"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32852,
+    "productName": "AK980 MAX",
+    "models": [
+      "AJAZZ AK980 MAX"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32880,
+    "productName": "AK820MAX",
+    "models": [
+      "AJAZZ AK820 MAX"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32921,
+    "productName": "AJAZZ KEYBOARD",
+    "models": [
+      "AJAZZ keyboard (Japanese, 91 keys, 240×135 screen)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32921,
+    "productName": "AK820",
+    "models": [
+      "AJAZZ AK820"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32923,
+    "productName": "AK820MAX",
+    "models": [
+      "AJAZZ AK820 MAX"
+    ],
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32928,
+    "productName": "AK820MAX",
+    "models": [
+      "AJAZZ AK820 MAX"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32944,
+    "productName": "AJAZZ Keyboard",
+    "models": [
+      "AJAZZ keyboard (87 keys)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32944,
+    "productName": "AK820MAX",
+    "models": [
+      "AJAZZ AK820 MAX"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32945,
+    "productName": "AJAZZ KEYBOARD",
+    "models": [
+      "AJAZZ keyboard (80 keys, 128×128 screen)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32945,
+    "productName": "AK820MAX",
+    "models": [
+      "AJAZZ AK820 MAX"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32946,
+    "productName": "AJAZZ AK680 MAX",
+    "models": [
+      "AJAZZ AK680 MAX"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32948,
+    "productName": "AJAZZ AK680 MAX",
+    "models": [
+      "AJAZZ AK680 MAX"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32951,
+    "productName": "AJAZZ ALUX75 PRO",
+    "models": [
+      "AJAZZ ALUX75 PRO"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32951,
+    "productName": "Gaming Keyboard",
+    "models": [
+      "AJAZZ keyboard (68 keys)"
+    ],
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32953,
+    "productName": "AK820 MAX Lightles",
+    "models": [
+      "AJAZZ AK820 MAX (no lights)"
+    ],
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32956,
+    "productName": "AJAZZ AK680 V2",
+    "models": [
+      "AJAZZ AK680 V2"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32961,
+    "productName": "AJAZZ AK680 V2",
+    "models": [
+      "AJAZZ AK680 V2"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32961,
+    "productName": "AJAZZ KEYBOARD",
+    "models": [
+      "AJAZZ keyboard (87 keys, 240×135 screen)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32962,
+    "productName": "AJAZZ AK680 V2",
+    "models": [
+      "AJAZZ AK680 V2"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32981,
+    "productName": "AJAZZ AK039",
+    "models": [
+      "AJAZZ AK039"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32982,
+    "productName": "AJAZZ AK039",
+    "models": [
+      "AJAZZ AK039"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 32983,
+    "productName": "AJAZZ KEYBOARD",
+    "models": [
+      "AJAZZ keyboard (Japanese, 91 keys)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 33015,
+    "productName": "AJAZZ Keyboard",
+    "models": [
+      "AJAZZ keyboard (87 keys)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 33037,
+    "productName": "Gaming Keyboard",
+    "models": [
+      "AJAZZ keyboard (101 keys)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34817,
+    "productName": "AJAZZ KEYBOARD",
+    "models": [
+      "AJAZZ keyboard (67 keys)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34818,
+    "productName": "AJAZZ AK980 V2 PRO",
+    "models": [
+      "AJAZZ AK980 V2 PRO"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34818,
+    "productName": "AJAZZ KEYBOARD",
+    "models": [
+      "AJAZZ keyboard (87 keys, 240×135 screen)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34818,
+    "productName": "AK980 PRO",
+    "models": [
+      "AJAZZ AK980 PRO"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34818,
+    "productName": "CSOL Keyboard",
+    "models": [
+      "CSOL Keyboard"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34818,
+    "productName": "MJ84+",
+    "models": [
+      "MJ84+"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34818,
+    "productName": "gW997mgkb",
+    "models": [
+      "gW997mgkb"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34819,
+    "productName": "AJAZZ AK980 V2 PRO",
+    "models": [
+      "AJAZZ AK980 V2 PRO"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34819,
+    "productName": "AJAZZ KEYBOARD",
+    "models": [
+      "AJAZZ keyboard (Japanese, 91 keys, 240×135 screen)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34820,
+    "productName": "AJAZZ KEYBOARD",
+    "models": [
+      "AJAZZ keyboard (87 keys, 240×135 screen)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34820,
+    "productName": "gW997mgkb",
+    "models": [
+      "gW997mgkb"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34829,
+    "productName": "AJAZZ KEYBOARD",
+    "models": [
+      "AJAZZ keyboard (Japanese, 84 keys, 128×128 screen)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34829,
+    "productName": "AK820",
+    "models": [
+      "AJAZZ AK820"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34830,
+    "productName": "AK820",
+    "models": [
+      "AJAZZ AK820"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34831,
+    "productName": "AK820",
+    "models": [
+      "AJAZZ AK820 (German)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34832,
+    "productName": "AK820",
+    "models": [
+      "AJAZZ AK820 (French)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34833,
+    "productName": "AK820",
+    "models": [
+      "AJAZZ AK820 (Spanish)"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 34834,
+    "productName": "AK820",
+    "models": [
+      "AJAZZ AK820"
+    ],
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65273,
+    "productName": "HS USB Dongle",
+    "models": [
+      "AJAZZ AK980 V2 PRO (2.4 GHz receiver)",
+      "AJAZZ SK98 (2.4 GHz receiver)"
+    ],
+    "receiver": true,
+    "hardware": {
+      "rgb": true,
+      "encoder": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65274,
+    "productName": "2.4G Dongle",
+    "models": [
+      "AJAZZ keyboard (87 keys, 2.4 GHz receiver)",
+      "AJAZZ keyboard (101 keys, 2.4 GHz receiver)",
+      "AJAZZ keyboard (Japanese, 91 keys, 2.4 GHz receiver)",
+      "AJAZZ AK820 (2.4 GHz receiver)",
+      "AJAZZ keyboard (97 keys, 2.4 GHz receiver)",
+      "AJAZZ SK98 (2.4 GHz receiver)",
+      "AJAZZ keyboard (Japanese, 84 keys, 128×128 screen, 2.4 GHz receiver)",
+      "AJAZZ AK820 (German, 2.4 GHz receiver)",
+      "AJAZZ AK820 (French, 2.4 GHz receiver)",
+      "AJAZZ AK820 (Spanish, 2.4 GHz receiver)",
+      "AJAZZ AK980 PRO (2.4 GHz receiver)",
+      "AJAZZ keyboard (87 keys, 240×135 screen, 2.4 GHz receiver)"
+    ],
+    "receiver": true,
+    "hardware": {
+      "rgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "2.4G Dongle",
+    "models": [
+      "AJAZZ keyboard (87 keys, 240×135 screen, 2.4 GHz receiver)"
+    ],
+    "receiver": true,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true,
+      "tft": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "AJAZZ AK820MAX",
+    "models": [
+      "AJAZZ AK820 MAX (2.4 GHz receiver)"
+    ],
+    "receiver": true,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65276,
+    "productName": "HS USB Dongle",
+    "models": [
+      "AJAZZ keyboard (87 keys, 240×135 screen, 2.4 GHz receiver)",
+      "AJAZZ keyboard (97 keys, 240×135 screen, 2.4 GHz receiver)",
+      "AJAZZ keyboard (67 keys, 2.4 GHz receiver)",
+      "AJAZZ keyboard (80 keys, 128×128 screen, 2.4 GHz receiver)",
+      "AJAZZ keyboard (Japanese, 91 keys, 240×135 screen, 2.4 GHz receiver)"
+    ],
+    "receiver": true,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65277,
+    "productName": "AJAZZ AK820MAX",
+    "models": [
+      "AJAZZ AK820 MAX (2.4 GHz receiver)"
+    ],
+    "receiver": true,
+    "hardware": {
+      "rgb": false,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "2.4G Dongle",
+    "models": [
+      "AJAZZ AK870MC (2.4 GHz receiver)",
+      "AJAZZ keyboard (87 keys, 240×240 screen, 2.4 GHz receiver)",
+      "AJAZZ AK820 (German, 2.4 GHz receiver)",
+      "AJAZZ keyboard (80 keys, 128×128 screen, 2.4 GHz receiver)",
+      "AJAZZ MK87 (2.4 GHz receiver)",
+      "AJAZZ AK980 PRO (2.4 GHz receiver)",
+      "AJAZZ keyboard (87 keys, 240×135 screen, 2.4 GHz receiver)",
+      "AJAZZ keyboard (87 keys, 2.4 GHz receiver)",
+      "AJAZZ AK820 (2.4 GHz receiver)",
+      "AJAZZ keyboard (Japanese, 91 keys, 240×135 screen, 2.4 GHz receiver)",
+      "AJAZZ keyboard (82 keys, 2.4 GHz receiver)"
+    ],
+    "receiver": true,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "AJAZZ AK820MAX",
+    "models": [
+      "AJAZZ AK820 MAX (2.4 GHz receiver)"
+    ],
+    "receiver": true,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "hallEffect": true
+    }
+  },
+  {
+    "vendorId": 3141,
+    "productId": 65278,
+    "productName": "AJAZZ AK980 PRO 2.4G",
+    "models": [
+      "AJAZZ AK980 PRO (2.4 GHz receiver)"
+    ],
+    "receiver": true,
+    "hardware": {
+      "rgb": true,
+      "perKeyRgb": true,
+      "tft": true
+    }
+  }
+]

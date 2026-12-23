@@ -1,4 +1,5 @@
 import { Evidence, toHex } from '@openkey/core';
+import { SONIX_BOARDS } from '@openkey/devices';
 import { findInterface } from '@openkey/hid';
 import type { HidCollection, HidDeviceGroup, HidInterfaceInfo } from '@openkey/hid';
 import type {
@@ -67,7 +68,7 @@ function match(group: HidDeviceGroup): CandidateMatch {
   } else {
     rejections.push('no FF68:0061 collection with a 4096-byte output report (TFT data pipe)');
   }
-  const variant = resolveVariant(group.identity.productName);
+  const variant = resolveVariant(group.identity);
   if (variant.known) {
     score += 15;
     reasons.push(
@@ -79,13 +80,19 @@ function match(group: HidDeviceGroup): CandidateMatch {
   return { applicable: !!ctrl, score, reasons, rejections };
 }
 
+const SONIX_VID = 0x0c45;
+
 /**
  * Identities the official AK820 MAX / AK820 PRO and AULA F108 Pro Windows drivers send START to
  * (config.xml `<mode vid pid product_name>`; the F108 Pro's as published by parsiya/f108-pro). Only
  * these get the handshake without asking: the vendor's own software does the same. Any other device
  * with this topology must be confirmed by the user first.
  */
-const OFFICIAL_IDENTITIES: readonly { productId: number; productName: string }[] = [
+const OFFICIAL_IDENTITIES: readonly {
+  vendorId?: number;
+  productId: number;
+  productName: string;
+}[] = [
   { productId: 0x8009, productName: 'AK820 MAX' },
   { productId: 0x800a, productName: 'AK820 MAX' },
   { productId: 0x8009, productName: 'AK820' },
@@ -93,8 +100,19 @@ const OFFICIAL_IDENTITIES: readonly { productId: number; productName: string }[]
   { productId: 0x800a, productName: 'AULA F108Pro' },
   // Official AULA NOVA75 driver Beta 1.0.0.2 config.xml, mode 0.
   { productId: 0x800a, productName: 'AULA-NOVA75' },
+  // Official AK650 driver V1.0 config.xml.
+  { vendorId: 0x05ac, productId: 0x024f, productName: 'AK650' },
+  // Official AK832 Pro driver device.xml.
+  { vendorId: 0x05ac, productId: 0x024f, productName: 'Gaming Keyboard' },
+  // Every board of the table comes from its vendor program's own device list.
+  ...SONIX_BOARDS.flatMap((b) =>
+    b.names.map((productName) => ({
+      vendorId: b.vendorId,
+      productId: b.productId,
+      productName,
+    })),
+  ),
 ];
-const SONIX_VID = 0x0c45;
 
 export const sonixFeatureProbePlan: ProbePlan = {
   operations: [
@@ -133,16 +151,17 @@ export const sonixFeatureProbePlan: ProbePlan = {
   ],
   autoConsent(group) {
     const id = group.identity;
-    const official =
-      id.vendorId === SONIX_VID &&
-      OFFICIAL_IDENTITIES.some(
-        (o) => o.productId === id.productId && o.productName === id.productName.trim(),
-      );
+    const official = OFFICIAL_IDENTITIES.some(
+      (o) =>
+        (o.vendorId ?? SONIX_VID) === id.vendorId &&
+        o.productId === id.productId &&
+        o.productName === id.productName.trim(),
+    );
     return official
       ? {
           auto: true,
           reason:
-            'the official AJAZZ driver sends START to this exact identity; verified on an AK820 MAX PLUS',
+            'the vendor’s own driver sends START to this exact identity; verified on an AK820 MAX PLUS',
         }
       : { auto: false, reason: 'this identity is not in the official driver configuration' };
   },
@@ -151,7 +170,7 @@ export const sonixFeatureProbePlan: ProbePlan = {
 async function probe(ctx: ProbeContext): Promise<ProbeResult> {
   const steps: ProbeStep[] = [];
   const facts: Record<string, unknown> = {};
-  const variant = resolveVariant(ctx.group.identity.productName);
+  const variant = resolveVariant(ctx.group.identity);
   facts.variant = variant.id;
   facts.profile = variant.profile.id;
   facts.knownModel = variant.known;
@@ -311,7 +330,7 @@ export const sonixFeatureProtocol: ProtocolDefinition = {
   family: 'sonix-feature',
   priority: 50,
   supportedDevices:
-    'AK820 MAX / MAX PLUS (TFT), AK820 Pro (Windows-driver firmware), siblings with the same topology',
+    'AK820 MAX / MAX PLUS (TFT), AK820 Pro (Windows-driver firmware), AK980 V2, AK650, AK832 Pro, AKS075, AK870 V2; AULA F75 Max, EA75 MAX, F108 Pro, NOVA75; Epomaker EA75, EK68, G84 Pro, HE75 Tri, TH99, TH108; Feker Alice60 and Galaxy; siblings with the same topology',
   supportedFirmware: 'Tested: AK820 MAX bcdDevice 1.07',
   requiredUsagePages: [CONTROL_USAGE_PAGE, DATA_USAGE_PAGE],
   requiredReports: ['FF13:0001 feature id0 64B', 'FF68:0061 output id0 4096B (TFT only)'],

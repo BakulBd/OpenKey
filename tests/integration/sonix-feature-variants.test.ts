@@ -94,7 +94,14 @@ describe('AJAZZ-protocol models with other screens', () => {
   it('makes an unrecognised model choose its screen size before any upload', async () => {
     const { driver, sim } = await setup('USB KEYBOARD', 0x8009, ['sonix-feature']);
     const info = await driver.getTftInfo();
-    expect(info.geometryChoices?.map((g) => g.id)).toEqual(['128x128', '240x135']);
+    expect(info.geometryChoices?.map((g) => g.id)).toEqual([
+      '128x128',
+      '240x135',
+      '135x240',
+      '160x96',
+      '96x160',
+      '320x170',
+    ]);
     expect(info.geometryId).toBeUndefined();
     await expect(
       driver.uploadTftImage(prepareFrame(pattern('red', info.width, info.height), info)),

@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { CATALOG } from '@openkey/devices';
 import { ROOT } from '../helpers.js';
 
 const SCRIPT = path.join(ROOT, 'udev/install-openkey-udev.sh');
@@ -31,6 +32,16 @@ describe('Linux udev installer', () => {
         /ATTRS\{idVendor\}=="[0-9a-f]{4}", ATTRS\{idProduct\}=="[0-9a-f]{4}"|KERNELS=="0005:/,
       );
     }
+  });
+
+  it('covers every keyboard OpenKey configures over USB, so none is found and then refused', () => {
+    const hex = (n: number) => n.toString(16).padStart(4, '0');
+    const missing = CATALOG.filter(
+      (e) => !['research', 'unsupported'].includes(e.status) && e.link !== 'bluetooth',
+    )
+      .map((e) => `ATTRS{idVendor}=="${hex(e.vendorId)}", ATTRS{idProduct}=="${hex(e.productId)}"`)
+      .filter((id) => !RULE.includes(id));
+    expect([...new Set(missing)]).toEqual([]);
   });
 
   it.skipIf(!linux)('installs, is idempotent, and uninstalls (target directory, no reload)', () => {

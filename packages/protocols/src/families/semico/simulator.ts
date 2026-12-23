@@ -1,16 +1,16 @@
 import { MockHidDevice } from '@openkey/hid';
-import { REPORT_BYTES, REPORT_ID } from './protocol.js';
+import { AK992, REPORT_BYTES, REPORT_ID } from './protocol.js';
 
-/** The AK992 config channel: feature report 7 on FF01:0001; every packet is kept for tests. */
+/** The config channel of the AK992 (or the AK820): feature report 7 on FF01:0001; every packet is kept for tests. */
 export class SemicoSimulator {
   readonly device: MockHidDevice;
   readonly packets: Uint8Array[] = [];
 
-  constructor() {
+  constructor({ vendorId, productId }: { vendorId: number; productId: number } = AK992) {
     this.device = new MockHidDevice(
       {
-        vendorId: 0x1a2c,
-        productId: 0x9c00,
+        vendorId,
+        productId,
         productName: 'Gaming Keyboard',
         manufacturer: 'SEMICO',
       },

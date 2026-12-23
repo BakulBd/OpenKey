@@ -1,19 +1,24 @@
-import { ProtocolError, clamp, planeDirection, u16le } from '@openkey/core';
+import {
+  ProtocolError,
+  clamp,
+  modifierBitForUsage,
+  planeDirection,
+  u16le,
+  usageName,
+} from '@openkey/core';
 import type {
   Direction,
   PlaneDirection,
   KeyAction,
-  KeymapState,
   Macro,
   MacroEvent,
   RgbConfig,
 } from '@openkey/core';
-import { decodeCommonSlot, encodeCommonSlot } from '../common/key-slot.js';
+import { Page, decodeCommonSlot, encodeCommonSlot } from '../common/key-slot.js';
 import type { Slot } from '../common/key-slot.js';
 import {
   AA55_POLLING_RATES,
-  KEY_SLOTS,
-  KEY_TABLE_BYTES,
+  DEFAULT_MACRO_SPACE,
   LED_EFFECT_BYTES,
   MACRO_INDEX_BYTES,
   MACRO_SLOTS,
@@ -24,7 +29,10 @@ import {
 /** `_n`: GET_DEVICE_INFO, 48 bytes. */
 export interface Aa55DeviceInfo {
   romSize: number;
+  /** Bytes for macros. Some firmware fills this field with an unrelated number: see `macroSpaceValid`. */
   macroSpaceSize: number;
+  /** Byte 1 = 1: the web driver trusts `macroSpaceSize`. */
+  macroSpaceValid: boolean;
   vid: number;
   pid: number;
   version: string;
@@ -43,14 +51,25 @@ export interface Aa55DeviceInfo {
   rtPrecision: number;
   frameVersion: number;
   lightingVersion: number;
+  /** 1 while the keyboard waits for a firmware update: nothing else can be read then. */
   firmwareStatus: number;
+  /** 1 = the screen wants the two bytes of each RGB565 pixel the other way round. */
+  tftColorByteOrder: number;
 }
+
+/** `sensor` values of devices that are not keyboards (web driver: mouse, hub). */
+export const SENSOR_MOUSE = 0xfffe;
+export const SENSOR_HUB = 0xfffd;
+/** `tftDirection`: no screen fitted, or one mounted on its side (width and height swap). */
+export const TFT_NONE = 0xff;
+export const TFT_PORTRAIT = 1;
 
 export function decodeDeviceInfo(n: Uint8Array): Aa55DeviceInfo {
   const v = ((n[8]! & 15) + ((n[8]! & 240) >> 4) * 10 + n[9]! * 100) / 100;
   return {
     romSize: n[0]!,
     macroSpaceSize: u16le(n, 2),
+    macroSpaceValid: n[1] === 1,
     vid: u16le(n, 4),
     pid: u16le(n, 6),
     version: v.toFixed(2),
@@ -70,6 +89,7 @@ export function decodeDeviceInfo(n: Uint8Array): Aa55DeviceInfo {
     frameVersion: n[30]!,
     lightingVersion: n[31]!,
     firmwareStatus: n[32]!,
+    tftColorByteOrder: n[35]!,
   };
 }
 
@@ -148,8 +168,11 @@ export function aa55HzToCode(hz: number): number | undefined {
 /** One key slot in AJAZZ's 1024-byte Hall-effect actuation/RT block (cmd 23 / 39). */
 export interface Aa55MagneticEntry {
   axisType: number;
+  /** Rapid Trigger works over the whole travel instead of only below the actuation point. */
   isWholeFast: boolean;
   isRampageMode: boolean;
+  /** The flag bits OpenKey does not name, kept as they are. */
+  otherFlags?: number;
   /** Actuation point in millimetres (e.g. 1.80). */
   triggerKeyStroke: number;
   /** Rapid Trigger press sensitivity in millimetres (e.g. 0.20). */
@@ -157,6 +180,9 @@ export interface Aa55MagneticEntry {
   /** Rapid Trigger release sensitivity in millimetres (e.g. 0.20). */
   releaseRT: number;
 }
+
+/** Rapid Trigger is on when either sensitivity is set; the flags only change how it behaves. */
+export const rtOn = (e: Aa55MagneticEntry) => e.pressRT > 0 || e.releaseRT > 0;
 
 export interface Aa55Actuation {
   actuationPoint: number;
@@ -195,6 +221,7 @@ export function decodeMagneticAxisRt(raw: Uint8Array, rtPrecision = 0): Aa55Magn
       axisType: raw[t] ?? 0,
       isWholeFast: (flags & 1) !== 0,
       isRampageMode: (flags & 2) !== 0,
+      ...(flags & ~3 ? { otherFlags: flags & ~3 } : {}),
       triggerKeyStroke: stroke / strokeDiv,
       pressRT: press / rtDiv,
       releaseRT: release / rtDiv,
@@ -213,7 +240,7 @@ export function encodeMagneticAxisRt(
   for (let i = 0; i < MAGNETIC_RT_SLOTS && i < entries.length; i++) {
     const e = entries[i]!;
     const t = i * 8;
-    let flags = 0;
+    let flags = e.otherFlags ?? 0;
     if (e.isWholeFast) flags |= 1;
     if (e.isRampageMode) flags |= 2;
     const stroke = clamp(Math.round(e.triggerKeyStroke * strokeDiv), 0, 0xffff);
@@ -258,32 +285,30 @@ export const LED_OFFSETS = {
   direction: 11,
   effectModeType: 12,
 } as const;
-/** Direction values used by the online UI (wsclx/ak820pro-modder, INFERRED). */
+/** Direction values of the online driver's lighting page (also in two hardware-tested projects). */
 export const AA55_DIRECTIONS: Record<PlaneDirection, number> = {
-  left: 0,
-  down: 1,
+  right: 0,
+  left: 1,
   up: 2,
-  right: 3,
+  down: 3,
 };
 
 export function encodeLedEffect(
   c: RgbConfig,
-  extra: { secondary?: { r: number; g: number; b: number }; effectModeType?: number } = {},
+  /** The block read before: the fields OpenKey does not edit are written back from it. */
+  base?: Uint8Array,
 ): Uint8Array {
   const n = new Uint8Array(LED_EFFECT_BYTES);
+  if (base) n.set(base.subarray(0, LED_EFFECT_BYTES));
   n[0] = c.effect;
   n[1] = clamp(c.color.r, 0, 255);
   n[2] = clamp(c.color.g, 0, 255);
   n[3] = clamp(c.color.b, 0, 255);
   n[4] = 0xff;
-  n[5] = extra.secondary?.r ?? 0;
-  n[6] = extra.secondary?.g ?? 0;
-  n[7] = extra.secondary?.b ?? 0;
   n[8] = c.colorful ? 1 : 0;
   n[9] = c.brightness;
   n[10] = c.speed;
   n[11] = AA55_DIRECTIONS[planeDirection(c.direction)];
-  n[12] = extra.effectModeType ?? 0;
   n[14] = 0xaa;
   n[15] = 0x55;
   return n;
@@ -292,7 +317,7 @@ export function encodeLedEffect(
 export function decodeLedEffect(m: Uint8Array): RgbConfig {
   const direction =
     (Object.entries(AA55_DIRECTIONS) as [Direction, number][]).find(([, v]) => v === m[11])?.[0] ??
-    'left';
+    'right';
   return {
     effect: m[0]!,
     color: { r: m[1]!, g: m[2]!, b: m[3]! },
@@ -303,37 +328,97 @@ export function decodeLedEffect(m: Uint8Array): RgbConfig {
   };
 }
 
-/** Online-family slot codec: common pages plus raw passthrough for FUNC/TGL/… pages. */
-export function encodeSlotAa55(a: KeyAction): Slot {
-  const s = encodeCommonSlot(a);
-  if (s) return s;
-  throw new ProtocolError(
-    `Key action "${a.kind}" is not supported by the online-driver encoder in OpenKey`,
-  );
+/** Function pages: `FUNC` (13) with a 24-bit number, and page ≥ 0x80 on newer firmware. */
+export const isFunctionSlot = (b: ArrayLike<number>) => b[0] === Page.FUNC || (b[0] ?? 0) >= 0x80;
+
+/** A function slot as one number, the way `special` actions carry it. */
+export const slotCode = (b: ArrayLike<number>) =>
+  (((b[0]! << 24) | (b[1]! << 16) | (b[2]! << 8) | b[3]!) >>> 0) as number;
+
+export const codeSlot = (code: number): Slot => [
+  (code >>> 24) & 0xff,
+  (code >>> 16) & 0xff,
+  (code >>> 8) & 0xff,
+  code & 0xff,
+];
+
+export const SOCD_MODES = { 'key-a': 1, 'key-b': 2, 'last-input': 3, neutral: 4 } as const;
+export type SocdMode = keyof typeof SOCD_MODES;
+const SOCD_TEXT = ['', 'first key wins', 'second key wins', 'last key wins', 'both cancel'];
+
+/** What a page OpenKey shows but does not edit does. */
+function pageLabel(b: readonly number[]): string | undefined {
+  const [page, p1 = 0, p2 = 0, p3 = 0] = b;
+  const pair = `${usageName(0x07, p2)} + ${usageName(0x07, p3)}`;
+  if (page === Page.SOCD) return `SOCD ${pair} (${SOCD_TEXT[p1] ?? `mode ${p1}`})`;
+  if (page === Page.RS) return `SOCD ${pair} (deeper key wins)`;
+  if (page === Page.DKS) return `Dynamic keystroke ${p1 + 1}`;
+  if (page === Page.MPT) return 'Multi-point trigger';
+  return undefined;
 }
 
-export function decodeSlotAa55(bytes: ArrayLike<number>): KeyAction {
-  return decodeCommonSlot(bytes) ?? { kind: 'raw', bytes: Array.from(bytes).slice(0, 4) };
-}
-
-export function encodeKeyTable(state: KeymapState): Uint8Array {
-  const buf = new Uint8Array(KEY_TABLE_BYTES);
-  for (const [k, a] of Object.entries(state.slots)) {
-    const slot = Number(k);
-    if (slot < 0 || slot >= KEY_SLOTS) throw new ProtocolError(`Key slot ${k} out of range`);
-    buf.set(encodeSlotAa55(a), slot * 4);
+/**
+ * Online-family slot codec. `advanced` lists the advanced pages the board's web driver offers: a
+ * tap/hold (MT), toggle (TGL) or combination (CB) key is encoded only where the firmware has it.
+ */
+export function encodeSlotAa55(a: KeyAction, advanced: readonly string[] = []): Slot {
+  switch (a.kind) {
+    case 'disabled':
+      // The keyboard page without a key: the only "nothing" the format can express.
+      return [Page.KEYBOARD, 0, 0, 0];
+    case 'keyboard': {
+      if (a.modifiers === 0) return [Page.KEYBOARD, 0, a.usage, 0];
+      const held = Array.from({ length: 8 }, (_, i) => i).filter((i) => a.modifiers & (1 << i));
+      if (advanced.includes('CB') && a.usage && held.length <= 2)
+        return [Page.CB, 0xe0 + held[0]!, held[1] === undefined ? 0 : 0xe0 + held[1], a.usage];
+      return [Page.KEYBOARD, a.modifiers & 0xff, a.usage & 0xff, 0];
+    }
+    case 'tap-hold':
+      if (advanced.includes('MT'))
+        return [Page.MT, a.hold & 0xff, a.tap & 0xff, clamp(Math.round(a.ms / 10), 1, 100)];
+      break;
+    case 'key-toggle':
+      if (advanced.includes('TGL')) return [Page.TGL, a.usage & 0xff, 0, 0];
+      break;
+    case 'special': {
+      const s = codeSlot(a.code);
+      if (isFunctionSlot(s)) return s;
+      break;
+    }
+    default: {
+      const s = encodeCommonSlot(a);
+      if (s) return s;
+    }
   }
-  return buf;
+  throw new ProtocolError(`Key action "${a.kind}" is not available on this keyboard`);
 }
 
-export function decodeKeyTable(buf: Uint8Array, layer: KeymapState['layer']): KeymapState {
-  const slots: Record<number, KeyAction> = {};
-  for (let s = 0; s < KEY_SLOTS; s++) {
-    const a = decodeSlotAa55(buf.subarray(s * 4, s * 4 + 4));
-    if (a.kind !== 'default') slots[s] = a;
+/** `functionName` names a function code for display, or returns undefined for an unknown one. */
+export function decodeSlotAa55(
+  bytes: ArrayLike<number>,
+  functionName: (code: number) => string | undefined = () => undefined,
+): KeyAction {
+  const b = Array.from(bytes).slice(0, 4);
+  const [page = 0, p1 = 0, p2 = 0, p3 = 0] = b;
+  if (page === Page.KEYBOARD && !p1 && !p2 && !p3) return { kind: 'disabled' };
+  if (page === Page.MT) return { kind: 'tap-hold', hold: p1, tap: p2, ms: p3 * 10 };
+  if (page === Page.TGL && !p2 && !p3) return { kind: 'key-toggle', usage: p1 };
+  if (page === Page.CB) {
+    const bits = [p1, p2].filter(Boolean).map(modifierBitForUsage);
+    if (bits.length && bits.every((x) => x !== undefined))
+      return { kind: 'keyboard', usage: p3, modifiers: bits.reduce<number>((m, x) => m | x!, 0) };
   }
-  return { layer, slots, provenance: 'device' };
+  if (isFunctionSlot(b)) {
+    const code = slotCode(b);
+    return { kind: 'special', code, label: functionName(code) ?? 'Keyboard function' };
+  }
+  const label = pageLabel(b);
+  return decodeCommonSlot(b) ?? { kind: 'raw', bytes: b, ...(label ? { label } : {}) };
 }
+
+/** The macro space to respect: the web driver's 512 bytes unless the keyboard's own number is valid. */
+export const macroSpace = (info: Aa55DeviceInfo, boardTrusts: boolean): number =>
+  boardTrusts || info.macroSpaceValid ? info.macroSpaceSize : DEFAULT_MACRO_SPACE;
 
 /**
  * Macro storage (`Rn`/`ek`): 400-byte index of u32 offsets (0 = empty), blocks at offset ≥400:

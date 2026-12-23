@@ -118,6 +118,27 @@ function validAction(a: unknown): boolean {
         typeof a.mode === 'string' &&
         ['once', 'repeat', 'toggle', 'while-held'].includes(a.mode)
       );
+    case 'tap-hold':
+      return uint(a.tap, 255) && uint(a.hold, 255) && uint(a.ms);
+    case 'key-toggle':
+      return uint(a.usage, 255);
+    case 'dynamic':
+      return (
+        Array.isArray(a.depths) &&
+        a.depths.length === 4 &&
+        a.depths.every((d) => typeof d === 'number' && d > 0 && d <= 10) &&
+        Array.isArray(a.keys) &&
+        a.keys.length > 0 &&
+        a.keys.length <= 4 &&
+        a.keys.every(
+          (k) =>
+            isObject(k) &&
+            uint(k.usage, 255) &&
+            Array.isArray(k.stages) &&
+            k.stages.length === 4 &&
+            k.stages.every((s) => s === 'none' || s === 'tap' || s === 'hold'),
+        )
+      );
     case 'layer':
       return uint(a.layer) && (a.mode === 'momentary' || a.mode === 'toggle');
     case 'special':

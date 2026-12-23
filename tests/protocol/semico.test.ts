@@ -59,3 +59,50 @@ describe('SEMICO firmware (AJAZZ AK992)', () => {
     expect(sim.packets).toEqual([]);
   });
 });
+
+describe('SEMICO firmware (AJAZZ AK820, wired single colour)', () => {
+  const ak820 = () => connect(new semico.SemicoSimulator(semico.AK820));
+
+  it('is identified from its USB ID and offers its own 19 effects', async () => {
+    const { detection, sim, driver } = await ak820();
+    expect(detection.selected?.protocolId).toBe('semico-lighting');
+    expect(sim.device.traffic).toEqual([]);
+    expect(driver.model).toBe('AJAZZ AK820 (wired, single colour)');
+    const { effects, brightness, customEffect } = driver.getRgbEffects();
+    expect(effects).toHaveLength(19);
+    expect(effects.some((e) => e.id === 2)).toBe(false);
+    expect(brightness).toEqual({ min: 0, max: 4 });
+    expect(customEffect).toBeUndefined();
+    // The factory lighting its source found, until something is written.
+    expect(await driver.getRgbConfig()).toMatchObject({ effect: 5, brightness: 4, speed: 4 });
+  });
+
+  it('sends the brightness itself, with 0 for off', async () => {
+    const { driver, sim } = await ak820();
+    await driver.setRgbConfig(cfg(5, 4, 4));
+    await driver.setRgbConfig(cfg(5, 0, 4));
+    expect(sim.packets.map((p) => [...p])).toEqual([
+      [0xff, 0xff, 0x04, 0x04, 0x03, 0x00, 0x00],
+      [0xff, 0xff, 0x04, 0x00, 0x03, 0x00, 0x00],
+    ]);
+    await expect(driver.setRgbConfig(cfg(2))).rejects.toThrow(/not one of/);
+  });
+});
+
+describe('SEMICO firmware (keyboards known from their Windows drivers)', () => {
+  it.each([
+    [semico.AK832, 5, 'ff ff 04 04 03 00 00'],
+    [semico.F75, 5, 'ff ff 04 04 03 00 00'],
+    [semico.AK870, 6, 'ff ff 04 05 03 00 00'],
+  ] as const)('sends the driver’s own packet: $model', async (model, brightest, packet) => {
+    const { detection, driver, sim } = await connect(new semico.SemicoSimulator(model));
+    expect(detection.selected?.protocolId).toBe('semico-lighting');
+    expect(sim.packets).toEqual([]);
+    expect(driver.getRgbEffects().brightness.max).toBe(brightest);
+    await driver.setRgbConfig(cfg(5, brightest, 4));
+    expect(Buffer.from(sim.packets[0]!).toString('hex')).toBe(packet.replaceAll(' ', ''));
+    await expect(driver.setRgbConfig(cfg(5, brightest + 1, 4))).resolves.toBeUndefined();
+    expect(sim.packets[1]![3]).toBe(brightest - 1);
+    expect(driver.getLayout().keys.length).toBeGreaterThan(80);
+  });
+});

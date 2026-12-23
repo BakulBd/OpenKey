@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of 2026-10-11. Phases follow the OpenKey plan; each item is marked by what actually exists.
+Status as of 2026-12-23. Phases follow the OpenKey plan; each item is marked by what actually exists.
 
 | Phase             | Scope                                                                                                                                                                                        | State                                                                                           |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -8,8 +8,8 @@ Status as of 2026-10-11. Phases follow the OpenKey plan; each item is marked by 
 | 1 Foundation      | transport, fingerprint, adapter registry + manifests, capability engine, safety, transactions, history, state machine, mock HID with fault injection                                         | done, tested                                                                                    |
 | 2 AK820 migration | flagship on the new model; safety levels; honest polling claim; ack-echo fix; regression tests                                                                                               | done; **writes await hardware verification**                                                    |
 | 3 Product UX      | landing, demo, keymap/RGB/per-key/macro/screen studios, backup/restore, profiles, diagnostics, unknown-device mode, tester, latency lab, research lab, compatibility center, command palette | done                                                                                            |
-| 4 AULA            | planned adapter (descriptor signature only)                                                                                                                                                  | research: no hardware; sources disagree on the frame header                                     |
-| 5 ROYUAN          | planned adapter (descriptor signature only)                                                                                                                                                  | research: no hardware; independent implementation from facts needs a board                      |
+| 4 AULA            | F75, F87, F99 and F108 series on the cable (`by-tech`), WIN60/68 HE, the F87S 8K and the boards of the shared makers' app                                                                    | done in the simulator; an owner has to confirm each model                                       |
+| 5 ROYUAN          | 1,221 boards of the maker's app: key maps, Fn layers, macros, lighting, magnetic switches                                                                                                    | done in the simulator; receivers, dynamic keystrokes and the older command set are open         |
 | 6 VIA / Vial      | VIA identification exists; Vial planned                                                                                                                                                      | research: needs a Vial board                                                                    |
 | 7 Platform        | PWA, i18n (11 languages, ~30% translated beyond English), accessibility, security headers, lazy loading, docs                                                                                | done                                                                                            |
 | 8 Vercel          | static deployment, live header verification, browser smoke test against the deployment                                                                                                       | done for the app; **real keyboard in the deployed app not yet tested**                          |
@@ -61,6 +61,7 @@ See [UX_AUDIT.md](UX_AUDIT.md), [UX_COMPETITIVE_RESEARCH.md](UX_COMPETITIVE_RESE
 
 - [x] 157 built-in Keychron, Lemokey and NuPhy layouts; 34 Keychron and Lemokey HE variants
 - [x] Keyboardio and Dygma over USB serial; HyperX, Cooler Master, XPG and HYTE lighting; AJAZZ AK35i V4
+- [x] Every AJAZZ web-driver keyboard; AK820 MAX by NACODEX, AK980 V2, AK650, AK832 Pro; tap-and-hold keys and key pairs
 - [x] One keep-alive for every adapter that has to hold its colours
 - [x] Keyboard finder on the start page, searchable compatibility and demo lists
 - [x] README with generated support table and animated pictures
@@ -81,7 +82,7 @@ See [UX_AUDIT.md](UX_AUDIT.md), [UX_COMPETITIVE_RESEARCH.md](UX_COMPETITIVE_RESE
 6. A second verified device family — whichever family a contributor can test on hardware first.
    Candidates: the Epomaker × AULA F75 Max (`0C45:800A`, same `sonix-feature` family: needs its product
    string, layout and a hardware run), VIA/Vial (public protocol with keymap read-back; needs a board),
-   ROYUAN (most public evidence).
+   any ROYUAN board.
 7. Layout confirmation flow for new boards (keys stay read-only until each slot is confirmed).
 
 ## Out of scope

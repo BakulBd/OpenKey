@@ -316,6 +316,45 @@ const m: Partial<Messages> = {
   'landing.any.tester': 'Teste cada tecla',
   'landing.any.tester.d': 'Pressione cada tecla uma vez e veja quais funcionam.',
   'landing.dir.typing': 'Prática de digitação',
+
+  'act.socd.key1': 'Primeira tecla',
+  'act.socd.key2': 'Segunda tecla',
+  'act.socd.remove': 'Remover par',
+  'keymap.chooseKey': 'Escolha uma tecla',
+  'keymap.tapHold': 'Tocar e segurar',
+  'keymap.tapKey': 'Ao tocar',
+  'keymap.holdKey': 'Ao segurar',
+  'keymap.holdMs': 'Conta como segurada após {ms} ms',
+  'keymap.tapHoldHint':
+    'Uma tecla com duas funções, por exemplo Esc ao tocar e Ctrl esquerdo ao segurar.',
+  'keymap.onOff': 'Tecla liga/desliga',
+  'keymap.onOffKey': 'Tecla que fica pressionada',
+  'keymap.onOffHint':
+    'Pressione uma vez e a tecla escolhida fica pressionada. Pressione de novo para soltar.',
+  'keymap.defaultIs': 'Padrão: {action}',
+
+  'keymap.shape': 'Tecla Enter',
+  'keymap.shapeAnsi': 'Larga (ANSI)',
+  'keymap.shapeIso': 'Alta (ISO)',
+
+  'keymap.dynamic': 'Toque dinâmico',
+  'keymap.dynamicHint':
+    'Um toque pode enviar até quatro teclas, cada uma na sua profundidade. Por exemplo, W de leve anda e W até o fundo corre.',
+  'keymap.dynamicStart': 'Configurar',
+  'keymap.dynamicFirst': 'Primeira profundidade: {mm} mm',
+  'keymap.dynamicSecond': 'Segunda profundidade: {mm} mm',
+  'keymap.dynamicKey': 'Tecla {n}',
+  'keymap.dynamicRemove': 'Remover a tecla {n}',
+  'keymap.dynamicDown': 'Ao descer além de {mm} mm',
+  'keymap.dynamicUp': 'Ao subir além de {mm} mm',
+  'keymap.dynamicAdd': 'Adicionar outra tecla',
+  'keymap.dynamicHold':
+    'Segurar mantém a tecla pressionada até a próxima profundidade. Escolha Segurar ali também para mantê-la por mais tempo.',
+  'keymap.dynamicEmpty':
+    'Escolha Toque ou Segurar pelo menos uma vez, senão esta tecla não fará nada.',
+  'keymap.stage.none': 'Nada',
+  'keymap.stage.tap': 'Toque',
+  'keymap.stage.hold': 'Segurar',
 };
 
 export default m;

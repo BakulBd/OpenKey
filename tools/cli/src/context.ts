@@ -21,10 +21,14 @@ import { connectKeyboard, createDefaultRegistry } from '@openkey/protocols';
 import type { DetectionReport, ProbeLevel } from '@openkey/protocols';
 
 /**
- * Vendor IDs of every catalogued keyboard and receiver. 0x05AC only for the Apple-VID 2.4G dongle.
+ * Vendor IDs of every catalogued keyboard and receiver. 0x05AC is Apple's; see BORROWED_APPLE_IDS.
  * Boards running QMK/VIA or Vial are found by their raw HID page (FF60), whatever their vendor ID.
  */
 export const FAMILY_VENDOR_IDS = [...new Set(CATALOG.map((e) => e.vendorId))];
+/** Product IDs keyboard makers use with Apple's vendor ID. */
+const BORROWED_APPLE_IDS = new Set(
+  CATALOG.filter((e) => e.vendorId === 0x05ac).map((e) => e.productId),
+);
 const VIA_PAGE = 0xff60;
 
 export interface GlobalFlags {
@@ -53,8 +57,8 @@ export async function listGroups(): Promise<HidDeviceGroup[]> {
     const via = g.interfaces.some((i) => i.collections.some((c) => c.usagePage === VIA_PAGE));
     if (via) return true;
     if (!FAMILY_VENDOR_IDS.includes(g.identity.vendorId)) return false;
-    // The Apple VID is only interesting for the AK820 receiver product.
-    return g.identity.vendorId !== 0x05ac || g.identity.productId === 0x024f;
+    // Real Apple products are left alone; these are the product IDs other makers use with its VID.
+    return g.identity.vendorId !== 0x05ac || BORROWED_APPLE_IDS.has(g.identity.productId);
   });
 }
 

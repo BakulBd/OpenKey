@@ -209,27 +209,39 @@ export function stripFeatureReportId(
 /** Names keyboards give themselves over Bluetooth: "AK820 MAX BT5.0", "… BLE", "AULA-F99 5.0". */
 const BLUETOOTH_NAME = /bluetooth|\bBLE\b|\bBT(?:[\s_-]?\d|$)|[\s_-][345]\.\d$/i;
 
+/** Control pipe of the AJAZZ Windows-driver keyboards: their receivers do not have it. */
+const CABLE_PAGE = 0xff13;
+
 /**
- * Known identity hints. Bus type is authoritative when the platform reports it (Linux). A name that
- * only sounds like Bluetooth counts when the device offers nothing but typing: there is no settings
+ * Known identity hints. Bus type is authoritative when the platform reports it (Linux). The
+ * interfaces, when given, settle identities a keyboard shares with a receiver. A name that only
+ * sounds like Bluetooth counts when the device offers nothing but typing: there is no settings
  * channel to lose then, while a wired keyboard with an odd name stays configurable.
  */
 export function transportHintFromIdentity(
   vendorId: number,
   productId: number,
   productName: string,
-  typingOnly = false,
+  interfaces: readonly HidInterfaceInfo[] = [],
 ): TransportMode {
-  if (/dongle|receiver|2\.4g?|slipstream|\bomni\b/i.test(productName)) return '2.4ghz';
+  const name = productName.trim();
+  const has = (page: (usagePage: number) => boolean) =>
+    interfaces.some((i) => i.collections.some((c) => page(c.usagePage)));
+  if (/dongle|receiver|2\.4g?|slipstream|\bomni\b/i.test(name)) return '2.4ghz';
   if (vendorId === 0x1a2c && productId === 0x8fff) return '2.4ghz';
-  if (vendorId === 0x1a2c && productId === 0xa036 && /MAX\s*5\.0|bluetooth/i.test(productName))
+  if (vendorId === 0x1a2c && productId === 0xa036 && /MAX\s*5\.0|bluetooth/i.test(name))
     return 'bluetooth';
-  if (vendorId === 0x0c45 && (productId === 0xfdfd || productId === 0xfef9)) return '2.4ghz';
-  if (vendorId === 0x05ac && productId === 0x024f) return '2.4ghz';
-  if (vendorId === 0x0c45 && productId === 0xfefe) return 'bluetooth';
+  if (vendorId === 0x0c45 && (productId === 0xfdfd || (productId >= 0xfef8 && productId <= 0xfefd)))
+    return '2.4ghz';
+  // Several brands use this ID for receivers; the AJAZZ AK650 and AK832 Pro have it on the cable.
+  if (vendorId === 0x05ac && productId === 0x024f)
+    return name === 'AK650' || has((p) => p === CABLE_PAGE) ? 'usb' : '2.4ghz';
+  // Bluetooth in the AJAZZ Windows driver, a receiver (with a settings channel) in the web driver.
+  if (vendorId === 0x0c45 && productId === 0xfefe)
+    return name === 'AJAZZ AK820MAX' || has((p) => p >= 0xff00) ? '2.4ghz' : 'bluetooth';
   if (vendorId === 0x3554 && productId === 0xfa09) return '2.4ghz';
   if (vendorId === 0x3554 && (productId === 0xfa07 || productId === 0xfa08)) return 'bluetooth';
-  if (typingOnly && BLUETOOTH_NAME.test(productName.trim())) return 'bluetooth';
+  if (isTypingOnly(interfaces) && BLUETOOTH_NAME.test(name)) return 'bluetooth';
   return 'usb';
 }
 
@@ -320,7 +332,7 @@ export function groupHidDevices(devices: HIDDevice[]): HidDeviceGroup[] {
         first.vendorId,
         first.productId,
         cleanName,
-        isTypingOnly(interfaces),
+        interfaces,
       ),
       async openInterface(iface: HidInterfaceInfo): Promise<HidTransport> {
         const dev = transports.get(iface);

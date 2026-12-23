@@ -53,7 +53,7 @@ import {
 import { encodeKeymapTable } from './codecs/keymap.js';
 import {
   customModePacket,
-  customModePacketWithBrightness,
+  customModePacketWithLevels,
   decodePerKeyTable,
   effectCatalog,
   encodeLightingData,
@@ -72,8 +72,8 @@ import { encodeTimeData } from './codecs/time.js';
 import { planTftUpload, proStillChunks, tftChunks } from './codecs/tft.js';
 import { commandPacketU16 } from './frame.js';
 import { SonixFeatureSession } from './session.js';
-import type { SonixFeatureVariant } from './variants.js';
-import { SCREEN_CHOICES, modelChoices, resolveVariant } from './variants.js';
+import type { CommandGroup, SonixFeatureVariant } from './variants.js';
+import { SCREEN_CHOICES, isKnown, modelChoices, resolveVariant } from './variants.js';
 import { sonixFeatureCapabilities } from './capabilities.js';
 
 export const SONIX_FEATURE_PROTOCOL_ID = 'sonix-feature';
@@ -118,7 +118,7 @@ export async function storedVariant(
   opts: DriverOptions,
 ): Promise<SonixFeatureVariant> {
   const chosen = await identityStore(group, opts).get<string>(MIRROR.model);
-  return resolveVariant(group.identity.productName, chosen);
+  return resolveVariant(group.identity, chosen);
 }
 
 export class SonixFeatureDriver extends BaseKeyboardDriver {
@@ -159,11 +159,11 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   async chooseModel(id: string | null): Promise<void> {
     if (this.variant.known)
       throw new UnsupportedFeatureError('deviceInfo', 'this keyboard reports its model');
-    if (id !== null && !modelChoices().some((m) => m.id === id))
+    if (id !== null && !modelChoices(this.group.identity).some((m) => m.id === id))
       throw new UnsupportedFeatureError('deviceInfo', `unknown model ${id}`);
     if (id === null) await this.identity.delete(MIRROR.model);
     else await this.identity.set(MIRROR.model, id);
-    this.use(resolveVariant(this.group.identity.productName, id));
+    this.use(resolveVariant(this.group.identity, id));
   }
 
   async connect(): Promise<void> {
@@ -204,11 +204,11 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
     return this.session;
   }
 
-  /** Never lifted by the experimental opt-in: the commands of these models were not captured. */
-  private requireCaptured(what: string): void {
-    if (this.variant.lightingOnly)
+  /** Never lifted by the experimental opt-in: these commands were not seen on this model. */
+  private requireCaptured(group: CommandGroup, what: string): void {
+    if (!isKnown(this.variant.limits, group))
       throw new SafetyBlockedError(
-        `${what} is blocked on the ${this.variant.profile.model}: only its lighting commands have been captured.`,
+        `${what} is blocked on the ${this.variant.profile.model}: nobody has published this command for it.`,
       );
   }
 
@@ -245,7 +245,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
       profileId: p.id,
       ...(this.variant.known
         ? {}
-        : { modelChoices: modelChoices(), chosenModel: this.variant.chosen ? p.id : null }),
+        : { modelChoices: modelChoices(id), chosenModel: this.variant.chosen ? p.id : null }),
       identity: id,
       firmware: {
         version: fw,
@@ -290,7 +290,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
           confidence: Evidence.OBSERVED,
           source: 'official driver key table',
         },
-        ...(this.variant.lightingOnly
+        ...(!isKnown(this.variant.limits, 'macros')
           ? []
           : [
               {
@@ -320,7 +320,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   }
 
   override async setKeymap(state: KeymapState): Promise<void> {
-    this.requireCaptured('Keymap writing');
+    this.requireCaptured('keymap', 'Keymap writing');
     this.requireKnownVariant('Keymap writing');
     const table = encodeKeymapTable(state);
     const cmd = state.layer === 'fn' ? Cmd.KEYMAP_FN : Cmd.KEYMAP_BASE;
@@ -378,9 +378,10 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   }
 
   override async getPerKeyRgb(): Promise<PerKeyRgb> {
+    this.requireCaptured('perKey', 'Per-key lighting');
     // The V4 answers this read with the colours it is showing now (dimmed by its brightness), so
     // the table OpenKey wrote is the better answer when there is one.
-    if (this.variant.lightingOnly) {
+    if (this.variant.limits?.exact) {
       const last = await this.store.get<PerKeyRgb>(MIRROR.perKey);
       if (last) return last;
     }
@@ -388,7 +389,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
     const table = await s.transaction(async () => {
       const t = await s.readTable(Cmd.READ_PER_KEY_RGB, TABLE_PACKETS);
       // FUN_0042aee0 follows the read with SAVE; reproduced exactly. The V4 capture has no SAVE.
-      if (!this.variant.lightingOnly) await s.command(Cmd.SAVE);
+      if (!this.variant.limits?.exact) await s.command(Cmd.SAVE);
       return t;
     });
     return decodePerKeyTable(table, this.lights());
@@ -404,11 +405,15 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   }
 
   override async setPerKeyRgb(colors: PerKeyRgb): Promise<void> {
-    const exact = this.variant.lightingOnly;
+    this.requireCaptured('perKey', 'Per-key lighting');
+    const exact = this.variant.limits?.exact;
     const table = encodePerKeyTable(exact ? this.everyLight(colors) : colors);
+    const levels = this.variant.limits?.customLevels;
     const mode = exact
-      ? customModePacketWithBrightness(CUSTOM_EFFECT, this.catalog.brightness.max)
-      : customModePacket(CUSTOM_EFFECT);
+      ? customModePacketWithLevels(CUSTOM_EFFECT, this.catalog.brightness.max)
+      : levels
+        ? customModePacketWithLevels(CUSTOM_EFFECT, levels, levels)
+        : customModePacket(CUSTOM_EFFECT);
     const s = this.s();
     await s.transaction(async () => {
       // FUN_0044b900: switch the effect to the per-key table (0x80) first.
@@ -431,8 +436,9 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
 
   /** Live colours without persisting (FUN_004329e0). */
   async streamRealtime(colors: [number, Rgb][]): Promise<void> {
+    this.requireCaptured('perKey', 'Live lighting');
     let frame = colors;
-    const exact = !!this.variant.lightingOnly;
+    const exact = !!this.variant.limits?.exact;
     if (exact) {
       // The V4 vendor software always lists all LEDs in its own order, black ones included.
       const all = this.everyLight(Object.fromEntries(colors));
@@ -457,7 +463,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   }
 
   override async setMacros(macros: Macro[]): Promise<void> {
-    this.requireCaptured('Macro writing');
+    this.requireCaptured('macros', 'Macro writing');
     const { image, packets } = encodeMacroStorage(macros);
     const s = this.s();
     await s.transaction(async () => {
@@ -474,7 +480,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   // ---------------------------------------------------------------- TFT
 
   override async getTftInfo(): Promise<TftInfo> {
-    if (this.variant.lightingOnly)
+    if (!isKnown(this.variant.limits, 'screen'))
       throw new UnsupportedFeatureError(
         'tft',
         'the screen upload of this model has not been captured',
@@ -492,7 +498,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
       maxFrames: t.maxFrames ?? 1,
       slots: t.slots,
       delayUnitMs: TFT_DELAY_UNIT_MS,
-      minDelayMs: TFT_DELAY_UNIT_MS,
+      minDelayMs: t.minDelayMs ?? TFT_DELAY_UNIT_MS,
       maxDelayMs: 255 * TFT_DELAY_UNIT_MS,
       chunkBytes: DATA_CHUNK_SIZE,
     };
@@ -514,7 +520,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   }
 
   override async setTftGeometry(id: string): Promise<void> {
-    this.requireCaptured('Screen setup');
+    this.requireCaptured('screen', 'Screen setup');
     if (this.variant.known)
       throw new UnsupportedFeatureError('tft', 'this model’s screen size is known');
     if (!SCREEN_CHOICES.some((g) => g.id === id))
@@ -535,7 +541,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
     onProgress?: ProgressCallback,
     opts: UploadOptions = {},
   ): Promise<void> {
-    this.requireCaptured('Screen upload');
+    this.requireCaptured('screen', 'Screen upload');
     const slot = opts.slot ?? 1;
     const info = await this.getTftInfo();
     if (info.geometryChoices && !info.geometryId)
@@ -621,7 +627,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   }
 
   override async syncClock(date: Date = new Date()): Promise<void> {
-    this.requireCaptured('Setting the clock');
+    this.requireCaptured('clock', 'Setting the clock');
     const s = this.s();
     await s.transaction(async () => {
       await s.command(Cmd.START);
@@ -638,13 +644,18 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   }
 
   override async getSystemSettings(): Promise<SystemSettings> {
-    return (await this.store.get<SystemSettings>(MIRROR.settings)) ?? { ...DEFAULT_SETTINGS };
+    return (
+      (await this.store.get<SystemSettings>(MIRROR.settings)) ?? {
+        ...DEFAULT_SETTINGS,
+        ...this.variant.limits?.settings,
+      }
+    );
   }
 
   override async setSystemSettings(settings: SystemSettings): Promise<void> {
-    this.requireCaptured('Changing keyboard settings');
+    this.requireCaptured('settings', 'Changing keyboard settings');
     const merged = { ...(await this.getSystemSettings()), ...settings };
-    const data = encodeSettingsData(merged);
+    const data = encodeSettingsData(merged, this.variant.limits?.lockFlag);
     const s = this.s();
     await s.transaction(async () => {
       await s.command(Cmd.START);
@@ -658,7 +669,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   override async restoreDefaults(
     scope: 'keymap' | 'fnLayer' | 'macros' | 'lighting',
   ): Promise<void> {
-    this.requireCaptured('Restoring defaults');
+    this.requireCaptured('keymap', 'Restoring defaults');
     switch (scope) {
       case 'keymap':
         return this.setKeymap({ layer: 'base', slots: {}, provenance: 'mirror' });

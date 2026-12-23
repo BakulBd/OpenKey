@@ -23,6 +23,7 @@ import type {
   EffectCatalog,
   KeyAction,
   KeyActionKind,
+  KeyTravel,
   Macro,
   MacroLimits,
   MacroPlayMode,
@@ -36,7 +37,7 @@ import type {
   StateStore,
   TransportMode,
 } from '@openkey/core';
-import { ansiKeys, ansiLayout } from '@openkey/devices';
+import { ansiKeys, ansiLayout, getLayout } from '@openkey/devices';
 import { LoggingTransport } from '@openkey/hid';
 import type { HidCollection, HidDeviceGroup, HidInterfaceInfo, HidTransport } from '@openkey/hid';
 import type {
@@ -46,6 +47,32 @@ import type {
   ProtocolDefinition,
 } from '../../registry.js';
 import { ADAPTER_API_VERSION } from '../../registry.js';
+import {
+  ACTUATION_CMD,
+  AULA_HE_RANGE,
+  MODES_CMD,
+  POLLING_RATES,
+  STATUS_CMD,
+  TriggerMode,
+  decodeModes,
+  decodeRange,
+  decodeStatus,
+  decodeTrigger,
+  editorTravel,
+  isRangeReply,
+  isRateReply,
+  isTriggerReply,
+  locksPacket,
+  rawToScale,
+  readRangePacket,
+  readRatePacket,
+  readTriggerPacket,
+  scaleToRaw,
+  triggerMode,
+  writeRatePacket,
+  writeTriggerPacket,
+} from './hall-effect.js';
+import type { NacodexStatus, TravelRange, TriggerRaw } from './hall-effect.js';
 
 /**
  * Lighting of Winbond-based gaming keyboards (USB vendor 0416, product string "Gaming Keyboard"):
@@ -68,24 +95,16 @@ export const REPORT_ID = 0x01;
 export const REPORT_BYTES = 63;
 export const LIGHTING_HEADER = [0x07, 0x00, 0x00, 0x00, 0x0e] as const;
 export const DEVICE_INFO_CMD = 0x0d;
-export const ACTUATION_CMD = 0x21;
 export const PRODUCT_NAME = 'Gaming Keyboard';
 
+/** One key's distances on the editor's 0–255 scale. */
 export interface WinbondActuation {
   actuationPoint: number;
   rtDown: number;
   rtUp: number;
   continuous: boolean;
-}
-
-/** Converts AULA HE 0.01 mm travel units (10..400) to the 0..255 ActuationStudio scale. */
-export function aulaHeRawToScale255(raw: number): number {
-  return clamp(Math.round((clamp(raw, 10, 400) * 255) / 400), 1, 255);
-}
-
-/** Converts 0..255 ActuationStudio scale to AULA HE 0.01 mm raw byte (10..255 = 0.10..2.55 mm). */
-export function scale255ToAulaHeRaw(v: number): number {
-  return clamp(Math.round((clamp(v, 0, 255) * 400) / 255), 10, 255);
+  /** The key has another function (such as several actions on one key) that OpenKey does not write. */
+  locked?: boolean;
 }
 
 export interface WinbondModel {
@@ -96,8 +115,11 @@ export interface WinbondModel {
   effects?: readonly number[];
   /** Features an owner confirmed on this model's hardware (see `fixtures/verification`). */
   verified?: readonly VerifiedFeature[];
-  /** Hall-effect AULA WIN60/68 HE generation (`hed.aulacn.com`): live 0x0D/0x07/0x09 reads + 0x21 actuation. */
-  hallEffect?: boolean;
+  /**
+   * Magnetic switches, with lighting and distances that can be read: `aula` is the WIN60/68 HE
+   * generation (`hed.aulacn.com`), `nacodex` the AJAZZ × NACODEX AK820 MAX.
+   */
+  hallEffect?: 'aula' | 'nacodex';
   /** Layout size for `ansiLayout` (defaults to 'tkl'). */
   layoutSize?: 'tkl' | 'full';
 }
@@ -129,7 +151,14 @@ export const MODELS: readonly WinbondModel[] = [
     vendorId: AULA_HE_VENDOR_ID,
     productId: 0xc365,
     model: 'AULA WIN60 HE / WIN68 HE',
-    hallEffect: true,
+    hallEffect: 'aula',
+  },
+  // lawnninja/ajazz820ctl (MIT), written for this keyboard: SG8994HERGB, Nuvoton M484, V1.13.17.
+  {
+    vendorId: VENDOR_ID,
+    productId: 0x7372,
+    model: 'AJAZZ AK820 MAX (NACODEX, magnetic)',
+    hallEffect: 'nacodex',
   },
 ];
 
@@ -172,6 +201,8 @@ export const MODES: readonly { id: number; name: string; speed: boolean; dirs: D
   // Shows the per-key table (Pulsar PCMK notes; the same command family).
   { id: 0x0a, name: 'Custom (per-key colours)', speed: false, dirs: [] },
 ];
+/** Only the AK820 MAX is known to have this one; the keyboard says so itself. */
+const ROLLING = { id: 0x05, name: 'Rolling', speed: true, dirs: [] as Direction[] };
 
 export const LEVEL_MAX = 4;
 
@@ -300,6 +331,9 @@ const WIN60_INDEX: Readonly<Record<string, number>> = {
 /** Keys whose place is unknown on the other AULA HE boards; they are drawn but not offered. */
 const WIN60_ONLY = new Set(['RShift', 'RAlt', 'Menu', 'RCtrl', 'Fn']);
 
+/** The AK820 MAX (NACODEX): 82 keys, each at its place in the 6 × 22 grid. */
+const NACODEX_LAYOUT = 'ajazz-ak820-max-nacodex';
+
 /** The picture and key indices of an AULA HE board. The WIN68 HE and KP-TE153 share the letter block. */
 function aulaHeLayout(model: string): KeyboardLayout {
   const win60 = model === 'AULA WIN60 HE';
@@ -328,7 +362,10 @@ function aulaHeLayout(model: string): KeyboardLayout {
 export const KEYMAP_CMD = 0x18;
 export const KEYS_PER_KEYMAP_PACKET = 14;
 export const FN_SLOT = 121;
-const FN_ENTRY = [0x01, 0x00, 0x00, 0x00] as const;
+/** The four bytes of one key, and the 132 entries of one layer in matrix order. */
+export type KeyTableEntry = readonly [number, number, number, number];
+export type KeyTable = readonly KeyTableEntry[];
+const FN_ENTRY: KeyTableEntry = [0x01, 0x00, 0x00, 0x00];
 
 /** Default layer of the official driver's QWERTY profile, by matrix index (−10 = the Fn key). */
 // prettier-ignore
@@ -383,6 +420,8 @@ export const MACRO_SLOTS = 10;
 export const MACRO_RECORD_BYTES = 256;
 const MACRO_HEADER_BYTES = 8;
 export const MACRO_MAX_EVENTS = (MACRO_RECORD_BYTES - MACRO_HEADER_BYTES) / 4;
+/** The AK820 MAX's own programs stop at 40 presses and releases. */
+export const NACODEX_MACRO_EVENTS = 40;
 const MACRO_PACKETS = [0x3a, 0x3a, 0x3a, 0x3a, 0x18] as const;
 const MACRO_RETRIES = 4;
 const MACRO_ACK_MS = 100;
@@ -410,7 +449,11 @@ export interface MacroPlay {
 }
 
 /** The 256-byte record of one macro (8-byte header, 248 bytes of events); delays are folded into the event before them. */
-export function macroRecord(macro: Macro | undefined, play: MacroPlay): Uint8Array {
+export function macroRecord(
+  macro: Macro | undefined,
+  play: MacroPlay,
+  maxEvents = MACRO_MAX_EVENTS,
+): Uint8Array {
   const record = new Uint8Array(MACRO_RECORD_BYTES);
   if (!macro || macro.events.length === 0) return record;
   const events: number[][] = [];
@@ -430,9 +473,9 @@ export function macroRecord(macro: Macro | undefined, play: MacroPlay): Uint8Arr
       events.push([e.usage, press, 0, 0]);
     } else events.push([MOUSE_CODES[e.button], press | 0x01, 0, 0]);
   }
-  if (events.length > MACRO_MAX_EVENTS)
+  if (events.length > maxEvents)
     throw new ProtocolError(
-      `A macro holds at most ${MACRO_MAX_EVENTS} presses and releases on this keyboard (this one has ${events.length}).`,
+      `A macro holds at most ${maxEvents} presses and releases on this keyboard (this one has ${events.length}).`,
     );
   const repeat = play.mode === 'repeat' ? clamp(play.repeat, 1, 255) : 1;
   record.set([0x00, MACRO_MODES[play.mode], 0x00, events.length * 4, 0x00, repeat, 0x00, 0x00]);
@@ -450,6 +493,29 @@ export function macroPackets(slot: number, record: Uint8Array): Uint8Array[] {
     at += len;
     return p;
   });
+}
+
+/**
+ * Base layer of the AK820 MAX (NACODEX). The keyboard cannot report its key map, so OpenKey writes
+ * every key out, as the official desktop driver does: what an all-zero entry means there is not
+ * confirmed. The knob's three functions and their Fn versions are the last six entries of the top
+ * row (ajazz820ctl, and the official desktop driver's key table).
+ */
+export const NACODEX_KNOB: Readonly<Record<number, KeyTableEntry>> = {
+  16: [0x07, 0x12, 0x00, 0x00],
+  17: [0x07, 0x11, 0x00, 0x00],
+  18: [0x07, 0x10, 0x00, 0x00],
+  19: [0x02, 0x02, 0x00, 0x00],
+  20: [0x03, 0x01, 0x00, 0x00],
+  21: [0x03, 0x00, 0x00, 0x00],
+};
+
+/** The 132 entries of the NACODEX base layer with nothing changed. */
+export function nacodexBaseTable(): KeyTable {
+  const usage = new Map(getLayout(NACODEX_LAYOUT).keys.map((k) => [k.slot, k.usage]));
+  return DEFAULT_KEYS.map((_, slot): KeyTableEntry =>
+    slot === FN_SLOT ? FN_ENTRY : (NACODEX_KNOB[slot] ?? [0x00, usage.get(slot) ?? 0, 0x00, 0x00]),
+  );
 }
 
 function keyEntry(slot: number, action: KeyAction | undefined): readonly number[] {
@@ -498,21 +564,46 @@ function keyEntry(slot: number, action: KeyAction | undefined): readonly number[
  * The MK870's model code is not known yet (Device Lab → Report → Run all checks), and its table is
  * not confirmed, so this list is empty and Fn-layer writes stay off. Nothing here is guessed.
  */
-export type FnFactoryTable = readonly (readonly [number, number, number, number])[];
-export const FN_FACTORY_TABLES = new Map<string, { fn1: FnFactoryTable; fn2?: FnFactoryTable }>();
+export const FN_FACTORY_TABLES = new Map<string, { fn1: KeyTable; fn2?: KeyTable }>();
 
-/** The ten key-map packets of one layer (without the report ID). */
+/**
+ * The ten key-map packets of one layer (without the report ID). With `factory`, a key that is not
+ * changed keeps that table's entry, byte for byte.
+ */
 export function keymapPackets(
   layer: number,
   slots: Record<number, KeyAction>,
-  factory?: FnFactoryTable,
+  factory?: KeyTable,
 ): Uint8Array[] {
-  const entries = DEFAULT_KEYS.map((_, i) =>
-    // On an Fn layer, an unchanged key keeps the factory entry, byte for byte.
-    factory && (slots[i] === undefined || slots[i]!.kind === 'default')
-      ? factory[i]!
-      : keyEntry(i, slots[i]),
+  return layerPackets(
+    layer,
+    DEFAULT_KEYS.map((_, i) =>
+      factory && (slots[i] === undefined || slots[i]!.kind === 'default')
+        ? factory[i]!
+        : keyEntry(i, slots[i]),
+    ),
   );
+}
+
+/** The base layer of the AK820 MAX (NACODEX); a macro key also carries what the key types itself. */
+export function nacodexKeymapPackets(slots: Record<number, KeyAction>): Uint8Array[] {
+  return layerPackets(
+    0,
+    nacodexBaseTable().map((own, i) => {
+      const a = slots[i];
+      if (!a || a.kind === 'default' || i === FN_SLOT) return own;
+      if (!own[1] || NACODEX_KNOB[i]) throw new ProtocolError(`There is no key at place ${i}.`);
+      if (a.kind === 'disabled')
+        throw new ProtocolError(
+          'How this keyboard stores a switched-off key is not confirmed, so OpenKey does not write one.',
+        );
+      const entry = keyEntry(i, a);
+      return a.kind === 'macro' ? [entry[0]!, own[1], entry[2]!, entry[3]!] : entry;
+    }),
+  );
+}
+
+function layerPackets(layer: number, entries: readonly (readonly number[])[]): Uint8Array[] {
   const out: Uint8Array[] = [];
   for (let n = 0; n * KEYS_PER_KEYMAP_PACKET < entries.length; n++) {
     const keys = entries.slice(n * KEYS_PER_KEYMAP_PACKET, (n + 1) * KEYS_PER_KEYMAP_PACKET);
@@ -583,8 +674,8 @@ const sourceRule = (g: { identity: DeviceIdentity }) =>
   g.identity.vendorId === VENDOR_ID && g.identity.productName.trim() === PRODUCT_NAME;
 
 /** The lighting packet, without the report ID. AULA HE swaps speed/brightness order (`[mode, speed, brightness]`). */
-export function lightingPacket(c: RgbConfig, speedFirst = false): Uint8Array {
-  const mode = MODES.find((m) => m.id === c.effect);
+export function lightingPacket(c: RgbConfig, speedFirst = false, modes = MODES): Uint8Array {
+  const mode = modes.find((m) => m.id === c.effect);
   if (!mode) throw new ProtocolError(`Effect ${c.effect} is not one of the keyboard’s effects.`);
   const p = new Uint8Array(REPORT_BYTES);
   const c2 = c.color2 ?? c.color;
@@ -704,13 +795,19 @@ export function modelCodeIn(reply: Uint8Array): string | undefined {
 const CHECK_TIMEOUT_MS = 500;
 /** Longest wait for the keyboard's echo of a key-map packet. */
 const KEYMAP_ACK_MS = 150;
+/** How long a magnetic keyboard may take to answer a question. */
+const ANSWER_MS = 350;
 
 export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriver {
   readonly protocolId = WINBOND_PROTOCOL_ID;
   readonly transport: TransportMode;
   private t: HidTransport | null = null;
   private layout: KeyboardLayout;
-  private readonly hallEffect: boolean;
+  private readonly hallEffect: WinbondModel['hallEffect'];
+  private range: TravelRange = AULA_HE_RANGE;
+  private lightTimer = 0;
+  /** AK820 MAX: what the keyboard says it has, and its key locks. */
+  private status: NacodexStatus | null = null;
   private detectedModel: string;
   private firmwareVersion: string | null = null;
 
@@ -718,22 +815,23 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
     private readonly group: HidDeviceGroup,
     private readonly iface: HidInterfaceInfo,
     readonly model: string,
-    private readonly modes: typeof MODES,
+    private modes: typeof MODES,
     private readonly opts: {
       store: StateStore;
       open: (i: HidInterfaceInfo) => Promise<HidTransport>;
       /** Features an owner confirmed on this model (`WinbondModel.verified`). */
       verified?: WinbondModel['verified'];
-      hallEffect?: boolean;
+      hallEffect?: WinbondModel['hallEffect'];
+      sleep?: (ms: number) => Promise<void>;
       layoutSize?: WinbondModel['layoutSize'];
     },
   ) {
     super();
     this.transport = group.transportHint;
-    this.hallEffect = !!opts.hallEffect;
+    this.hallEffect = opts.hallEffect;
     this.detectedModel = model;
     if (this.hallEffect) {
-      this.layout = aulaHeLayout(model);
+      this.layout = this.hallEffect === 'aula' ? aulaHeLayout(model) : getLayout(NACODEX_LAYOUT);
       return;
     }
     const size = opts.layoutSize ?? 'tkl';
@@ -759,7 +857,7 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
     // On MK870 (0416:C345), nothing is sent on connection so its lights never go dark.
     this.t = await this.opts.open(this.iface);
     if (!this.hallEffect) return;
-    // AULA WIN60/68 HE (2E3C:C365): read 0x0D device info string (two calls cover the FIFO cursor).
+    // The magnetic boards answer 0D with their model and firmware (two calls cover the FIFO cursor).
     for (let i = 0; i < 2; i++) {
       const req = new Uint8Array(REPORT_BYTES);
       req[0] = DEVICE_INFO_CMD;
@@ -774,9 +872,68 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
       const parsed = parseAulaHeInfo(text);
       if (parsed.model) this.detectedModel = parsed.model;
       if (parsed.firmware) this.firmwareVersion = parsed.firmware;
-      if (parsed.model && parsed.firmware) break;
+      if (parsed.firmware && (parsed.model || this.hallEffect === 'nacodex')) break;
     }
-    this.layout = aulaHeLayout(this.detectedModel);
+    if (this.hallEffect === 'aula') this.layout = aulaHeLayout(this.detectedModel);
+    else await this.readNacodex();
+  }
+
+  /** Asks for one answer, twice at most; other reports are skipped. */
+  private async ask(
+    packet: Uint8Array,
+    isReply: (r: Uint8Array) => boolean,
+    what: string,
+  ): Promise<Uint8Array> {
+    if (!this.t) throw new ProtocolError('Not connected');
+    for (let attempt = 0; attempt < 2; attempt++) {
+      this.t.drainInput();
+      await this.t.sendOutputReport(REPORT_ID, packet);
+      const deadline = Date.now() + ANSWER_MS;
+      for (;;) {
+        const r: Uint8Array | null = await this.t.readInputReport(
+          Math.max(1, deadline - Date.now()),
+        );
+        if (!r) break;
+        if (isReply(r)) return r;
+        if (Date.now() >= deadline) break;
+      }
+    }
+    throw new ProtocolError(`The keyboard did not answer when asked for its ${what}.`);
+  }
+
+  private query(command: number, sub: number, what: string): Promise<Uint8Array> {
+    const p = new Uint8Array(REPORT_BYTES);
+    p.set([command, sub]);
+    return this.ask(p, (r) => r[0] === command, what);
+  }
+
+  private async readStatus(): Promise<NacodexStatus> {
+    this.status = decodeStatus(await this.query(STATUS_CMD, 0, 'status'));
+    return this.status;
+  }
+
+  /** AK820 MAX: what it has, the effects it knows and the range of its switches. Four reads. */
+  private async readNacodex(): Promise<void> {
+    const { fine } = await this.readStatus();
+    const ids = decodeModes(await this.query(MODES_CMD, 0, 'lighting effects'));
+    if (ids)
+      this.modes = [...MODES, ROLLING].filter(
+        (m) => ids.includes(m.id) && (m.id !== CUSTOM_EFFECT || this.status!.customLight),
+      );
+    this.range = decodeRange(
+      await this.ask(readRangePacket(), isRangeReply, 'actuation range'),
+      fine,
+    );
+  }
+
+  /** AK820 MAX: waits (2 s at most) until the keyboard has stored the last change. */
+  private async settled(): Promise<void> {
+    const sleep = this.opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    for (let i = 0; i < 30 && (await this.readStatus()).storing; i++) await sleep(60);
+  }
+
+  private get hasPerKey(): boolean {
+    return this.hallEffect !== 'nacodex' || !!this.status?.customLight;
   }
 
   /** Driver model code the keyboard reported in the model check (only codes the driver lists). */
@@ -835,12 +992,12 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
       {
         safety: SafetyLevel.SAFE_PERSISTENT,
         source: this.hallEffect
-          ? 'Official AULA magnetic web driver (hed.aulacn.com) & sgtflixy/AulaControl: 07 01 read / 07 00 write'
+          ? `${this.heSource}: 07 01 read / 07 00 write`
           : cite(
               'rgb',
               '45 USB captures from an MK870 owner (OpenKey issue #13): every effect, direction, colour, brightness and speed, byte for byte the packet OpenKey sends',
             ),
-        value: `${this.modes.length - 1} effects, two colours, rainbow, brightness and speed 0–${LEVEL_MAX}, eight directions`,
+        value: `${this.modes.filter((m) => m.id !== CUSTOM_EFFECT).length} effects, two colours, rainbow, brightness and speed 0–${LEVEL_MAX}, eight directions`,
         note: this.hallEffect
           ? 'Read directly from the keyboard (07 01) and verified by read-back.'
           : 'The keyboard cannot report its lighting, so OpenKey shows what it last wrote. Changes made with the Fn shortcuts are not shown here.',
@@ -853,7 +1010,7 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
       {
         safety: SafetyLevel.SAFE_PERSISTENT,
         source: this.hallEffect
-          ? 'Official AULA magnetic web driver (hed.aulacn.com): 09 80 read / 09 00 write (8 × 54 B chunks)'
+          ? `${this.heSource}: 09 80 read / 09 00 write (8 × 54 B chunks)`
           : cite(
               'perKeyRgb',
               'DanielGibson’s Pulsar PCMK TKL notes (0416:B23C, same command family): command 09, 132-LED grid',
@@ -866,6 +1023,11 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
             : 'LED order from the official driver’s matrix, confirmed LED by LED on a sibling board (Pulsar PCMK). The keyboard cannot report its colours.',
       },
     );
+    if (!this.hasPerKey)
+      c.perKeyRgb = feature(FeatureStatus.NOT_SUPPORTED, {
+        confidence: Evidence.OBSERVED,
+        note: 'The keyboard says this firmware has no per-key colours.',
+      });
     if (this.hallEffect) return this.hallEffectCapabilities(c);
     c.keymap = configurable('mirror', true, level('keymap', Evidence.INFERRED), {
       safety: SafetyLevel.CAUTION,
@@ -923,22 +1085,82 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
     return c;
   }
 
+  private get heSource(): string {
+    return this.hallEffect === 'nacodex'
+      ? 'lawnninja/ajazz820ctl (MIT), written for this keyboard'
+      : 'Official AULA magnetic web driver (hed.aulacn.com) & sgtflixy/AulaControl';
+  }
+
   /**
-   * The AULA HE boards share the channel, lighting and grid, but not the key-map commands: on them
-   * `18` reads another table and Fn sits elsewhere, so nothing beyond lighting and travel is sent.
+   * The magnetic boards share the channel, lighting and grid. The AK820 MAX also takes the key-map
+   * and macro commands; on the AULA HE boards `18` reads another table and Fn sits elsewhere, so
+   * no key map or macro is sent there.
    */
   private hallEffectCapabilities(c: Capabilities): Capabilities {
-    c.actuation = configurable('device', true, Evidence.INFERRED, {
+    const nacodex = this.hallEffect === 'nacodex';
+    const mm = (raw: number) => (raw * this.range.unitMm).toFixed(2);
+    const travel = {
       safety: SafetyLevel.SAFE_PERSISTENT,
-      source:
-        'Official AULA magnetic web driver (hed.aulacn.com) & sgtflixy/AulaControl: 0x21 per-key actuation read (0x05) & write (0x08)',
-      note: 'Per-key Hall-effect actuation travel (0.10–2.55 mm in 0.01 mm steps) read from and verified back against 0x21.',
+      source: `${this.heSource}: command 21, read 18 05 and write 18 00 / 0C / 0D`,
+    };
+    c.actuation = configurable('device', true, Evidence.INFERRED, {
+      ...travel,
+      value: `${mm(this.range.min)}–${mm(this.range.max)} mm`,
+      note: 'Read from each key, and read again after every write.',
     });
+    c.rapidTrigger = configurable('device', true, Evidence.INFERRED, {
+      ...travel,
+      note: 'With one distance, or separate distances for press and release.',
+    });
+    if (nacodex) {
+      const locks = {
+        safety: SafetyLevel.SAFE_PERSISTENT,
+        source: `${this.heSource}: status 01, settings 14`,
+      };
+      c.winLock = configurable('device', true, Evidence.INFERRED, locks);
+      c.altLocks = configurable('device', true, Evidence.INFERRED, locks);
+      if (this.status?.pollingRate)
+        c.pollingRate = configurable('device', true, Evidence.INFERRED, {
+          safety: SafetyLevel.SAFE_PERSISTENT,
+          source: `${this.heSource}: command 21, 09`,
+          value: `${POLLING_RATES.map((k) => k * 1000).join(', ')} Hz`,
+        });
+    }
+    if (nacodex) return this.nacodexKeyCapabilities(c);
     for (const f of ['keymap', 'macros'] as const)
       c[f] = feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
         confidence: Evidence.UNKNOWN,
         note: 'How the AULA HE boards store this is not public yet. Use the official AULA web driver for it.',
       });
+    return c;
+  }
+
+  /** AK820 MAX (NACODEX): the base layer and macros, both write-only on the known firmware. */
+  private nacodexKeyCapabilities(c: Capabilities): Capabilities {
+    const written = {
+      safety: SafetyLevel.CAUTION,
+      source: `${this.heSource}, and the official AJAZZ desktop driver`,
+    };
+    c.keymap = configurable('mirror', true, Evidence.INFERRED, {
+      ...written,
+      source: `${written.source}: command 18`,
+      value: 'base layer: keys, keys with up to two modifiers, nine media keys, macros',
+      note: 'The keyboard cannot report its key map, so OpenKey shows what it last wrote. Saving writes the whole base layer and replaces remaps and advanced keys set in another program. The Fn key and the knob stay as they are. Restore the defaults to undo.',
+    });
+    c.fnLayer = feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
+      confidence: Evidence.UNKNOWN,
+      note: 'Writing the Fn layer replaces every Fn shortcut, and the factory list of them is not known. OpenKey leaves that layer alone.',
+    });
+    c.macros = configurable('mirror', true, Evidence.INFERRED, {
+      ...written,
+      source: `${written.source}: command 19`,
+      value: `${MACRO_SLOTS} macros of up to ${NACODEX_MACRO_EVENTS} presses and releases; play once, several times, toggle or while held`,
+      note: 'Stored on the keyboard: a macro plays once it is assigned to a key in the key map. The keyboard cannot report its macros; OpenKey shows what it last wrote.',
+    });
+    c.factoryDefaults = configurable('none', true, Evidence.INFERRED, {
+      ...written,
+      note: 'Restores the base layer by writing the key each place has from the factory; everything else stays as it is.',
+    });
     return c;
   }
 
@@ -995,23 +1217,19 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
 
   override async getRgbConfig(): Promise<RgbConfig> {
     if (this.hallEffect && this.t) {
-      const req = new Uint8Array(REPORT_BYTES);
-      req[0] = 0x07;
-      req[1] = 0x01;
-      this.t.drainInput();
-      await this.t.sendOutputReport(REPORT_ID, req);
-      const r = await this.t.readInputReport(250);
-      if (r && r[0] === 0x07 && (r[4] ?? 0) >= 11) {
-        return {
-          effect: r[5] ?? 0,
-          speed: clamp(r[6] ?? 2, 0, LEVEL_MAX),
-          brightness: clamp(r[7] ?? LEVEL_MAX, 0, LEVEL_MAX),
-          color: { r: r[8] ?? 255, g: r[9] ?? 255, b: r[10] ?? 255 },
-          color2: { r: r[11] ?? 0, g: r[12] ?? 0, b: r[13] ?? 255 },
-          direction: DIRECTION_FROM_CODE[r[14] ?? 0] ?? 'right',
-          colorful: (r[15] ?? 0) !== 0,
-        };
-      }
+      const r = await this.query(0x07, 0x01, 'lighting');
+      // The AULA boards keep the speed first, the AK820 MAX the brightness.
+      const [speed, brightness] = this.hallEffect === 'aula' ? [r[6]!, r[7]!] : [r[7]!, r[6]!];
+      this.lightTimer = r[17]!;
+      return {
+        effect: r[5]!,
+        speed: clamp(speed, 0, LEVEL_MAX),
+        brightness: clamp(brightness, 0, LEVEL_MAX),
+        color: { r: r[8]!, g: r[9]!, b: r[10]! },
+        color2: { r: r[11]!, g: r[12]!, b: r[13]! },
+        direction: DIRECTION_FROM_CODE[r[14]!] ?? 'right',
+        colorful: r[15] !== 0,
+      };
     }
     return (await this.opts.store.get<RgbConfig>(this.key)) ?? DEFAULT_CONFIG;
   }
@@ -1024,15 +1242,22 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
     const direction =
       mode && mode.dirs.length && !mode.dirs.includes(c.direction) ? mode.dirs[0]! : c.direction;
     const config = { ...c, direction };
+    const packet = lightingPacket(config, this.hallEffect === 'aula', this.modes);
+    if (this.hallEffect === 'nacodex') {
+      await this.getRgbConfig();
+      packet[17] = this.lightTimer; // kept as it is; its meaning is not confirmed
+    }
     this.t.drainInput();
-    await this.t.sendOutputReport(REPORT_ID, lightingPacket(config, this.hallEffect));
+    await this.t.sendOutputReport(REPORT_ID, packet);
+    if (this.hallEffect === 'nacodex') await this.settled();
     await this.opts.store.set(this.key, config);
   }
 
   readonly testGuide = 'docs/FL_ESPORTS_MK870.md';
 
+  /** The model query belongs to the FL Esports driver; the magnetic boards identify themselves. */
   listProtocolChecks(): readonly ProtocolCheckInfo[] {
-    return PROTOCOL_CHECKS;
+    return this.hallEffect ? [] : PROTOCOL_CHECKS;
   }
 
   /** Sends one read-only request and keeps only the shape of the answer (see core diagnostics). */
@@ -1084,7 +1309,10 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
   }
 
   override getKeyActionKinds(): readonly KeyActionKind[] {
-    return ['default', 'disabled', 'keyboard', 'special', 'macro'];
+    // What an empty entry does on the AK820 MAX (nothing, or the key's own letter) is not confirmed.
+    return this.hallEffect === 'nacodex'
+      ? ['default', 'keyboard', 'special', 'macro']
+      : ['default', 'disabled', 'keyboard', 'special', 'macro'];
   }
 
   override getMacroLimits(): MacroLimits {
@@ -1097,6 +1325,7 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
 
   /** Stores the macros, and writes the slots the current key map uses (others are cleared). */
   override async setMacros(macros: Macro[]): Promise<void> {
+    if (this.hallEffect === 'aula') return super.setMacros(macros);
     for (const m of macros)
       if (m.index < 0 || m.index >= MACRO_SLOTS)
         throw new ProtocolError(
@@ -1105,6 +1334,7 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
     // Encode everything first: nothing is sent if one macro does not fit.
     const records = this.macroRecords(macros, await this.layerBindings());
     await this.writeMacroSlots(records);
+    if (this.hallEffect === 'nacodex') await this.settled();
     await this.opts.store.set(`${this.key}/macros`, macros);
   }
 
@@ -1126,14 +1356,16 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
 
   private macroRecords(macros: Macro[], layers: Record<number, KeyAction>[]): Uint8Array[] {
     const plays = this.macroPlays(layers);
+    const nacodex = this.hallEffect === 'nacodex';
     return Array.from({ length: MACRO_SLOTS }, (_, i) => {
-      const play = plays.get(i);
-      return play
-        ? macroRecord(
-            macros.find((m) => m.index === i),
-            play,
-          )
-        : macroRecord(undefined, { mode: 'once', repeat: 1 });
+      const record = macroRecord(
+        plays.has(i) ? macros.find((m) => m.index === i) : undefined,
+        plays.get(i) ?? { mode: 'once', repeat: 1 },
+        nacodex ? NACODEX_MACRO_EVENTS : MACRO_MAX_EVENTS,
+      );
+      // The AK820 MAX repeats the slot number at the start of a macro that is in use.
+      if (nacodex && record[3]) record[0] = i;
+      return record;
     });
   }
 
@@ -1160,16 +1392,66 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
   }
 
   override getSettingsSchema(): SettingsSchema {
-    return { sleepTime: [...SLEEP_OPTIONS] };
+    if (!this.hallEffect) return { sleepTime: [...SLEEP_OPTIONS] };
+    return this.status?.pollingRate
+      ? { pollingRateHz: POLLING_RATES.map((k) => ({ value: k * 1000, label: `${k * 1000} Hz` })) }
+      : {};
+  }
+
+  override async getPollingRate(): Promise<number> {
+    if (!this.status?.pollingRate) return super.getPollingRate();
+    const code = (await this.ask(readRatePacket(), isRateReply, 'polling rate'))[6]!;
+    if (!POLLING_RATES.some((k) => k === code))
+      throw new ProtocolError('The keyboard reports an unknown polling rate.');
+    return code * 1000;
+  }
+
+  override async setPollingRate(hz: number): Promise<void> {
+    if (!this.t || !this.status?.pollingRate) return super.setPollingRate(hz);
+    const code = POLLING_RATES.find((k) => k * 1000 === hz);
+    if (!code) throw new ProtocolError(`This keyboard has no polling rate ${hz} Hz.`);
+    this.t.drainInput();
+    await this.t.sendOutputReport(REPORT_ID, writeRatePacket(code));
+    await this.settled();
+    if ((await this.getPollingRate()) !== hz)
+      throw new ReadbackMismatchError('The keyboard did not keep the new polling rate.');
   }
 
   override async getSystemSettings(): Promise<SystemSettings> {
+    if (this.hallEffect === 'nacodex') {
+      const { locks, pollingRate } = await this.readStatus();
+      return {
+        disableWinKey: !!locks[0],
+        disableAltF4: !!locks[2],
+        disableAltTab: !!locks[3],
+        ...(pollingRate ? { pollingRateHz: await this.getPollingRate() } : {}),
+      };
+    }
     return (await this.opts.store.get<SystemSettings>(`${this.key}/settings`)) ?? {};
+  }
+
+  private async setNacodexSettings(s: SystemSettings): Promise<void> {
+    const before = await this.getSystemSettings();
+    if (s.pollingRateHz !== undefined && s.pollingRateHz !== before.pollingRateHz)
+      await this.setPollingRate(s.pollingRateHz);
+    const locks: NacodexStatus['locks'] = [...this.status!.locks];
+    if (s.disableWinKey !== undefined) locks[0] = Number(s.disableWinKey);
+    if (s.disableAltF4 !== undefined) locks[2] = Number(s.disableAltF4);
+    if (s.disableAltTab !== undefined) locks[3] = Number(s.disableAltTab);
+    if (locks.every((v, i) => v === this.status!.locks[i])) return;
+    this.t!.drainInput();
+    await this.t!.sendOutputReport(REPORT_ID, locksPacket(locks));
+    await this.settled();
+    if (locks.some((v, i) => v !== this.status!.locks[i]))
+      throw new ReadbackMismatchError('The keyboard did not keep the new key locks.');
   }
 
   /** Sleep time in seconds (`SLEEP_OPTIONS` values); the lighting turns off at the same time. */
   override async setSystemSettings(settings: SystemSettings): Promise<void> {
     if (!this.t) throw new ProtocolError('Not connected');
+    if (this.hallEffect === 'nacodex') return this.setNacodexSettings(settings);
+    // On magnetic boards the sleep command of this family is not confirmed (it resets some of them).
+    if (this.hallEffect) return super.setSystemSettings(settings);
     const merged = { ...(await this.getSystemSettings()), ...settings };
     if (merged.sleepTime === undefined) return;
     const packet = sleepPacket(merged.sleepTime, merged.sleepTime);
@@ -1183,6 +1465,7 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
   }
 
   override getLayerIds(): readonly LayerId[] {
+    if (this.hallEffect) return ['base'];
     return this.fnTables?.fn2 ? ['base', 'fn', 'layer2'] : ['base', 'fn'];
   }
 
@@ -1194,8 +1477,13 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
 
   override async setKeymap(state: KeymapState): Promise<void> {
     if (!this.t) throw new ProtocolError('Not connected');
-    if (this.hallEffect)
-      throw new SafetyBlockedError('The key-map command of the AULA HE boards is not known.');
+    const nacodex = this.hallEffect === 'nacodex';
+    if (this.hallEffect && !nacodex)
+      throw new SafetyBlockedError('The key-map command of the magnetic boards is not known.');
+    if (nacodex && state.layer !== 'base')
+      throw new SafetyBlockedError(
+        'The Fn layer of this keyboard is not written: its factory list of shortcuts is not known.',
+      );
     const layer =
       state.layer === 'base' ? 0 : state.layer === 'fn' ? 1 : state.layer === 'layer2' ? 2 : -1;
     if (layer < 0) throw new ProtocolError(`Layer ${state.layer} does not exist on this keyboard.`);
@@ -1203,7 +1491,9 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
     // three-layer models and is written only with its confirmed factory table.
     const factory = layer === 1 ? this.fnTables?.fn1 : layer === 2 ? this.fnTables?.fn2 : undefined;
     if (layer === 2 && !factory) throw new SafetyBlockedError(this.fnBlockedReason);
-    const packets = keymapPackets(layer, state.slots, factory);
+    const packets = nacodex
+      ? nacodexKeymapPackets(state.slots)
+      : keymapPackets(layer, state.slots, factory);
     // Macros used by either layer are written first (as the official driver does), so no key
     // points at a slot that is not there yet; slots no layer uses any more are cleared.
     const before = await this.layerBindings();
@@ -1219,6 +1509,7 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
       await this.t.sendOutputReport(REPORT_ID, p);
       await this.waitForEcho(KEYMAP_CMD);
     }
+    if (nacodex) await this.settled();
     await this.opts.store.set(this.keymapKey(state.layer), {
       layer: state.layer,
       slots: state.slots,
@@ -1253,6 +1544,7 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
   }
 
   override async getPerKeyRgb(): Promise<PerKeyRgb> {
+    if (!this.hasPerKey) return super.getPerKeyRgb();
     if (this.hallEffect && this.t) {
       const req = new Uint8Array(REPORT_BYTES);
       req[0] = PER_KEY_CMD;
@@ -1286,6 +1578,7 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
   /** The eight colour packets, then the custom effect that shows them (as the vendor software does). */
   override async setPerKeyRgb(colors: PerKeyRgb): Promise<void> {
     if (!this.t) throw new ProtocolError('Not connected');
+    if (!this.hasPerKey) return super.setPerKeyRgb(colors);
     // The packets always carry every LED: keep the ones this picture does not show.
     const all = this.hallEffect ? { ...(await this.getPerKeyRgb()), ...colors } : colors;
     this.t.drainInput();
@@ -1296,74 +1589,85 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
     await this.opts.store.set(`${this.key}/per-key`, colors);
   }
 
-  /** Duck-typed Hall-effect actuation reader (0x21 0x00 0x00 0x00 0x18 0x05 [row] [col]). */
+  /** Duck-typed: what the switches accept, for the actuation editor. */
+  get travelMm(): KeyTravel | undefined {
+    return this.hallEffect && editorTravel(this.range);
+  }
+
+  private async readTrigger(slot: number): Promise<TriggerRaw> {
+    return decodeTrigger(await this.ask(readTriggerPacket(slot), isTriggerReply, 'key distances'));
+  }
+
+  /** Duck-typed: the distances of every key, read one by one. */
   async getActuations(): Promise<WinbondActuation[]> {
     if (!this.hallEffect || !this.t)
-      throw new ProtocolError('This Winbond keyboard is not a Hall-effect board.');
+      throw new ProtocolError('This keyboard has no magnetic switches.');
     const out: WinbondActuation[] = Array.from({ length: LED_COUNT }, () => ({
-      actuationPoint: aulaHeRawToScale255(40),
+      actuationPoint: 0,
       rtDown: 0,
       rtUp: 0,
       continuous: false,
+      locked: true,
     }));
-    for (const k of this.layout.keys) {
-      if (k.slot < 0 || k.slot >= LED_COUNT) continue;
-      const row = Math.floor(k.slot / 22);
-      const col = k.slot % 22;
-      const req = new Uint8Array(REPORT_BYTES);
-      req.set([ACTUATION_CMD, 0x00, 0x00, 0x00, 0x18, 0x05, row, col]);
-      this.t.drainInput();
-      await this.t.sendOutputReport(REPORT_ID, req);
-      const r = await this.t.readInputReport(150);
-      if (r && r[0] === ACTUATION_CMD) {
-        const raw = ((r[11] ?? 0) << 8) | (r[7] ?? 40);
-        if (raw >= 10 && raw <= 400) {
-          out[k.slot] = {
-            actuationPoint: aulaHeRawToScale255(raw),
-            rtDown: 0,
-            rtUp: 0,
-            continuous: false,
-          };
-        }
-      }
+    const modes: number[] = Object.values(TriggerMode);
+    for (const { slot } of this.layout.keys) {
+      if (slot < 0 || slot >= LED_COUNT) continue;
+      const t = await this.readTrigger(slot);
+      const rt = t.mode !== TriggerMode.STANDARD;
+      out[slot] = {
+        actuationPoint: rawToScale(t.travel, this.range),
+        rtDown: rt ? rawToScale(t.press, this.range) : 0,
+        rtUp: rt ? rawToScale(t.release, this.range) : 0,
+        continuous: false,
+        // Other modes give the key several actions; writing a distance would erase them.
+        ...(modes.includes(t.mode) ? {} : { locked: true }),
+      };
     }
     return out;
   }
 
-  /** Duck-typed Hall-effect actuation writer (0x21 0x00 0x00 0x00 0x18 [row] [col] 0x00 0x08 ...). */
+  /** Duck-typed: writes the given keys (keys with the same distances share a packet) and reads them again. */
   async setActuations(changes: Record<number, WinbondActuation>): Promise<void> {
     if (!this.hallEffect || !this.t)
-      throw new ProtocolError('This Winbond keyboard is not a Hall-effect board.');
-    const written: [number, number][] = [];
-    for (const [slotStr, v] of Object.entries(changes)) {
-      const slot = Number(slotStr);
-      if (slot < 0 || slot >= LED_COUNT) continue;
-      const row = Math.floor(slot / 22);
-      const col = slot % 22;
-      const raw = scale255ToAulaHeRaw(v.actuationPoint);
-      const p = new Uint8Array(REPORT_BYTES);
-      p.set([ACTUATION_CMD, 0x00, 0x00, 0x00, 0x18, row, col, 0x00, 0x08]);
-      p.set([raw, raw, raw, raw], 28);
+      throw new ProtocolError('This keyboard has no magnetic switches.');
+    const groups = new Map<string, { raw: TriggerRaw; slots: number[] }>();
+    for (const [key, v] of Object.entries(changes)) {
+      const slot = Number(key);
+      if (!this.layout.keys.some((k) => k.slot === slot) || v.locked) continue;
+      const press = v.rtDown ? scaleToRaw(v.rtDown, this.range, 1) : 0;
+      const release = !press ? 0 : v.rtUp ? scaleToRaw(v.rtUp, this.range, 1) : press;
+      const raw: TriggerRaw = {
+        mode: triggerMode(press, release),
+        travel: scaleToRaw(v.actuationPoint, this.range),
+        press,
+        release,
+      };
+      const id = Object.values(raw).join();
+      const group = groups.get(id) ?? { raw, slots: [] };
+      group.slots.push(slot);
+      groups.set(id, group);
+    }
+    for (const { raw, slots } of groups.values()) {
       this.t.drainInput();
-      await this.t.sendOutputReport(REPORT_ID, p);
+      await this.t.sendOutputReport(REPORT_ID, writeTriggerPacket(slots, raw));
       await this.waitForEcho(ACTUATION_CMD, 150);
-      written.push([slot, raw]);
     }
-    for (const [slot, expectedRaw] of written) {
-      const row = Math.floor(slot / 22);
-      const col = slot % 22;
-      const req = new Uint8Array(REPORT_BYTES);
-      req.set([ACTUATION_CMD, 0x00, 0x00, 0x00, 0x18, 0x05, row, col]);
-      this.t.drainInput();
-      await this.t.sendOutputReport(REPORT_ID, req);
-      const r = await this.t.readInputReport(150);
-      const got = r && r[0] === ACTUATION_CMD ? ((r[11] ?? 0) << 8) | (r[7] ?? 0) : -1;
-      if (got !== expectedRaw) {
-        throw new ReadbackMismatchError(
-          `AULA HE keyboard did not keep actuation for key slot ${slot} (wrote ${expectedRaw}, read ${got}).`,
-        );
+    if (this.hallEffect === 'nacodex' && groups.size) await this.settled();
+    const lost: number[] = [];
+    for (const { raw, slots } of groups.values())
+      for (const slot of slots) {
+        const back = await this.readTrigger(slot);
+        const kept =
+          back.mode === raw.mode &&
+          back.travel === raw.travel &&
+          (!raw.press || (back.press === raw.press && back.release === raw.release));
+        if (!kept) lost.push(slot);
       }
-    }
+    if (lost.length)
+      throw new ReadbackMismatchError(
+        `The keyboard did not keep the switch settings of ${lost.length} key(s).`,
+        { keys: lost },
+      );
   }
 }
 
@@ -1377,7 +1681,7 @@ export const winbondProtocol: ProtocolDefinition = {
     verification:
       'MK870 (0416:C345): lighting, per-key colours, base and FN1 key maps, macros and restore defaults verified by an owner from OpenKey (issue #13); lighting packets match 45 captures of the official app byte for byte. Sleep time decoded from the official FL Esports driver, not yet owner-tested.',
     safety:
-      'Nothing is sent while detecting: the keyboard is identified from its USB identity, product string and exact report layout. Nothing is sent on connection. Only the lighting, per-key, key-map, macro and sleep packets of the official driver are sent; features not yet owner-tested stay behind the experimental opt-in. The read-only model query runs only when the user starts a protocol check. The firmware-update (0B), serial-number (16) and LCD-firmware (22) commands are never sent.',
+      'Nothing is sent while detecting: the keyboard is identified from its USB identity, product string and exact report layout. Nothing is sent to the MK870 or PCMK on connection; the magnetic boards are asked for their model, status and ranges. Only the lighting, per-key, key-map, macro and sleep packets of the official driver are sent; features not yet owner-tested stay behind the experimental opt-in. The read-only model query runs only when the user starts a protocol check. The firmware-update (0B), serial-number (16), LCD-firmware (22), reset and calibration commands are never sent.',
     provenance: [
       {
         source: 'public-reverse-engineering',
@@ -1398,6 +1702,18 @@ export const winbondProtocol: ProtocolDefinition = {
         status: Evidence.OBSERVED,
       },
       {
+        source: 'public-reverse-engineering',
+        reference:
+          'lawnninja/ajazz820ctl (MIT; AJAZZ × NACODEX AK820 MAX, 0416:7372): status, lighting, actuation, Rapid Trigger, polling rate and key locks, the packets that reset the keyboard, and the key grid',
+        status: Evidence.INFERRED,
+      },
+      {
+        source: 'public-reverse-engineering',
+        reference:
+          'sgtflixy/AulaControl (Apache-2.0, facts only; AULA WIN60 HE): lighting, per-key colours, actuation capture of the web driver',
+        status: Evidence.OBSERVED,
+      },
+      {
         source: 'descriptor',
         reference:
           'MK870 0416:C345 support bundle: FF1B:0091 with input and output report 1 (63 B)',
@@ -1407,7 +1723,8 @@ export const winbondProtocol: ProtocolDefinition = {
     license: 'MIT',
     limitations: [
       'Verified by an MK870 owner: lighting (every effect), per-key colours, base and FN1 key maps, all 10 macro slots and restore defaults. Sleep time is not yet owner-tested; on the Pulsar PCMK only lighting and per-key are tested (by DanielGibson).',
-      'The lighting, key map, per-key colours, macros and sleep time cannot be read from the keyboard; OpenKey shows what it last wrote.',
+      'The lighting, key map, per-key colours, macros and sleep time cannot be read from the MK870 and PCMK; OpenKey shows what it last wrote. The magnetic boards report their lighting and distances.',
+      'AULA WIN60/68 HE: lighting, actuation and Rapid Trigger; no key map or macros. AJAZZ AK820 MAX (NACODEX): these, the base key map, macros, the polling rate and the Win, Alt+Tab and Alt+F4 locks; its Fn layer and dynamic keystrokes are not written.',
       'Key map: the default and FN1 layers (keys, two-modifier combinations, nine media keys, macros); the Fn shortcuts are built into the firmware and are not changed. A third “FN” layer (three-layer models) is written only with its confirmed factory table.',
       'Onboard layouts are switched on the keyboard (Fn+Tab, hold 3 s); OpenKey does not switch them from the computer.',
       'Macros: 10 slots of up to 62 presses and releases; the byte before the slot in a macro key’s entry is the 1 every key carries in the driver’s profiles (confirmed only for play once).',
@@ -1430,11 +1747,11 @@ export const winbondProtocol: ProtocolDefinition = {
   family: WINBOND_PROTOCOL_ID,
   priority: 42,
   supportedDevices:
-    'FL Esports MK870 (0416:C345), Pulsar PCMK TKL / KT108 (0416:B23C), AULA WIN60 HE / WIN68 HE (2E3C:C365); other 0416 "Gaming Keyboard" boards on request',
+    'FL Esports MK870 (0416:C345), Pulsar PCMK TKL / KT108 (0416:B23C), AULA WIN60 HE / WIN68 HE (2E3C:C365), AJAZZ × NACODEX AK820 MAX (0416:7372); other 0416 "Gaming Keyboard" boards on request',
   supportedFirmware: 'Winbond keyboard firmware with the FF1B:0091 channel',
   requiredUsagePages: [USAGE_PAGE],
   requiredReports: ['FF1B output id 1 63B'],
-  evidence: ['Mqlvin/keyboard-colour (MIT)'],
+  evidence: ['Mqlvin/keyboard-colour (MIT)', 'lawnninja/ajazz820ctl (MIT)'],
   probePlan: {
     operations: [],
     autoConsent: (g) =>
@@ -1509,7 +1826,8 @@ export const winbondProtocol: ProtocolDefinition = {
       store: opts.store,
       open: async (i) => new LoggingTransport(await group.openInterface(i), opts.log),
       verified: model?.verified,
-      ...(model?.hallEffect ? { hallEffect: true } : {}),
+      ...(model?.hallEffect ? { hallEffect: model.hallEffect } : {}),
+      ...(opts.sleep ? { sleep: opts.sleep } : {}),
       ...(model?.layoutSize ? { layoutSize: model.layoutSize } : {}),
     });
   },

@@ -1074,6 +1074,11 @@ pre.scroll {
   gap: 16px;
   align-items: start;
 }
+.studio-main {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
 .studio-side {
   position: sticky;
   top: 12px;
@@ -1082,6 +1087,51 @@ pre.scroll {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+.picker-key {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 150px;
+  max-width: 260px;
+}
+.dynamic-keys {
+  display: grid;
+  gap: 14px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+.dynamic-keys > li {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.dynamic-keys .row {
+  align-items: end;
+}
+.dynamic-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px;
+}
+.dynamic-stages label {
+  display: grid;
+  gap: 4px;
+  align-content: end;
+}
+.dynamic-stages select.on {
+  border-color: var(--accent);
+}
+.pair-chips {
+  margin-bottom: 12px;
+}
+.pair-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
 }
 .key-results {
   list-style: none;
@@ -2286,6 +2336,16 @@ a.dev-chip:hover {
 .editor-head .toolbar {
   padding-bottom: 6px;
   align-items: center;
+}
+.toolbar-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.toolbar-choice select {
+  width: auto;
 }
 .legend-help {
   flex-wrap: wrap;

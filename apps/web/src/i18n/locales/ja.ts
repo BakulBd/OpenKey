@@ -317,6 +317,43 @@ const m: Partial<Messages> = {
   'landing.any.tester': 'すべてのキーをテスト',
   'landing.any.tester.d': 'キーを一度ずつ押して、動作するキーを確認できます。',
   'landing.dir.typing': 'タイピング練習',
+
+  'act.socd.key1': '1つ目のキー',
+  'act.socd.key2': '2つ目のキー',
+  'act.socd.remove': 'ペアを削除',
+  'keymap.chooseKey': 'キーを選択',
+  'keymap.tapHold': 'タップと長押し',
+  'keymap.tapKey': 'タップしたとき',
+  'keymap.holdKey': '長押ししたとき',
+  'keymap.holdMs': '{ms} ms で長押しと判定',
+  'keymap.tapHoldHint': '1つのキーに2つの役割を持たせます。例：タップで Esc、長押しで左 Ctrl。',
+  'keymap.onOff': 'オン/オフキー',
+  'keymap.onOffKey': '押したままにするキー',
+  'keymap.onOffHint': '1回押すと選んだキーが押されたままになります。もう1回押すと離れます。',
+  'keymap.defaultIs': '既定：{action}',
+
+  'keymap.shape': 'Enterキー',
+  'keymap.shapeAnsi': '横長 (ANSI)',
+  'keymap.shapeIso': '縦長 (ISO)',
+
+  'keymap.dynamic': 'ダイナミックキーストローク',
+  'keymap.dynamicHint':
+    '1回の押下で、深さごとに最大4つのキーを送れます。例えば、Wを軽く押すと歩き、奥まで押すと走ります。',
+  'keymap.dynamicStart': '設定する',
+  'keymap.dynamicFirst': '1つ目の深さ: {mm} mm',
+  'keymap.dynamicSecond': '2つ目の深さ: {mm} mm',
+  'keymap.dynamicKey': 'キー {n}',
+  'keymap.dynamicRemove': 'キー {n} を削除',
+  'keymap.dynamicDown': '{mm} mm を越えて押したとき',
+  'keymap.dynamicUp': '{mm} mm を越えて戻したとき',
+  'keymap.dynamicAdd': 'キーを追加',
+  'keymap.dynamicHold':
+    '「ホールド」は次の深さまでキーを押し続けます。さらに続けるには、次の深さでも「ホールド」を選びます。',
+  'keymap.dynamicEmpty':
+    '「タップ」か「ホールド」を1つ以上選んでください。選ばないとこのキーは何もしません。',
+  'keymap.stage.none': 'なし',
+  'keymap.stage.tap': 'タップ',
+  'keymap.stage.hold': 'ホールド',
 };
 
 export default m;
