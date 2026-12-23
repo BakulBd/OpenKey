@@ -1,5 +1,6 @@
 import { useEditorRead } from '../shared/useEditorRead.js';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { deepEqual, isMouseDriver } from '@openkey/core';
 import type { FeatureId, SystemSettings, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
@@ -71,22 +72,9 @@ export default function DeviceSettings() {
   return (
     <div className="page">
       <PageHeader title={t('nav.deviceSettings')} lead={t('device.lead')} />
-      <Card title={t('device.identity')}>
-        <KV rows={device.info.fields.map((f) => [f.label, String(f.value)])} />
-        <details className="small sources">
-          <summary>{t('device.sources')}</summary>
-          <ul>
-            {device.info.fields.map((f) => (
-              <li key={f.key}>
-                <strong>{f.label}:</strong> <span className="muted">{f.source}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      </Card>
       {governing && !applied && pending}
       {governing && s && applied && (
-        <Card title={t('device.settings')}>
+        <Card>
           <div className="row wrap between">
             <SourceNote source={caps[governing].read === 'device' ? 'device' : 'mirror'} />
             <WriteGateNote gate={gate(governing)} />
@@ -189,19 +177,34 @@ export default function DeviceSettings() {
           applyLabel={t('common.apply')}
         />
       )}
-      <Card title={t('device.fixed')}>
+      {!governing && <p className="callout info">{t('device.nothing')}</p>}
+      <details className="disclosure" open={!governing}>
+        <summary>{t('device.identity')}</summary>
         <KV
-          rows={(['pollingRate', 'battery', 'encoder'] as const)
-            .filter((f) => caps[f].status !== 'UNKNOWN')
-            .map((f) => [
-              t(`feature.${f}`),
-              <span key={f} className="fixed-value">
-                {caps[f].value ?? t(`status.${caps[f].status}`)}
-                {caps[f].note && <span className="muted small">{caps[f].note}</span>}
-              </span>,
-            ])}
+          rows={[
+            ...device.info.fields.map((f) => [f.label, String(f.value)] as [string, string]),
+            ...(['pollingRate', 'battery', 'encoder'] as const)
+              .filter((f) => caps[f].status !== 'UNKNOWN' && !caps[f].write)
+              .map((f): [string, ReactNode] => [
+                t(`feature.${f}`),
+                <span key={f} className="fixed-value">
+                  {caps[f].value ?? t(`status.${caps[f].status}`)}
+                  {caps[f].note && <span className="muted small">{caps[f].note}</span>}
+                </span>,
+              ]),
+          ]}
         />
-      </Card>
+        <details className="small sources">
+          <summary>{t('device.sources')}</summary>
+          <ul>
+            {device.info.fields.map((f) => (
+              <li key={f.key}>
+                <strong>{f.label}:</strong> <span className="muted">{f.source}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      </details>
     </div>
   );
 }

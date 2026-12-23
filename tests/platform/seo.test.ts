@@ -40,6 +40,35 @@ describe('SEO, Open Graph & Programmatic Static Pages', () => {
     expect(types).toContain('SoftwareApplication');
   });
 
+  it('titles and descriptions fit a search result, and the app keeps the title of index.html', () => {
+    const plain = (s: string) =>
+      s
+        .replace(/&amp;/g, '&')
+        .replace(/&quot;/g, '"')
+        .trim();
+    const html = readFileSync(path.join(ROOT, 'apps/web/index.html'), 'utf8');
+    const title = plain(html.match(/<title>([^<]+)<\/title>/)![1]!);
+    const app = readFileSync(path.join(ROOT, 'apps/web/src/app/App.tsx'), 'utf8');
+    expect(app).toContain(`'${title}'`);
+    const pages = emitted.filter((f) => f.fileName.endsWith('.html'));
+    for (const [name, page] of [
+      ['index.html', html] as const,
+      ...pages.map((f) => [f.fileName, String(f.source)] as const),
+    ]) {
+      const t = plain(page.match(/<title>([^<]+)<\/title>/)![1]!);
+      const d = plain(page.match(/name="description"\s+content="([^"]+)"/)![1]!);
+      expect(t.length, `${name}: ${t}`).toBeLessThanOrEqual(65);
+      expect(d.length, `${name}: ${d}`).toBeLessThanOrEqual(160);
+    }
+  });
+
+  it('explains Bluetooth and the cable on a page the app links to', () => {
+    const guide = String(byName.get('guides/bluetooth-or-cable/index.html'));
+    expect(guide).toContain('Switch the keyboard to wired');
+    expect(guide).toContain('AULA F75');
+    expect(guide).not.toContain('mouse');
+  });
+
   it('main OG PNG and all brand OG PNGs are valid 1200x630 PNGs', () => {
     expect(pngDimensions(path.join(ROOT, 'apps/web/public/og.png'))).toEqual({
       width: 1200,
@@ -67,7 +96,7 @@ describe('SEO, Open Graph & Programmatic Static Pages', () => {
     expect(sitemap).toContain(`<loc>${SITE}/guides/linux-keyboard-configurator/</loc>`);
     expect(sitemap).toContain(`<loc>${SITE}/protocols/sparklink/</loc>`);
     expect(sitemap).toContain(`<loc>${SITE}/protocols/zmk-studio/</loc>`);
-    expect(byName.get('protocols/zmk-studio/index.html')).toContain('Web Serial Protocol');
+    expect(byName.get('protocols/zmk-studio/index.html')).toContain('Web Serial');
     expect(byName.get('keyboards/keychron-v1-max/index.html')).toContain(
       '/#/compat?model=3434%3A0913',
     );

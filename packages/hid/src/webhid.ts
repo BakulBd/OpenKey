@@ -1,4 +1,9 @@
-import { PermissionError, TransportError, WebHidUnavailableError } from '@openkey/core';
+import {
+  PermissionError,
+  TransportError,
+  WebHidUnavailableError,
+  isTypingOnly,
+} from '@openkey/core';
 import type { TransportMode } from '@openkey/core';
 import { InputQueue } from './input-queue.js';
 import type {
@@ -201,13 +206,21 @@ export function stripFeatureReportId(
   return bytes;
 }
 
-/** Known identity hints. Bus type is authoritative when the platform reports it (Linux). */
+/** Names keyboards give themselves over Bluetooth: "AK820 MAX BT5.0", "… BLE", "AULA-F99 5.0". */
+const BLUETOOTH_NAME = /bluetooth|\bBLE\b|\bBT(?:[\s_-]?\d|$)|[\s_-][345]\.\d$/i;
+
+/**
+ * Known identity hints. Bus type is authoritative when the platform reports it (Linux). A name that
+ * only sounds like Bluetooth counts when the device offers nothing but typing: there is no settings
+ * channel to lose then, while a wired keyboard with an odd name stays configurable.
+ */
 export function transportHintFromIdentity(
   vendorId: number,
   productId: number,
   productName: string,
+  typingOnly = false,
 ): TransportMode {
-  if (/dongle|receiver|2\.4g?|slipstream|omni/i.test(productName)) return '2.4ghz';
+  if (/dongle|receiver|2\.4g?|slipstream|\bomni\b/i.test(productName)) return '2.4ghz';
   if (vendorId === 0x1a2c && productId === 0x8fff) return '2.4ghz';
   if (vendorId === 0x1a2c && productId === 0xa036 && /MAX\s*5\.0|bluetooth/i.test(productName))
     return 'bluetooth';
@@ -216,6 +229,7 @@ export function transportHintFromIdentity(
   if (vendorId === 0x0c45 && productId === 0xfefe) return 'bluetooth';
   if (vendorId === 0x3554 && productId === 0xfa09) return '2.4ghz';
   if (vendorId === 0x3554 && (productId === 0xfa07 || productId === 0xfa08)) return 'bluetooth';
+  if (typingOnly && BLUETOOTH_NAME.test(productName.trim())) return 'bluetooth';
   return 'usb';
 }
 
@@ -302,7 +316,12 @@ export function groupHidDevices(devices: HIDDevice[]): HidDeviceGroup[] {
       },
       interfaces,
       backend: 'webhid' as const,
-      transportHint: transportHintFromIdentity(first.vendorId, first.productId, cleanName),
+      transportHint: transportHintFromIdentity(
+        first.vendorId,
+        first.productId,
+        cleanName,
+        isTypingOnly(interfaces),
+      ),
       async openInterface(iface: HidInterfaceInfo): Promise<HidTransport> {
         const dev = transports.get(iface);
         if (!dev) throw new TransportError('Interface does not belong to this device group');

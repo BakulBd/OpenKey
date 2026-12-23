@@ -51,14 +51,16 @@ export function CommandPalette({
     };
     const caps = kb.device?.caps ?? null;
     const list: Command[] = [];
-    if (!kb.session) {
+    // A keyboard nothing can be changed on is easily swapped for its wired connection.
+    if (!kb.session || kb.session.kind === 'unknown')
       list.push({
         id: 'connect',
-        label: t('action.connect'),
+        label: t(kb.session ? 'connect.another' : 'action.connect'),
         icon: 'plug',
-        keywords: 'connect keyboard webhid',
+        keywords: 'connect keyboard webhid cable switch',
         run: done(() => void kb.connect()),
       });
+    if (!kb.session) {
       list.push({
         id: 'demo',
         label: t('action.demo'),

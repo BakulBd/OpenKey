@@ -4,14 +4,59 @@ import type { CadenceStats } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
 import { Card, KV, PageHeader } from '../../components/ui.js';
+import { Tabs } from '../../components/Tabs.js';
 import { startReportMonitor } from '../../lib/monitor.js';
 
-type Mode = 'taps' | 'repeat' | 'reports';
+const MODES = ['taps', 'repeat', 'reports'] as const;
+type Mode = (typeof MODES)[number];
 const MIN_SAMPLES = 10;
+/** Gaps drawn in the live strip. */
+const STRIP = 60;
 
-function StatsTable({ s, expected }: { s: CadenceStats | null; expected?: number }) {
+/** The numbers most people want, large, with the last gaps drawn as they arrive. */
+function Live({ stamps, stats }: { stamps: number[]; stats: CadenceStats | null }) {
   const t = useT();
-  if (!s) return <p className="muted small">{t('latency.needSamples', { n: MIN_SAMPLES })}</p>;
+  const recent = stamps.slice(-STRIP - 1);
+  const gaps = recent.slice(1).map((at, i) => at - recent[i]!);
+  const top = Math.max(...gaps, 1);
+  return (
+    <>
+      <div className="gap-strip" aria-hidden="true">
+        {gaps.map((g, i) => (
+          <i
+            key={stamps.length - gaps.length + i}
+            style={{ height: `${Math.max(3, (g / top) * 100)}%` }}
+          />
+        ))}
+      </div>
+      {stats ? (
+        <dl className="run-stats">
+          <div>
+            <dt>{t('latency.typical')}</dt>
+            <dd>{stats.medianMs.toFixed(1)} ms</dd>
+          </div>
+          <div>
+            <dt>{t('latency.steady')}</dt>
+            <dd>± {stats.jitterMs.toFixed(1)} ms</dd>
+          </div>
+          <div>
+            <dt>{t('latency.measuredRate')}</dt>
+            <dd>
+              {Number.isFinite(stats.measuredRateHz)
+                ? `${stats.measuredRateHz.toFixed(0)} /s`
+                : '—'}
+            </dd>
+          </div>
+        </dl>
+      ) : (
+        <p role="status">{t('latency.progress', { n: stamps.length, total: MIN_SAMPLES })}</p>
+      )}
+    </>
+  );
+}
+
+function AllNumbers({ s }: { s: CadenceStats }) {
+  const t = useT();
   const ms = (v: number) => `${v.toFixed(2)} ms`;
   return (
     <KV
@@ -24,16 +69,6 @@ function StatsTable({ s, expected }: { s: CadenceStats | null; expected?: number
         [t('latency.min'), ms(s.minMs)],
         [t('latency.max'), ms(s.maxMs)],
         [t('latency.jitter'), ms(s.jitterMs)],
-        [
-          t('latency.missed'),
-          s.missed === null
-            ? t('latency.noExpected')
-            : `${s.missed}${expected ? ` (> ${(expected * 1.5).toFixed(1)} ms)` : ''}`,
-        ],
-        [
-          t('latency.measuredRate'),
-          Number.isFinite(s.measuredRateHz) ? `${s.measuredRateHz.toFixed(0)} /s` : '—',
-        ],
       ]}
     />
   );
@@ -87,41 +122,25 @@ export default function LatencyLab() {
 
   const stats = stamps.length >= MIN_SAMPLES ? cadenceStats(stamps) : null;
   const declared = device?.caps.pollingRate;
+  const realDevice = !!device && !device.demo;
 
   return (
     <div className="page">
       <PageHeader title={t('nav.latency')} lead={t('latency.lead')} />
-      <div className="grid2">
-        <Card title={t('latency.declared')}>
-          <p>
-            {declared && declared.status !== 'UNKNOWN'
-              ? declared.value
-              : t('latency.declaredUnknown')}
-          </p>
-          <p className="small muted">{t('latency.declaredNote')}</p>
-          <h3 className="h3">{t('latency.configurable')}</h3>
-          <p>{declared?.write ? t('status.CONFIGURABLE') : t('latency.notConfigurable')}</p>
-        </Card>
-        <Card title={t('latency.measure')}>
-          <div className="tabs" role="tablist">
-            {(['taps', 'repeat', 'reports'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                role="tab"
-                aria-selected={mode === m}
-                className={`tab ${mode === m ? 'on' : ''}`}
-                onClick={() => {
-                  setRunning(false);
-                  setMode(m);
-                }}
-              >
-                {t(`latency.mode.${m}`)}
-              </button>
-            ))}
-          </div>
-          <p className="small">{t(`latency.mode.${mode}.help`)}</p>
-          {mode === 'reports' && (!device || device.demo) && (
+      <Card>
+        <Tabs
+          label={t('nav.latency')}
+          tabs={MODES.map((m) => [m, t(`latency.mode.${m}`)] as const)}
+          value={mode}
+          onChange={(m) => {
+            setRunning(false);
+            setStamps([]);
+            setMode(m);
+          }}
+        />
+        <div role="tabpanel" id={`panel-${mode}`} aria-labelledby={`tab-${mode}`}>
+          <p>{t(`latency.mode.${mode}.help`)}</p>
+          {mode === 'reports' && !realDevice && (
             <p className="callout info small">{t('latency.reportsNeedDevice')}</p>
           )}
           {mode === 'reports' && reportsAvailable === 0 && (
@@ -131,17 +150,39 @@ export default function LatencyLab() {
             type="button"
             className={`btn ${running ? 'danger' : 'primary'}`}
             aria-pressed={running}
-            disabled={mode === 'reports' && (!device || device.demo)}
+            disabled={mode === 'reports' && !realDevice}
             onClick={() => setRunning(!running)}
           >
             {running ? t('latency.stop') : t('latency.start')}
           </button>
-        </Card>
-      </div>
-      <Card title={t('latency.results')}>
-        <StatsTable s={stats} />
-        <p className="small muted">{t(`latency.caveat.${mode}`)}</p>
+          {(running || stamps.length > 0) && <Live stamps={stamps} stats={stats} />}
+          {stats && (
+            <>
+              <p className="small muted">{t(`latency.caveat.${mode}`)}</p>
+              <details className="disclosure">
+                <summary>{t('latency.all')}</summary>
+                <AllNumbers s={stats} />
+              </details>
+            </>
+          )}
+        </div>
       </Card>
+      <details className="disclosure">
+        <summary>{t('latency.declared')}</summary>
+        <p>
+          {declared && declared.status !== 'UNKNOWN'
+            ? declared.value
+            : t('latency.declaredUnknown')}
+        </p>
+        <p className="small muted">{t('latency.declaredNote')}</p>
+        <p>
+          {declared?.write ? (
+            <a href="#/settings-device">{t('latency.canChange')}</a>
+          ) : (
+            t('latency.notConfigurable')
+          )}
+        </p>
+      </details>
     </div>
   );
 }

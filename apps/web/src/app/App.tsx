@@ -8,7 +8,7 @@ import type { ProviderMessages } from '../state/keyboard.js';
 import { ROUTES, routeVisibility } from './routes.js';
 import { href, useRoute } from './router.js';
 import { Landing } from '../features/landing/Landing.js';
-import { ConnectPrompt } from '../features/connect/ConnectPrompt.js';
+import { ConnectPrompt, NotOnThisKeyboard } from '../features/connect/ConnectPrompt.js';
 import { ResearchNeeded } from '../features/connect/ResearchNeeded.js';
 import { CommandPalette } from './CommandPalette.js';
 import { Footer } from './Footer.js';
@@ -17,6 +17,7 @@ import { Icon } from '../components/Icon.js';
 import { Loading } from '../components/ui.js';
 import { applyTheme } from '../state/theme.js';
 import { UpdateBanner } from './UpdateBanner.js';
+import { linkKey } from '../state/status.js';
 import { StatusBar } from './StatusBar.js';
 import { Dialog } from '../components/Dialog.js';
 import { ErrorBoundary } from '../components/ErrorBoundary.js';
@@ -177,12 +178,12 @@ function App() {
   const activeVis = active
     ? routeVisibility(active, caps, !!device, !!session, device?.driver)
     : 'hide';
-  // Preserve the optimized homepage SEO title on 'home'; update only for sub-views without mutating OG tags.
+  // The start page keeps the title of index.html (tests/platform/seo.test.ts compares them).
   const pageTitle = active && route !== 'home' ? t(active.label) : null;
   useEffect(() => {
     document.title = pageTitle
       ? `${pageTitle} · OpenKey`
-      : 'OpenKey — Open-Source WebHID Keyboard Configurator (Hall Effect, RGB, VIA, Vial & TFT)';
+      : 'OpenKey: Online Keyboard Configurator for Keys, RGB & Macros';
   }, [pageTitle]);
 
   const palette = paletteOpen && (
@@ -329,7 +330,12 @@ function App() {
           <StatusBar />
         </header>
         <main id="main" tabIndex={-1}>
-          {needsConnect ? (
+          {needsConnect && device ? (
+            <NotOnThisKeyboard
+              route={active}
+              open={visible.filter((x) => x.r.section === 'device').map((x) => x.r)}
+            />
+          ) : needsConnect ? (
             <ConnectPrompt />
           ) : activeVis === 'research' ? (
             <ResearchNeeded route={active} />
@@ -409,7 +415,11 @@ function DeviceChip() {
   const name = device?.info.model ?? (session.group.identity.productName || t('dev.unnamed'));
   const link = device?.demo
     ? t('mode.simulated')
-    : (device?.info.transport ?? session.group.transportHint).toUpperCase();
+    : t(
+        session.kind === 'device'
+          ? linkKey(session.info.transport)
+          : linkKey(session.group.transportHint, session.cable),
+      );
   const chip = device?.chip;
   return (
     <a className="dev-chip" href={href('overview')}>
@@ -417,7 +427,7 @@ function DeviceChip() {
       <div className="muted small">
         {link}
         {chip ? ` · ${chip}` : ''}
-        {status.identity && status.identity !== 'simulated'
+        {status.identity && status.identity !== 'simulated' && status.mode === 'hardware'
           ? ` · ${t(`identity.${status.identity}`)}`
           : ''}
         {device && device.info.firmware.version

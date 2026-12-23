@@ -8,6 +8,7 @@ import { decimateFrames } from './gif.js';
 export * from './image.js';
 export * from './rgb565.js';
 export * from './gif.js';
+export * from './gif-encode.js';
 export * from './patterns.js';
 
 export interface PrepareOptions {

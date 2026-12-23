@@ -40,6 +40,18 @@ describe('screen animation gallery', () => {
       expect(maxDiff(at(0), at(0.25))).toBeGreaterThan(20);
     });
 
+    it(`${a.id}: fills wide and tall screens, not only square ones`, () => {
+      for (const [w, h] of [
+        [240, 135],
+        [80, 160],
+      ] as const)
+        for (const t of [0, 0.37, 0.8]) {
+          const img = createImage(w, h);
+          a.paint(img, t);
+          expect(img.data.some((_, i) => i % 4 !== 3 && _ > 40)).toBe(true);
+        }
+    });
+
     it(`${a.id}: fits the AK820 screen limits and is not blank`, () => {
       const frames = renderGallery(a.id, 128, 128);
       expect(frames).toHaveLength(a.frames);

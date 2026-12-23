@@ -214,7 +214,7 @@ td .badge { margin: 0; white-space: nowrap; }
 }
 .item-card strong { font: 600 1.05rem/1.35 var(--legend); overflow-wrap: anywhere; }
 .item-card:hover strong { text-decoration: underline; text-underline-offset: 3px; }
-.item-card p { margin: 0; font-size: 0.94rem; color: var(--muted); }
+.item-card p { margin: 0; font-size: 0.94rem; color: var(--muted); overflow-wrap: anywhere; }
 code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; }
 pre { background: var(--raised); border-radius: 7px; padding: 12px 14px; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.95rem; }
@@ -247,6 +247,25 @@ const FONTS: [served: string, file: string][] = [
   ['atkinson-hyperlegible-next', 'atkinson-hyperlegible-next-latin-wght-normal'],
 ];
 
+/** Search results cut titles at about 60 characters and descriptions at about 160. */
+const TITLE_MAX = 65;
+const DESCRIPTION_MAX = 158;
+
+/** Shortens a text at a word, so nothing ends in the middle of one. */
+export function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max - 1).replace(/[\s,;:.(–—/-]+\S*$/, '')}…`;
+}
+
+/** The first wording that fits a search result, with the site name; the last one is shortened. */
+function fitTitle(...wordings: string[]): string {
+  const site = ' · OpenKey';
+  const fits = wordings.find((w) => w.length + site.length <= TITLE_MAX);
+  return (fits ?? clip(wordings.at(-1)!, TITLE_MAX - site.length)) + site;
+}
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
 interface PageOpts {
   siteUrl: string;
   canonicalPath: string; // e.g. '/brands/ajazz/'
@@ -261,6 +280,7 @@ interface PageOpts {
 
 function renderLayout(opts: PageOpts): string {
   const canonical = `${opts.siteUrl}${opts.canonicalPath}`;
+  const description = clip(opts.description, DESCRIPTION_MAX);
   const ogImg = `${opts.siteUrl}${opts.ogImage ?? '/og.png'}`;
   const breadcrumbLd = {
     '@type': 'BreadcrumbList',
@@ -288,7 +308,7 @@ function renderLayout(opts: PageOpts): string {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${esc(opts.title)}</title>
-  <meta name="description" content="${esc(opts.description)}" />
+  <meta name="description" content="${esc(description)}" />
   <meta name="robots" content="${opts.noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1'}" />
   <meta name="theme-color" content="#151817" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#e6e8e6" media="(prefers-color-scheme: light)" />
@@ -296,7 +316,7 @@ function renderLayout(opts: PageOpts): string {
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="OpenKey" />
   <meta property="og:title" content="${esc(opts.title)}" />
-  <meta property="og:description" content="${esc(opts.description)}" />
+  <meta property="og:description" content="${esc(description)}" />
   <meta property="og:url" content="${esc(canonical)}" />
   <meta property="og:image" content="${esc(ogImg)}" />
   <meta property="og:image:type" content="image/png" />
@@ -304,7 +324,7 @@ function renderLayout(opts: PageOpts): string {
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${esc(opts.title)}" />
-  <meta name="twitter:description" content="${esc(opts.description)}" />
+  <meta name="twitter:description" content="${esc(description)}" />
   <meta name="twitter:image" content="${esc(ogImg)}" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/seo.css" />
@@ -390,6 +410,17 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
     source: readFileSync(path.join(ROOT, 'apps/web/src/fonts/OFL.txt'), 'utf8'),
   });
 
+  const wirelessModels = [
+    ...new Set(
+      CATALOG.filter(
+        (e) =>
+          e.link !== 'usb' &&
+          !['research', 'unsupported'].includes(e.status) &&
+          !/mouse|battery only/i.test(e.model),
+      ).map((e) => `${e.brand} ${e.model}`),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
+
   // 1. Pillar Guides
   const guides: {
     slug: string;
@@ -399,8 +430,87 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
     bodyHtml: string;
   }[] = [
     {
+      slug: 'bluetooth-or-cable',
+      title: 'Bluetooth or Cable? Changing Keyboard Settings · OpenKey',
+      h1: 'Bluetooth or cable? Why keyboard settings need USB',
+      description:
+        'Over Bluetooth a keyboard can type, but its lighting, keys and macros are changed through the USB cable. How to switch to the cable in three steps.',
+      bodyHtml: `
+        <h1>Bluetooth or cable? Why keyboard settings need USB</h1>
+        <p class="lead">For typing, use whichever you like. To change keys, lighting or macros, plug in the USB cable: over Bluetooth, most keyboards offer the computer typing and nothing else.</p>
+        <h2>Switch to the cable in three steps</h2>
+        <ol>
+          <li><strong>Plug in the USB cable.</strong> Use the one that came with the keyboard if you can. Some cables only charge and carry no data.</li>
+          <li><strong>Switch the keyboard to wired.</strong> Look for a small switch on the back or side, often marked USB, Cable or Off. Without one, the keyboard changes over by itself or with an Fn shortcut from its manual.</li>
+          <li><strong>Open OpenKey and press “Connect keyboard”.</strong> The browser shows a list. The wired entry usually has no “BT”, “5.0” or “2.4G” in its name.</li>
+        </ol>
+        <div class="actions">
+          <a class="cta" href="/">Connect a keyboard</a>
+          <a class="btn-ghost" href="/#doctor">Check my connection</a>
+        </div>
+        <h2>What each connection can do</h2>
+        <table>
+          <thead><tr><th>Connection</th><th>Typing</th><th>Changing settings</th></tr></thead>
+          <tbody>
+            <tr><td>USB cable</td><td>Yes</td><td>Yes, on supported keyboards</td></tr>
+            <tr><td>2.4 GHz receiver</td><td>Yes</td><td>Only on some keyboards, and often only part of the settings</td></tr>
+            <tr><td>Bluetooth</td><td>Yes</td><td>Almost never</td></tr>
+          </tbody>
+        </table>
+        <h2>Keyboards that answer without the cable</h2>
+        <p>OpenKey has a way to talk to these over their receiver or Bluetooth. Expect fewer settings than over USB, and press a key first if the keyboard is asleep.</p>
+        <ul>
+          ${wirelessModels.map((m) => `<li>${esc(m)}</li>`).join('')}
+        </ul>
+        <h2>The keyboard is not in the browser’s list</h2>
+        <p>Over Bluetooth this is normal: the browser keeps plain typing devices out of the list. With the cable in, check that the switch is on wired, try another cable or USB port, and close the keyboard maker’s own software. On Linux, do the <a href="/guides/linux-keyboard-configurator/">one-time setup</a>.</p>
+        <h2>Going back to Bluetooth</h2>
+        <p>Unplug the cable and move the switch back. Most keyboards save their settings on board, so your changes stay.</p>
+      `,
+    },
+    {
+      slug: 'typing-practice',
+      title: 'Learn Touch Typing and Test Your Speed, Free · OpenKey',
+      h1: 'Learn to type with ten fingers',
+      description:
+        'A free typing course in the browser: short lessons for every finger, a typing speed test, and practice made from the keys you miss. No account.',
+      bodyHtml: `
+        <h1>Learn to type with ten fingers</h1>
+        <p class="lead">Fast typing is mostly not looking down. Each finger has its own keys, and after a while the hands know them. OpenKey teaches this in short lessons and shows which finger to use for every letter. It works with any keyboard; nothing has to be connected.</p>
+        <div class="actions">
+          <a class="cta" href="/#typing">Start the first lesson</a>
+          <a class="btn-ghost" href="/#typing">Test my speed</a>
+        </div>
+        <h2>Which finger presses which key</h2>
+        <p>Rest your fingers on A S D F and J K L ;. The small bumps on F and J let you find this row without looking. This is the US layout:</p>
+        <table>
+          <thead><tr><th>Finger</th><th>Left hand</th><th>Right hand</th></tr></thead>
+          <tbody>
+            <tr><td>Little finger</td><td>1 Q A Z, Tab, Shift</td><td>0 P ; /, Enter, Shift</td></tr>
+            <tr><td>Ring finger</td><td>2 W S X</td><td>9 O L .</td></tr>
+            <tr><td>Middle finger</td><td>3 E D C</td><td>8 I K ,</td></tr>
+            <tr><td>Index finger</td><td>4 5 R T F G V B</td><td>6 7 Y U H J N M</td></tr>
+            <tr><td>Thumb</td><td colspan="2">Space</td></tr>
+          </tbody>
+        </table>
+        <h2>How to practise</h2>
+        <ol>
+          <li><strong>Ten minutes a day beats an hour on Sunday.</strong> The fingers learn between the sessions.</li>
+          <li><strong>Go slowly enough to hit the right key.</strong> Speed comes by itself; wrong movements have to be unlearned.</li>
+          <li><strong>Look at the screen, not at your hands.</strong> The drawing on the page shows the next key and the finger for it.</li>
+          <li><strong>Repeat the keys you miss.</strong> OpenKey remembers them in your browser and can make a practice text out of them.</li>
+        </ol>
+        <h2>What the speed test measures</h2>
+        <p>Typing speed is given in words per minute, where a word is five characters, spaces included. The test also shows how many key presses were right the first time. Lessons follow US, UK, German, French, Spanish, Russian, Dvorak and Colemak layouts.</p>
+        <h2>Is it private?</h2>
+        <p>Yes. The page runs in your browser. What you type and your results are not sent anywhere.</p>
+        <h2>Some letters appear twice, or not at all</h2>
+        <p>If one key press gives two letters, the switch may be dirty or worn. Check it in the <a href="/guides/keyboard-tester-latency/">keyboard tester</a>.</p>
+      `,
+    },
+    {
       slug: 'hall-effect-keyboards',
-      title: 'Hall Effect Keyboard WebHID Configurator Guide (Rapid Trigger & Actuation) · OpenKey',
+      title: 'Hall Effect Keyboards: Actuation and Rapid Trigger · OpenKey',
       h1: 'Hall Effect & Magnetic Keyboard Configuration in the Browser',
       description:
         'Configure per-key actuation (0.05–4.0 mm), Rapid Trigger, Continuous RT, SOCD, deadzones, and 8000 Hz polling on Linux, macOS, and Windows over WebHID, without the vendor’s software.',
@@ -434,11 +544,10 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
     },
     {
       slug: 'linux-keyboard-configurator',
-      title:
-        'Linux Keyboard Configurator Guide (WebHID, udev Rules & Arch/Ubuntu/Fedora) · OpenKey',
+      title: 'Keyboard Configurator for Linux, Without Wine · OpenKey',
       h1: 'Configure Gaming & Mechanical Keyboards Natively on Linux',
       description:
-        'Configure AJAZZ, Royal Kludge, MADLIONS, AULA, Dareu, Akko, MonsGeek, Corsair, Razer, Logitech, Keychron, and QMK/VIA keyboards natively on Arch, CachyOS, Ubuntu, and Fedora without Wine or VMs.',
+        'Set up AJAZZ, Royal Kludge, AULA, Akko, Keychron, Razer and VIA keyboards on Ubuntu, Fedora and Arch in the browser. One command, no Wine, no virtual machine.',
       bodyHtml: `
         <h1>Configure Gaming &amp; Mechanical Keyboards Natively on Linux</h1>
         <p class="lead">Most keyboard makers only ship Windows Electron apps. OpenKey communicates directly with your keyboard over Linux <code>hidraw</code> through Chromium WebHID — no Wine, no virtual machines, no root daemon.</p>
@@ -464,7 +573,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
     },
     {
       slug: 'via-vial-qmk-zmk',
-      title: 'VIA, Vial, QMK & ZMK Browser Keyboard Configurator Guide · OpenKey',
+      title: 'VIA, Vial, QMK and ZMK in One Browser App · OpenKey',
       h1: 'VIA, Vial, QMK & ZMK Studio in One Local-First Browser App',
       description:
         'Remap layers, encoders, macros, tap dance, combos, key overrides, QMK settings, and ZMK Studio wireless split layouts across 2,021+ VIA keyboards without an account.',
@@ -487,7 +596,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
     },
     {
       slug: 'keyboard-tester-latency',
-      title: 'Online Keyboard Tester, Switch Chatter Detector & Polling Latency Lab · OpenKey',
+      title: 'Online Keyboard Tester: Keys, Chatter, Polling Rate · OpenKey',
       h1: 'Online Keyboard Tester, Switch Chatter & 8000 Hz Polling Lab',
       description:
         'Test every key switch, N-key rollover (NKRO), double-click switch chatter, and real USB polling rate (125–8000 Hz) locally in your browser without tracking.',
@@ -510,24 +619,24 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
     },
     {
       slug: 'rgb-macros-tft-screen',
-      title: 'Per-Key RGB Pattern Studio, Onboard Macros & Keyboard TFT Screen GIF Guide · OpenKey',
-      h1: 'Per-Key RGB Pattern Studio, Macros & 57 Animated TFT Screen Themes',
+      title: 'Per-Key RGB, Macros and Keyboard Screen GIFs · OpenKey',
+      h1: 'Per-key lighting, macros and pictures for your keyboard’s screen',
       description:
-        'Paint custom per-key RGB waves and reactive themes, record hardware macros, and upload animated GIFs or 57 built-in procedural wallpapers to AJAZZ AK820 Pro/MAX and Zuoya GMK87 LCD screens.',
+        'Paint every key, record macros, and put GIFs or 64 ready-made animations on the screens of the AJAZZ AK820 Pro / MAX and Zuoya GMK87, in the browser.',
       bodyHtml: `
-        <h1>Per-Key RGB Pattern Studio, Macros &amp; 57 Animated TFT Screen Themes</h1>
-        <p class="lead">Design per-key RGB gradients, record onboard key macros, and customize your keyboard's mini TFT LCD screen with 57 built-in seamless animations (including 10 animated wallpapers), 16 Name Studio styles, and local PNG export.</p>
+        <h1>Per-key lighting, macros and pictures for your keyboard’s screen</h1>
+        <p class="lead">Paint every key in its own colour, record macros, and put an animation, your own GIF or your name on the small screen of your keyboard. You can look through the animations and save them without a keyboard.</p>
         <div class="actions">
-          <a class="cta" href="/">Try Screen &amp; RGB Demos</a>
+          <a class="cta" href="/#gallery">Look through the animations</a>
           <a class="btn-ghost" href="/keyboards/zuoya-gmk87/">Zuoya GMK87 Guide</a>
           <a class="btn-ghost" href="/keyboards/ajazz-ak820/">AJAZZ AK820 Guide</a>
         </div>
         <div class="card">
-          <h2>TFT Screen Studio Highlights</h2>
+          <h2>What you can do</h2>
           <ul class="clean">
-            <li><strong>57 Built-In Procedural Animations:</strong> Wallpapers, Cyber, Retro, Space, Nature, Cute, Abstract, Festive, and Tech — all loop seamlessly and scale cleanly to 128×128 (AK820) or 240×135 (GMK87 / AULA).</li>
-            <li><strong>Name Studio &amp; Custom GIFs:</strong> Drag-and-drop PNG/JPG/WebP/GIF with cover/contain/stretch fit, Floyd-Steinberg dithering, frame-step scrubbing, speed/boomerang loops, and 1-click Save PNG.</li>
-            <li><strong>Per-Key RGB Pattern Studio:</strong> Paint individual keys or generate multi-stop rainbows, waves, spirals, and gaming WASD highlights across 20+ supported RGB protocol families.</li>
+            <li><strong>Choose from 64 animations.</strong> A typing cat, a koi pond, a view from a train, festive lights and many more. They loop without a jump and fit 128×128 (AK820) and 240×135 (GMK87, AULA) screens.</li>
+            <li><strong>Use your own picture or name.</strong> Drop in a PNG, JPG, WebP or GIF, crop it to the screen, change its speed or let it run there and back. Or type your name and pick one of 16 styles. Everything can be saved as a GIF or PNG.</li>
+            <li><strong>Paint the keys.</strong> Colour them one by one, or start from a rainbow, a wave, a spiral or highlighted WASD keys.</li>
           </ul>
         </div>
       `,
@@ -539,9 +648,9 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
     renderLayout({
       siteUrl: base,
       canonicalPath: '/guides/',
-      title: 'Keyboard Configuration Guides (Hall Effect, Linux, VIA/Vial, RGB & TFT) · OpenKey',
+      title: 'Keyboard Guides: Cable, Linux, Hall Effect, VIA, RGB · OpenKey',
       description:
-        'Step-by-step open-source guides for configuring Hall-effect keyboards, Linux WebHID udev rules, QMK/VIA/Vial/ZMK firmware, switch testing, RGB patterns, and keyboard TFT LCD screens.',
+        'Short guides: connecting by cable or Bluetooth, Linux setup, Hall-effect actuation, VIA, Vial, QMK and ZMK, key testing, per-key RGB and keyboard screens.',
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Guides', path: '/guides/' },
@@ -622,8 +731,8 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
     renderLayout({
       siteUrl: base,
       canonicalPath: '/brands/',
-      title: `Supported Keyboard Brands Directory (${protocols.length} Protocols) · OpenKey`,
-      description: `Browse ${sortedBrands.length} keyboard brands supported by OpenKey over WebHID and Web Serial — including AJAZZ, Royal Kludge, MADLIONS, AULA, Dareu, Akko, MonsGeek, Keychron, Corsair, Razer, Logitech, and Wooting.`,
+      title: `${sortedBrands.length} Supported Keyboard Brands · OpenKey`,
+      description: `${sortedBrands.length} keyboard brands and what OpenKey can change on each: AJAZZ, Royal Kludge, AULA, Akko, MonsGeek, Keychron, Corsair, Razer, Logitech, Wooting and more.`,
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Brands', path: '/brands/' },
@@ -696,8 +805,12 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
           renderLayout({
             siteUrl: base,
             canonicalPath: kbPath,
-            title: `${entry.brand} ${entry.model} WebHID Compatibility & Setup · OpenKey`,
-            description: `${entry.brand} ${entry.model} browser configuration on Linux, Windows & macOS: ${entry.note.slice(0, 155)}`,
+            title: fitTitle(
+              `${entry.brand} ${entry.model}: Browser Setup & Compatibility`,
+              `${entry.brand} ${entry.model}: Compatibility`,
+              `${entry.brand} ${entry.model}`,
+            ),
+            description: `${entry.brand} ${entry.model} in the browser: ${entry.note}`,
             ogImage: ogImg,
             breadcrumbs: [
               { name: 'Home', path: '/' },
@@ -770,8 +883,12 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
       renderLayout({
         siteUrl: base,
         canonicalPath: `/brands/${bSlug}/`,
-        title: `${brand} Keyboard WebHID Configurator & Compatibility List · OpenKey`,
-        description: `Configure ${brand} keyboards directly in the browser on Linux, Windows & macOS with OpenKey: ${entries.length} listed models, ${brandCatalog.length} cataloged USB IDs, no install, no account.`,
+        title: fitTitle(
+          `${brand} Keyboard Configurator & Supported Models`,
+          `${brand} Keyboard Configurator`,
+          brand,
+        ),
+        description: `Change keys, lighting and macros on ${brand} keyboards in the browser, on Windows, macOS and Linux: ${plural(entries.length, 'model')} listed, nothing to install.`,
         ogImage: ogImg,
         breadcrumbs: [
           { name: 'Home', path: '/' },
@@ -844,15 +961,15 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
     renderLayout({
       siteUrl: base,
       canonicalPath: '/protocols/',
-      title: `${protocols.length} Keyboard Protocol Adapters (WebHID & Web Serial) · OpenKey`,
+      title: `${protocols.length} Keyboard Protocols, Documented · OpenKey`,
       description: `Technical reference for all ${adapters.length} WebHID adapters plus ZMK Studio and Kaleidoscope over Web Serial in OpenKey — safety models, probe plans, supported hardware, and provenance.`,
       breadcrumbs: [
         { name: 'Home', path: '/' },
         { name: 'Protocols', path: '/protocols/' },
       ],
       bodyHtml: `
-        <h1>OpenKey Protocol Families (${adapters.length} WebHID + ${SERIAL_PROTOCOLS.length} Web Serial)</h1>
-        <p class="lead">Every keyboard protocol in OpenKey is implemented as a standalone, MIT-licensed adapter with explicit descriptor matching, safe identification and a record of what was tested.</p>
+        <h1>${protocols.length} keyboard protocols, documented</h1>
+        <p class="lead">How each keyboard family talks to a computer, which models use it and what was tested. ${adapters.length} protocols use WebHID and ${SERIAL_PROTOCOLS.length} use Web Serial. The code is MIT-licensed.</p>
         <div class="grid">
           ${protoCards}
         </div>
@@ -876,7 +993,11 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
       renderLayout({
         siteUrl: base,
         canonicalPath: pPath,
-        title: `${a.name} (${a.id}) ${SERIAL_PROTOCOLS.includes(a) ? 'Web Serial' : 'WebHID'} Protocol · OpenKey`,
+        title: fitTitle(
+          `${a.name} (${a.id})`,
+          `${a.name.replace(/\s*\(.*/, '')} (${a.id})`,
+          `${a.id}: ${a.name.replace(/\s*\(.*/, '')}`,
+        ),
         description: `${a.name}: ${a.supportedDevices}. Verification status: ${a.manifest.status}. ${a.manifest.safety.slice(0, 140)}`,
         breadcrumbs: [
           { name: 'Home', path: '/' },

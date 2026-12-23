@@ -1,7 +1,7 @@
 {
-  "name": "OpenKey — Browser Keyboard Configurator",
+  "name": "OpenKey: keyboard configurator",
   "short_name": "OpenKey",
-  "description": "Open-source, local-first keyboard configurator over WebHID: keymaps, Per-Key RGB Studio, Hall-effect Rapid Trigger, macros and 47+ TFT screen animations. No account, no telemetry.",
+  "description": "Change keys, lighting, macros and more on your keyboard, in the browser. No account, nothing to install.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -23,7 +23,7 @@
     {
       "name": "Connection Doctor",
       "short_name": "Doctor",
-      "description": "Diagnose WebHID permissions, udev rules, and connectivity",
+      "description": "Find out why a keyboard does not connect",
       "url": "./#/doctor"
     }
   ],

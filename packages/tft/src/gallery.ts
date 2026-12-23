@@ -355,6 +355,347 @@ export const GALLERY: readonly GalleryAnimation[] = [
     },
   },
   {
+    id: 'typing-cat',
+    name: 'Typing cat',
+    category: 'cute',
+    description: 'A busy pixel cat taps away on a little keyboard.',
+    frames: 24,
+    delayMs: 60,
+    paint(img, t) {
+      // Nobody types left, right, left, right: eight taps, each paw up again before the next.
+      const step = Math.floor(t * 24 + 1e-6) % 24;
+      const beat = step % 3 === 2 ? -1 : [0, 1, 1, 0, 1, 0, 0, 1][Math.floor(step / 3)]!;
+      const blink = t > 0.6 && t < 0.72;
+      const nod = beat === 0 ? 1 : 0;
+      const face = blink ? KITTY_BLINK : KITTY_OPEN;
+      const key: Rgb[] = [
+        [0.97, 0.97, 0.94],
+        [0.82, 0.3, 0.14],
+        [0.72, 0.76, 0.74],
+      ];
+      pixels(img, 28, (x, y) => {
+        // The paw that is down covers its key; the other one waits above.
+        for (const [side, col] of [
+          [0, 7],
+          [1, 17],
+        ] as const) {
+          const top = beat === side ? 19 : 16;
+          if (y >= top && y < top + 3 && x >= col && x < col + 4) {
+            const edge = x === col || x === col + 3 || y === top + 2;
+            return edge ? KITTY_PAL.K! : KITTY_PAL.W!;
+          }
+        }
+        if (y >= 20 && y < 26 && x >= 3 && x < 25) {
+          if (y === 25 || x === 3 || x === 24 || y === 20) return [0.24, 0.28, 0.27];
+          const c = Math.floor((x - 4) / 2);
+          if ((x - 4) % 2 === 1 && y !== 24) return [0.33, 0.38, 0.36];
+          if (y === 24) return x > 8 && x < 19 ? key[0]! : key[2]!;
+          return y % 2 ? (c === 0 && y === 21 ? key[1]! : key[0]!) : [0.33, 0.38, 0.36];
+        }
+        const hit = spriteAt(face, KITTY_PAL, 4, 5 + nod, x, y);
+        if (hit) return hit;
+        return y >= 25 ? [0.5, 0.33, 0.24] : [0.55, 0.78, 0.76];
+      });
+    },
+  },
+  {
+    id: 'river-boat',
+    name: 'River boat',
+    category: 'wallpaper',
+    description: 'A sailing nouka glides along a calm river at sunrise.',
+    frames: 40,
+    delayMs: 70,
+    paint(img, t) {
+      const p = TAU * t;
+      const bob = 0.008 * Math.sin(p);
+      const tilt = 0.03 * Math.sin(p + 1);
+      shade(img, (u, v) => {
+        const horizon = 0.62;
+        const sun = Math.hypot(u - 0.7, v - 0.44);
+        // Land on the other bank: two rows of trees.
+        const bank = 0.045 + 0.018 * Math.sin(u * 9 + 1) + 0.012 * Math.sin(u * 23);
+        let c: Rgb;
+        if (v < horizon) {
+          const k = v / horizon;
+          c = [mix(0.98, 1, k), mix(0.72, 0.87, k), mix(0.6, 0.66, k)];
+          if (sun < 0.11) c = [0.94, 0.36, 0.2];
+          if (v > horizon - bank) c = [0.3, 0.48, 0.42];
+        } else {
+          const depth = (v - horizon) / (1 - horizon);
+          const wave = Math.sin(v * 90 + Math.sin(u * 8 + p) * 2 - 2 * p);
+          c = [mix(0.55, 0.13, depth), mix(0.7, 0.42, depth), mix(0.66, 0.5, depth)];
+          if (Math.abs(u - 0.7) < 0.1 - depth * 0.05 && wave > 0.35) c = [0.96, 0.6, 0.42];
+          else if (wave > 0.93) c = [c[0] + 0.12, c[1] + 0.12, c[2] + 0.12];
+        }
+        // Boat: a hull curved up at both ends, a mast and a square sail full of wind.
+        const x = u - 0.4;
+        const y = v - 0.7 - bob - tilt * x;
+        const rim = -0.5 * x * x * (1 + 4 * x * x) * 2.2;
+        const keel = 0.075 - x * x * 1.15;
+        if (Math.abs(x) < 0.27 && y > rim && y < keel)
+          c = y < rim + 0.014 ? [0.75, 0.5, 0.27] : [0.26, 0.15, 0.1];
+        if (Math.abs(x + 0.02) < 0.006 && y < 0 && y > -0.42) c = [0.3, 0.18, 0.12];
+        const belly =
+          0.03 * Math.sin((clamp((y + 0.4) / 0.32) * TAU) / 2) * (1 + 0.25 * Math.sin(p));
+        if (y > -0.4 && y < -0.08 && x > -0.13 + belly && x < 0.13 + belly * 1.6)
+          c = Math.floor((y + 0.4) / 0.064) % 2 ? [0.8, 0.22, 0.17] : [0.97, 0.9, 0.78];
+        return c;
+      });
+    },
+  },
+  {
+    id: 'lighthouse',
+    name: 'Lighthouse',
+    category: 'wallpaper',
+    description: 'A striped lighthouse sweeps its beam over the night sea.',
+    frames: 40,
+    delayMs: 60,
+    paint(img, t) {
+      const p = TAU * t;
+      // Seen from the shore the turning lamp swings from side to side.
+      const swing = Math.cos(p);
+      const facing = 0.5 + 0.5 * Math.sin(p);
+      shade(img, (u, v) => {
+        const sea = 0.78 + 0.008 * Math.sin(u * 22 + p) + 0.006 * Math.sin(u * 37 - 2 * p);
+        const k = clamp(v / 0.78);
+        let c: Rgb = [mix(0.03, 0.12, k), mix(0.07, 0.24, k), mix(0.17, 0.38, k)];
+        const star = frac(
+          Math.sin(Math.floor(u * 72) * 12.9898 + Math.floor(v * 72) * 78.233) * 43758.55,
+        );
+        if (star > 0.994 && v < 0.6) c = [0.8, 0.85, 0.9];
+        const x = u - 0.34;
+        const y = v - 0.27;
+        const lamp = Math.exp(-Math.hypot(x, y) * 22) * (0.5 + facing);
+        const along = x * Math.sign(swing || 1);
+        const beam =
+          along > 0
+            ? clamp(1 - Math.abs(y - x * 0.05) / (0.012 + along * 0.17)) * Math.abs(swing)
+            : 0;
+        const light = beam * 0.75 * clamp(1.15 - along) + lamp;
+        if (v < sea) c = [c[0] + light * 0.95, c[1] + light * 0.82, c[2] + light * 0.5];
+        else {
+          const glint = Math.sin(v * 130 + Math.sin(u * 14 + p) * 2) > 0.7 ? 0.1 : 0;
+          c = [0.03 + glint * 0.6, 0.13 + glint, 0.22 + glint];
+        }
+        // Rock, tower with red bands, gallery and lamp room.
+        const width = 0.055 + (v - 0.33) * 0.07;
+        if (v > 0.33 && v < 0.75 && Math.abs(x) < width)
+          c = Math.floor((v - 0.33) / 0.084) % 2 ? [0.78, 0.2, 0.16] : [0.93, 0.92, 0.87];
+        if (Math.abs(x) < 0.075 && v > 0.315 && v < 0.335) c = [0.16, 0.18, 0.2];
+        if (Math.abs(x) < 0.036 && v > 0.23 && v < 0.315)
+          c = [1, mix(0.75, 0.97, facing), mix(0.35, 0.75, facing)];
+        if (v > 0.185 && v <= 0.23 && Math.abs(x) < (v - 0.185) * 1.1) c = [0.62, 0.15, 0.13];
+        if (v > 0.74 + 2.2 * x * x + 0.012 * Math.sin(u * 40) && Math.abs(x) < 0.24 && v < 0.9)
+          c = [0.09, 0.1, 0.12];
+        return c;
+      });
+    },
+  },
+  {
+    id: 'train-window',
+    name: 'Train window',
+    category: 'nature',
+    description: 'Hills, trees and wires roll past the window of a train.',
+    frames: 48,
+    delayMs: 60,
+    paint(img, t) {
+      // Every layer moves a whole number of its own repeats per loop.
+      const hill = (u: number, k: number, turns: number, seed: number) =>
+        Math.sin(TAU * (k * u + turns * t) + seed) +
+        0.45 * Math.sin(TAU * (2 * k * u + 2 * turns * t) + seed * 2);
+      shade(img, (u, v) => {
+        const edge = sdBox(u - 0.5, v - 0.46, 0.44, 0.38, 0.09);
+        if (edge > 0) {
+          if (v > 0.9) return [0.42, 0.28, 0.2];
+          return edge < 0.025 ? [0.55, 0.57, 0.55] : [0.86, 0.84, 0.77];
+        }
+        let c: Rgb = [mix(0.45, 0.93, v), mix(0.72, 0.9, v), mix(0.86, 0.82, v)];
+        const cloud = Math.sin(TAU * (u + t) * 2) + Math.sin(TAU * (u + t) * 3 + 1);
+        if (Math.abs(v - 0.2) < 0.02 * cloud) c = [1, 1, 0.98];
+        if (v > 0.46 + 0.05 * hill(u, 1, 1, 0.4)) c = [0.55, 0.72, 0.7];
+        if (v > 0.56 + 0.035 * hill(u, 1, 2, 2.1)) c = [0.36, 0.6, 0.42];
+        // Trees stand on the near field, four to a repeat.
+        const f = (u + 4 * t) * 4;
+        const n = Math.floor(f) % 4;
+        const tx = (frac(f) - 0.5) / 4;
+        const size = 0.05 + 0.014 * n;
+        if (v > 0.68) c = [0.5, 0.7, 0.3];
+        if (Math.abs(tx) < 0.008 && v > 0.6 && v < 0.71) c = [0.35, 0.22, 0.14];
+        if (Math.hypot(tx, v - 0.6) < size) c = n % 2 ? [0.16, 0.42, 0.26] : [0.24, 0.5, 0.24];
+        // A pole passes with its sagging wires.
+        const w = frac(u + 3 * t);
+        const sag = 0.16 * (w - 0.5) * (w - 0.5) * 4;
+        if (Math.abs(v - 0.3 + sag * 0.6) < 0.004 || Math.abs(v - 0.36 + sag * 0.6) < 0.004)
+          c = [0.2, 0.2, 0.22];
+        if (w < 0.018 && v > 0.1) c = [0.28, 0.2, 0.16];
+        return edge > -0.012 ? [0.3, 0.32, 0.32] : c;
+      });
+    },
+  },
+  {
+    id: 'koi-pond',
+    name: 'Koi pond',
+    category: 'nature',
+    description: 'Two koi circle between lily pads in clear water.',
+    frames: 48,
+    delayMs: 60,
+    paint(img, t) {
+      const p = TAU * t;
+      const pads = [
+        [0.14, 0.17, 0.12, 0.6],
+        [0.86, 0.26, 0.09, 2.4],
+        [0.8, 0.88, 0.14, 4.1],
+        [0.1, 0.84, 0.08, 5.2],
+      ] as const;
+      shade(img, (u, v) => {
+        const ring = Math.sin(Math.hypot(u - 0.5, v - 0.5) * 46 - 3 * p);
+        const caustic =
+          Math.sin(u * 19 + 2 * Math.sin(v * 9 + p)) * Math.sin(v * 17 + 2 * Math.sin(u * 8 - p));
+        let c: Rgb = [0.05, 0.36 + 0.05 * caustic, 0.4 + 0.05 * caustic];
+        if (ring > 0.96) c = [0.16, 0.5, 0.53];
+        for (const fish of [0, 1]) {
+          const a = p + fish * Math.PI;
+          const radius = 0.25;
+          // Fish coordinates: along the body and across it, with a tail that swings.
+          const dx = u - 0.5 - radius * Math.cos(a);
+          const dy = v - 0.5 - radius * Math.sin(a);
+          const along = -dx * Math.sin(a) + dy * Math.cos(a);
+          let across = dx * Math.cos(a) + dy * Math.sin(a);
+          across += along * along * 1.6;
+          const back = clamp(-along / 0.2);
+          across -= Math.sin(6 * p - back * 3 + fish) * 0.035 * back * back;
+          const body = 0.052 * Math.sqrt(clamp(1 - (along / 0.14) ** 2));
+          const tail = along < -0.11 && along > -0.23 ? 0.008 + (-0.11 - along) * 0.42 : 0;
+          const fin = along > 0.01 && along < 0.06 ? 0.085 - Math.abs(along - 0.02) * 0.8 : 0;
+          const d = Math.abs(across);
+          if (d < Math.max(tail, fin) && d >= body)
+            c = fish ? [0.98, 0.72, 0.6] : [0.97, 0.93, 0.88];
+          if (d < body) {
+            const spot = Math.sin(along * 42 + fish * 2) + Math.sin(across * 60 + fish);
+            c = spot > 0.35 ? [0.93, 0.33, 0.12] : fish ? [0.98, 0.62, 0.3] : [0.99, 0.96, 0.92];
+            if (along > 0.09 && d > 0.018 && d < 0.03) c = [0.08, 0.08, 0.1];
+          }
+        }
+        for (const [px, py, r, turn] of pads) {
+          const x = u - px - 0.006 * Math.sin(p + turn);
+          const y = v - py - 0.006 * Math.cos(p + turn);
+          const d = Math.hypot(x, y);
+          const angle = Math.abs(((Math.atan2(y, x) - turn + 3 * Math.PI) % TAU) - Math.PI);
+          if (d < r && angle > 0.28)
+            c =
+              d > r - 0.012 || Math.abs(Math.sin(angle * 4.5)) < 0.09
+                ? [0.27, 0.56, 0.26]
+                : [0.36, 0.67, 0.3];
+        }
+        return c;
+      });
+    },
+  },
+  {
+    id: 'hourglass',
+    name: 'Hourglass',
+    category: 'retro',
+    description: 'Sand runs through an hourglass, which then turns over.',
+    frames: 48,
+    delayMs: 70,
+    paint(img, t) {
+      // The last sixth of the loop is the turn; upside down and full again it is the start.
+      const run = clamp(t / 0.84);
+      const turned = smooth(0.84, 1, t);
+      const turn = turned * Math.PI;
+      const sin = Math.sin(turn);
+      const cos = Math.cos(turn);
+      shade(img, (u, v) => {
+        const gx = u - 0.5;
+        const gy = v - 0.5;
+        const x = gx * cos + gy * sin;
+        const y = -gx * sin + gy * cos;
+        const back: Rgb = [0.13, 0.31, 0.35];
+        if (Math.abs(y) > 0.36 && Math.abs(y) < 0.42 && Math.abs(x) < 0.25)
+          return Math.abs(y) < 0.375 ? [0.55, 0.3, 0.14] : [0.72, 0.42, 0.2];
+        if (Math.abs(Math.abs(x) - 0.225) < 0.013 && Math.abs(y) <= 0.36) return [0.62, 0.35, 0.16];
+        const h = Math.abs(y) / 0.36;
+        const glass = 0.014 + 0.175 * Math.sqrt(smooth(0, 0.75, h));
+        if (Math.abs(y) > 0.36 || Math.abs(x) > glass + 0.014) return back;
+        if (Math.abs(x) > glass) return [0.72, 0.86, 0.87];
+        const sand: Rgb = [0.95, 0.76, 0.38];
+        const grain =
+          0.05 *
+          (frac(
+            Math.sin(Math.floor(Math.abs(x) * 90) * 12.9 + Math.floor(Math.abs(y) * 90) * 78.2) *
+              43758,
+          ) -
+            0.5);
+        const lit: Rgb = [sand[0] + grain, sand[1] + grain, sand[2] + grain];
+        // Above, the level sinks and dips in the middle; below, a heap grows.
+        if (y < 0 && y > -0.29 + 0.27 * run + 0.05 * run * (1 - Math.abs(x) / 0.19)) return lit;
+        // While the glass turns over, the heap slides down to the neck.
+        const heap = 0.36 - 0.29 * run + Math.abs(x) * 0.45 * run * (1.4 - run);
+        if (y > heap * (1 - turned) && y > 0 && y < 0.36 - 0.07 * turned) return lit;
+        if (run > 0.01 && run < 0.99 && y > -0.03 && Math.abs(x) < 0.006) return lit;
+        return [0.19, 0.4, 0.44];
+      });
+    },
+  },
+  {
+    id: 'butterfly',
+    name: 'Butterfly',
+    category: 'nature',
+    description: 'A monarch beats its wings above swaying flowers.',
+    frames: 32,
+    delayMs: 55,
+    paint(img, t) {
+      const p = TAU * t;
+      const open = 0.32 + 0.68 * (0.5 + 0.5 * Math.cos(2 * p));
+      const cy = 0.4 + 0.035 * Math.sin(p) - 0.02 * Math.cos(2 * p);
+      const cx = 0.5 + 0.03 * Math.sin(p + 1);
+      const stems = [
+        [0.12, 0.72, 0],
+        [0.33, 0.83, 1],
+        [0.62, 0.79, 2],
+        [0.88, 0.7, 0],
+      ] as const;
+      const petals: Rgb[] = [
+        [0.93, 0.38, 0.45],
+        [0.99, 0.99, 0.96],
+        [0.6, 0.45, 0.8],
+      ];
+      shade(img, (u, v) => {
+        let c: Rgb = [mix(0.72, 0.95, v), mix(0.88, 0.95, v), mix(0.93, 0.8, v)];
+        if (v > 0.93 + 0.012 * Math.sin(u * 50)) c = [0.35, 0.6, 0.3];
+        for (const [sx, sy, tone] of stems) {
+          const sway = 0.018 * Math.sin(p + sx * 9);
+          const top = sx + sway;
+          if (v > sy && Math.abs(u - mix(top, sx, (v - sy) / (1 - sy))) < 0.008)
+            c = [0.3, 0.55, 0.27];
+          const fx = u - top;
+          const fy = v - sy;
+          const d = Math.hypot(fx, fy);
+          if (d < 0.062 * (0.7 + 0.3 * Math.cos(5 * Math.atan2(fy, fx)))) c = petals[tone]!;
+          if (d < 0.02) c = [0.98, 0.78, 0.22];
+        }
+        // Wings are folded around the body: across shrinks, up and down stays.
+        const x = Math.abs(u - cx) / open;
+        const y = v - cy;
+        const upper = Math.hypot((x - 0.155) / 0.16, (y + 0.085 + (x - 0.155) * 0.45) / 0.115);
+        const lower = Math.hypot((x - 0.11) / 0.115, (y - 0.09 - (x - 0.11) * 0.3) / 0.105);
+        const wing = Math.min(upper, lower);
+        if (wing < 1) {
+          const vein = Math.abs(Math.sin(Math.atan2(y + 0.005, x) * 7)) < 0.16;
+          c = wing > 0.82 || vein ? [0.14, 0.1, 0.1] : [0.97, mix(0.63, 0.42, wing), 0.13];
+          if (wing > 0.85 && wing < 0.95 && Math.sin(Math.atan2(y, x) * 34) > 0.45)
+            c = [0.98, 0.96, 0.9];
+        }
+        const bx = u - cx;
+        if (Math.hypot(bx / 0.017, y / 0.12) < 1 || Math.hypot(bx, y + 0.125) < 0.024)
+          c = [0.12, 0.09, 0.1];
+        const feeler = Math.abs(Math.abs(bx) - 0.012 - (-0.13 - y) * 0.6);
+        if (y < -0.13 && y > -0.23 && feeler < 0.006) c = [0.12, 0.09, 0.1];
+        return c;
+      });
+    },
+  },
+  {
     id: 'equalizer',
     name: 'Equalizer',
     category: 'tech',
@@ -363,7 +704,8 @@ export const GALLERY: readonly GalleryAnimation[] = [
     delayMs: 70,
     paint(img, t) {
       shade(img, (u, v) => {
-        const i = Math.min(EQ.length - 1, Math.floor(u * EQ.length));
+        // On a wide screen u runs past 0 and 1 at the sides; the bars go on there.
+        const i = Math.floor(frac(u) * EQ.length);
         const inBar = frac(u * EQ.length) > 0.16 && frac(u * EQ.length) < 0.84;
         const e = EQ[i]!;
         const level =
@@ -434,13 +776,13 @@ export const GALLERY: readonly GalleryAnimation[] = [
     delayMs: 60,
     paint(img, t) {
       shade(img, (u, v) => {
-        const col = Math.min(RAIN.length - 1, Math.floor(u * RAIN.length));
+        const col = Math.floor(frac(u) * RAIN.length);
         const c = RAIN[col]!;
         const head = frac(c.off + c.k * t) * (1 + c.len);
         const behind = head - v;
         if (behind < 0 || behind > c.len) return [0, 0.02, 0.01];
         // 3×5 glyph in each 8-pixel cell, picked from the column's seeded table.
-        const cellY = Math.floor(v * RAIN.length);
+        const cellY = Math.floor(frac(v) * RAIN.length);
         const gx = Math.floor(frac(u * RAIN.length) * 4);
         const gy = Math.floor(frac(v * RAIN.length) * 6);
         const on = gx < 3 && gy < 5 && (c.glyphs[cellY % 24]! >> (gy * 3 + gx)) & 1;

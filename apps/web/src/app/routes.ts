@@ -135,6 +135,20 @@ export const ROUTES: RouteDef[] = [
     component: lazy(() => import('../features/profiles/Profiles.js')),
   },
   {
+    id: 'typing',
+    section: 'tools',
+    label: 'nav.typing',
+    icon: 'typing',
+    component: lazy(() => import('../features/typing/Typing.js')),
+  },
+  {
+    id: 'gallery',
+    section: 'tools',
+    label: 'gallery.title',
+    icon: 'gallery',
+    component: lazy(() => import('../features/tft/GalleryPage.js')),
+  },
+  {
     id: 'tester',
     section: 'tools',
     label: 'nav.tester',
@@ -192,6 +206,8 @@ export function routeVisibility(
   hasSession: boolean,
   driver?: KeyboardDriver,
 ): RouteVisibility {
+  // A connected screen has the same gallery on its own page, with the upload next to it.
+  if (r.id === 'gallery') return caps?.tft.write ? 'hide' : 'show';
   if (r.section !== 'device') return 'show';
   if (r.id === 'overview') return hasSession ? 'show' : 'hide';
   if (r.needsDevice && !hasDevice) return 'hide';

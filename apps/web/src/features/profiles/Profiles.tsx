@@ -11,11 +11,12 @@ import {
 import type { Backup, BackupChange, BackupSection, RestorePlan, TxResult } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
-import { Card, Empty, PageHeader, download } from '../../components/ui.js';
+import { Card, EmptyState, PageHeader, download } from '../../components/ui.js';
 import { Dialog } from '../../components/Dialog.js';
 import { deleteRecord, listRecords, newId, saveRecord } from '../../state/db.js';
 import type { StoredRecord } from '../../state/db.js';
 import { APP_VERSION } from '../../config.js';
+import { SECTION_FEATURE, sectionNames } from '../shared/sections.js';
 
 export const PROFILE_TEMPLATES = [
   'coding',
@@ -34,15 +35,6 @@ export interface ProfileData {
   profileId: string;
   backup: Backup;
 }
-
-const SECTION_FEATURE = {
-  keymap: 'keymap',
-  fnLayers: 'fnLayer',
-  rgb: 'rgb',
-  perKeyRgb: 'perKeyRgb',
-  macros: 'macros',
-  settings: 'sleep',
-} as const;
 
 /**
  * Profiles are named snapshots of a keyboard's configuration kept in this browser. A template only
@@ -150,11 +142,9 @@ export default function Profiles() {
           {t('backup.layoutRequired')} <a href="#/keymap">{t('nav.keymap')}</a>
         </p>
       )}
-      <div className="callout info small">
-        {deviceProfiles && deviceProfiles.status !== 'UNKNOWN' && deviceProfiles.write
-          ? t('profiles.hardware')
-          : t('profiles.localOnly')}
-      </div>
+      {deviceProfiles && deviceProfiles.status !== 'UNKNOWN' && deviceProfiles.write && (
+        <p className="callout info small">{t('profiles.hardware')}</p>
+      )}
       {deviceProfiles?.blockedReason && (
         <p className="callout info small" role="note">
           {deviceProfiles.blockedReason}
@@ -162,7 +152,7 @@ export default function Profiles() {
       )}
       {device ? (
         <Card title={t('profiles.new')}>
-          <div className="row wrap">
+          <div className="row wrap align-end">
             <label className="field">
               <span className="field-label">{t('profiles.templateLabel')}</span>
               <select
@@ -191,11 +181,18 @@ export default function Profiles() {
           <p className="small muted">{t('profiles.captureHelp')}</p>
         </Card>
       ) : (
-        <p className="muted">{t('profiles.connectToCapture')}</p>
+        <EmptyState
+          title={t('profiles.connectToCapture')}
+          actions={
+            <a className="btn primary" href="#/overview">
+              {t('connect.title')}
+            </a>
+          }
+        />
       )}
       <Card title={t('profiles.saved.list')}>
         {records.length === 0 ? (
-          <Empty>{t('profiles.none')}</Empty>
+          <EmptyState title={t('profiles.none')}>{t('profiles.noneHelp')}</EmptyState>
         ) : (
           <ul className="record-list">
             {records.map((r) => (
@@ -267,7 +264,7 @@ export default function Profiles() {
             </li>
             <li>
               <span className="muted">{t('profiles.sections')}</span>{' '}
-              {review.plan.sections.join(', ') || t('common.none')}
+              {sectionNames(t, review.plan.sections)}
             </li>
           </ul>
           {review.plan.warnings.map((w) => (
@@ -307,7 +304,7 @@ export default function Profiles() {
                 <span className={`pill tx-${r.result.outcome.toLowerCase()}`}>
                   {t(`txshort.${r.result.outcome}`)}
                 </span>{' '}
-                {r.section}
+                {sectionNames(t, [r.section])}
               </li>
             ))}
           </ul>

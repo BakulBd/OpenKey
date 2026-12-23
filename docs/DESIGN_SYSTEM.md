@@ -31,13 +31,24 @@ cover the app, and adding one would cost bundle size without solving a measured 
 | `ChangeBar` + `useChangeTracking` | `components/ChangeBar.tsx`                               | every editor that writes: modified → saving → verifying → verified / saved without verification / mismatch / failed / reverted; registers unsaved edits for the navigation guard |
 | `SourceNote`                      | `components/ui.tsx`                                      | where the values on screen come from: read from the keyboard, OpenKey's last write, or a local preview                                                                           |
 | `WriteGateNote`                   | `features/shared/WriteGateNote.tsx`                      | what the safety policy will do with Apply (experimental, blocked)                                                                                                                |
-| `VerdictCard`                     | `features/shared/VerdictCard.tsx`                        | detection outcome, reasons, conflicts, unobserved signals, next safe step, consent for identification                                                                            |
+| `ConnectPanel`, `PickHelp`        | `features/connect/ConnectPanel.tsx`                      | the one way to start: open a known keyboard or connect, and help right there when the browser's list did not have it                                                             |
+| `CableGuide`, `CableSteps`        | `features/connect/CableGuide.tsx`                        | a link that carries typing only: three drawn steps to the cable, what happened to the last try, what is known about the model                                                    |
+| `ConnectionLimits`                | `features/shared/ConnectionLimits.tsx`                   | what this connection allows, each limit with its way out; `compact` above an editor                                                                                              |
+| `ProbeConsent`                    | `features/shared/VerdictCard.tsx`                        | one plain question and one button before anything is sent; the exact reports one click away                                                                                      |
+| `VerdictCard`                     | `features/shared/VerdictCard.tsx`                        | how OpenKey recognised a device: reasons, conflicts, unobserved signals; closed except in the Device Lab                                                                         |
 | `ErrorPanel` / notices            | `components/ui.tsx`, `app/Notices.tsx`                   | errors as _what happened · what it means · next step_, technical detail collapsed                                                                                                |
 | `EmptyState`                      | `components/ui.tsx`                                      | why an area is empty and what to do                                                                                                                                              |
 | `FileButton`                      | `components/ui.tsx`                                      | every file picker: styled, and reachable by keyboard                                                                                                                             |
 | `Spinner`                         | `components/ui.tsx`                                      | only while an operation is actually running                                                                                                                                      |
 | `Dialog`                          | `components/Dialog.tsx`                                  | native `<dialog>` (focus containment, Escape, inert background); reserved for decisions: writes, discarding edits                                                                |
 | `KeyboardView`                    | `components/KeyboardView.tsx`                            | any layout from key-unit geometry; roving tabindex, arrow keys, Enter; legends show assigned actions                                                                             |
+| `Tabs`                            | `components/Tabs.tsx`                                    | two to four views of one page                                                                                                                                                    |
+| `Tile`                            | `features/tft/Tile.tsx`                                  | one animated picture to choose; a still comes first and it moves only while visible                                                                                              |
+| `LineChart`                       | `features/typing/LineChart.tsx`                          | one value over time, always with a table of the same numbers next to it                                                                                                          |
+| `NotOnThisKeyboard`               | `features/connect/ConnectPrompt.tsx`                     | an old link to a page the connected keyboard has nothing for                                                                                                                     |
+| Settings rows                     | `.settings > .setting`                                   | what a group of settings is on the left, its controls on the right, a rule between                                                                                               |
+| Plain disclosure                  | `details.plain-details`                                  | help that belongs to the control above it, without a box                                                                                                                         |
+| Link list                         | `ul.link-list`                                           | small alternatives below a primary button, each with one line that says what it does                                                                                             |
 | Disclosure cards                  | `details.card.disclosure`                                | secondary detail (capability table, technical data) collapsed by default                                                                                                         |
 | Pills                             | `.pill` + `ev-*`, `st-*`, `ui-*`, `vd-*`, `wd-*`, `cs-*` | one vocabulary per concept: evidence, feature status, user-facing state, verdict, write decision, adapter status                                                                 |
 
@@ -47,11 +58,18 @@ cover the app, and adding one would cost bundle size without solving a measured 
   button (petrol) per view.
 - **One accent.** Petrol for primary buttons, links and the current choice. Vermilion belongs to the Esc key
   and amber to unsaved changes.
+- **Finger colours are the one exception.** The typing page gives each finger a colour, because the colour is
+  the lesson. The two sets (light and dark) are checked for colour blindness, and the finger is also named and
+  drawn, so colour never carries it alone.
 - **Rows before boxes.** Lists are ruled rows. A card holds one tool, and cards never sit inside cards.
 - **Left out on purpose:** gradients, glows, glass, icons in tinted squares, uppercase labels above
   headings, coloured stripes along the edge of a box, and decorative badges.
 - **Pictures come from data.** The start page, logo, README artwork and preview images use the same drawing
   of real boards (`tools/art/src/board.ts`).
+- **Movement explains.** A finger taps the next key, a bar grows with each press, a picture shows what will run
+  on the screen. Nothing moves only to decorate, and with "reduce motion" everything stands still and still works.
+- **Every dead end has a way out.** A page that cannot do something says why in one sentence and offers the
+  next step as its main button. A question is never repeated without saying what came of the last one.
 - **Plain words.** Say what a control does in a short sentence. Counts use `{n:change|changes}` in
   `i18n/locales/en.ts`.
 

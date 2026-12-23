@@ -5,7 +5,7 @@ import type { MouseSettings as Settings, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
 import type { MessageKey } from '../../i18n/i18n.js';
-import { Card, Field, KV, PageHeader, SourceNote, Toggle } from '../../components/ui.js';
+import { Card, Field, PageHeader, SourceNote, Toggle } from '../../components/ui.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
 
@@ -139,7 +139,11 @@ export default function MouseSettings() {
               onChange={(on) => set({ flags: { ...c.flags, [f.id]: on } })}
             />
           ))}
-          <KV rows={[[t('mouse.batteryLevel'), battery !== null ? `${battery}%` : '—']]} />
+          {battery !== null && (
+            <p className="muted">
+              {t('mouse.batteryLevel')} {battery}%
+            </p>
+          )}
         </Card>
       </div>
       <Card title={t('mouse.dpi')}>

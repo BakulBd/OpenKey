@@ -21,7 +21,7 @@ reported descriptors and fingerprint `ae7a2a2f`. It contains no hardware replies
 
 1. Wake the keyboard, select 2.4 GHz and connect **2.4 Wireless Device**. The corresponding cable
    identity is `1A2C:A036`. Bluetooth configuration is unsupported.
-2. Allow **crs-aa55cc33 identification** to read link status and battery. If it times out, check
+2. Choose **Identify my keyboard** to read link status and battery. If it times out, check
    the mode switch and pairing, then reconnect. Charging state and firmware version are unknown.
 3. The [X98 shares the receiver ID](https://github.com/maoleng/Wireless-Device-Battery-Monitor/blob/main/src/drivers/semico.cpp).
    Confirm **AJAZZ AK820 Max Plus (CRS)** only if that is the keyboard paired to the receiver.

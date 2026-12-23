@@ -7,6 +7,7 @@ import { useNamedLayout } from '../../state/useNamedLayout.js';
 import { useT } from '../../i18n/i18n.js';
 import { Card, KV, PageHeader } from '../../components/ui.js';
 import { KeyboardView } from '../../components/KeyboardView.js';
+import { BOUNCE_MS } from '../typing/engine.js';
 
 interface Row {
   code: string;
@@ -34,6 +35,8 @@ export default function Tester() {
   const [rows, setRows] = useState<Row[]>([]);
   const [layoutId, setLayoutId] = useState(Object.keys(LAYOUTS)[0]!);
   const lastEsc = useRef(0);
+  const lastUp = useRef(new Map<string, number>());
+  const [doubles, setDoubles] = useState<Map<string, number>>(new Map());
   const connected = useNamedLayout();
   const layout: KeyboardLayout = connected?.keys.length ? connected : LAYOUTS[layoutId]!;
 
@@ -56,6 +59,8 @@ export default function Tester() {
         );
         return;
       }
+      if (e.timeStamp - (lastUp.current.get(e.code) ?? -Infinity) < BOUNCE_MS)
+        setDoubles((d) => new Map(d).set(e.code, (d.get(e.code) ?? 0) + 1));
       if (usage !== undefined) {
         setHeld((h) => new Set(h).add(usage));
         setSeen((s) => new Set(s).add(usage));
@@ -84,6 +89,7 @@ export default function Tester() {
     };
     const up = (e: KeyboardEvent) => {
       e.preventDefault();
+      lastUp.current.set(e.code, e.timeStamp);
       const usage = domCodeToUsage(e.code);
       if (usage !== undefined)
         setHeld((h) => {
@@ -116,6 +122,10 @@ export default function Tester() {
   const avg = durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : NaN;
   const coverage = layout.keys.filter((k) => k.usage > 0 && seen.has(k.usage)).length;
   const testable = layout.keys.filter((k) => k.usage > 0).length;
+  const keyName = (code: string) => {
+    const usage = domCodeToUsage(code);
+    return usage === undefined ? code : usageName(0x07, usage);
+  };
 
   return (
     <div className="page">
@@ -135,9 +145,12 @@ export default function Tester() {
             <button
               type="button"
               className="btn ghost"
+              disabled={!rows.length}
               onClick={() => {
                 setRows([]);
                 setSeen(new Set());
+                setDoubles(new Map());
+                lastUp.current.clear();
               }}
             >
               {t('tester.reset')}
@@ -168,61 +181,78 @@ export default function Tester() {
           pressed={(k) => k.usage > 0 && held.has(k.usage)}
           fill={(k) => (k.usage > 0 && seen.has(k.usage) ? 'var(--tested)' : undefined)}
         />
-        <p className="small muted">{t('tester.coverage', { n: coverage, total: testable })}</p>
-      </Card>
-      <div className="grid2">
-        <Card title={t('tester.events')}>
-          <div className="table-wrap">
-            <table className="tbl small">
-              <thead>
-                <tr>
-                  <th scope="col">{t('tester.col.key')}</th>
-                  <th scope="col">{t('tester.col.usage')}</th>
-                  <th scope="col">{t('tester.col.mods')}</th>
-                  <th scope="col">{t('tester.col.held')}</th>
-                  <th scope="col">{t('tester.col.repeats')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r, i) => (
-                  <tr key={`${r.downAt}-${i}`}>
-                    <td>
-                      <code>{r.code}</code>
-                    </td>
-                    <td>
-                      {r.usage !== undefined
-                        ? `0x${r.usage.toString(16).padStart(2, '0')} ${usageName(0x07, r.usage)}`
-                        : '—'}
-                    </td>
-                    <td>{r.mods || '—'}</td>
-                    <td>
-                      {r.upAt !== undefined
-                        ? `${(r.upAt - r.downAt).toFixed(1)} ms`
-                        : t('tester.down')}
-                    </td>
-                    <td>{r.repeats || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-        <Card title={t('tester.summary')}>
-          <KV
-            rows={[
-              [t('tester.presses'), String(rows.length)],
-              [t('tester.avgHeld'), Number.isNaN(avg) ? '—' : `${avg.toFixed(1)} ms`],
-              [
-                t('tester.analog'),
-                device?.caps.analog.read === 'device'
-                  ? t('status.SUPPORTED')
-                  : t('tester.noAnalog'),
-              ],
-            ]}
+        <div className="coverage">
+          <progress
+            value={coverage}
+            max={testable}
+            aria-label={t('tester.coverage', { n: coverage, total: testable })}
           />
-          <p className="small muted">{t('tester.note')}</p>
-        </Card>
-      </div>
+          <span role="status">
+            {coverage === testable
+              ? t('tester.allDone')
+              : t('tester.coverage', { n: coverage, total: testable })}
+          </span>
+          <span className="small muted">{t('tester.fnNote')}</span>
+        </div>
+      </Card>
+      {doubles.size > 0 && (
+        <p className="callout warn" role="status">
+          {t('tester.doubles', {
+            keys: [...doubles].map(([code, n]) => `${keyName(code)} (${n}×)`).join(', '),
+          })}
+        </p>
+      )}
+      {rows.length > 0 && (
+        <div className="grid2">
+          <Card title={t('tester.events')}>
+            <div className="table-wrap">
+              <table className="tbl small">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('tester.col.key')}</th>
+                    <th scope="col">{t('tester.col.code')}</th>
+                    <th scope="col">{t('tester.col.mods')}</th>
+                    <th scope="col">{t('tester.col.held')}</th>
+                    <th scope="col">{t('tester.col.repeats')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, i) => (
+                    <tr key={`${r.downAt}-${i}`}>
+                      <td>
+                        <kbd>{keyName(r.code)}</kbd>
+                      </td>
+                      <td className="muted">
+                        {r.code}
+                        {r.usage !== undefined && ` · 0x${r.usage.toString(16).padStart(2, '0')}`}
+                      </td>
+                      <td>{r.mods || '—'}</td>
+                      <td>
+                        {r.upAt !== undefined
+                          ? `${(r.upAt - r.downAt).toFixed(1)} ms`
+                          : t('tester.down')}
+                      </td>
+                      <td>{r.repeats || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+          <Card title={t('tester.summary')}>
+            <KV
+              rows={[
+                [t('tester.presses'), String(rows.length)],
+                [t('tester.avgHeld'), Number.isNaN(avg) ? '—' : `${avg.toFixed(1)} ms`],
+                ...(device?.caps.analog.read === 'device'
+                  ? ([[t('tester.analog'), t('status.SUPPORTED')]] as [string, string][])
+                  : []),
+              ]}
+            />
+            <p className="small muted">{t('tester.note')}</p>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

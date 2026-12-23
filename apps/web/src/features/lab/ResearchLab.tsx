@@ -119,7 +119,7 @@ function Evidence() {
   const rejected = d.candidates.filter((c) => !c.match.applicable);
   return (
     <>
-      <VerdictCard verdict={session.verdict} />
+      <VerdictCard verdict={session.verdict} open />
       <Card title={t('lab.evidence.candidates', { n: applicable.length })}>
         {applicable.length === 0 && <p className="muted">{t('lab.evidence.none')}</p>}
         <ul className="evidence-list">
@@ -909,7 +909,11 @@ function OfflineAnalysis() {
               {t('lab.offline.downloadSanitized')}
             </button>
           </div>
-          <VerdictCard verdict={a.analysis.verdict} evidence={a.analysis.fingerprint.explanation} />
+          <VerdictCard
+            verdict={a.analysis.verdict}
+            evidence={a.analysis.fingerprint.explanation}
+            open
+          />
           {cmp && b && (
             <Card title={t('lab.offline.compareTitle', { a: a.name, b: b.name })}>
               <p>

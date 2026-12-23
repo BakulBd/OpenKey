@@ -89,8 +89,7 @@ export function ChangeBar({
   if (status === 'clean')
     return (
       <p className="cb-idle small muted" role="status">
-        <span className="cb-dot" aria-hidden="true" /> {t('config.clean')} ·{' '}
-        {verifies ? t('config.willVerify') : t('config.noVerify')}
+        <span className="cb-dot" aria-hidden="true" /> {t('config.clean')}
       </p>
     );
   return (

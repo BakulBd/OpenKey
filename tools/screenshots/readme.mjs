@@ -80,9 +80,12 @@ async function go(page, route) {
   if (await discard.isVisible()) await discard.click();
 }
 
-async function demo(page) {
+async function demo(page, name) {
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Try demo' }).first().click();
+  if (name) {
+    await page.getByRole('searchbox', { name: /Search demos/ }).fill(name);
+    await page.locator('.demo-picker').getByRole('button', { name, exact: true }).click();
+  } else await page.getByRole('button', { name: 'Try demo' }).first().click();
   await page.waitForURL(/#\/overview/);
 }
 
@@ -93,7 +96,7 @@ try {
     await shot(page, 'landing');
 
     await demo(page);
-    await page.getByText('What OpenKey concluded').waitFor();
+    await page.getByText('How OpenKey recognised it').waitFor();
     await shot(page, 'overview');
 
     await go(page, '#/keymap');
@@ -124,13 +127,10 @@ try {
     await shot(page, 'macros');
 
     await go(page, '#/screen');
-    await page.getByRole('heading', { name: 'Animation gallery' }).waitFor();
-    await page
-      .locator('.gallery-item')
-      .filter({ hasText: 'Plasma' })
-      .getByRole('button', { name: 'Use' })
-      .click();
-    await page.getByText('30 of max 255').waitFor();
+    await page.locator('.tiles').getByRole('button', { name: 'Koi pond', exact: true }).click();
+    await page.locator('.tile canvas[data-ready]').nth(20).waitFor();
+    // The still pictures come first; give the animations time to replace them.
+    await page.waitForTimeout(3000);
     await shot(page, 'screen');
 
     // Keyboard tester: start it and press a few keys (browser key events only).
@@ -151,6 +151,15 @@ try {
       await page.keyboard.press(k, { delay: 40 });
     await shot(page, 'tester');
 
+    await go(page, '#/typing');
+    const line = await page.locator('.type-field > .visually-hidden').textContent();
+    await page.getByRole('textbox', { name: 'Type the text shown' }).focus();
+    for (const letter of line.slice(0, 14)) {
+      await page.keyboard.press(letter === ' ' ? 'Space' : letter, { delay: 40 });
+      await page.waitForTimeout(60);
+    }
+    await shot(page, 'typing');
+
     for (const [route, name] of [
       ['#/compat', 'compatibility'],
       ['#/doctor', 'doctor'],
@@ -159,6 +168,15 @@ try {
       await page.locator('main h1').first().waitFor();
       await shot(page, name);
     }
+  });
+
+  await session('dark', async (page) => {
+    await demo(page, 'Keychron K8 HE');
+    await go(page, '#/actuation');
+    await page.getByRole('button', { name: 'Select WASD' }).click();
+    await page.getByRole('button', { name: /^FPS/ }).click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await shot(page, 'actuation');
   });
 
   await session('light', async (page) => {

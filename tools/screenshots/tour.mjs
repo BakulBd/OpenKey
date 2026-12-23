@@ -150,17 +150,18 @@ try {
   await frame(800);
   await click(page.getByRole('button', { name: 'Select WASD' }));
   await frame(500);
-  await click(page.getByRole('button', { name: /FPS \/ Rapid/ }));
+  await click(page.getByRole('button', { name: /^FPS/ }));
   await page.evaluate(() => window.scrollTo(0, 0));
   await frame(1700);
 
   await open('AJAZZ AK820 MAX (screen)', '#/keymap');
   await page.goto(url + '#/screen');
   caption = 'Put an animation on the keyboard’s screen';
-  const plasma = page.locator('.gallery-item').filter({ hasText: 'Plasma' });
-  await plasma.waitFor();
-  await click(plasma.getByRole('button', { name: 'Use' }));
-  await page.getByText('30 of max 255').waitFor();
+  await page.locator('.tile canvas[data-ready]').nth(10).waitFor();
+  for (const name of ['River boat', 'Koi pond']) {
+    await click(page.locator('.tiles').getByRole('button', { name, exact: true }));
+    await frame(900);
+  }
   await page.evaluate(() => window.scrollTo(0, 0));
   await frame(1800);
 

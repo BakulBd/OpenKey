@@ -7,6 +7,7 @@
  *   node tools/e2e/smoke.mjs                       # serves apps/web/dist on a local port
  *   node tools/e2e/smoke.mjs https://example.app   # tests a deployment
  *   SCREENSHOTS=dir node tools/e2e/smoke.mjs        # also saves screenshots
+ *   E2E_ONLY=text node tools/e2e/smoke.mjs          # only the sections whose code has this text
  */
 import { Buffer } from 'node:buffer';
 import { CHROME, serve } from './server.mjs';
@@ -107,6 +108,97 @@ async function a11yAudit(page) {
     return problems;
   });
 }
+/** The start page's main button: "Connect keyboard", or "Open …" for a keyboard already allowed. */
+const connect = (page) => page.locator('.connect-panel .hero-actions button').first().click();
+
+/** Keyboards for `fakeHid`: identity and [usage page, usage, report bytes] per collection. */
+const KEYBOARDS = {
+  bluetooth: [0x0c45, 0xfefe, 'AK820 MAX BT5.0', [0x01, 0x06, 8], [0x0c, 0x01, 2]],
+  typing: [0x1234, 0x0002, 'Plain Keyboard', [0x01, 0x06, 8], [0x0c, 0x01, 2]],
+  cable: [0x0c45, 0x8009, 'AK820 MAX', [0xff13, 0x01, 64], [0xff68, 0x61, 64]],
+  // Looks like two families at once.
+  twoKinds: [0x1234, 0x0001, 'Generic Keyboard', [0xff13, 0x01, 64], [0xff68, 0x61, 64]],
+};
+/**
+ * A browser list with one keyboard in it (or none). `__replug` moves it to another link the way a
+ * person does: the old entry disappears, then the new one is plugged in, already allowed or not.
+ */
+const fakeHid = (page, keyboard) =>
+  page.addInitScript((first) => {
+    const listeners = { connect: [], disconnect: [] };
+    window.__hidSends = [];
+    // One WebHID device per USB interface, as Chrome lists them.
+    const make = ([vendorId, productId, productName, ...collections]) =>
+      collections.map((c) => device(vendorId, productId, productName, c));
+    const device = (vendorId, productId, productName, [usagePage, usage, n]) => {
+      let last = new Uint8Array(64);
+      const report = (n) => [{ reportId: 0, items: [{ reportSize: 8, reportCount: n }] }];
+      const sent = (d) => {
+        last = new Uint8Array(d.buffer ?? d).slice();
+        window.__hidSends.push([...last.slice(0, 2)]);
+        return Promise.resolve();
+      };
+      return {
+        vendorId,
+        productId,
+        productName,
+        opened: false,
+        collections: [
+          {
+            usagePage,
+            usage,
+            children: [],
+            inputReports: report(n),
+            outputReports: report(n),
+            featureReports: usagePage === 0xff13 ? report(n) : [],
+          },
+        ],
+        open() {
+          this.opened = true;
+          return Promise.resolve();
+        },
+        close() {
+          this.opened = false;
+          return Promise.resolve();
+        },
+        sendReport: (_id, d) => sent(d),
+        sendFeatureReport: (_id, d) => sent(d),
+        // The SONiX handshake echoes the command and sets the ready byte.
+        receiveFeatureReport: () => {
+          const answer = new Uint8Array(64);
+          if (last[0] === 4 && !window.__silent) answer.set([...last.slice(0, 3), 1]);
+          return Promise.resolve(new DataView(answer.buffer));
+        },
+        addEventListener() {},
+        removeEventListener() {},
+      };
+    };
+    let present = first ? make(first) : [];
+    let granted = [];
+    const tell = (type, devices) => {
+      for (const d of devices) for (const l of listeners[type]) l({ device: d });
+    };
+    window.__unplug = () => {
+      const gone = present;
+      present = granted = [];
+      tell('disconnect', gone);
+    };
+    window.__plugIn = (k, allowed) => {
+      present = make(k);
+      granted = allowed ? present : [];
+      tell('connect', granted);
+    };
+    const hid = {
+      requestDevice: () => Promise.resolve((granted = present)),
+      getDevices: () => Promise.resolve(granted),
+      addEventListener: (type, l) => listeners[type]?.push(l),
+      removeEventListener: (type, l) => {
+        listeners[type] = (listeners[type] ?? []).filter((x) => x !== l);
+      },
+    };
+    Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
+  }, keyboard);
+
 /** Opens a built-in demo keyboard. The picker shows the first dozen; the search finds the rest. */
 async function openDemo(page, name) {
   await page.getByRole('searchbox', { name: /Search demos/ }).fill(name);
@@ -275,7 +367,7 @@ for (const scheme of ['light', 'dark'])
     await page.getByRole('button', { name: 'Clear search' }).click();
     await page.getByRole('button', { name: 'Try demo' }).first().click();
     await page.waitForURL(/#\/overview/);
-    await page.getByText('What OpenKey concluded').waitFor();
+    await page.getByText('How OpenKey recognised it').waitFor();
     if (shots) await page.screenshot({ path: `${shots}/overview-${scheme}.png`, fullPage: true });
 
     const navLinks = await page
@@ -404,8 +496,10 @@ section(async () => {
     Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
   });
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Inspect any HID device' }).first().click();
+  await page.getByText('Other ways to connect').click();
+  await page.getByRole('button', { name: 'Show every connected device' }).first().click();
   await page.waitForURL(/#\/overview/);
+  await page.getByText('Technical details', { exact: true }).click();
   await page.getByText('Read-only.', { exact: true }).waitFor();
   const families = await page.locator('.explain').textContent();
   const sends = await page.evaluate(() => window.__hidSends.length);
@@ -473,9 +567,10 @@ section(async () => {
     Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
   });
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Inspect any HID device' }).first().click();
+  await connect(page);
   await page.waitForURL(/#\/overview/);
-  await page.getByText('Strong candidate, not confirmed').first().waitFor();
+  const identify = page.getByRole('button', { name: 'Identify my keyboard' });
+  await identify.waitFor();
   if (shots) {
     await page.screenshot({ path: `${shots}/consent-desktop.png`, fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -488,7 +583,12 @@ section(async () => {
     await page.setViewportSize({ width: 1360, height: 900 });
   }
   const before = await page.evaluate(() => window.__hidSends.length);
-  await page.getByRole('button', { name: 'Allow sonix-feature identification' }).click();
+  await identify.click();
+  // This keyboard does not confirm: say so and offer another try, not the same question.
+  await page.getByRole('heading', { name: /gave no answer OpenKey knows/ }).waitFor();
+  await page.getByRole('button', { name: 'Ask again' }).waitFor();
+  if (await identify.count()) failures.push('identification asks the same question again');
+  await page.getByText('Technical details', { exact: true }).click();
   await page.getByText(/sent 1 identification report/).waitFor();
   const after = await page.evaluate(() => window.__hidSends);
   results.push(`consent: before=${before} after=${JSON.stringify(after)}`);
@@ -569,9 +669,9 @@ section(async () => {
     Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
   });
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
+  await connect(page);
   await page.waitForURL(/#\/overview/);
-  await page.locator('.statusbar').getByText('Verified match').waitFor();
+  await page.locator('.statusbar').getByText('Connected · verified on this model').waitFor();
   results.push('hardware stub: status bar shows a verified match for a physical session');
 
   // Keymap: edit, review, confirm, write. The AK820 MAX keymap write is verified on hardware, so it
@@ -704,7 +804,7 @@ section(async () => {
     Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
   });
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
+  await connect(page);
   await page.getByRole('heading', { name: 'Linux setup required' }).waitFor();
   if (shots) await page.screenshot({ path: `${shots}/linux-setup.png`, fullPage: true });
   const files = await page.evaluate(async () => {
@@ -732,7 +832,7 @@ section(async () => {
   await page.evaluate(() => (window.__openOk = true));
   await page.getByRole('button', { name: 'Retry connecting' }).click();
   await page.waitForURL(/#\/overview/);
-  await page.locator('.statusbar').getByText('Verified match').waitFor();
+  await page.locator('.statusbar').getByText('Connected · verified on this model').waitFor();
   results.push('linux setup: panel shown, rule and installer served, retry connected');
   await ctx.close();
 });
@@ -778,7 +878,7 @@ section(async () => {
     Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
   });
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
+  await connect(page);
   await page.getByRole('heading', { name: 'Linux setup required' }).waitFor();
   const cmd = await page.locator('.access-help .copy-line code').first().textContent();
   if (!(cmd ?? '').endsWith('sudo sh /tmp/openkey-udev.sh --device 1234:5678'))
@@ -803,7 +903,7 @@ section(async () => {
   await page.getByText('Fixed on').first().waitFor();
   if (shots) await page.screenshot({ path: `${shots}/aula-f75-lighting.png`, fullPage: true });
   await page.goto(base + '#/');
-  await page.getByRole('link', { name: 'Overview' }).waitFor();
+  await page.getByRole('link', { name: 'Continue' }).waitFor();
   await page.getByRole('button', { name: 'Disconnect' }).click();
   await page.getByRole('searchbox', { name: /Search demos/ }).fill('RK R75');
   if ((await page.locator('.demo-picker .demo').count()) !== 1)
@@ -1313,51 +1413,166 @@ section(async () => {
   await page.getByRole('button', { name: 'Try demo' }).first().click();
   await page.waitForURL(/#\/overview/);
   await page.goto(base + '#/screen');
-  await page.getByRole('heading', { name: 'Animation gallery' }).waitFor();
-  const cards = await page.locator('.gallery-item').count();
-  await page
-    .locator('.gallery-item')
-    .filter({ hasText: 'Plasma' })
-    .getByRole('button', { name: 'Use' })
-    .click();
-  await page.getByText('30 of max 255').waitFor();
+  const tile = (name) => page.locator('.tiles').getByRole('button', { name, exact: true });
+  const onScreen = async (name, frames) => {
+    await page.locator('.screen-info h2').filter({ hasText: name }).waitFor();
+    await page.locator(`.screen-info [data-frames="${frames}"]`).waitFor();
+  };
+  // Something is on the screen before anything is chosen.
+  await onScreen('Typing cat', 24);
+  const cards = await page.locator('.tile').count();
+  if (cards < 75) failures.push(`gallery shows only ${cards} pictures`);
+  await page.locator('.tile canvas[data-ready]').first().waitFor();
+  await tile('Plasma').click();
+  await onScreen('Plasma', 30);
   if (shots) await page.screenshot({ path: `${shots}/screen-gallery.png`, fullPage: true });
-  results.push(`gallery: ${cards} animations; Plasma loaded into the preview (30 frames)`);
-  if (cards < 8) failures.push(`gallery shows only ${cards} animations`);
   // Categories and favourites (kept in this browser only).
   await page.getByRole('button', { name: 'Festive', exact: true }).click();
-  const festive = await page.locator('.gallery-item').allTextContents();
+  const festive = await page.locator('.tile').allTextContents();
   if (!festive.some((x) => x.includes('Eid crescent')) || festive.length >= cards)
     failures.push('the Festive category does not filter the gallery');
   await page.getByRole('button', { name: 'Add Eid crescent to favourites' }).click();
-  await page.getByRole('button', { name: /^Favourites/ }).click();
-  const favs = await page.locator('.gallery-item').count();
+  await page.getByRole('button', { name: 'Favourites', exact: true }).click();
+  const favs = await page.locator('.tile').count();
   if (favs !== 1) failures.push(`favourites show ${favs} animations, expected 1`);
-  results.push(`gallery: Festive shows ${festive.length}; favourites ${favs}`);
   await page.getByRole('button', { name: 'All', exact: true }).click();
-  await page.getByRole('tab', { name: 'Public-domain GIFs' }).click();
-  const gifs = await page.locator('.gallery-item').count();
+  await page.getByRole('searchbox', { name: 'Search animations' }).fill('waving tail');
   await page
-    .locator('.gallery-item')
-    .filter({ hasText: 'Cat with a waving tail' })
-    .getByRole('button', { name: 'Use' })
+    .locator('.tiles')
+    .getByRole('button', { name: /^Cat with a waving tail/ })
     .click();
-  await page.getByText('2 of max 255').waitFor();
-  if (shots) await page.screenshot({ path: `${shots}/screen-gallery-gifs.png`, fullPage: true });
-  if (gifs < 11) failures.push(`public-domain tab shows only ${gifs} GIFs`);
-  results.push(`gallery: ${gifs} public-domain GIFs; the cat GIF decoded into the preview`);
-  await page.getByRole('tab', { name: 'Name Studio' }).click();
+  await onScreen('Cat with a waving tail', 2);
+  results.push(`gallery: ${cards} pictures; Festive ${festive.length}; a public-domain GIF opens`);
+  // There and back doubles the frames, minus the two ends; the file has as many.
+  await page.getByRole('searchbox', { name: 'Search animations' }).fill('');
+  await tile('Koi pond').click();
+  await onScreen('Koi pond', 48);
+  await page.getByRole('button', { name: 'There and back' }).click();
+  await onScreen('Koi pond', 94);
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Save as GIF' }).click(),
+  ]);
+  const gif = await readFile(await file.path());
+  if (file.suggestedFilename() !== 'koi-pond.gif' || gif.toString('latin1', 0, 6) !== 'GIF89a')
+    failures.push(`GIF export: ${file.suggestedFilename()}, ${gif.length} bytes`);
+  // The exported file opens again as a picture of one's own.
+  await page.getByRole('tab', { name: 'My pictures' }).click();
+  await page.locator('.dropzone input').setInputFiles({
+    name: 'my pond.gif',
+    mimeType: 'image/gif',
+    buffer: gif,
+  });
+  await onScreen('my pond', 94);
+  await page.getByRole('button', { name: 'Keep for later' }).click();
+  await page.locator('.tile').filter({ hasText: 'my pond' }).waitFor();
+  await page.reload();
+  await page.getByRole('button', { name: 'Try demo' }).first().click();
+  await onScreen('Typing cat', 24);
+  await page.getByRole('tab', { name: 'My pictures' }).click();
+  await tile('my pond').click();
+  await onScreen('my pond', 94);
+  await page.getByRole('button', { name: 'Remove my pond' }).click();
+  await page.locator('.tile').waitFor({ state: 'detached' });
+  results.push(`screen: GIF saved (${Math.round(gif.length / 1024)} KiB), reopened, kept, removed`);
+  await page.getByRole('tab', { name: 'My name' }).click();
   await page.getByLabel('Your name').waitFor();
-  const styles = await page.locator('.gallery-item').count();
-  await page
-    .locator('.gallery-item')
-    .filter({ hasText: 'Neon Pulse' })
-    .getByRole('button', { name: 'Use' })
-    .click();
-  await page.getByText('30 of max 255').waitFor();
+  const styles = await page.locator('.tile').count();
+  await tile('Neon Pulse').click();
+  await onScreen('Bakul · Neon Pulse', 30);
+  await page.getByLabel('Your name').fill('Mira');
+  await onScreen('Mira · Neon Pulse', 30);
   if (shots) await page.screenshot({ path: `${shots}/name-studio.png`, fullPage: true });
-  if (styles < 10) failures.push(`Name Studio shows only ${styles} styles`);
-  results.push(`name studio: ${styles} styles for "Bakul"; Neon Pulse loaded into the preview`);
+  if (styles < 10) failures.push(`My name shows only ${styles} styles`);
+  results.push(`name cards: ${styles} styles; the one on the screen follows the typed name`);
+  // Without a keyboard the same gallery is a page of its own.
+  const open = await ctx.newPage();
+  open.on('pageerror', (e) => failures.push(`[gallery page] pageerror: ${e.message}`));
+  await open.goto(base + '#/gallery');
+  await open.locator('.tile').first().waitFor();
+  await open.getByLabel('Screen size').selectOption('240 × 135');
+  const shape = await open.locator('.tft-canvas').evaluate((c) => [c.width, c.height].join());
+  if (shape !== '240,135') failures.push(`gallery page: screen is ${shape}`);
+  await ctx.close();
+});
+
+// Typing: a lesson finishes and unlocks the next, the speed test measures, and the results stay.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[typing] pageerror: ${e.message}`));
+  await page.goto(base + '#/typing');
+  const field = page.getByRole('textbox', { name: 'Type the text shown' });
+  const wanted = () => page.locator('.type-field > .visually-hidden').textContent();
+  await field.focus();
+  const line = await wanted();
+  await page.keyboard.type(line.slice(0, 6), { delay: 20 });
+  await page.keyboard.type('#');
+  // In a lesson a wrong letter is marked and the text waits for the right one.
+  if (!(await page.locator('.type-next.is-missed').count()))
+    failures.push('typing: a wrong letter is not marked');
+  await page.keyboard.type(line.slice(6), { delay: 20 });
+  await page.locator('.type-end').waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/typing-lesson.png`, fullPage: true });
+  await page.getByRole('tab', { name: 'Speed test' }).click();
+  await page.getByRole('button', { name: '15 s' }).click();
+  await field.focus();
+  const text = await wanted();
+  const end = Date.now() + 17000;
+  for (let i = 0; Date.now() < end && !(await page.locator('.type-result').count()); i++)
+    await page.keyboard.type(text[i], { delay: 60 });
+  const speed = await page.locator('.type-figure').textContent();
+  await page.reload();
+  await page.getByRole('tab', { name: 'Progress' }).click();
+  await page.locator('.type-figures').waitFor();
+  results.push(
+    `typing: lesson finished; speed test: ${speed.replace(/\s+/g, ' ').trim()}; progress kept`,
+  );
+  if (!/[1-9]/.test(speed)) failures.push(`typing: speed is ${speed}`);
+  await ctx.close();
+});
+
+// Tester and latency lab work without a keyboard: a double press is named, and gaps are measured.
+section(async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[tester] pageerror: ${e.message}`));
+  await page.goto(base + '#/tester');
+  await page.getByRole('button', { name: 'Start test' }).click();
+  await page.keyboard.press('KeyA', { delay: 50 });
+  // Two presses at once, as a worn switch sends them; real typing leaves far more time.
+  await page.evaluate(() => {
+    for (const type of ['keydown', 'keyup', 'keydown', 'keyup'])
+      window.dispatchEvent(
+        new window.KeyboardEvent(type, { code: 'KeyE', key: 'e', bubbles: true }),
+      );
+  });
+  await page.getByText(/One press arrived twice: E \(1×\)/).waitFor();
+  await page.getByText(/^2 of \d+ keys tested$/).waitFor();
+  await page.goto(base + '#/latency');
+  await page.getByRole('button', { name: 'Start measuring' }).click();
+  for (let i = 0; i < 12; i++) await page.keyboard.press('KeyJ', { delay: 25 });
+  await page.getByRole('button', { name: 'Stop' }).click();
+  const gap = await page.locator('.run-stats dd').first().textContent();
+  if (!(parseFloat(gap) > 10)) failures.push(`latency: usual gap is ${gap}`);
+  results.push(`tester: double press named; latency: usual gap ${gap}`);
+  await ctx.close();
+});
+
+// An old link to a page the connected keyboard has nothing for: say so, and offer what it has.
+section(async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[missing page] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'QMK / VIA board');
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/screen');
+  await page.getByText('has nothing to change on this page').waitFor();
+  if (await page.getByRole('button', { name: 'Connect keyboard' }).count())
+    failures.push('A connected keyboard is asked to connect again');
+  await page.locator('main nav').getByRole('link', { name: 'Keymap' }).click();
+  await page.waitForURL(/#\/keymap/);
   await ctx.close();
 });
 
@@ -1382,7 +1597,10 @@ section(async () => {
     'settings-device',
     'backup',
     'profiles',
+    'typing',
+    'gallery',
     'tester',
+    'latency',
     'lab',
     'compat',
     'doctor',
@@ -1527,7 +1745,7 @@ section(async () => {
   page.on('pageerror', (e) => failures.push(`[K8 HE WebHID] ${e.message}`));
   await installFixture(page, 'keychron-k8-he-3434-0e80.json');
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
+  await connect(page);
   await page.locator('nav a[href="#/actuation"]').first().click();
   await page.getByText(/K8 HE profile 1 of 3/).waitFor();
   if (await page.locator('nav a:is([href="#/keymap"],[href="#/macros"],[href="#/rgb"])').count())
@@ -1556,8 +1774,8 @@ section(async () => {
   page.on('pageerror', (e) => failures.push(`[crs] pageerror: ${e.message}`));
   await installFixture(page, 'crs-1a2c-8fff.json');
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
-  const allow = page.getByRole('button', { name: 'Allow crs-aa55cc33 identification' });
+  await connect(page);
+  const allow = page.getByRole('button', { name: 'Identify my keyboard' });
   await allow.waitFor();
   const packets = () => page.evaluate(() => window.__hidSends);
   if ((await packets()).length) failures.push('CRS sent reports before consent');
@@ -1643,14 +1861,112 @@ section(async () => {
     Object.defineProperty(Navigator.prototype, 'hid', { get: () => hid, configurable: true });
   });
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Connect keyboard' }).first().click();
+  await connect(page);
   await page.waitForURL(/#\/overview/);
-  await page
-    .getByText(/This is a wireless link\.|Connected without the cable/)
-    .first()
-    .waitFor();
+  await page.getByRole('heading', { name: 'Plug in the cable to change settings' }).waitFor();
   results.push('receiver: wireless link explained, cable needed for settings');
   await ctx.close();
+});
+
+// Bluetooth to cable: the guide, the wrong entry chosen again, the keyboard on its way, and the
+// cable found without the list. Nothing may be sent over Bluetooth.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[cable] pageerror: ${e.message}`));
+  await fakeHid(page, KEYBOARDS.bluetooth);
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await connect(page);
+  await page.getByRole('heading', { name: 'Plug in the cable to change settings' }).waitFor();
+  await page.getByText(/is connected over Bluetooth/).waitFor();
+  const steps = await page.locator('.cable-steps li').count();
+  if (steps !== 3) failures.push(`cable guide shows ${steps} steps`);
+  const problems = await a11yAudit(page);
+  if (problems.length) failures.push(`a11y cable guide: ${problems.join('; ')}`);
+  if (shots) await page.screenshot({ path: `${shots}/cable-guide.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Connect by cable' }).click();
+  await page.getByText(/That was the same connection again \(Bluetooth\)/).waitFor();
+  await page.evaluate(() => window.__unplug());
+  await page.getByRole('heading', { name: 'Now choose the keyboard again' }).waitFor();
+  if (await page.getByText(/That was the same connection/).count())
+    failures.push('cable guide keeps an old message after the switch');
+  await page.evaluate((k) => window.__plugIn(k, true), KEYBOARDS.cable);
+  await page.getByText('AK820 MAX is plugged in and ready.').waitFor();
+  const early = await page.evaluate(() => window.__hidSends.length);
+  if (early) failures.push(`cable guide sent ${early} report(s) before the keyboard was opened`);
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await page.locator('.statusbar').getByText('Connected · verified on this model').waitFor();
+  results.push('Bluetooth to cable: guide, same entry, on its way, plugged in, opened: ok');
+  await ctx.close();
+});
+
+// A keyboard that resembles two families and answers neither: each question comes once, then the page
+// says so instead of asking for ever.
+section(async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[two kinds] pageerror: ${e.message}`));
+  await fakeHid(page, KEYBOARDS.twoKinds);
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.evaluate(() => (window.__silent = true));
+  await connect(page);
+  await page.getByRole('button', { name: 'Identify my keyboard' }).click();
+  await page.getByRole('heading', { name: 'One more question?' }).waitFor();
+  await page.getByRole('button', { name: 'Ask the next question' }).click();
+  await page.getByRole('heading', { name: /gave no answer OpenKey knows/ }).waitFor();
+  // Awake now: the same questions once more, and it opens.
+  await page.evaluate(() => (window.__silent = false));
+  await page.getByRole('button', { name: 'Ask again' }).click();
+  await page.locator('.statusbar').getByText('Connected · not yet tested on this model').waitFor();
+  results.push('identification: two questions, no answer, asked again, connected: ok');
+  await ctx.close();
+});
+
+// The browser's list without the keyboard, and a wired keyboard that offers only typing.
+section(async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[pick] pageerror: ${e.message}`));
+  await fakeHid(page, null);
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await connect(page);
+  await page.getByRole('heading', { name: 'Keyboard not listed?' }).waitFor();
+  await page.evaluate((k) => window.__plugIn(k, false), KEYBOARDS.typing);
+  await page.getByRole('button', { name: 'Open the list again' }).click();
+  await page.waitForURL(/#\/overview/);
+  await page.getByText(/The browser can see only typing from Plain Keyboard/).waitFor();
+  await page.getByText('Already using the cable?').click();
+  await page.getByText(/Some keyboards show a browser nothing but typing/).waitFor();
+  results.push('keyboard missing from the list, then typing only: help shown');
+  await ctx.close();
+});
+
+// Without WebHID, on a phone and over plain http, the page says where to go; the demos still work.
+section(async () => {
+  for (const [name, setup, text] of [
+    ['browser', () => delete Navigator.prototype.hid, 'This browser cannot reach keyboards'],
+    [
+      'insecure',
+      () => {
+        delete Navigator.prototype.hid;
+        Object.defineProperty(window, 'isSecureContext', { get: () => false });
+      },
+      'Open the secure address',
+    ],
+  ]) {
+    const ctx = await osContext('mac');
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => failures.push(`[no-webhid ${name}] pageerror: ${e.message}`));
+    await page.addInitScript(setup);
+    await page.goto(base, { waitUntil: 'networkidle' });
+    await page.locator('.browser-help').getByText(text).waitFor();
+    if (await page.getByRole('button', { name: 'Connect keyboard' }).count())
+      failures.push(`${name}: offers a connection that cannot work`);
+    await page.getByRole('button', { name: 'Try demo' }).first().click();
+    await page.waitForURL(/#\/overview/);
+    await ctx.close();
+  }
+  results.push('no WebHID and plain http: explained, demo works');
 });
 
 // Offline analysis works without WebHID and without a device.
@@ -1844,6 +2160,9 @@ async function work() {
   for (let run = sections.shift(); run; run = sections.shift())
     await run().catch((e) => failures.push(`exception: ${e.stack ?? e}`));
 }
+
+const only = process.env.E2E_ONLY;
+if (only) sections.splice(0, sections.length, ...sections.filter((run) => `${run}`.includes(only)));
 
 try {
   await Promise.all([work(), work(), work()]);

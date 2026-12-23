@@ -12,7 +12,7 @@ an evidence record. Nothing in this pipeline requires changing the UI.
 
 ## 1. Inspect (anyone, no risk)
 
-Open OpenKey in Chrome or Edge, choose **Inspect any HID device**, and pick the keyboard. OpenKey reads the
+Open OpenKey in Chrome or Edge, open **Other ways to connect**, choose **Show every connected device**, and pick the keyboard. OpenKey reads the
 HID descriptors the browser exposes and sends **nothing** to the device. You will see its interfaces,
 collections, report IDs and sizes, and any protocol families whose descriptor signature it resembles.
 

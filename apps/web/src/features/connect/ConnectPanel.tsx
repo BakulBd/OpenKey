@@ -9,91 +9,79 @@ import { BoardOutline } from './BoardOutline.js';
 import { MoreButton, useSteps } from '../../components/steps.js';
 import { Spinner } from '../../components/ui.js';
 import { href } from '../../app/router.js';
+import { currentOs, isMobileOs } from '../../lib/platform.js';
 import { AccessHelp, PlatformGuide } from './PlatformSetup.js';
-
-type Check = { ok: boolean | null; label: MessageKey; help?: MessageKey };
-
-/** Best-effort platform facts; used only to explain, never to decide what the browser can do. */
-function platform(): { mobile: boolean; linux: boolean } {
-  const nav = navigator as Navigator & { userAgentData?: { mobile?: boolean; platform?: string } };
-  const ua = navigator.userAgent;
-  const mobile = nav.userAgentData?.mobile ?? /Android|iPhone|iPad|Mobile/i.test(ua);
-  const linux =
-    /Linux/i.test(nav.userAgentData?.platform ?? navigator.platform ?? '') && !/Android/i.test(ua);
-  return { mobile, linux };
-}
+import { CableSteps } from './CableGuide.js';
 
 const STEPS = ['REQUESTING_PERMISSION', 'CONNECTING', 'DETECTING', 'READING', 'READY'] as const;
+/** Endings that are not failures: the list was closed, or the keyboard was unplugged. */
+const QUIET = new Set(['no device selected', 'unplugged']);
 
 /**
- * The connection journey in one place: what this browser can do, devices already allowed, progress
- * while a keyboard is identified, and what to do when it fails. Used by the landing page and by any
- * device page opened without a keyboard.
+ * The connection journey in one place: one clear button (or, in a browser that cannot reach a
+ * keyboard, what to do instead), keyboards already allowed, progress while one is identified, and
+ * help right under the button when the browser's list did not have it.
  */
-export function ConnectPanel({ compact = false }: { compact?: boolean }) {
+export function ConnectPanel() {
   const t = useT();
   const {
     support,
+    authorized,
+    openAuthorized,
     connect,
     connectDemo,
     inspect,
     conn,
     status,
+    pickMiss,
     accessProblem,
     connectSerial,
     serialAvailable,
   } = useKeyboard();
   const busy = conn.status !== 'DISCONNECTED';
-  const failed =
-    conn.status === 'DISCONNECTED' && conn.error && conn.error !== 'no device selected'
-      ? conn.error
-      : null;
+  const failed = !busy && conn.error && !QUIET.has(conn.error) ? conn.error : null;
   const stepIndex = STEPS.indexOf(
     (conn.status === 'INSPECTING' ? 'DETECTING' : conn.status) as (typeof STEPS)[number],
   );
+  // A keyboard this browser already knows opens without the list.
+  const [known, ...others] = authorized.filter((d) => !d.cable);
+  const name = (d: { productName: string }) => d.productName || t('dev.unnamed');
 
   return (
-    <div className={`connect-panel ${compact ? 'compact' : ''}`}>
+    <div className="connect-panel">
       {accessProblem && !busy && <AccessHelp problem={accessProblem} />}
+      {!support.available && <BrowserHelp />}
       <div className="hero-actions">
+        {known && (
+          <button
+            type="button"
+            className="btn primary large"
+            disabled={busy}
+            onClick={() => void openAuthorized(known.key)}
+          >
+            <Icon name="plug" />
+            <span className="clip">{t('connect.openNamed', { name: name(known) })}</span>
+          </button>
+        )}
+        {support.available && (
+          <button
+            type="button"
+            className={`btn large ${known ? '' : 'primary'}`}
+            disabled={busy}
+            onClick={() => void connect({ inline: true })}
+          >
+            {!known && <Icon name="plug" />} {t(known ? 'connect.another' : 'action.connect')}
+          </button>
+        )}
         <button
           type="button"
-          className="btn primary large"
-          disabled={!support.available || busy}
-          onClick={() => void connect()}
-        >
-          <Icon name="plug" /> {t('action.connect')}
-        </button>
-        <button
-          type="button"
-          className="btn large"
+          className={`btn large ${support.available ? '' : 'primary'}`}
           disabled={busy}
           onClick={() => void connectDemo()}
         >
           <Icon name="play" /> {t('action.demo')}
         </button>
       </div>
-      <div className="more-ways">
-        <button
-          type="button"
-          className="link-button"
-          disabled={!support.available || busy}
-          onClick={() => void inspect()}
-        >
-          {t('action.inspect')}
-        </button>
-        {serialAvailable && (
-          <button
-            type="button"
-            className="link-button"
-            disabled={busy}
-            onClick={() => void connectSerial()}
-          >
-            {t('action.connectSerial')}
-          </button>
-        )}
-      </div>
-      {!compact && <DemoPicker />}
 
       {status.mode === 'connecting' && (
         <ol className="connect-steps" aria-label={t('connect.progress')}>
@@ -119,91 +107,122 @@ export function ConnectPanel({ compact = false }: { compact?: boolean }) {
         </div>
       )}
 
-      {!compact && <ConnectionHelp />}
+      {!busy && others.length > 0 && (
+        <ul className="authorized" aria-label={t('connect.authorized')}>
+          {others.map((d) => (
+            <li key={d.key}>
+              <strong>{name(d)}</strong>
+              <button
+                type="button"
+                className="btn small"
+                aria-label={t('connect.openNamed', { name: name(d) })}
+                onClick={() => void openAuthorized(d.key)}
+              >
+                {t('connect.open')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {support.available && !busy && !accessProblem && !failed && (
+        <>
+          {!pickMiss && (
+            <p className="connect-hint">
+              {t('connect.hint')} <a href="/guides/bluetooth-or-cable/">{t('connect.hintMore')}</a>
+            </p>
+          )}
+          <details className="plain-details">
+            <summary>{t('connect.more')}</summary>
+            <ul className="link-list">
+              <li>
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => void inspect({ inline: true })}
+                >
+                  {t('action.inspect')}
+                </button>
+                <span>{t('action.inspect.d')}</span>
+              </li>
+              {serialAvailable && (
+                <li>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => void connectSerial()}
+                  >
+                    {t('action.connectSerial')}
+                  </button>
+                  <span>{t('action.connectSerial.d')}</span>
+                </li>
+              )}
+              <li>
+                <a href={href('doctor')}>{t('connect.doctor')}</a>
+                <span>{t('connect.doctor.d')}</span>
+              </li>
+            </ul>
+          </details>
+        </>
+      )}
     </div>
   );
 }
 
-export function ConnectionHelp({ compact = false }: { compact?: boolean }) {
-  const { support, accessProblem, authorized, openAuthorized, conn } = useKeyboard();
+/** Right after the browser's list was closed without a choice: why it may be missing, and what to do. */
+export function PickHelp() {
   const t = useT();
-  const busy = conn.status !== 'DISCONNECTED';
-  const p = platform();
-  const checks: Check[] = [
-    {
-      ok: support.available,
-      label: support.available ? 'connect.check.webhid' : 'connect.check.noWebhid',
-      help: support.available ? undefined : p.mobile ? 'connect.check.mobile' : 'browser.useDemo',
-    },
-    {
-      ok: support.secureContext,
-      label: support.secureContext ? 'connect.check.secure' : 'connect.check.insecure',
-    },
-  ];
-  if (p.linux && support.available)
-    checks.push({ ok: null, label: 'connect.check.linux', help: 'connect.check.linuxHelp' });
+  const { pickMiss, cableWait, session, conn, accessProblem, inspect } = useKeyboard();
+  if (!pickMiss || cableWait || session || accessProblem || conn.status !== 'DISCONNECTED')
+    return null;
   return (
-    <div className="connection-help">
-      <ul className="env-checks" aria-label={t('connect.environment')}>
-        {checks.map((c) => (
-          <li key={c.label} className={c.ok === false ? 'bad' : c.ok ? 'good' : 'note'}>
-            <Icon name={c.ok === false ? 'warn' : c.ok ? 'check' : 'info'} size={16} />
-            <span>
-              {t(c.label)}
-              {c.help && <span className="muted"> {t(c.help)}</span>}
-            </span>
-          </li>
-        ))}
-      </ul>
+    <section className="pick-help" aria-labelledby="pick-h">
+      <h2 id="pick-h">{t('connect.troubleTitle')}</h2>
+      <CableSteps action="cable.again" primary={false} />
+      <p>
+        {t('connect.stillMissing')}{' '}
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => void inspect({ inline: true })}
+        >
+          {t('action.inspect')}
+        </button>{' '}
+        · <a href={href('doctor')}>{t('connect.doctor')}</a>
+      </p>
+      {currentOs() === 'linux' && <PlatformGuide defaultOpen={false} />}
+    </section>
+  );
+}
 
-      {support.available && !accessProblem && <PlatformGuide defaultOpen={!compact} />}
-
-      {authorized.length > 0 && !busy && (
-        <div className="authorized">
-          <h2 className="h-sub">{t('connect.authorized')}</h2>
-          <ul>
-            {authorized.map((d) => (
-              <li key={d.key}>
-                <span>
-                  <strong>{d.productName || t('dev.unnamed')}</strong>{' '}
-                  <code className="muted">
-                    {d.vendorId.toString(16).toUpperCase().padStart(4, '0')}:
-                    {d.productId.toString(16).toUpperCase().padStart(4, '0')}
-                  </code>
-                </span>
-                <button
-                  type="button"
-                  className="btn small"
-                  onClick={() => void openAuthorized(d.key)}
-                >
-                  {t('connect.open')}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p className="small muted">{t('connect.authorizedNote')}</p>
-        </div>
+/** For a phone, an http address or a browser without keyboard access: where to go instead. */
+function BrowserHelp() {
+  const t = useT();
+  const { support } = useKeyboard();
+  const [copied, setCopied] = useState(false);
+  const kind = isMobileOs(currentOs()) ? 'phone' : support.secureContext ? 'browser' : 'insecure';
+  const secure = `https://${location.host}${location.pathname}`;
+  return (
+    <div className="callout warn browser-help" role="note">
+      <strong>{t(`browser.${kind}`)}</strong>
+      <p>{t(`browser.${kind}.d`)}</p>
+      {kind === 'insecure' ? (
+        <a href={secure}>{secure}</a>
+      ) : (
+        <button
+          type="button"
+          className="btn small"
+          onClick={() =>
+            void navigator.clipboard?.writeText(location.origin + location.pathname).then(
+              () => setCopied(true),
+              () => setCopied(false),
+            )
+          }
+        >
+          <Icon name={copied ? 'check' : 'copy'} size={15} />{' '}
+          {t(copied ? 'lab.report.copied' : 'browser.copyLink')}
+        </button>
       )}
-
-      {!compact && (
-        <p className="small muted">
-          {t('connect.noDevice')} <a href={href('lab')}>{t('connect.offlineLink')}</a>
-        </p>
-      )}
-
-      <details className="small">
-        <summary>{t('connect.troubleTitle')}</summary>
-        <ul>
-          <li>{t('connect.trouble.cable')}</li>
-          <li>{t('connect.trouble.wired')}</li>
-          <li>{t('connect.trouble.linux')}</li>
-          <li>{t('connect.trouble.busy')}</li>
-          <li>{t('connect.trouble.protected')}</li>
-        </ul>
-        <a className="btn small" href={href('doctor')}>
-          <Icon name="doctor" /> {t('connect.doctor')}
-        </a>
-      </details>
     </div>
   );
 }
@@ -265,8 +284,8 @@ const DEMO_INFO: Record<(typeof DEMO_KINDS)[number], [brand: string, ...tags: Ta
   rk61: ['Royal Kludge', 'perKey', 'layers'],
   mk870: ['FL Esports', 'perKey', 'layers'],
 };
-/** Demos per step; the first ones cover every kind of editor. */
-const STEP = 12;
+/** Demos per step; the first ones cover every kind of editor. A phone shows two to a row. */
+const STEP = matchMedia('(max-width: 600px)').matches ? 6 : 12;
 
 export function DemoPicker() {
   const t = useT();

@@ -4,7 +4,7 @@ import type { StateStore } from '@openkey/core';
 /**
  * Local-first storage in IndexedDB. Two stores:
  * - `mirror`: values written to write-only firmware (StateStore for drivers).
- * - `records`: user data — profiles, backups, macro/RGB/TFT projects, research traces.
+ * - `records`: user data — profiles, backups, macro/RGB/TFT projects, research traces, typing results.
  * Nothing is uploaded anywhere. When IndexedDB is unavailable (private mode, blocked site data) an
  * in-memory map keeps the app working for the session.
  */
@@ -22,6 +22,7 @@ const RECORD_KINDS = [
   'trace',
   'definition',
   'research-note',
+  'typing',
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
@@ -216,6 +217,23 @@ function validData(kind: RecordKind, data: unknown): boolean {
             Number.isFinite(f.delayMs) &&
             Array.isArray(f.pixels) &&
             f.pixels.every(Number.isFinite),
+        )
+      );
+    case 'typing':
+      return (
+        object(data) &&
+        object(data.lessons) &&
+        object(data.keys) &&
+        [...Object.values(data.lessons), ...Object.values(data.keys)].every(
+          (v) => object(v) && Object.values(v).every(Number.isFinite),
+        ) &&
+        Array.isArray(data.results) &&
+        data.results.every(
+          (r) =>
+            object(r) &&
+            timestamp(r.at) &&
+            [r.wpm, r.accuracy, r.seconds].every(Number.isFinite) &&
+            typeof r.source === 'string',
         )
       );
     default:

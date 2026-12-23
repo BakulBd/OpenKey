@@ -1,123 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { GALLERY, GALLERY_CATEGORIES, decodeGif, renderGallery } from '@openkey/tft';
-import type { AnimationFrame, GalleryAnimation, GalleryCategory } from '@openkey/tft';
+import type { GalleryAnimation, GalleryCategory } from '@openkey/tft';
+import { Icon } from '../../components/Icon.js';
 import { useT } from '../../i18n/i18n.js';
 import type { MessageKey } from '../../i18n/i18n.js';
-import { useReducedMotion } from '../../state/useReducedMotion.js';
 import { readPref, writePref } from '../../state/prefs.js';
-import { Icon } from '../../components/Icon.js';
+import { useReducedMotion } from '../../state/useReducedMotion.js';
+import type { Pick, ScreenSize } from './choice.js';
 import { PUBLIC_GIFS, gifUrl } from './public-gifs.js';
-import { NameStudio } from './NameStudio.js';
 import type { PublicGif } from './public-gifs.js';
+import { requestClip, thumbSize } from './thumbs.js';
+import type { LoadClip } from './thumbs.js';
+import { Tile } from './Tile.js';
 
-/** Thumbnails are rendered small; "Use" renders at the panel's real size. */
-const THUMB = 64;
-
-function Thumb({ a, label, order }: { a: GalleryAnimation; label: string; order: number }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const [frames, setFrames] = useState<AnimationFrame[] | null>(null);
-  const [visible, setVisible] = useState(false);
-
-  // Render lazily, once the card scrolls into view.
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => setVisible(!!e?.isIntersecting), {
-      rootMargin: '100px',
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  // Render every thumbnail soon after the page opens (a few milliseconds each, staggered so the
-  // page stays responsive); only animation waits for visibility.
-  useEffect(() => {
-    if (frames) return;
-    const id = setTimeout(
-      () => setFrames(renderGallery(a.id, THUMB, THUMB)),
-      visible ? 0 : 150 + order * 60,
-    );
-    return () => clearTimeout(id);
-  }, [visible, frames, a.id, order]);
-
-  const still = useReducedMotion();
-  // Animate only while visible, and not at all for reduced-motion users.
-  useEffect(() => {
-    const ctx = ref.current?.getContext('2d');
-    if (!ctx || !frames) return;
-    let i = 0;
-    const draw = () =>
-      ctx.putImageData(
-        new ImageData(new Uint8ClampedArray(frames[i]!.image.data), THUMB, THUMB),
-        0,
-        0,
-      );
-    draw();
-    if (!visible || still) return;
-    const timer = setInterval(() => {
-      i = (i + 1) % frames.length;
-      draw();
-    }, a.delayMs);
-    return () => clearInterval(timer);
-  }, [frames, visible, still, a.delayMs]);
-
-  return (
-    <canvas
-      ref={ref}
-      width={THUMB}
-      height={THUMB}
-      className={`gallery-canvas ${frames ? '' : 'loading'}`}
-      role="img"
-      aria-label={label}
-    />
-  );
-}
-
-/** A public-domain GIF: the browser animates the file itself; reduced motion shows it paused. */
-function GifThumb({ g, label }: { g: PublicGif; label: string }) {
-  const still = useReducedMotion();
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    if (!still) return;
-    // Reduced motion: draw only the first frame.
-    let alive = true;
-    void fetch(gifUrl(g))
-      .then((r) => r.arrayBuffer())
-      .then((b) => {
-        const f = decodeGif(new Uint8Array(b))[0];
-        const ctx = ref.current?.getContext('2d');
-        if (!alive || !f || !ctx) return;
-        ctx.putImageData(
-          new ImageData(new Uint8ClampedArray(f.image.data), f.image.width, f.image.height),
-          0,
-          0,
-        );
-      })
-      .catch(() => undefined);
-    return () => void (alive = false);
-  }, [g, still]);
-  return still ? (
-    <canvas
-      ref={ref}
-      width={128}
-      height={128}
-      className="gallery-canvas"
-      role="img"
-      aria-label={label}
-    />
-  ) : (
-    <img
-      src={gifUrl(g)}
-      width={THUMB}
-      height={THUMB}
-      loading="lazy"
-      decoding="async"
-      className="gallery-canvas"
-      alt={label}
-    />
-  );
-}
-
-type Source = 'made' | 'name' | 'public';
 type Filter = 'all' | 'favourites' | GalleryCategory;
 
 /** Favourites are a per-viewer convenience: kept in this browser only, empty when storage is off. */
@@ -140,57 +35,110 @@ function useFavourites(): [Set<string>, (id: string) => void] {
   return [favs, toggle];
 }
 
-/** "Fits" or "trimmed to N frames", for the connected screen's frame budget. */
-function FrameFit({ frames, max }: { frames: number; max?: number }) {
+async function loadGif(g: PublicGif) {
+  const r = await fetch(gifUrl(g));
+  if (!r.ok) throw new Error(String(r.status));
+  return decodeGif(new Uint8Array(await r.arrayBuffer()));
+}
+const ownChoice = (a: GalleryAnimation) => ({ id: a.id, name: a.name, about: a.description });
+
+function MadeTile({
+  a,
+  size,
+  ...rest
+}: {
+  a: GalleryAnimation;
+  size: ScreenSize;
+  on: boolean;
+  fav: boolean;
+  onFav: () => void;
+  onPick: () => void;
+}) {
   const t = useT();
-  if (!max) return null;
-  return frames <= max ? (
-    <span className="pill tiny cs-verified">{t('gallery.fits')}</span>
-  ) : (
-    <span className="pill tiny cs-research">{t('gallery.trimmed', { n: max })}</span>
+  const { width, height } = thumbSize(size.width, size.height);
+  const load = useCallback<LoadClip>(
+    (done) => requestClip({ id: a.id, width, height }, done),
+    [a.id, width, height],
+  );
+  return (
+    <Tile
+      {...rest}
+      name={a.name}
+      title={a.description}
+      note={a.frames > size.maxFrames && t('gallery.trimmed', { n: size.maxFrames })}
+      picture={{ load, width, height }}
+    />
   );
 }
 
-function FavButton({ on, name, onClick }: { on: boolean; name: string; onClick: () => void }) {
+function GifTile({
+  g,
+  size,
+  failed,
+  ...rest
+}: {
+  g: PublicGif;
+  size: ScreenSize;
+  failed: boolean;
+  on: boolean;
+  busy: boolean;
+  fav: boolean;
+  onFav: () => void;
+  onPick: () => void;
+}) {
   const t = useT();
+  const still = useReducedMotion();
+  // The browser plays the file itself; for reduced motion only its first frame is drawn.
+  const load = useCallback<LoadClip>(
+    (done) => {
+      let active = true;
+      void loadGif(g)
+        .then((f) => {
+          if (active) done({ frames: [new Uint8ClampedArray(f[0]!.image.data)], delayMs: 0 });
+        })
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    },
+    [g],
+  );
   return (
-    <button
-      type="button"
-      className={`btn ghost icon-only small fav ${on ? 'on' : ''}`}
-      aria-pressed={on}
-      aria-label={t(on ? 'gallery.unfav' : 'gallery.fav', { name })}
-      title={t(on ? 'gallery.unfav' : 'gallery.fav', { name })}
-      onClick={onClick}
-    >
-      <Icon name="heart" size={16} />
-    </button>
+    <Tile
+      {...rest}
+      name={g.name}
+      title={`${g.author} · ${g.license}`}
+      note={
+        failed
+          ? t('gallery.loadFailed')
+          : g.frames > size.maxFrames
+            ? t('gallery.trimmed', { n: size.maxFrames })
+            : g.author
+      }
+      picture={still ? { load, width: 128, height: 128 } : { src: gifUrl(g) }}
+    />
   );
 }
 
 /**
- * Animation gallery for the keyboard screen: animations generated by OpenKey's own code, and
- * public-domain GIFs from Wikimedia Commons. Both are free to use. Choosing one only loads it into
- * the local preview; nothing reaches the keyboard until Upload.
+ * Every ready-made picture in one place: animations drawn by OpenKey's own code and public-domain
+ * GIFs. Choosing one only loads it into the preview; nothing reaches the keyboard until it is sent.
  */
 export function Gallery({
-  width,
-  height,
-  maxFrames,
+  size,
   selected,
-  onUse,
+  onPick,
 }: {
-  width: number;
-  height: number;
-  /** The connected screen's frame budget, when known. */
-  maxFrames?: number;
-  selected: string | null;
-  onUse: (id: string, frames: AnimationFrame[]) => void;
+  size: ScreenSize;
+  selected: string | undefined;
+  onPick: Pick;
 }) {
   const t = useT();
-  const [tab, setTab] = useState<Source>('made');
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [favs, toggleFav] = useFavourites();
+  const [loading, setLoading] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const [made, gifs] = useMemo(() => {
     const q = query.trim().toLowerCase();
     const keep = (id: string, text: string, category: GalleryCategory) =>
@@ -202,172 +150,97 @@ export function Gallery({
       PUBLIC_GIFS.filter((g) => keep(`gif:${g.id}`, `${g.name} ${g.author}`, g.category)),
     ] as const;
   }, [filter, query, favs]);
-  const counts = useMemo(() => {
-    const items = tab === 'made' ? GALLERY : PUBLIC_GIFS;
-    const map: Record<string, number> = { all: items.length, favourites: favs.size };
-    for (const c of GALLERY_CATEGORIES) map[c] = items.filter((item) => item.category === c).length;
-    return map;
-  }, [tab, favs.size]);
-  const surprise = () => {
-    const pool = made.length ? made : GALLERY;
-    const others = pool.filter((a) => a.id !== selected);
-    const pick = (others.length ? others : pool)[
-      Math.floor(Math.random() * (others.length || pool.length))
-    ]!;
-    onUse(pick.id, renderGallery(pick.id, width, height));
-  };
-  const [loading, setLoading] = useState<string | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
 
+  const pickMade = (a: GalleryAnimation) =>
+    onPick(ownChoice(a), renderGallery(a.id, size.width, size.height));
   const pickGif = async (g: PublicGif) => {
     setLoading(g.id);
     setFailed(null);
     try {
-      const r = await fetch(gifUrl(g));
-      if (!r.ok) throw new Error(String(r.status));
-      onUse(`gif:${g.id}`, decodeGif(new Uint8Array(await r.arrayBuffer())));
+      const frames = await loadGif(g);
+      onPick(
+        {
+          id: `gif:${g.id}`,
+          name: g.name,
+          credit: { text: `${g.author} · ${g.license}`, href: g.source },
+        },
+        frames,
+      );
     } catch {
       setFailed(g.id);
     } finally {
       setLoading(null);
     }
   };
+  const surprise = () => {
+    const pool = (made.length ? made : GALLERY).filter((a) => a.id !== selected);
+    const a = pool[Math.floor(Math.random() * pool.length)];
+    if (a) pickMade(a);
+  };
 
   return (
-    <div>
-      <div className="tabs" role="tablist" aria-label={t('gallery.title')}>
-        {(['made', 'name', 'public'] as const).map((x) => (
+    <>
+      <div className="gallery-find">
+        <label className="search">
+          <Icon name="search" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('gallery.search')}
+            aria-label={t('gallery.search')}
+          />
+        </label>
+        <button type="button" className="btn" onClick={surprise}>
+          {t('gallery.surprise')}
+        </button>
+      </div>
+      <div className="chips wrap" role="group" aria-label={t('gallery.categories')}>
+        {(['all', 'favourites', ...GALLERY_CATEGORIES] as Filter[]).map((c) => (
           <button
-            key={x}
+            key={c}
             type="button"
-            role="tab"
-            aria-selected={tab === x}
-            className={`tab ${tab === x ? 'on' : ''}`}
-            onClick={() => setTab(x)}
+            className={`chip ${filter === c ? 'on' : ''}`}
+            aria-pressed={filter === c}
+            onClick={() => setFilter(c)}
           >
-            {t(`gallery.tab.${x}`)}
+            {t(`gallery.cat.${c}` as MessageKey)}
           </button>
         ))}
       </div>
-      {tab !== 'name' && (
-        <>
-          <p className="small muted">{t(tab === 'made' ? 'gallery.lead' : 'gallery.publicLead')}</p>
-          <div className="gallery-tools">
-            <div className="gallery-find">
-              <label className="search">
-                <Icon name="search" />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t('gallery.search')}
-                  aria-label={t('gallery.search')}
-                />
-              </label>
-              {tab === 'made' && (
-                <button type="button" className="btn" onClick={surprise}>
-                  {t('gallery.surprise')}
-                </button>
-              )}
-            </div>
-            <div className="chips wrap" role="group" aria-label={t('gallery.categories')}>
-              {(['all', 'favourites', ...GALLERY_CATEGORIES] as Filter[]).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  className={`chip ${filter === c ? 'on' : ''}`}
-                  aria-pressed={filter === c}
-                  onClick={() => setFilter(c)}
-                >
-                  {t(`gallery.cat.${c}` as MessageKey)}
-                  {(counts[c] ?? 0) > 0 && <span aria-hidden="true"> ({counts[c]})</span>}
-                </button>
-              ))}
-            </div>
-          </div>
-        </>
-      )}
-      {tab === 'name' ? (
-        <NameStudio width={width} height={height} selected={selected} onUse={onUse} />
-      ) : tab === 'made' ? (
-        <ul className="gallery">
-          {made.length === 0 && <li className="small muted">{t('gallery.empty')}</li>}
-          {made.map((a, order) => {
-            const kib = (a.frames * width * height * 2) / 1024;
-            const on = selected === a.id;
-            return (
-              <li key={a.id} className={`gallery-item ${on ? 'on' : ''}`}>
-                <Thumb a={a} order={order} label={t('gallery.preview', { name: a.name })} />
-                <div className="gallery-meta">
-                  <strong>{a.name}</strong>
-                  <span className="small muted">{a.description}</span>
-                  <span className="small muted">
-                    {t('gallery.facts', {
-                      frames: a.frames,
-                      s: ((a.frames * a.delayMs) / 1000).toFixed(1),
-                      kib: kib.toFixed(0),
-                    })}{' '}
-                    <FrameFit frames={a.frames} {...(maxFrames ? { max: maxFrames } : {})} />
-                  </span>
-                </div>
-                <FavButton on={favs.has(a.id)} name={a.name} onClick={() => toggleFav(a.id)} />
-                <button
-                  type="button"
-                  className={`btn small ${on ? 'primary' : ''}`}
-                  aria-pressed={on}
-                  onClick={() => onUse(a.id, renderGallery(a.id, width, height))}
-                >
-                  {on ? t('gallery.selected') : t('gallery.use')}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+      {made.length + gifs.length === 0 ? (
+        <p className="muted">
+          {t(filter === 'favourites' && !favs.size ? 'gallery.noFavourites' : 'gallery.empty')}
+        </p>
       ) : (
-        <ul className="gallery">
-          {gifs.length === 0 && <li className="small muted">{t('gallery.empty')}</li>}
-          {gifs.map((g) => {
-            const on = selected === `gif:${g.id}`;
-            const kib = (g.frames * width * height * 2) / 1024;
-            return (
-              <li key={g.id} className={`gallery-item ${on ? 'on' : ''}`}>
-                <GifThumb g={g} label={t('gallery.preview', { name: g.name })} />
-                <div className="gallery-meta">
-                  <strong>{g.name}</strong>
-                  <span className="small muted">
-                    {g.license} · {g.author} ·{' '}
-                    <a href={g.source} target="_blank" rel="noopener noreferrer">
-                      {t('gallery.source')}
-                    </a>
-                  </span>
-                  <span className="small muted">
-                    {t('gallery.facts', {
-                      frames: g.frames,
-                      s: (g.loopMs / 1000).toFixed(1),
-                      kib: kib.toFixed(0),
-                    })}{' '}
-                    <FrameFit frames={g.frames} {...(maxFrames ? { max: maxFrames } : {})} />
-                  </span>
-                  {failed === g.id && <span className="small">{t('gallery.loadFailed')}</span>}
-                </div>
-                <FavButton
-                  on={favs.has(`gif:${g.id}`)}
-                  name={g.name}
-                  onClick={() => toggleFav(`gif:${g.id}`)}
-                />
-                <button
-                  type="button"
-                  className={`btn small ${on ? 'primary' : ''}`}
-                  aria-pressed={on}
-                  disabled={loading === g.id}
-                  onClick={() => void pickGif(g)}
-                >
-                  {on ? t('gallery.selected') : t('gallery.use')}
-                </button>
-              </li>
-            );
-          })}
+        <ul className="tiles">
+          {made.map((a) => (
+            <MadeTile
+              key={a.id}
+              a={a}
+              size={size}
+              on={selected === a.id}
+              fav={favs.has(a.id)}
+              onFav={() => toggleFav(a.id)}
+              onPick={() => pickMade(a)}
+            />
+          ))}
+          {gifs.map((g) => (
+            <GifTile
+              key={g.id}
+              g={g}
+              size={size}
+              on={selected === `gif:${g.id}`}
+              busy={loading === g.id}
+              failed={failed === g.id}
+              fav={favs.has(`gif:${g.id}`)}
+              onFav={() => toggleFav(`gif:${g.id}`)}
+              onPick={() => void pickGif(g)}
+            />
+          ))}
         </ul>
       )}
-    </div>
+      <p className="small muted">{t('gallery.licence')}</p>
+    </>
   );
 }

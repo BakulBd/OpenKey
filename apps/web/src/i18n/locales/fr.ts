@@ -5,7 +5,7 @@ const m: Partial<Messages> = {
   'action.connect': 'Connecter le clavier',
   'action.demo': 'Essayer la démo',
   'action.disconnect': 'Déconnecter',
-  'action.inspect': 'Inspecter un périphérique HID',
+  'action.inspect': 'Afficher tous les appareils connectés',
   'common.apply': 'Appliquer',
   'common.cancel': 'Annuler',
   'common.discard': 'Abandonner les modifications',
@@ -65,31 +65,9 @@ const m: Partial<Messages> = {
   'txshort.NO_CHANGES': 'Aucun changement',
   'txshort.REJECTED': 'Rejeté',
   'txshort.FAILED': 'Échec',
-  'browser.useDemo': 'Utilisez Chrome, Edge, Opera ou Brave sur ordinateur — ou essayez la démo.',
   'landing.title': 'Configurez votre clavier dans le navigateur.',
   'landing.lead':
-    'OpenKey communique directement avec votre clavier via WebHID. Pas d’installation, pas de cloud, pas de télémétrie — et il dit clairement ce qu’il sait et ce qu’il a vérifié.',
-  'landing.devices': 'Appareils pris en charge',
-  'landing.pipelineTitle': 'Comment OpenKey identifie un clavier',
-  'landing.pipe.transport': 'Transport',
-  'landing.pipe.transport.d': 'WebHID dans votre navigateur ; rien ne passe par un serveur.',
-  'landing.pipe.discovery': 'Découverte',
-  'landing.pipe.discovery.d':
-    'Collections HID, usages et tailles de rapports — pas seulement VID/PID.',
-  'landing.pipe.detection': 'Détection du protocole',
-  'landing.pipe.detection.d':
-    'Signatures des descripteurs, puis une poignée de main documentée en lecture seule.',
-  'landing.pipe.adapter': 'Adaptateur',
-  'landing.pipe.adapter.d':
-    'Un par famille de protocoles, avec ses preuves et sa politique de sécurité.',
-  'landing.pipe.capabilities': 'Capacités',
-  'landing.pipe.capabilities.d':
-    'Chaque fonction est prise en charge, en lecture seule, fixe, inconnue ou en cours d’étude.',
-  'landing.pipe.ui': 'Interface',
-  'landing.pipe.ui.d': 'Seul ce que votre clavier sait vraiment faire est affiché.',
-  'landing.countsNote':
-    'Les nombres sont des entrées du catalogue par état de vérification ; ils ne sont jamais additionnés en un seul total « pris en charge ».',
-  'landing.privacyTitle': 'Confidentialité par conception',
+    'Changez les touches, l’éclairage et les macros sans rien installer. Gratuit et open source ; vos réglages restent sur cet ordinateur.',
   'landing.privacy.noAccount': 'Pas de compte, pas d’analyse, pas de pistage.',
   'landing.privacy.local': 'Profils, sauvegardes et projets restent dans ce navigateur.',
   'landing.privacy.typing':
@@ -97,15 +75,6 @@ const m: Partial<Messages> = {
   'landing.privacy.permission':
     'Le navigateur demande l’autorisation avant qu’OpenKey voie un appareil, un à la fois.',
   'landing.privacyLink': 'Lire la déclaration de confidentialité',
-  'landing.unknownTitle': 'Un autre clavier ?',
-  'landing.unknownBody':
-    'Inspectez-le en lecture seule : OpenKey affiche ses interfaces HID et les familles de protocoles possibles, et vous aide à demander sa prise en charge. Rien n’est écrit.',
-  'landing.contributeTitle': 'Ajoutez votre clavier',
-  'landing.contribute.1': 'Inspectez l’appareil et exportez un paquet de diagnostic.',
-  'landing.contribute.2': 'Ouvrez une demande de prise en charge avec ce paquet.',
-  'landing.contribute.3':
-    'Recherche de protocole : captures, fixtures, adaptateur avec tests simulés.',
-  'landing.contribute.4': 'Vérification sur le matériel réel, puis promotion de l’appareil.',
   'connect.title': 'Connecter un clavier',
   'connect.lead':
     'Cette page nécessite un clavier. Connectez-en un, essayez la démo simulée ou inspectez un périphérique HID en lecture seule.',
@@ -187,6 +156,174 @@ const m: Partial<Messages> = {
   'footer.request': 'Demander la prise en charge',
   'footer.tagline': 'Construit par la communauté. Sans dépendance fournisseur.',
   'footer.privacy': 'Sans pistage',
+
+  'connect.hint':
+    'Branchez d’abord le câble USB. En Bluetooth, la plupart des claviers ne font que taper.',
+  'connect.hintMore': 'Bluetooth ou câble ?',
+  'connect.openNamed': 'Ouvrir {name}',
+  'connect.another': 'Connecter un autre clavier',
+  'connect.more': 'Autres façons de connecter',
+  'cable.title': 'Branchez le câble pour modifier les réglages',
+  'cable.leadBluetooth':
+    '{name} est connecté en Bluetooth. La frappe marche, mais les réglages passent uniquement par le câble USB.',
+  'cable.leadReceiver':
+    '{name} est connecté par son récepteur 2,4 GHz. La frappe marche, mais OpenKey n’atteint pas ses réglages ainsi. Le câble USB y donne accès.',
+  'cable.leadTyping':
+    'Le navigateur ne voit que la frappe de {name}. C’est ainsi qu’apparaît un clavier en Bluetooth : ses réglages passent par le câble USB.',
+  'cable.step1': 'Branchez le câble USB',
+  'cable.step1.d':
+    'Si possible, prenez le câble fourni avec le clavier. Certains câbles ne font que charger.',
+  'cable.step2': 'Passez le clavier en mode filaire',
+  'cable.step2.d':
+    'Cherchez un petit interrupteur derrière ou sur le côté, souvent marqué USB, Cable ou Off. Sinon, le clavier bascule tout seul ou avec un raccourci Fn.',
+  'cable.step3': 'Choisissez-le dans la liste',
+  'cable.step3.d':
+    'Le bouton ci-dessous ouvre la liste du navigateur. L’entrée filaire n’a en général ni « BT », ni « 5.0 », ni « 2.4G » dans son nom.',
+  'cable.connect': 'Connecter par câble',
+  'cable.again': 'Rouvrir la liste',
+  'status.needsCable': 'Frappe seulement · branchez le câble pour modifier les réglages',
+  'consent.title': 'OpenKey peut-il demander à ce clavier ce qu’il est ?',
+  'consent.allow': 'Identifier mon clavier',
+
+  'identify.noAnswer': 'Le clavier n’a donné aucune réponse connue d’OpenKey',
+  'identify.noAnswer.d':
+    'Il est peut-être en veille, ou utilisé par le logiciel du fabricant. Appuyez sur une touche, fermez ce logiciel et redemandez. Rien n’a été modifié sur le clavier.',
+  'identify.again': 'Redemander',
+
+  'consent.titleNext': 'Encore une question ?',
+  'consent.bodyNext':
+    'La première question est restée sans réponse connue. Le clavier ressemble aussi à un autre type connu d’OpenKey, qui a sa propre question.',
+  'consent.allowNext': 'Poser la question suivante',
+
+  'landing.help': 'Aide à la connexion',
+  'status.identify': 'Presque prêt · une question d’abord',
+  'status.noAnswer': 'Aucune réponse connue · consultation seule',
+
+  'nav.typing': 'Dactylographie',
+  'typing.lead':
+    'Apprenez à taper avec vos dix doigts, puis mesurez votre vitesse. Ce que vous tapez reste sur cet ordinateur.',
+  'typing.tab.learn': 'Apprendre',
+  'typing.tab.test': 'Test de vitesse',
+  'typing.tab.progress': 'Progrès',
+  'typing.layout': 'Touches',
+  'typing.language': 'Mots',
+  'typing.field': 'Tapez le texte affiché',
+  'typing.click': 'Cliquez ici, puis tapez',
+  'typing.paused': 'En pause. Cliquez ici pour continuer',
+  'typing.space': 'Espace',
+  'typing.finger.left-little': 'auriculaire gauche',
+  'typing.finger.left-ring': 'annulaire gauche',
+  'typing.finger.left-middle': 'majeur gauche',
+  'typing.finger.left-index': 'index gauche',
+  'typing.finger.right-index': 'index droit',
+  'typing.finger.right-middle': 'majeur droit',
+  'typing.finger.right-ring': 'annulaire droit',
+  'typing.finger.right-little': 'auriculaire droit',
+  'typing.finger.thumb': 'pouce',
+  'typing.lessons': 'Leçons',
+  'typing.capitals': 'Majuscules',
+  'typing.weak': 'Mes touches faibles',
+  'typing.home':
+    'Posez vos doigts sur {left} et {right}. Les petits reliefs sur {f} et {j} vous indiquent la place, sans regarder vos mains.',
+  'typing.colour': 'Colorer les touches par doigt',
+  'typing.good': 'Bravo ! {accuracy} de vos touches étaient justes.',
+  'typing.slower':
+    "{accuracy} de vos touches étaient justes. Ralentissez et visez {goal} ; la vitesse vient d'elle-même.",
+  'typing.lessonSpeed': 'Vitesse : {wpm} mots par minute.',
+  'typing.missed': 'Manquées :',
+  'typing.allDone': "C'était la dernière leçon. Essayez maintenant le test de vitesse.",
+  'typing.next': 'Suivant : {keys}',
+  'typing.again': 'Recommencer',
+  'typing.practise': "S'exercer sur {keys}",
+  'typing.newText': 'Nouveau texte',
+  'typing.touch':
+    'Pour apprendre avec dix doigts, il faut un vrai clavier. Sur cet appareil, essayez le test de vitesse.',
+  'typing.source.words': 'Mots',
+  'typing.source.sentences': 'Phrases',
+  'typing.source.weak': 'Mes touches faibles',
+  'typing.source.own': 'Mon propre texte',
+  'typing.punctuation': 'Ponctuation',
+  'typing.numbers': 'Chiffres',
+  'typing.wpm': 'mots par minute',
+  'typing.accuracy': '{accuracy} de vos touches étaient justes.',
+  'typing.record': 'Nouveau record ! Votre meilleur score était {wpm}.',
+  'typing.best': 'Votre meilleur score en {n} secondes est {wpm}.',
+  'typing.none': 'Pas encore de résultats',
+  'typing.speed': 'Vitesse',
+  'typing.keys': 'Vos touches',
+  'typing.keys.missed': 'Manquées',
+  'typing.keys.slow': 'Temps nécessaire',
+  'typing.clear': 'Supprimer mes résultats',
+
+  'gallery.title': "Galerie d'animations",
+  'gallery.lead':
+    'Des animations pour les claviers à petit écran. Parcourez, ajoutez votre nom et enregistrez-les en GIF.',
+  'gallery.search': 'Rechercher une animation',
+  'gallery.surprise': 'Choisir au hasard',
+  'gallery.tab.name': 'Mon nom',
+  'gallery.tab.own': 'Mes images',
+  'gallery.noFavourites': "Pas encore de favoris. Touchez le cœur d'une image.",
+  'tft.lead': "Choisissez une image, voyez-la à l'écran, puis envoyez-la à votre clavier.",
+  'tft.chooseFile': 'Choisir des images ou un GIF',
+  'tft.saveGif': 'Enregistrer en GIF',
+  'tft.exportPng': 'Enregistrer en PNG',
+  'tft.saveProject': 'Garder pour plus tard',
+  'tft.upload': 'Envoyer au clavier',
+  'tft.speed': 'Vitesse',
+  'tft.loop': 'Sens',
+  'tft.loop.normal': 'Avant',
+  'tft.loop.reverse': 'Arrière',
+  'tft.loop.boomerang': 'Aller-retour',
+  'tft.rotate': 'Tourner',
+  'name.label': 'Votre nom',
+  'tft.fit': 'Cadrage',
+  'tft.fit.cover': 'Remplir',
+  'tft.fit.contain': 'Tout montrer',
+  'tft.fit.stretch': 'Étirer',
+  'gallery.cat.all': 'Toutes',
+  'gallery.cat.favourites': 'Favoris',
+  'gallery.cat.wallpaper': 'Fonds',
+  'gallery.cat.cute': 'Mignon',
+  'gallery.cat.nature': 'Nature',
+  'gallery.cat.space': 'Espace',
+  'gallery.cat.abstract': 'Abstrait',
+  'gallery.cat.cyber': 'Cyber',
+  'gallery.cat.retro': 'Rétro',
+  'gallery.cat.festive': 'Fêtes',
+  'gallery.cat.tech': 'Techno',
+
+  'backup.lead':
+    'Enregistrez tout ce que contient ce clavier dans un fichier et restaurez-le quand vous voulez.',
+  'profiles.lead':
+    'Enregistrez les réglages de votre clavier sous un nom et revenez-y en un clic. Les profils restent dans ce navigateur.',
+  'tester.lead':
+    'Appuyez une fois sur chaque touche. Celles qui fonctionnent deviennent vertes sur le dessin.',
+  'tester.start': 'Lancer le test',
+  'tester.allDone': 'Toutes les touches fonctionnent.',
+  'latency.lead':
+    'Voyez avec quelle régularité vos frappes arrivent au navigateur. Tout est mesuré, rien n’est deviné.',
+  'compat.lead':
+    'Tapez la marque ou le modèle de votre clavier pour voir ce qu’OpenKey peut en faire.',
+  'device.lead':
+    'Le comportement du clavier lui-même : quand il se met en veille, sa vitesse de réaction et les touches bloquées.',
+  'rgb.lead':
+    'Choisissez un effet et adaptez-le. Rien ne change sur le clavier avant que vous appuyiez sur Appliquer.',
+  'settings.aboutHelp': 'Gratuit et open source. Sans compte ni pistage.',
+
+  'missing.body': '{model} n’a rien à modifier sur cette page.',
+  'missing.open': 'Pages pour ce clavier',
+
+  'landing.any.title': 'Marche avec tous les claviers',
+  'landing.any.lead': 'Rien à connecter ni à installer.',
+  'landing.any.typing': 'Apprendre à taper',
+  'landing.any.typing.d':
+    'De courtes leçons pour les dix doigts et un test qui montre votre vitesse.',
+  'landing.any.gallery': 'Parcourir les animations',
+  'landing.any.gallery.d':
+    'De petites boucles pour écrans de clavier. Mettez-y votre nom ou enregistrez-les en GIF.',
+  'landing.any.tester': 'Tester chaque touche',
+  'landing.any.tester.d': 'Appuyez une fois sur chaque touche pour voir lesquelles fonctionnent.',
+  'landing.dir.typing': 'S’exercer à taper',
 };
 
 export default m;

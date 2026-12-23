@@ -13,7 +13,7 @@ body:
     id: diagnostic
     attributes:
       label: Diagnostic package
-      description: Connect the keyboard, choose "Inspect any HID device", then Device Lab → Export diagnostic package and attach it. Nothing is written to the keyboard.
+      description: Plug in the cable, open "Other ways to connect", choose "Show every connected device" and pick the keyboard. Then press "Export diagnostic package" (under "Technical details" if you do not see it) and attach the file. Nothing is written to the keyboard.
     validations:
       required: true
   - type: textarea

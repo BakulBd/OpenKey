@@ -1,5 +1,5 @@
-import type { ConnectionState, Operation } from '@openkey/core';
-import type { VerdictKind } from '@openkey/protocols';
+import type { CableReason, ConnectionState, Operation, TransportMode } from '@openkey/core';
+import type { NextAction, VerdictKind } from '@openkey/protocols';
 
 /**
  * One derived description of "what is connected and what can be done", computed from the
@@ -46,11 +46,21 @@ export type StatusKey =
   | 'status.verified'
   | 'status.identified'
   | 'status.readOnlyTransport'
+  | 'status.needsCable'
+  | 'status.identify'
+  | 'status.noAnswer'
   | 'status.simulated'
   | 'status.candidate'
   | 'status.ambiguous'
   | 'status.unknown'
   | 'status.error';
+
+export type LinkKey = `link.${TransportMode | 'typing'}`;
+
+/** How a keyboard is connected, in words. A link that offers only typing may well be Bluetooth. */
+export function linkKey(link: TransportMode, cable?: CableReason | null): LinkKey {
+  return cable === 'typing-only' ? 'link.typing' : `link.${link}`;
+}
 
 export function identityOf(kind: VerdictKind): IdentityLevel {
   switch (kind) {
@@ -76,7 +86,11 @@ export function identityOf(kind: VerdictKind): IdentityLevel {
 export interface SessionLike {
   kind: 'device' | 'unknown';
   demo?: boolean;
-  verdict: { kind: VerdictKind };
+  verdict: { kind: VerdictKind; next?: Pick<NextAction, 'kind'> };
+  /** Nothing can be changed over this link, and the USB cable is what helps. */
+  cable?: CableReason | null;
+  /** Identification questions already asked, none with a known answer. */
+  asked?: readonly string[];
 }
 
 export function summarize(
@@ -150,20 +164,33 @@ export function summarize(
       tone: verified ? 'ok' : 'info',
     };
   }
-  const headline: StatusKey =
-    session.verdict.kind === 'TRANSPORT_UNSUPPORTED'
-      ? 'status.readOnlyTransport'
-      : identity === 'candidate'
-        ? 'status.candidate'
-        : identity === 'ambiguous'
-          ? 'status.ambiguous'
-          : 'status.unknown';
+  // One question open: the keyboard was recognised and waits for permission to be asked its name.
+  if (session.verdict.next?.kind === 'consent-probe')
+    return {
+      ...base,
+      mode: 'inspect',
+      identity,
+      configurable: false,
+      headline: 'status.identify',
+      tone: 'info',
+    };
+  const headline: StatusKey = session.cable
+    ? 'status.needsCable'
+    : session.asked?.length
+      ? 'status.noAnswer'
+      : session.verdict.kind === 'TRANSPORT_UNSUPPORTED'
+        ? 'status.readOnlyTransport'
+        : identity === 'candidate'
+          ? 'status.candidate'
+          : identity === 'ambiguous'
+            ? 'status.ambiguous'
+            : 'status.unknown';
   return {
     ...base,
     mode: 'inspect',
     identity,
     configurable: false,
     headline,
-    tone: identity === 'unknown' ? 'neutral' : 'warn',
+    tone: identity === 'unknown' && !session.cable ? 'neutral' : 'warn',
   };
 }

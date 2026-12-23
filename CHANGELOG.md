@@ -50,6 +50,50 @@ experimental switch. Sources: docs/SOURCES_REVIEW.md ("OpenRGB, Kaleidoscope and
 - Many texts are shorter. The actuation page can be translated like the others and has a Bangla version.
 - Counts read "1 change" or "2 changes" instead of "change(s)".
 
+**Learn to type**
+
+- A new Typing page, for any keyboard. 18 short lessons go from the home row to all ten fingers. A drawing of your
+  keyboard shows the next key, and two hands show which finger to use.
+- The speed test runs for 15 seconds to 2 minutes, with words in six languages, whole sentences, your own text, or a
+  practice text made from the keys you miss. Results and a chart stay in this browser.
+- It knows US, UK, German, French, Spanish, Russian, Dvorak and Colemak layouts, and says so when Caps Lock, another
+  alphabet or another layout is the reason a letter is wrong.
+
+**A better animation gallery**
+
+- One gallery for everything: 64 animations drawn by OpenKey (seven of them new, among them a typing cat, a koi pond and
+  an hourglass) and the public-domain GIFs, with categories, search and favourites.
+- The chosen picture plays on a drawing of the keyboard's screen at once. Speed, there and back, and fit are next to it.
+- Save any animation, name card or picture of your own as a GIF, or keep it for later in this browser.
+- The gallery also opens without a keyboard. Thumbnails are drawn in the background, so scrolling stays smooth.
+
+**Clearer pages**
+
+- Every page now says in one plain sentence what it is for. Backup shows its three steps, device settings start with the
+  settings, and the settings page is one tidy list.
+- The key tester names keys that fire twice from one press, and says when every key works.
+- The latency lab draws each gap as you type and shows the three numbers that matter first.
+- A link to a page the connected keyboard has nothing for used to ask you to connect a keyboard. It now says so and lists
+  the pages that keyboard does have.
+- A selected chip could not be read while the pointer was on it.
+
+**Connecting made clear**
+
+- A keyboard on Bluetooth can type but not change settings. OpenKey now says so and shows the way to the cable in
+  three drawn steps. It notices when the keyboard leaves Bluetooth, opens it once the cable is in, and says
+  so when the wireless entry was chosen again.
+- The start page has one main button. A keyboard you used before opens with one click, without the browser's list.
+  If the list did not show your keyboard, help appears under the button.
+- Phones, browsers without keyboard access and http addresses each get their own short explanation.
+- Identifying a keyboard is one plain question with one button. A keyboard that resembles two families used to
+  be asked in turns for ever. Now each question comes once, and OpenKey says when there was no known answer.
+- Changes that wait for permission can be allowed with a button next to the message.
+- A wired Endorfy Omnis was taken for a 2.4 GHz keyboard because of the letters "omni" in its name.
+- New guide: [Bluetooth or cable?](https://openkey-alpha.vercel.app/guides/bluetooth-or-cable/) Titles and
+  descriptions of all pages are shorter, so search results show them whole.
+- Fixed at 320 to 390 px: the key tester, settings, latency lab, screen clock and protocol list were wider than
+  the phone.
+
 **Easier to use**
 
 - The start page answers "is my keyboard supported?" by name, brand or USB ID.

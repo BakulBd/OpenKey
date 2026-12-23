@@ -5,7 +5,7 @@ const m: Partial<Messages> = {
   'action.connect': 'Conectar teclado',
   'action.demo': 'Probar la demo',
   'action.disconnect': 'Desconectar',
-  'action.inspect': 'Inspeccionar cualquier dispositivo HID',
+  'action.inspect': 'Mostrar todos los dispositivos conectados',
   'common.apply': 'Aplicar',
   'common.cancel': 'Cancelar',
   'common.discard': 'Descartar cambios',
@@ -65,31 +65,9 @@ const m: Partial<Messages> = {
   'txshort.NO_CHANGES': 'Sin cambios',
   'txshort.REJECTED': 'Rechazado',
   'txshort.FAILED': 'Falló',
-  'browser.useDemo':
-    'Usa Chrome, Edge, Opera o Brave en un sistema de escritorio, o prueba la demo.',
   'landing.title': 'Configura tu teclado en el navegador.',
   'landing.lead':
-    'OpenKey se comunica directamente con tu teclado mediante WebHID. Sin instalador, sin nube, sin telemetría, y dice con claridad qué sabe y qué ha verificado.',
-  'landing.devices': 'Dispositivos compatibles',
-  'landing.pipelineTitle': 'Cómo identifica OpenKey un teclado',
-  'landing.pipe.transport': 'Transporte',
-  'landing.pipe.transport.d': 'WebHID en tu navegador; nada pasa por un servidor.',
-  'landing.pipe.discovery': 'Descubrimiento',
-  'landing.pipe.discovery.d': 'Colecciones HID, usos y tamaños de informe, no solo VID/PID.',
-  'landing.pipe.detection': 'Detección de protocolo',
-  'landing.pipe.detection.d':
-    'Firmas de descriptores y después un saludo documentado de solo lectura.',
-  'landing.pipe.adapter': 'Adaptador',
-  'landing.pipe.adapter.d':
-    'Uno por familia de protocolos, con su evidencia y su política de seguridad.',
-  'landing.pipe.capabilities': 'Capacidades',
-  'landing.pipe.capabilities.d':
-    'Cada función es compatible, de solo lectura, fija, desconocida o en investigación.',
-  'landing.pipe.ui': 'Interfaz',
-  'landing.pipe.ui.d': 'Solo se muestra lo que tu teclado realmente puede hacer.',
-  'landing.countsNote':
-    'Los números son entradas del catálogo por estado de verificación; nunca se suman en una única cifra de «compatibles».',
-  'landing.privacyTitle': 'Privacidad desde el diseño',
+    'Cambia teclas, iluminación y macros sin instalar nada. Gratis y de código abierto; tus ajustes se quedan en este ordenador.',
   'landing.privacy.noAccount': 'Sin cuenta, sin analítica, sin rastreo.',
   'landing.privacy.local': 'Perfiles, copias y proyectos se quedan en este navegador.',
   'landing.privacy.typing':
@@ -97,16 +75,6 @@ const m: Partial<Messages> = {
   'landing.privacy.permission':
     'El navegador pide permiso antes de que OpenKey vea un dispositivo, de uno en uno.',
   'landing.privacyLink': 'Leer la declaración de privacidad',
-  'landing.unknownTitle': '¿Tienes otro teclado?',
-  'landing.unknownBody':
-    'Inspecciónalo en solo lectura: OpenKey muestra sus interfaces HID y las posibles familias de protocolos, y te ayuda a pedir soporte. No se escribe nada.',
-  'landing.contributeTitle': 'Añade tu teclado',
-  'landing.contribute.1': 'Inspecciona el dispositivo y exporta un paquete de diagnóstico.',
-  'landing.contribute.2': 'Abre con él una solicitud de soporte de dispositivo.',
-  'landing.contribute.3':
-    'Investigación del protocolo: capturas, fixtures y un adaptador con pruebas simuladas.',
-  'landing.contribute.4':
-    'Verificación en hardware real y, después, el dispositivo sube de estado.',
   'connect.title': 'Conecta un teclado',
   'connect.lead':
     'Esta página necesita un teclado. Conecta uno, prueba la demo simulada o inspecciona cualquier dispositivo HID en solo lectura.',
@@ -186,6 +154,170 @@ const m: Partial<Messages> = {
   'footer.request': 'Solicitar soporte de dispositivo',
   'footer.tagline': 'Hecho por la comunidad. Sin dependencia del fabricante.',
   'footer.privacy': 'Sin rastreo',
+
+  'connect.hint':
+    'Conecta primero el cable USB. Por Bluetooth, la mayoría de los teclados solo pueden escribir.',
+  'connect.hintMore': '¿Bluetooth o cable?',
+  'connect.openNamed': 'Abrir {name}',
+  'connect.another': 'Conectar otro teclado',
+  'connect.more': 'Otras formas de conectar',
+  'cable.title': 'Conecta el cable para cambiar los ajustes',
+  'cable.leadBluetooth':
+    '{name} está conectado por Bluetooth. Puedes escribir, pero los ajustes solo viajan por el cable USB.',
+  'cable.leadReceiver':
+    '{name} está conectado con su receptor de 2,4 GHz. Puedes escribir, pero así OpenKey no llega a sus ajustes. Con el cable USB sí.',
+  'cable.leadTyping':
+    'El navegador solo ve lo que escribe {name}. Así se ve un teclado por Bluetooth: sus ajustes viajan por el cable USB.',
+  'cable.step1': 'Conecta el cable USB',
+  'cable.step1.d': 'Si puedes, usa el cable que venía con el teclado. Algunos cables solo cargan.',
+  'cable.step2': 'Pon el teclado en modo cable',
+  'cable.step2.d':
+    'Busca un interruptor pequeño detrás o en un lado, a menudo con USB, Cable u Off. Si no hay, el teclado cambia solo o con un atajo Fn.',
+  'cable.step3': 'Elígelo en la lista',
+  'cable.step3.d':
+    'El botón de abajo abre la lista del navegador. La entrada con cable no suele llevar “BT”, “5.0” ni “2.4G” en el nombre.',
+  'cable.connect': 'Conectar por cable',
+  'cable.again': 'Abrir la lista otra vez',
+  'status.needsCable': 'Solo escritura · conecta el cable para cambiar ajustes',
+  'consent.title': '¿Puede OpenKey preguntar a este teclado qué es?',
+  'consent.allow': 'Identificar mi teclado',
+
+  'identify.noAnswer': 'El teclado no dio ninguna respuesta que OpenKey conozca',
+  'identify.noAnswer.d':
+    'Puede estar en reposo o en uso por el programa del fabricante. Pulsa una tecla, cierra ese programa y pregunta otra vez. No se ha cambiado nada en el teclado.',
+  'identify.again': 'Preguntar otra vez',
+
+  'consent.titleNext': '¿Una pregunta más?',
+  'consent.bodyNext':
+    'La primera pregunta no tuvo una respuesta conocida. El teclado también se parece a otro tipo que OpenKey conoce, y ese tipo tiene su propia pregunta.',
+  'consent.allowNext': 'Hacer la siguiente pregunta',
+
+  'landing.help': 'Ayuda de conexión',
+  'status.identify': 'Casi listo · antes una pregunta',
+  'status.noAnswer': 'Sin respuesta conocida · solo consulta',
+
+  'nav.typing': 'Mecanografía',
+  'typing.lead':
+    'Aprende a escribir con los diez dedos y mira lo rápido que eres. Lo que escribes se queda en este ordenador.',
+  'typing.tab.learn': 'Aprender',
+  'typing.tab.test': 'Prueba de velocidad',
+  'typing.tab.progress': 'Progreso',
+  'typing.layout': 'Teclas',
+  'typing.language': 'Palabras',
+  'typing.field': 'Escribe el texto mostrado',
+  'typing.click': 'Haz clic aquí y escribe',
+  'typing.paused': 'En pausa. Haz clic aquí para seguir',
+  'typing.space': 'Espacio',
+  'typing.finger.left-little': 'meñique izquierdo',
+  'typing.finger.left-ring': 'anular izquierdo',
+  'typing.finger.left-middle': 'corazón izquierdo',
+  'typing.finger.left-index': 'índice izquierdo',
+  'typing.finger.right-index': 'índice derecho',
+  'typing.finger.right-middle': 'corazón derecho',
+  'typing.finger.right-ring': 'anular derecho',
+  'typing.finger.right-little': 'meñique derecho',
+  'typing.finger.thumb': 'pulgar',
+  'typing.lessons': 'Lecciones',
+  'typing.capitals': 'Mayúsculas',
+  'typing.weak': 'Mis teclas débiles',
+  'typing.home':
+    'Apoya los dedos en {left} y {right}. Los pequeños relieves de {f} y {j} te indican el sitio, así no tienes que mirar abajo.',
+  'typing.colour': 'Colorear las teclas por dedo',
+  'typing.good': '¡Muy bien! Acertaste el {accuracy} de las teclas.',
+  'typing.slower':
+    'Acertaste el {accuracy} de las teclas. Ve más despacio y apunta al {goal}; la velocidad llega sola.',
+  'typing.lessonSpeed': 'Velocidad: {wpm} palabras por minuto.',
+  'typing.missed': 'Falladas:',
+  'typing.allDone': 'Era la última lección. Ahora haz la prueba de velocidad.',
+  'typing.next': 'Siguiente: {keys}',
+  'typing.again': 'Otra vez',
+  'typing.practise': 'Practicar {keys}',
+  'typing.newText': 'Texto nuevo',
+  'typing.touch':
+    'Para aprender con diez dedos hace falta un teclado de verdad. En este dispositivo, haz la prueba de velocidad.',
+  'typing.source.words': 'Palabras',
+  'typing.source.sentences': 'Frases',
+  'typing.source.weak': 'Mis teclas débiles',
+  'typing.source.own': 'Mi propio texto',
+  'typing.punctuation': 'Puntuación',
+  'typing.numbers': 'Números',
+  'typing.wpm': 'palabras por minuto',
+  'typing.accuracy': 'Acertaste el {accuracy} de las teclas.',
+  'typing.record': '¡Nuevo récord! Tu mejor marca era {wpm}.',
+  'typing.best': 'Tu mejor marca en {n} segundos es {wpm}.',
+  'typing.none': 'Aún no hay resultados',
+  'typing.speed': 'Velocidad',
+  'typing.keys': 'Tus teclas',
+  'typing.keys.missed': 'Falladas',
+  'typing.keys.slow': 'Tiempo necesario',
+  'typing.clear': 'Borrar mis resultados',
+
+  'gallery.title': 'Galería de animaciones',
+  'gallery.lead':
+    'Animaciones para teclados con una pantalla pequeña. Mira, pon tu nombre y guárdalas como GIF.',
+  'gallery.search': 'Buscar animaciones',
+  'gallery.surprise': 'Elegir al azar',
+  'gallery.tab.name': 'Mi nombre',
+  'gallery.tab.own': 'Mis imágenes',
+  'gallery.noFavourites': 'Aún no hay favoritos. Toca el corazón de una imagen.',
+  'tft.lead': 'Elige una imagen, mírala en la pantalla y envíala a tu teclado.',
+  'tft.chooseFile': 'Elegir imágenes o un GIF',
+  'tft.saveGif': 'Guardar como GIF',
+  'tft.exportPng': 'Guardar como PNG',
+  'tft.saveProject': 'Guardar para luego',
+  'tft.upload': 'Enviar al teclado',
+  'tft.speed': 'Velocidad',
+  'tft.loop': 'Dirección',
+  'tft.loop.normal': 'Adelante',
+  'tft.loop.reverse': 'Atrás',
+  'tft.loop.boomerang': 'Ida y vuelta',
+  'tft.rotate': 'Girar',
+  'name.label': 'Tu nombre',
+  'tft.fit': 'Ajuste',
+  'tft.fit.cover': 'Llenar',
+  'tft.fit.contain': 'Mostrar todo',
+  'tft.fit.stretch': 'Estirar',
+  'gallery.cat.all': 'Todas',
+  'gallery.cat.favourites': 'Favoritas',
+  'gallery.cat.wallpaper': 'Fondos',
+  'gallery.cat.cute': 'Monas',
+  'gallery.cat.nature': 'Naturaleza',
+  'gallery.cat.space': 'Espacio',
+  'gallery.cat.abstract': 'Abstractas',
+  'gallery.cat.cyber': 'Ciber',
+  'gallery.cat.retro': 'Retro',
+  'gallery.cat.festive': 'Fiestas',
+  'gallery.cat.tech': 'Tecnología',
+
+  'backup.lead': 'Guarda todo lo de este teclado en un archivo y recupéralo cuando quieras.',
+  'profiles.lead':
+    'Guarda la configuración de tu teclado con un nombre y vuelve a ella con un clic. Los perfiles se quedan en este navegador.',
+  'tester.lead': 'Pulsa cada tecla una vez. Las que funcionan se ponen verdes en el dibujo.',
+  'tester.start': 'Empezar la prueba',
+  'tester.allDone': 'Todas las teclas funcionan.',
+  'latency.lead':
+    'Mira con qué regularidad llegan tus pulsaciones al navegador. Todo aquí está medido, nada es una suposición.',
+  'compat.lead':
+    'Escribe la marca o el modelo de tu teclado para ver qué puede hacer OpenKey con él.',
+  'device.lead':
+    'Cómo se comporta el teclado: cuándo se duerme, lo rápido que responde y qué teclas están bloqueadas.',
+  'rgb.lead': 'Elige un efecto y hazlo tuyo. Nada cambia en el teclado hasta que pulses Aplicar.',
+  'settings.aboutHelp': 'Gratis y de código abierto. Sin cuenta ni seguimiento.',
+
+  'missing.body': '{model} no tiene nada que cambiar en esta página.',
+  'missing.open': 'Páginas para este teclado',
+
+  'landing.any.title': 'Funciona con cualquier teclado',
+  'landing.any.lead': 'Sin conectar ni instalar nada.',
+  'landing.any.typing': 'Aprende a escribir',
+  'landing.any.typing.d':
+    'Lecciones cortas para los diez dedos y una prueba que muestra lo rápido que eres.',
+  'landing.any.gallery': 'Mira las animaciones',
+  'landing.any.gallery.d':
+    'Pequeños bucles para pantallas de teclado. Pon tu nombre en uno o guárdalo como GIF.',
+  'landing.any.tester': 'Prueba cada tecla',
+  'landing.any.tester.d': 'Pulsa cada tecla una vez y mira cuáles funcionan.',
+  'landing.dir.typing': 'Práctica de mecanografía',
 };
 
 export default m;

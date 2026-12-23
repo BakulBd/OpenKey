@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   Evidence,
   SafetyLevel,
+  cableReason,
   configurable,
   emptyCapabilities,
   explainError,
   explainForLink,
+  isTypingOnly,
   linkSummary,
   TimeoutError,
 } from '@openkey/core';
@@ -54,5 +56,35 @@ describe('what the connection allows', () => {
     expect(explainForLink(x, 'bluetooth').hint).toMatch(/USB cable/);
     const permission = explainError(Object.assign(new Error('x'), { name: 'NotAllowedError' }));
     expect(explainForLink(permission, '2.4ghz')).toEqual(permission);
+  });
+});
+
+describe('when the cable is the answer', () => {
+  const page = (usagePage: number, features = 0) => ({
+    collections: [{ usagePage, featureReports: Array.from({ length: features }) }],
+  });
+
+  it('keyboard and media-key pages alone carry typing only', () => {
+    expect(isTypingOnly([page(0x01), page(0x0c)])).toBe(true);
+  });
+
+  it('a vendor page, a lighting page or a feature report is a possible settings channel', () => {
+    expect(isTypingOnly([page(0x01), page(0xff60)])).toBe(false);
+    expect(isTypingOnly([page(0x01), page(0xff00)])).toBe(false);
+    expect(isTypingOnly([page(0x59)])).toBe(false);
+    expect(isTypingOnly([page(0x01, 1)])).toBe(false);
+  });
+
+  it('a device that lists nothing (a serial keyboard) is not called typing only', () => {
+    expect(isTypingOnly([])).toBe(false);
+  });
+
+  it('names the reason, and asks for no cable when a wired settings channel exists', () => {
+    const typing = [page(0x01)];
+    const vendor = [page(0xff60)];
+    expect(cableReason({ transportHint: 'bluetooth', interfaces: vendor })).toBe('wireless');
+    expect(cableReason({ transportHint: '2.4ghz', interfaces: typing })).toBe('wireless');
+    expect(cableReason({ transportHint: 'usb', interfaces: typing })).toBe('typing-only');
+    expect(cableReason({ transportHint: 'usb', interfaces: vendor })).toBeNull();
   });
 });

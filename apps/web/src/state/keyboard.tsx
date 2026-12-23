@@ -17,17 +17,21 @@ import {
   PacketLog,
   SafetyLevel,
   SessionEpoch,
+  cableReason,
   canApply,
   explainError,
   explainForLink,
   guardWrites,
+  isBusy,
   isOpenKeyError,
+  isTypingOnly,
   mayWrite,
   runTransaction,
   transition,
   writeDecision,
 } from '@openkey/core';
 import type {
+  CableReason,
   Capabilities,
   ConnectionEvent,
   ConnectionState,
@@ -37,6 +41,7 @@ import type {
   KeyboardDriver,
   Operation,
   Transaction,
+  TransportMode,
   TxResult,
   WriteDecision,
 } from '@openkey/core';
@@ -64,7 +69,7 @@ import { SafetyDialog } from '../components/SafetyDialog.js';
 /**
  * Chooser filters for "Connect keyboard": vendor IDs from the catalogue plus the VIA/Vial raw-HID
  * page. They only decide what the browser lists; identification happens afterwards from
- * descriptors and read-only probes. "Inspect any HID device" uses no filter at all.
+ * descriptors and read-only probes. "Show every connected device" uses no filter at all.
  */
 const CONNECT_FILTERS: HIDDeviceFilter[] = [
   ...[...new Set(CATALOG.map((e) => e.vendorId))].map((vendorId) => ({ vendorId })),
@@ -102,6 +107,10 @@ export interface UnknownSession extends SessionBase {
   sentReports: number;
   /** Why no driver was opened, when an adapter refused. */
   reason?: ErrorExplanation;
+  /** Set when the USB cable is what would make this keyboard configurable. */
+  cable: CableReason | null;
+  /** Adapters whose identification question was asked with consent, none with a known answer. */
+  asked: string[];
 }
 
 /** Reports sent to the device; reads and descriptor access are not counted. */
@@ -159,6 +168,28 @@ export interface AuthorizedDevice {
   productId: number;
   productName: string;
   interfaces: number;
+  link: TransportMode;
+  /** Set when nothing could be changed over the link it is on now. */
+  cable: CableReason | null;
+}
+
+/** The browser's device list was closed without a usable choice. `n` counts such attempts. */
+export interface PickMiss {
+  /** `none`: nothing chosen, or the list was empty. `same`: the typing-only connection again. */
+  kind: 'none' | 'same';
+  n: number;
+}
+
+/** A keyboard whose wireless link ended while OpenKey was asking for the cable. */
+export interface CableWait {
+  name: string;
+  link: TransportMode;
+  reason: CableReason;
+}
+
+/** `inline`: the caller explains an empty choice on the page, so no notice is needed. */
+export interface ConnectOptions {
+  inline?: boolean;
 }
 
 interface PendingConfirm {
@@ -189,8 +220,14 @@ interface Ctx {
   recentErrors: RecentError[];
   experimental: boolean;
   setExperimental(v: boolean): void;
-  connect(): Promise<void>;
-  inspect(): Promise<void>;
+  /** Opens the browser's device list; an open session is replaced only if something is chosen. */
+  connect(opts?: ConnectOptions): Promise<void>;
+  /** The same list without any filter. */
+  inspect(opts?: ConnectOptions): Promise<void>;
+  /** The last attempt that ended without a usable keyboard, until one is opened. */
+  pickMiss: PickMiss | null;
+  /** The keyboard that was unplugged from its wireless link to be connected by cable. */
+  cableWait: CableWait | null;
   /** ZMK Studio keyboards: pick the USB serial port and connect. */
   connectSerial(): Promise<void>;
   /** Web Serial is available (ZMK Studio). */
@@ -200,7 +237,7 @@ interface Ctx {
   /** Opens a firmware simulator: the AK820 MAX (default), an AULA F75 or an RK R75. */
   connectDemo(kind?: DemoKind): Promise<void>;
   /** Unknown-device mode: run one adapter's identification handshake after the user allowed it. */
-  identify(adapterId: string): Promise<void>;
+  identify(adapterId?: string): Promise<void>;
   confirmProfile(): Promise<void>;
   chooseModel(id: string | null): Promise<void>;
   /** Re-identifies the connected keyboard with the consent it already has, refreshing capabilities. */
@@ -280,6 +317,10 @@ export function KeyboardProvider({
   const [unsaved, setUnsavedMap] = useState<Record<string, number>>({});
   const [revision, setRevision] = useState(0);
   const [accessProblem, setAccessProblem] = useState<AccessProblem | null>(null);
+  const [pickMiss, setPickMiss] = useState<PickMiss | null>(null);
+  const [cableWait, setCableWait] = useState<CableWait | null>(null);
+  const cableWaitRef = useRef(cableWait);
+  cableWaitRef.current = cableWait;
   // Experimental writes are a per-session opt-in on purpose: it is never remembered.
   const [experimental, setExperimentalState] = useState(false);
   const experimentalRef = useRef(experimental);
@@ -356,7 +397,13 @@ export function KeyboardProvider({
     try {
       const groups = await new WebHidBackend().granted();
       setAuthorized(
-        groups.map((g) => ({ key: g.key, ...g.identity, interfaces: g.interfaces.length })),
+        groups.map((g) => ({
+          key: g.key,
+          ...g.identity,
+          interfaces: g.interfaces.length,
+          link: g.transportHint,
+          cable: cableReason(g),
+        })),
       );
     } catch {
       setAuthorized([]);
@@ -383,10 +430,19 @@ export function KeyboardProvider({
         consent = [],
         log = new PacketLog(),
         reidentify = false,
-      }: { consent?: string[]; log?: PacketLog; reidentify?: boolean } = {},
+        previous,
+      }: {
+        consent?: string[];
+        log?: PacketLog;
+        reidentify?: boolean;
+        /** Session whose unanswered questions still count, so that none is asked twice. */
+        previous?: UnknownSession;
+      } = {},
     ): Promise<boolean> => {
       const my = epoch.current.next();
       const stale = () => !epoch.current.isCurrent(my);
+      setPickMiss(null);
+      setCableWait(null);
       const stack = await import('@openkey/protocols').catch((e: unknown) => {
         if (!stale()) {
           reportError(messages.connectLabel, e);
@@ -404,6 +460,7 @@ export function KeyboardProvider({
         dispatch({ type: 'INSPECTED' });
       }
       let detection: DetectionReport | undefined;
+      const asked: string[] = [];
       const unknown = (
         d: DetectionReport,
         verdict: DetectionVerdict,
@@ -421,6 +478,11 @@ export function KeyboardProvider({
           group,
           log,
           sentReports: countSent(log),
+          cable:
+            verdict.next.kind === 'switch-transport' && verdict.next.transports.includes('usb')
+              ? 'wireless'
+              : cableReason(group),
+          asked: d.candidates.some((c) => c.probe?.identified) ? [] : asked,
           ...(reason ? { reason } : {}),
         });
         dispatch({ type: 'DETECTED', mode: 'unknown' });
@@ -429,6 +491,13 @@ export function KeyboardProvider({
       let openedDriver: KeyboardDriver | undefined;
       try {
         detection = await registry.detect(group, { level: 'handshake', log, consent });
+        const settled = (previous?.asked ?? []).filter((id) => !consent.includes(id));
+        asked.push(...settled, ...(reidentify ? consent : []));
+        detection.candidates = detection.candidates.map((c) =>
+          settled.includes(c.protocol.id)
+            ? (previous!.detection.candidates.find((p) => p.protocol.id === c.protocol.id) ?? c)
+            : c,
+        );
         // Disconnected (or another device picked) while identification ran: drop the result.
         if (stale()) return false;
         // Every matching adapter failed to *open* the device: that is a permission or busy problem,
@@ -449,7 +518,9 @@ export function KeyboardProvider({
         // No probe opened the device (it waits for consent, or nothing matched): check that the OS
         // lets the browser open it at all, so a Linux permission problem is explained right away
         // instead of after the user allowed identification. Opening sends nothing to the keyboard.
-        if (!demo && !denied && probed.length === 0) denied = await openDenied(group);
+        // A typing-only link has nothing to open: asking for system permissions would not help.
+        if (!demo && !denied && probed.length === 0 && !isTypingOnly(group.interfaces))
+          denied = await openDenied(group);
         if (stale()) return false;
         if (denied) {
           noteAccess(group, denied);
@@ -544,12 +615,17 @@ export function KeyboardProvider({
   );
 
   const identify = useCallback(
-    async (adapterId: string) => {
+    async (adapterId?: string) => {
       const s = sessionRef.current;
       if (s?.kind !== 'unknown' || lock.current) return;
       dispatch({ type: 'REIDENTIFY' });
       // Same log: the trace keeps the whole story, including what was sent with consent.
-      await attach(s.group, false, { consent: [adapterId], log: s.log, reidentify: true });
+      await attach(s.group, false, {
+        consent: adapterId ? [adapterId] : s.asked,
+        log: s.log,
+        reidentify: true,
+        previous: s,
+      });
     },
     [attach, lock],
   );
@@ -568,21 +644,50 @@ export function KeyboardProvider({
     });
   }, [attach, lock]);
 
+  /** Ends the session and closes the device; the connection is DISCONNECTED afterwards. */
+  const closeSession = useCallback(async () => {
+    dispatch({ type: 'DISCONNECT' });
+    const s = sessionRef.current;
+    endSession();
+    if (s?.kind === 'device') await s.driver.disconnect().catch(() => undefined);
+    dispatch({ type: 'CLOSED' });
+  }, [endSession]);
+
   const request = useCallback(
-    async (filters: HIDDeviceFilter[]) => {
-      if (!support.available) return;
-      dispatch({ type: 'REQUEST' });
+    async (filters: HIDDeviceFilter[], { inline = false }: ConnectOptions = {}) => {
+      const open = sessionRef.current;
+      if (!support.available || lock.current || (!open && isBusy(connRef.current.status))) return;
+      const miss = (kind: PickMiss['kind']) => setPickMiss((m) => ({ kind, n: (m?.n ?? 0) + 1 }));
+      if (!open) dispatch({ type: 'REQUEST' });
       try {
+        // The list opens first: it needs the click, and the session stays if nothing is chosen.
         const groups = await new WebHidBackend().request(filters);
         if (groups.length === 0) {
-          dispatch({ type: 'PERMISSION_DENIED', message: 'no device selected' });
-          notify({
-            kind: 'info',
-            title: messages.noDeviceSelected,
-            hint: currentOs() === 'linux' ? messages.notListedLinux : messages.noDeviceSelectedHint,
-          });
+          if (!open) dispatch({ type: 'PERMISSION_DENIED', message: 'no device selected' });
+          miss('none');
+          if (!inline)
+            notify({
+              kind: 'info',
+              title: messages.noDeviceSelected,
+              hint:
+                currentOs() === 'linux' ? messages.notListedLinux : messages.noDeviceSelectedHint,
+            });
           return;
         }
+        if (lock.current) return;
+        if (open && sessionRef.current === open) {
+          // Asked for the cable, and the same wireless connection was chosen again.
+          const again = groups.every(
+            (g) =>
+              g.key === open.group.key &&
+              (open.kind === 'device'
+                ? g.transportHint === open.group.transportHint
+                : open.cable && cableReason(g)),
+          );
+          if (again) return miss('same');
+          await closeSession();
+        }
+        if (open) dispatch({ type: 'REQUEST' });
         dispatch({ type: 'PERMISSION_GRANTED' });
         for (const g of groups) if (await attach(g, false)) return;
       } catch (e) {
@@ -590,7 +695,7 @@ export function KeyboardProvider({
         reportError(messages.connectLabel, e);
       }
     },
-    [attach, messages, notify, reportError, support.available],
+    [attach, closeSession, lock, messages, notify, reportError, support.available],
   );
 
   const retryAccess = useCallback(async () => {
@@ -602,12 +707,15 @@ export function KeyboardProvider({
     else await request(CONNECT_FILTERS);
   }, [accessProblem, refreshAuthorized, request, support.available]);
 
-  const connect = useCallback(() => request(CONNECT_FILTERS), [request]);
-  const inspect = useCallback(() => request([]), [request]);
+  const connect = useCallback((opts?: ConnectOptions) => request(CONNECT_FILTERS, opts), [request]);
+  const inspect = useCallback((opts?: ConnectOptions) => request([], opts), [request]);
 
   const openAuthorized = useCallback(
     async (key: string) => {
-      if (!support.available || connRef.current.status !== 'DISCONNECTED') return;
+      const open = sessionRef.current;
+      if (!support.available || lock.current) return;
+      if (!open && connRef.current.status !== 'DISCONNECTED') return;
+      if (open) await closeSession();
       dispatch({ type: 'REQUEST' });
       try {
         const g = (await new WebHidBackend().granted()).find((x) => x.key === key);
@@ -624,7 +732,16 @@ export function KeyboardProvider({
         reportError(messages.connectLabel, e);
       }
     },
-    [attach, messages, notify, refreshAuthorized, reportError, support.available],
+    [
+      attach,
+      closeSession,
+      lock,
+      messages,
+      notify,
+      refreshAuthorized,
+      reportError,
+      support.available,
+    ],
   );
 
   const openAuthorizedRef = useRef(openAuthorized);
@@ -775,7 +892,9 @@ export function KeyboardProvider({
   );
   const connectDemo = useCallback(
     async (kind: DemoKind = 'ak820') => {
-      if (connRef.current.status !== 'DISCONNECTED' || sessionRef.current) return;
+      if (lock.current || (!sessionRef.current && connRef.current.status !== 'DISCONNECTED'))
+        return;
+      if (sessionRef.current) await closeSession();
       dispatch({ type: 'OPEN_DEMO' });
       try {
         await startDemo(kind);
@@ -784,18 +903,16 @@ export function KeyboardProvider({
         dispatch({ type: 'RESET' });
       }
     },
-    [startDemo, messages.connectLabel, reportError],
+    [closeSession, lock, startDemo, messages.connectLabel, reportError],
   );
 
   const disconnect = useCallback(async () => {
     if (lock.current) return;
-    dispatch({ type: 'DISCONNECT' });
-    const s = sessionRef.current;
-    endSession();
-    if (s?.kind === 'device') await s.driver.disconnect().catch(() => undefined);
-    dispatch({ type: 'CLOSED' });
+    setPickMiss(null);
+    setCableWait(null);
+    await closeSession();
     void refreshAuthorized();
-  }, [endSession, lock, refreshAuthorized]);
+  }, [closeSession, lock, refreshAuthorized]);
 
   // Unplug: drop the session. Re-plug: offer to reconnect; never reconnect or write on our own.
   useEffect(() => {
@@ -814,6 +931,13 @@ export function KeyboardProvider({
         endSession();
         if (s.kind === 'device') void s.driver.disconnect().catch(() => undefined);
         dispatch({ type: 'LOST', reason: 'unplugged' });
+        // Leaving Bluetooth for the cable looks like an unplug: carry on with the guide.
+        if (s.kind === 'unknown' && s.cable) {
+          const { productName: name } = s.group.identity;
+          setPickMiss(null);
+          setCableWait({ name, link: s.group.transportHint, reason: s.cable });
+          return;
+        }
         notify(
           running
             ? {
@@ -828,7 +952,8 @@ export function KeyboardProvider({
     });
     const offPlug = backend.onConnect((d) => {
       void refreshAuthorized();
-      if (sessionRef.current) return;
+      // An open guide lists the keyboard itself, with a button to open it.
+      if (sessionRef.current || cableWaitRef.current) return;
       const key = `${d.vendorId}:${d.productId}:${d.productName.trim()}`;
       notify({
         kind: 'info',
@@ -1105,6 +1230,8 @@ export function KeyboardProvider({
     setExperimental,
     connect,
     inspect,
+    pickMiss,
+    cableWait,
     openAuthorized,
     connectDemo,
     connectSerial,

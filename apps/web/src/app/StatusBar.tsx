@@ -20,10 +20,6 @@ export function StatusBar() {
         {name && <strong className="status-name">{name || t('dev.unnamed')}</strong>}
         <span className="status-headline">{t(status.headline)}</span>
       </span>
-      {status.mode === 'hardware' && (
-        <span className="pill tone-pill-ok">{t('mode.hardware')}</span>
-      )}
-      {status.mode === 'inspect' && <span className="pill wd-blocked">{t('mode.inspect')}</span>}
       {experimental && device && !device.demo && (
         <span className="pill wd-experimental">{t('mode.experimental')}</span>
       )}

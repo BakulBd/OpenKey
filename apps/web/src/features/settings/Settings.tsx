@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useKeyboard } from '../../state/keyboard.js';
 import { LOCALES, useI18n } from '../../i18n/i18n.js';
-import { Card, Field, FileButton, KV, PageHeader, download } from '../../components/ui.js';
+import { Field, FileButton, KV, PageHeader, Toggle, download } from '../../components/ui.js';
 import { Dialog } from '../../components/Dialog.js';
 import {
   clearAll,
@@ -14,6 +15,19 @@ import { clearPrefs } from '../../state/prefs.js';
 import { setTheme, themePref } from '../../state/theme.js';
 import type { ThemePref } from '../../state/theme.js';
 import { APP_VERSION, REPO_URL } from '../../config.js';
+
+/** One group of settings: what it is on the left, the controls on the right, a rule between. */
+function Row({ title, help, children }: { title: string; help?: string; children: ReactNode }) {
+  return (
+    <section className="setting">
+      <header>
+        <h2>{title}</h2>
+        {help && <p className="small muted">{help}</p>}
+      </header>
+      <div className="setting-controls">{children}</div>
+    </section>
+  );
+}
 
 export default function Settings() {
   const { t, locale, setLocale, coverage } = useI18n();
@@ -48,8 +62,27 @@ export default function Settings() {
   return (
     <div className="page">
       <PageHeader title={t('nav.settings')} />
-      <div className="grid2">
-        <Card title={t('settings.appearance')}>
+      <div className="settings">
+        <Row title={t('settings.appearance')}>
+          <div className="field" role="group" aria-label={t('settings.theme')}>
+            <span className="field-label">{t('settings.theme')}</span>
+            <div className="chips">
+              {(['system', 'light', 'dark'] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  className={`chip ${theme === v ? 'on' : ''}`}
+                  aria-pressed={theme === v}
+                  onClick={() => {
+                    setThemeState(v);
+                    setTheme(v);
+                  }}
+                >
+                  {t(`settings.theme.${v}`)}
+                </button>
+              ))}
+            </div>
+          </div>
           <Field
             label={t('settings.language')}
             hint={
@@ -66,34 +99,15 @@ export default function Settings() {
               ))}
             </select>
           </Field>
-          <Field label={t('settings.theme')}>
-            <select
-              value={theme}
-              onChange={(e) => {
-                const v = e.target.value as ThemePref;
-                setThemeState(v);
-                setTheme(v);
-              }}
-            >
-              <option value="system">{t('settings.theme.system')}</option>
-              <option value="light">{t('settings.theme.light')}</option>
-              <option value="dark">{t('settings.theme.dark')}</option>
-            </select>
-          </Field>
-        </Card>
-        <Card title={t('settings.safety')}>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={experimental}
-              onChange={(e) => setExperimental(e.target.checked)}
-            />
-            {t('settings.experimental')}
-          </label>
-          <p className="small muted">{t('settings.experimentalHelp')}</p>
-        </Card>
-        <Card title={t('settings.data')}>
-          <p className="small">{t('settings.dataHelp')}</p>
+        </Row>
+        <Row title={t('settings.safety')} help={t('settings.experimentalHelp')}>
+          <Toggle
+            label={t('settings.experimental')}
+            checked={experimental}
+            onChange={setExperimental}
+          />
+        </Row>
+        <Row title={t('settings.data')} help={t('settings.dataHelp')}>
           {temporary && (
             <p className="callout warn" role="alert">
               {t('settings.temporary')}
@@ -137,8 +151,8 @@ export default function Settings() {
               {t('settings.clear')}
             </button>
           </div>
-        </Card>
-        <Card title={t('settings.about')}>
+        </Row>
+        <Row title={t('settings.about')} help={t('settings.aboutHelp')}>
           <KV
             rows={[
               [t('settings.version'), APP_VERSION],
@@ -147,12 +161,12 @@ export default function Settings() {
               [
                 t('settings.source'),
                 <a key="r" href={REPO_URL} target="_blank" rel="noopener noreferrer">
-                  {REPO_URL.replace('https://', '')}
+                  GitHub
                 </a>,
               ],
             ]}
           />
-        </Card>
+        </Row>
       </div>
       {preview && (
         <Dialog

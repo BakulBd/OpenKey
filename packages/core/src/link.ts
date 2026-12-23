@@ -14,6 +14,47 @@ import type { SafetyContext } from './safety.js';
 const WIRELESS = new Set<TransportMode>(['2.4ghz', 'bluetooth']);
 export const isWireless = (t: TransportMode): boolean => WIRELESS.has(t);
 
+/** The parts of a HID interface that say what it is for. */
+interface InterfaceShape {
+  collections: readonly { usagePage: number; featureReports: readonly unknown[] }[];
+}
+
+const LIGHTING_PAGE = 0x59;
+const VENDOR_PAGES = 0xff00;
+
+/**
+ * Nothing but typing: every collection is a standard page (keyboard, media keys, system control),
+ * so there is no channel settings could travel through. That is how nearly every keyboard looks over
+ * Bluetooth, and browsers do not say which link a keyboard uses.
+ */
+export function isTypingOnly(interfaces: readonly InterfaceShape[]): boolean {
+  const all = interfaces.flatMap((i) => i.collections);
+  return (
+    all.length > 0 &&
+    all.every(
+      (c) =>
+        c.usagePage < VENDOR_PAGES &&
+        c.usagePage !== LIGHTING_PAGE &&
+        c.featureReports.length === 0,
+    )
+  );
+}
+
+/** Why a keyboard nothing can be changed on should be connected by cable. */
+export type CableReason =
+  /** Known to be on Bluetooth or a 2.4 GHz receiver. */
+  | 'wireless'
+  /** Only typing is offered; most likely Bluetooth, but the browser does not say. */
+  | 'typing-only';
+
+export function cableReason(group: {
+  transportHint: TransportMode;
+  interfaces: readonly InterfaceShape[];
+}): CableReason | null {
+  if (isWireless(group.transportHint)) return 'wireless';
+  return isTypingOnly(group.interfaces) ? 'typing-only' : null;
+}
+
 /** Errors that, on a wireless link, usually mean "asleep, out of range or not paired". */
 const LINK_ERRORS = new Set([
   'TIMEOUT',

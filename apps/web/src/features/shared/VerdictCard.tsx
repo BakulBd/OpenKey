@@ -1,18 +1,22 @@
 import type { DetectionVerdict, ProbeOperation } from '@openkey/protocols';
 import { useT } from '../../i18n/i18n.js';
 import type { MessageKey } from '../../i18n/i18n.js';
-import { Card, EvidenceBadge } from '../../components/ui.js';
+import { EvidenceBadge } from '../../components/ui.js';
+import { Icon } from '../../components/Icon.js';
+import { linkKey } from '../../state/status.js';
 import { CONTRIBUTE_KEYBOARD_URL } from '../../config.js';
 
 /**
  * What OpenKey concluded about a device and the one safe thing to do next. Reasons, conflicts and
  * unknowns come from the detection layer verbatim, so the card never says more than the evidence.
+ * Closed by default: the page around it already says in plain words what can be done.
  */
 export function VerdictCard({
   verdict,
   onIdentify,
   busy = false,
   readOnly = false,
+  open = false,
   evidence,
 }: {
   verdict: DetectionVerdict;
@@ -22,12 +26,16 @@ export function VerdictCard({
   onIdentify?: (adapterId: string) => void;
   busy?: boolean;
   readOnly?: boolean;
+  open?: boolean;
 }) {
   const t = useT();
   const k = verdict.kind;
   const next = verdict.next;
   return (
-    <Card title={t('verdict.title')} id="verdict">
+    <details className="card disclosure" open={open}>
+      <summary>
+        <h2 id="verdict-h">{t('verdict.title')}</h2>
+      </summary>
       <div className="verdict-head">
         <span className={`pill vd-${k.toLowerCase()}`}>{t(`verdict.${k}` as MessageKey)}</span>
         {/* A simulator answers like firmware, so its detection confidence would read as hardware evidence. */}
@@ -96,7 +104,11 @@ export function VerdictCard({
       ) : next.kind === 'connect-device' ? (
         <p>{t('verdict.next.connect', { adapter: next.adapterId })}</p>
       ) : next.kind === 'switch-transport' ? (
-        <p>{t('verdict.next.transport', { links: next.transports.join(', ').toUpperCase() })}</p>
+        <p>
+          {t('verdict.next.transport', {
+            links: next.transports.map((l) => t(linkKey(l))).join(', '),
+          })}
+        </p>
       ) : next.kind === 'configure' ? (
         <p>{t(readOnly ? 'verdict.next.readOnly' : 'verdict.next.configure')}</p>
       ) : (
@@ -107,71 +119,89 @@ export function VerdictCard({
           </a>
         </p>
       )}
-    </Card>
+    </details>
   );
 }
 
-/** Exactly what an identification handshake sends, and an explicit button to allow it. */
-function ProbeConsent({
+/**
+ * One question in plain words and one button. Exactly what the identification handshake sends stays
+ * one click away, because agreeing should not need a table, but checking should be possible.
+ */
+export function ProbeConsent({
   adapterId,
   operations,
   onIdentify,
   busy,
+  next = false,
 }: {
   adapterId: string;
   operations: ProbeOperation[];
+  /** An earlier question had no known answer; this one is for another kind of keyboard. */
+  next?: boolean;
   onIdentify?: (adapterId: string) => void;
   busy: boolean;
 }) {
   const t = useT();
   return (
-    <div className="callout info">
-      <p>{t('consent.body', { adapter: adapterId })}</p>
-      <div className="table-wrap">
-        <table className="tbl small probe-ops">
-          <thead>
-            <tr>
-              <th scope="col">{t('consent.col.op')}</th>
-              <th scope="col">{t('consent.col.collection')}</th>
-              <th scope="col">ID</th>
-              <th scope="col">{t('consent.col.bytes')}</th>
-              <th scope="col">{t('consent.col.effect')}</th>
-              <th scope="col">{t('overview.col.evidence')}</th>
-              <th scope="col">{t('consent.col.purpose')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {operations.map((o, i) => (
-              <tr key={i}>
-                <td>
-                  {o.op === 'feature-set' || o.op === 'output'
-                    ? t('consent.sends', { op: o.op })
-                    : t('consent.reads', { op: o.op })}
-                </td>
-                <td>{o.collection}</td>
-                <td>{o.reportId}</td>
-                <td className="hex">{o.payloadPrefix ? `${o.payloadPrefix} …` : '—'}</td>
-                <td>{t(`consent.effect.${o.effect}` as MessageKey)}</td>
-                <td>
-                  <EvidenceBadge value={o.evidence} />
-                </td>
-                <td className="small">{o.purpose}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="small">{t('consent.never')}</p>
+    <div className="consent">
+      <p>{t(next ? 'consent.bodyNext' : 'consent.body')}</p>
       {onIdentify && (
         <button
           type="button"
-          className="btn primary"
+          className="btn primary large"
           disabled={busy}
           onClick={() => onIdentify(adapterId)}
         >
-          {t('consent.allow', { adapter: adapterId })}
+          <Icon name="search" /> {t(next ? 'consent.allowNext' : 'consent.allow')}
         </button>
       )}
+      <details className="plain-details">
+        <summary>{t('consent.details', { n: operations.length })}</summary>
+        <div className="table-wrap">
+          <table className="tbl small caps-table">
+            <caption className="small muted">
+              {t('consent.adapter', { adapter: adapterId })}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('consent.col.op')}</th>
+                <th scope="col">{t('consent.col.collection')}</th>
+                <th scope="col">ID</th>
+                <th scope="col">{t('consent.col.bytes')}</th>
+                <th scope="col">{t('consent.col.effect')}</th>
+                <th scope="col">{t('overview.col.evidence')}</th>
+                <th scope="col">{t('consent.col.purpose')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {operations.map((o, i) => (
+                <tr key={i}>
+                  <td>
+                    {o.op === 'feature-set' || o.op === 'output'
+                      ? t('consent.sends', { op: o.op })
+                      : t('consent.reads', { op: o.op })}
+                  </td>
+                  <td data-label={t('consent.col.collection')}>{o.collection}</td>
+                  <td data-label="ID">{o.reportId}</td>
+                  <td className="hex" data-label={t('consent.col.bytes')}>
+                    {o.payloadPrefix ? `${o.payloadPrefix} …` : '—'}
+                  </td>
+                  <td data-label={t('consent.col.effect')}>
+                    {t(`consent.effect.${o.effect}` as MessageKey)}
+                  </td>
+                  <td data-label={t('overview.col.evidence')}>
+                    <EvidenceBadge value={o.evidence} />
+                  </td>
+                  <td className="small" data-label={t('consent.col.purpose')}>
+                    {o.purpose}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <p className="small muted">{t('consent.never')}</p>
     </div>
   );
 }

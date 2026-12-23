@@ -3,12 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>
-      OpenKey — Open-Source WebHID Keyboard Configurator (Hall Effect, RGB, VIA, Vial &amp; TFT)
-    </title>
+    <title>OpenKey: Online Keyboard Configurator for Keys, RGB &amp; Macros</title>
     <meta
       name="description"
-      content="Configure 2,800+ mechanical and Hall-effect keyboards directly in your browser over WebHID across 51 protocol families: keymaps, Per-Key RGB Pattern Studio, Rapid Trigger actuation, macros, and 57 TFT screen animations for AJAZZ, Royal Kludge, MADLIONS, AULA, Dareu, Akko/MonsGeek, Zuoya GMK87, Corsair, Razer, Logitech, Wooting, QMK/VIA, Vial &amp; ZMK. No install, no account, open source."
+      content="Change keys, lighting and macros on 2,800+ keyboards in Chrome or Edge: AJAZZ, Royal Kludge, AULA, Keychron, VIA and more. Free, nothing to install."
     />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="author" content="OpenKey contributors" />
@@ -22,13 +20,10 @@
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="OpenKey" />
-    <meta
-      property="og:title"
-      content="OpenKey — Open-Source WebHID Keyboard Configurator (Hall Effect, RGB, VIA &amp; Vial)"
-    />
+    <meta property="og:title" content="Configure your keyboard in the browser" />
     <meta
       property="og:description"
-      content="2,800+ keyboards across 51 protocol families: keymaps, Per-Key RGB Studio, Hall-effect Rapid Trigger, macros, and 57 TFT screen animations in your browser. No install, no account, open source."
+      content="Keys, lighting, macros and more on 2,800+ keyboards. Free, open source, nothing to install."
     />
     <meta property="og:url" content="__SITE_URL__/" />
     <meta property="og:image" content="__SITE_URL__/og.png" />
@@ -37,22 +32,19 @@
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="OpenKey browser keyboard configurator showing Per-Key RGB Pattern Studio and TFT Screen Studio for 2,800+ keyboards across 51 protocol families."
+      content="A keyboard drawn key by key under the words: Configure your keyboard in the browser."
     />
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta
-      name="twitter:title"
-      content="OpenKey — Open-Source WebHID Keyboard Configurator (Hall Effect, RGB, VIA &amp; Vial)"
-    />
+    <meta name="twitter:title" content="Configure your keyboard in the browser" />
     <meta
       name="twitter:description"
-      content="Configure 2,800+ keyboards across 51 protocol families in your browser over WebHID: Hall-effect actuation, Rapid Trigger, Per-Key RGB, VIA/Vial/QMK/ZMK &amp; 57 TFT screen animations. No install or account."
+      content="Keys, lighting, macros and more on 2,800+ keyboards. Free, open source, nothing to install."
     />
     <meta name="twitter:image" content="__SITE_URL__/og.png" />
     <meta
       name="twitter:image:alt"
-      content="OpenKey browser keyboard configurator showing Per-Key RGB Pattern Studio and TFT Screen Studio for 2,800+ keyboards across 51 protocol families."
+      content="A keyboard drawn key by key under the words: Configure your keyboard in the browser."
     />
 
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
@@ -110,29 +102,32 @@
   </head>
   <body>
     <noscript
-      >OpenKey needs JavaScript for live WebHID communication with your keyboard. You can still
-      browse the static compatibility directories below.</noscript
+      >OpenKey needs JavaScript to talk to your keyboard. The keyboard lists and guides below work
+      without it.</noscript
     >
     <div id="root">
       <main class="prerender">
-        <h1>OpenKey — Open-Source Browser Keyboard Configurator over WebHID</h1>
+        <h1>Configure your keyboard in the browser.</h1>
         <p>
-          Configure 2,800+ mechanical and Hall-effect keyboards across 51 protocol families directly
-          in Chrome, Edge, or Brave on Linux, Windows, and macOS: keymaps, Per-Key RGB Pattern
-          Studio, Hall-effect actuation &amp; Rapid Trigger, macros, and 57 TFT screen animations
-          for AJAZZ, Royal Kludge, MADLIONS, AULA, Dareu, Akko/MonsGeek, Zuoya GMK87, DrunkDeer,
-          NuPhy, Corsair, ASUS ROG, Razer, Logitech, Alienware, Cherry, Roccat, Fnatic, Mountain,
-          QMK/VIA, Vial, ZMK Studio, and Wooting. No install, no account, open source.
+          Change keys, lighting, macros, Rapid Trigger and keyboard screens without installing
+          anything. OpenKey knows 2,800+ keyboards from 51 protocol families: AJAZZ, Royal Kludge,
+          MADLIONS, AULA, Dareu, Akko, MonsGeek, Zuoya, DrunkDeer, NuPhy, Corsair, ASUS ROG, Razer,
+          Logitech, Keychron, Wooting, VIA, Vial, QMK and ZMK. It is free and open source, and your
+          settings stay on your computer.
         </p>
-        <nav aria-label="Compatibility directories and guides">
-          <a href="/brands/">Keyboard Brands Directory</a> ·
-          <a href="/keyboards/">All Supported Keyboards</a> ·
-          <a href="/protocols/">51 Protocol Families</a> ·
-          <a href="/guides/hall-effect-keyboards/">Hall Effect Guide</a> ·
-          <a href="/guides/linux-keyboard-configurator/">Linux WebHID Guide</a> ·
-          <a href="/guides/via-vial-qmk-zmk/">VIA, Vial, QMK &amp; ZMK Guide</a> ·
-          <a href="/guides/keyboard-tester-latency/">Keyboard Tester &amp; Latency Lab</a> ·
-          <a href="/guides/rgb-macros-tft-screen/">RGB, Macros &amp; TFT Screen Guide</a>
+        <p>
+          Plug in the USB cable, open this page in Chrome, Edge or Opera on Windows, macOS, Linux or
+          ChromeOS, and choose your keyboard. Over Bluetooth, most keyboards can only type:
+          <a href="/guides/bluetooth-or-cable/">Bluetooth or cable?</a>
+        </p>
+        <nav aria-label="Keyboard lists and guides">
+          <a href="/brands/">Keyboard brands</a> · <a href="/keyboards/">All keyboards</a> ·
+          <a href="/protocols/">Protocol families</a> ·
+          <a href="/guides/hall-effect-keyboards/">Hall-effect guide</a> ·
+          <a href="/guides/linux-keyboard-configurator/">Linux guide</a> ·
+          <a href="/guides/via-vial-qmk-zmk/">VIA, Vial, QMK and ZMK</a> ·
+          <a href="/guides/keyboard-tester-latency/">Keyboard tester</a> ·
+          <a href="/guides/rgb-macros-tft-screen/">Lighting, macros and screens</a>
         </nav>
       </main>
     </div>

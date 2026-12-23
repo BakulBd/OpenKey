@@ -9,10 +9,8 @@ import type { DeviceSession, UnknownSession } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
 import type { MessageKey } from '../../i18n/i18n.js';
 import {
-  Card,
   EvidenceBadge,
   KV,
-  PageHeader,
   StatusBadge,
   SupportSummary,
   download,
@@ -22,9 +20,11 @@ import { sessionSupportBundle, supportIssueUrl } from '../../lib/support.js';
 import { Icon } from '../../components/Icon.js';
 import { KeyboardView } from '../../components/KeyboardView.js';
 import { CollectionsTable } from '../shared/CollectionsTable.js';
-import { VerdictCard } from '../shared/VerdictCard.js';
+import { CableGuide } from '../connect/CableGuide.js';
+import { ProbeConsent, VerdictCard } from '../shared/VerdictCard.js';
 import { ROUTES, routeVisibility } from '../../app/routes.js';
 import { href } from '../../app/router.js';
+import { linkKey } from '../../state/status.js';
 import { bestUiState, isActionable } from '../../state/capability-ui.js';
 import type { UiState } from '../../state/capability-ui.js';
 
@@ -160,18 +160,7 @@ function DeviceOverview({ s }: { s: DeviceSession }) {
             <p className="lead">{t(status.headline)}</p>
           </div>
           <div className="hero-facts">
-            <span className="pill">
-              {s.demo
-                ? t('mode.simulated')
-                : `${id.manufacturer ? id.manufacturer + ' · ' : ''}${s.info.transport === '2.4ghz' ? '2.4 GHz' : s.info.transport.toUpperCase()}`}
-            </span>
-            <code className="pill">{`${hex4(id.vendorId)}:${hex4(id.productId)}`}</code>
-            {s.info.firmware.version && (
-              <span className="pill">{t('dev.fw', { v: s.info.firmware.version })}</span>
-            )}
-            <span className={`pill cs-${m.status}`}>
-              {t('overview.adapterIs', { status: t(`compat.status.${m.status}`) })}
-            </span>
+            <span>{t(s.demo ? 'mode.simulated' : linkKey(s.info.transport))}</span>
             <Battery s={s} />
           </div>
         </div>
@@ -323,7 +312,7 @@ function DeviceOverview({ s }: { s: DeviceSession }) {
                 t('overview.firmware'),
                 `${s.info.firmware.version ?? t('common.unknown')} (${s.info.firmware.source})`,
               ],
-              [t('overview.transport'), s.info.transport.toUpperCase()],
+              [t('overview.transport'), t(linkKey(s.info.transport))],
               [t('overview.protocol'), s.info.protocol.name],
             ]}
           />
@@ -337,10 +326,11 @@ function DeviceOverview({ s }: { s: DeviceSession }) {
                   </span>,
                 ],
                 [t('overview.adapterVersion'), m.version],
-                [t('overview.inputLinks'), m.transports.input.join(', ').toUpperCase()],
+                [t('overview.inputLinks'), m.transports.input.map((l) => t(linkKey(l))).join(', ')],
                 [
                   t('overview.configLinks'),
-                  m.transports.configuration.join(', ').toUpperCase() || t('common.none'),
+                  m.transports.configuration.map((l) => t(linkKey(l))).join(', ') ||
+                    t('common.none'),
                 ],
               ]}
             />
@@ -353,90 +343,158 @@ function DeviceOverview({ s }: { s: DeviceSession }) {
   );
 }
 
-/** Unknown-device mode: inspection first; the verdict says why and what the safe next step is. */
+/**
+ * A keyboard nothing can be changed on, for now. The page leads with the one thing that helps: let
+ * OpenKey ask the keyboard what it is, plug in the cable, or ask for support. Everything technical is
+ * below, closed.
+ */
 function UnknownDevice({ s }: { s: UnknownSession }) {
   const t = useT();
   const { conn, recentErrors, identify, status } = useKeyboard();
   const id = s.group.identity;
+  const next = s.verdict.next;
+  const asks = next.kind === 'consent-probe' ? next : null;
+  const link = s.group.transportHint;
+  const name = id.productName || t('dev.unnamed');
   const bundle = () => sessionSupportBundle(s, conn, recentErrors);
+  const helpAdd = (
+    <ol className="steps-list">
+      <li>
+        <button
+          type="button"
+          className={`btn ${asks || s.cable || s.asked.length ? '' : 'primary'}`}
+          onClick={() =>
+            download(
+              `openkey-diagnostics-${hex4(id.vendorId)}-${hex4(id.productId)}.json`,
+              bundle(),
+            )
+          }
+        >
+          <Icon name="backup" /> {t('unknown.export')}
+        </button>
+        <span className="small muted">{t('unknown.exportNote')}</span>
+      </li>
+      <li>
+        <a
+          className="btn"
+          href={supportIssueUrl(bundle(), 'device-support')}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Icon name="github" /> {t('unknown.request')}
+        </a>
+        <span className="small muted">{t('unknown.requestNote')}</span>
+      </li>
+    </ol>
+  );
   return (
     <div className="page">
-      <PageHeader title={id.productName || t('dev.unnamed')} lead={t(status.headline)} />
-      <div className="callout warn" role="note">
-        <strong>{t('unknown.noWrite')}</strong>{' '}
-        {s.sentReports > 0 ? t('unknown.sentSome', { n: s.sentReports }) : t('unknown.noWriteBody')}
-      </div>
-      <ConnectionLimits />
+      <header className="device-title">
+        <div>
+          <h1>{name}</h1>
+          {!asks && !s.cable && !s.asked.length && <p className="lead">{t(status.headline)}</p>}
+        </div>
+        <span className="muted">{t(linkKey(link, s.cable))}</span>
+      </header>
+
+      {!asks && s.asked.length > 0 ? (
+        <>
+          <section aria-labelledby="identify-h" className="identify" role="alert">
+            <h2 id="identify-h">{t('identify.noAnswer')}</h2>
+            <p>{t('identify.noAnswer.d')}</p>
+            <button
+              type="button"
+              className={`btn large ${s.cable ? '' : 'primary'}`}
+              disabled={status.mode === 'connecting'}
+              onClick={() => void identify()}
+            >
+              <Icon name="refresh" /> {t('identify.again')}
+            </button>
+          </section>
+          {s.cable ? (
+            <CableGuide name={id.productName} link={link} reason={s.cable} />
+          ) : (
+            <section aria-labelledby="unknown-h" className="split">
+              <div>
+                <h2 id="unknown-h">{t('identify.report')}</h2>
+                <p>{t('identify.report.d')}</p>
+              </div>
+              {helpAdd}
+            </section>
+          )}
+        </>
+      ) : asks ? (
+        <section aria-labelledby="identify-h" className="identify">
+          <h2 id="identify-h">{t(s.asked.length ? 'consent.titleNext' : 'consent.title')}</h2>
+          <ProbeConsent
+            next={s.asked.length > 0}
+            adapterId={asks.adapterId}
+            operations={asks.operations}
+            onIdentify={(a) => void identify(a)}
+            busy={status.mode === 'connecting'}
+          />
+          {s.cable && (
+            <details className="plain-details">
+              <summary>{t('limits.showCable')}</summary>
+              <CableGuide name={id.productName} link={link} reason={s.cable} />
+            </details>
+          )}
+        </section>
+      ) : s.cable ? (
+        <CableGuide name={id.productName} link={link} reason={s.cable} />
+      ) : (
+        <section aria-labelledby="unknown-h" className="split">
+          <div>
+            <h2 id="unknown-h">{t('unknown.title')}</h2>
+            <p>{t('unknown.body')}</p>
+            <p>
+              <a href={href('tester')}>{t('cable.now.tester')}</a>
+            </p>
+          </div>
+          {helpAdd}
+        </section>
+      )}
+
       <VerdictCard
         verdict={s.verdict}
-        onIdentify={(a) => void identify(a)}
-        busy={status.mode === 'connecting'}
         evidence={[...s.fingerprint.explanation, ...s.detection.notes]}
       />
-      <div className="grid2">
-        <Card title={t('unknown.actions')}>
-          <ol className="steps-list">
-            <li>
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() =>
-                  download(
-                    `openkey-diagnostics-${hex4(id.vendorId)}-${hex4(id.productId)}.json`,
-                    bundle(),
-                  )
-                }
-              >
-                <Icon name="backup" /> {t('unknown.export')}
-              </button>
-              <span className="small muted">{t('unknown.exportNote')}</span>
-            </li>
-            <li>
-              <a
-                className="btn"
-                href={supportIssueUrl(bundle(), 'device-support')}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Icon name="github" /> {t('unknown.request')}
-              </a>
-              <span className="small muted">{t('unknown.requestNote')}</span>
-            </li>
-            <li>
-              <a className="btn ghost" href={href('doctor')}>
-                <Icon name="doctor" /> {t('connect.doctor')}
-              </a>
-            </li>
-            <li>
-              <a className="btn ghost" href={href('lab')}>
-                <Icon name="lab" /> {t('unknown.lab')}
-              </a>
-              <span className="small muted">{t('unknown.labNote')}</span>
-            </li>
-          </ol>
-        </Card>
-        <Card title={t('overview.device')}>
-          <KV
-            rows={[
-              [
-                t('overview.vidpid'),
-                <code key="v">{`${hex4(id.vendorId)}:${hex4(id.productId)}`}</code>,
-              ],
-              [t('overview.product'), id.productName || '—'],
-              [t('overview.manufacturer'), id.manufacturer ?? t('unknown.notExposed')],
-              [
-                t('overview.firmware'),
-                id.release !== undefined ? hex4(id.release) : t('unknown.notExposed'),
-              ],
-              [t('unknown.interfaces'), String(s.group.interfaces.length)],
-            ]}
-          />
-        </Card>
-      </div>
-      <details className="card disclosure" open>
+      <details className="card disclosure">
         <summary>
-          <h2>{t('unknown.collections')}</h2>
+          <h2>{t('overview.technical')}</h2>
         </summary>
+        <p className="small">
+          <strong>{t('unknown.noWrite')}</strong>{' '}
+          {s.sentReports > 0
+            ? t('unknown.sentSome', { n: s.sentReports })
+            : t('unknown.noWriteBody')}
+        </p>
+        <KV
+          rows={[
+            [
+              t('overview.vidpid'),
+              <code key="v">{`${hex4(id.vendorId)}:${hex4(id.productId)}`}</code>,
+            ],
+            [t('overview.product'), id.productName || '—'],
+            [t('overview.manufacturer'), id.manufacturer ?? t('unknown.notExposed')],
+            [
+              t('overview.firmware'),
+              id.release !== undefined ? hex4(id.release) : t('unknown.notExposed'),
+            ],
+            [t('unknown.interfaces'), String(s.group.interfaces.length)],
+          ]}
+        />
+        {s.reason && (
+          <p className="small">
+            <strong>{s.reason.title}.</strong> {s.reason.reason}
+          </p>
+        )}
+        {(asks || s.cable) && helpAdd}
+        <p>
+          <a href={href('lab')}>{t('unknown.lab')}</a> ·{' '}
+          <a href={href('doctor')}>{t('connect.doctor')}</a>
+        </p>
+        <h3>{t('unknown.collections')}</h3>
         <CollectionsTable interfaces={s.group.interfaces} />
         <details className="small">
           <summary>{t('unknown.raw')}</summary>

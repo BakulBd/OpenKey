@@ -16,18 +16,7 @@ import { Dialog } from '../../components/Dialog.js';
 import { APP_VERSION } from '../../config.js';
 import { deleteRecord, listRecords, newId, saveRecord } from '../../state/db.js';
 import type { StoredRecord } from '../../state/db.js';
-
-const SECTION_FEATURE: Record<
-  Exclude<BackupSection, 'tft'>,
-  'keymap' | 'fnLayer' | 'rgb' | 'perKeyRgb' | 'macros' | 'sleep'
-> = {
-  keymap: 'keymap',
-  fnLayers: 'fnLayer',
-  rgb: 'rgb',
-  perKeyRgb: 'perKeyRgb',
-  macros: 'macros',
-  settings: 'sleep',
-};
+import { SECTION_FEATURE, sectionNames } from '../shared/sections.js';
 
 /**
  * Backup and restore. Restore always follows: import → validate → compare → diff → confirm → write →
@@ -120,7 +109,12 @@ export default function BackupRestore() {
     // Only apply the sections listed in the confirmation.
     for (const s of sectionOk) {
       if (s === 'tft') continue;
-      if (!(await confirmWrite(SECTION_FEATURE[s], t('backup.gate', { section: s }))))
+      if (
+        !(await confirmWrite(
+          SECTION_FEATURE[s],
+          t('backup.gate', { section: sectionNames(t, [s]) }),
+        ))
+      )
         return notify({ kind: 'info', title: t('backup.cancelled') });
     }
     const r = await writing(t('backup.restore'), (d) =>
@@ -134,6 +128,9 @@ export default function BackupRestore() {
       (s) => s !== 'tft' && gate(SECTION_FEATURE[s]).decision.kind !== 'blocked',
     ) ?? [];
 
+  const included = (Object.keys(SECTION_FEATURE) as (keyof typeof SECTION_FEATURE)[]).filter(
+    (s) => device.caps[SECTION_FEATURE[s]].read !== 'none',
+  );
   const visibleChanges = changes.filter((c) => sectionOk.includes(c.section as BackupSection));
 
   return (
@@ -147,6 +144,11 @@ export default function BackupRestore() {
       <div className="grid2">
         <Card title={t('backup.export')}>
           <p>{t('backup.exportHelp')}</p>
+          {included.length > 0 && (
+            <p className="small">
+              <span className="muted">{t('backup.includes')}</span> {sectionNames(t, included)}
+            </p>
+          )}
           <div className="row wrap">
             <button
               type="button"
@@ -175,42 +177,49 @@ export default function BackupRestore() {
           </div>
         </Card>
         <Card title={t('backup.import')}>
+          <ol className="steps">
+            <li>{t('backup.step.choose')}</li>
+            <li>{t('backup.step.look')}</li>
+            <li>{t('backup.step.write')}</li>
+          </ol>
           <FileButton
             label={t('backup.chooseFile')}
             accept="application/json,.json"
             onFile={(f) => void load(f)}
           />
-          <p className="small muted">{t('backup.importHelp')}</p>
           {stored.length > 0 && (
-            <ul className="record-list">
-              {stored.map((r) => (
-                <li key={r.id}>
-                  <span>{r.name}</span>
-                  <button
-                    type="button"
-                    className="btn ghost tiny"
-                    onClick={() => void load(r.data)}
-                  >
-                    {t('backup.use')}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn ghost tiny"
-                    onClick={() => download(`${r.name}.json`, r.data)}
-                  >
-                    {t('backup.downloadShort')}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn ghost tiny"
-                    onClick={() => void deleteRecord(r.id).then(refresh).catch(storageError)}
-                    aria-label={t('common.remove')}
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <>
+              <h3 className="h3">{t('backup.kept')}</h3>
+              <ul className="record-list">
+                {stored.map((r) => (
+                  <li key={r.id}>
+                    <span>{r.name}</span>
+                    <button
+                      type="button"
+                      className="btn ghost tiny"
+                      onClick={() => void load(r.data)}
+                    >
+                      {t('backup.use')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn ghost tiny"
+                      onClick={() => download(`${r.name}.json`, r.data)}
+                    >
+                      {t('backup.downloadShort')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn ghost tiny"
+                      onClick={() => void deleteRecord(r.id).then(refresh).catch(storageError)}
+                      aria-label={t('common.remove')}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </Card>
       </div>
@@ -231,7 +240,6 @@ export default function BackupRestore() {
             {t('backup.summary', {
               model: incoming.device.model,
               date: new Date(incoming.createdAt).toLocaleString(),
-              adapter: incoming.adapter.id,
             })}
           </p>
           {plan.blocked.map((b) => (
@@ -245,7 +253,7 @@ export default function BackupRestore() {
             </p>
           ))}
           <p>
-            {t('backup.sections')}: <strong>{sectionOk.join(', ') || t('common.none')}</strong>
+            {t('backup.sections')}: <strong>{sectionNames(t, sectionOk)}</strong>
           </p>
           <div className="table-wrap">
             <table className="tbl diff">
@@ -291,7 +299,8 @@ export default function BackupRestore() {
                 <span className={`pill tx-${r.result.outcome.toLowerCase()}`}>
                   {t(`txshort.${r.result.outcome}`)}
                 </span>{' '}
-                {r.section} — <span className="small muted">{r.result.message}</span>
+                {sectionNames(t, [r.section])}:{' '}
+                <span className="small muted">{r.result.message}</span>
               </li>
             ))}
           </ul>
@@ -315,7 +324,10 @@ export default function BackupRestore() {
           }
         >
           <p>
-            {t('backup.confirmBody', { n: visibleChanges.length, sections: sectionOk.join(', ') })}
+            {t('backup.confirmBody', {
+              n: visibleChanges.length,
+              sections: sectionNames(t, sectionOk),
+            })}
           </p>
           <p className="small muted">{t('backup.preRestore')}</p>
         </Dialog>

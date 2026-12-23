@@ -90,11 +90,15 @@ names the fix. Platform notes: [Windows](docs/PLATFORM_WINDOWS.md) · [macOS](do
   </tr>
   <tr>
     <td><img src="docs/images/lighting.png" alt="Hardware lighting effects with colour, brightness, speed and direction"><br><b>Choose an effect</b><br><sub>The keyboard's built-in effects, with colour, brightness, speed and direction.</sub></td>
-    <td><img src="docs/images/screen.png" alt="Screen studio previewing a plasma animation for a 128×128 keyboard screen"><br><b>Fill the screen</b><br><sub>Your own images and GIFs, 57 built-in animations and 16 name styles.</sub></td>
+    <td><img src="docs/images/screen.png" alt="Animation gallery with a koi pond playing on a drawn 128×128 keyboard screen"><br><b>Fill the screen</b><br><sub>64 ready-made animations, your own images and GIFs, and your name in 16 styles.</sub></td>
   </tr>
   <tr>
     <td><img src="docs/images/macros.png" alt="Macro studio with recorded key sequences and delays"><br><b>Record macros</b><br><sub>Record, edit the delays and bind the result to a key.</sub></td>
-    <td><img src="docs/images/tester.png" alt="Keyboard tester showing pressed keys and chatter detection"><br><b>Test every switch</b><br><sub>Key tester, chatter and rollover checks, and measured latency, on any keyboard.</sub></td>
+    <td><img src="docs/images/tester.png" alt="Keyboard tester: keys that work are green, and presses that arrived twice are named"><br><b>Test every switch</b><br><sub>See which keys work and which fire twice, on any keyboard.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/typing.png" alt="Typing lesson: a line to type, the next key coloured on a picture of the keyboard, and two hands showing the finger to use"><br><b>Learn to type</b><br><sub>Short lessons for all ten fingers, a speed test and practice from the keys you miss. Needs no special keyboard.</sub></td>
+    <td><img src="docs/images/actuation.png" alt="Actuation page of a Keychron K8 HE with WASD selected and a Rapid Trigger preset"><br><b>Tune magnetic switches</b><br><sub>How deep each key must go, and how soon it can fire again.</sub></td>
   </tr>
   <tr>
     <td><img src="docs/images/compatibility.png" alt="Compatibility page with search, brands and support levels"><br><b>Look up a model</b><br><sub>Search by name or USB ID and see what works and how it was checked.</sub></td>
@@ -102,7 +106,7 @@ names the fix. Platform notes: [Windows](docs/PLATFORM_WINDOWS.md) · [macOS](do
   </tr>
 </table>
 
-Also included: actuation point and Rapid Trigger for Hall-effect keyboards, backup and restore, local profiles, a
+Also included: an animation gallery you can open without a keyboard, backup and restore, local profiles, a
 command palette (Ctrl/Cmd+K), light and dark themes, 11 languages and offline use as an installed app.
 
 ## How a change reaches the keyboard
@@ -126,7 +130,7 @@ You can help without writing code:
 
 - **It works, or it doesn't.** [Open an issue](https://github.com/BakulBd/openkey/issues/new/choose) and say which model and which
   feature. One confirmation from an owner is what moves a keyboard out of experimental.
-- **It isn't recognised.** Choose **Inspect any HID device** in the app and attach the exported diagnostic. It contains no typing,
+- **It isn't recognised.** In the app, open **Other ways to connect**, choose **Show every connected device**, and attach the exported diagnostic. It contains no typing,
   macros, key maps or serial numbers.
 
 To write the support yourself, start with [adding a keyboard](docs/CONTRIBUTING_KEYBOARDS.md) and the

@@ -18,21 +18,21 @@ including Royal Kludge's new web driver (`drive2.rkgaming.com`).
 
 ## 1. Before vs. After Compatibility Summary
 
-| Metric                                   | Before Expansion     | After Expansion                             | Delta                          |
-| ---------------------------------------- | -------------------- | ------------------------------------------- | ------------------------------ |
-| Registered WebHID / Serial Adapters      | 37 (36 WebHID + ZMK) | **41** (40 WebHID + ZMK)                    | **+4**                         |
-| Device Catalog Entries (`CATALOG`)       | 502                  | **571** (548 unique VID:PIDs)               | **+69**                        |
-| VIA Indexed Keyboards (`via-index.json`) | 2,021                | **2,021**                                   | Maintained                     |
-| Linux `udev` Hardware Rules              | 506                  | **569** (0 drift)                           | **+63**                        |
-| Built-in Interactive Demo Keyboards      | 28                   | **32**                                      | **+4**                         |
-| Royal Kludge SparkLink KB2 HE Models     | 21                   | **27**                                      | **+6** (`drive2.rkgaming.com`) |
-| MADLIONS / FGG Hall-Effect Models        | 0 (depends)          | **26**                                      | **+26**                        |
-| Zuoya GMK87 LCD Screen Keyboards         | 0                    | **2** (wired + 2.4 GHz)                     | **+2**                         |
-| Logitech G-Series Wired RGB Keyboards    | 0 (HID++ only)       | **12**                                      | **+12**                        |
-| Alienware RGB Mechanical Keyboards       | 0                    | **2**                                       | **+2**                         |
-| Additional Sharkfin ROYUAN OEM Boards    | 0                    | **21**                                      | **+21**                        |
-| Procedural Screen Studio Animations      | 47                   | **57** (+10 scenic wallpapers + PNG export) | **+10**                        |
-| Automated Upstream Audit CLI             | None                 | `pnpm sync:upstream`                        | Added                          |
+| Metric                                   | Before Expansion     | After Expansion                                  | Delta                          |
+| ---------------------------------------- | -------------------- | ------------------------------------------------ | ------------------------------ |
+| Registered WebHID / Serial Adapters      | 37 (36 WebHID + ZMK) | **41** (40 WebHID + ZMK)                         | **+4**                         |
+| Device Catalog Entries (`CATALOG`)       | 502                  | **571** (548 unique VID:PIDs)                    | **+69**                        |
+| VIA Indexed Keyboards (`via-index.json`) | 2,021                | **2,021**                                        | Maintained                     |
+| Linux `udev` Hardware Rules              | 506                  | **569** (0 drift)                                | **+63**                        |
+| Built-in Interactive Demo Keyboards      | 28                   | **32**                                           | **+4**                         |
+| Royal Kludge SparkLink KB2 HE Models     | 21                   | **27**                                           | **+6** (`drive2.rkgaming.com`) |
+| MADLIONS / FGG Hall-Effect Models        | 0 (depends)          | **26**                                           | **+26**                        |
+| Zuoya GMK87 LCD Screen Keyboards         | 0                    | **2** (wired + 2.4 GHz)                          | **+2**                         |
+| Logitech G-Series Wired RGB Keyboards    | 0 (HID++ only)       | **12**                                           | **+12**                        |
+| Alienware RGB Mechanical Keyboards       | 0                    | **2**                                            | **+2**                         |
+| Additional Sharkfin ROYUAN OEM Boards    | 0                    | **21**                                           | **+21**                        |
+| Procedural Screen Studio Animations      | 47                   | **64** (+17 with wallpapers, GIF and PNG export) | **+17**                        |
+| Automated Upstream Audit CLI             | None                 | `pnpm sync:upstream`                             | Added                          |
 
 ---
 

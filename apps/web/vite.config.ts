@@ -158,6 +158,12 @@ export default defineConfig({
                 );
               },
             },
+            // Split between two page chunks, the picture code would import a page and that page the
+            // picture code: the gallery was then read before it existed.
+            {
+              name: 'tft',
+              test: (id) => normalizePath(id).includes('/packages/tft/src/'),
+            },
             {
               name: 'protocols-ajazz-aula-rk',
               test(id) {

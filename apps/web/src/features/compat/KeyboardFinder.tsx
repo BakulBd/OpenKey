@@ -37,6 +37,7 @@ export function KeyboardFinder() {
       <div className="finder-head">
         <h2 id="finder-h">{t('guide.title')}</h2>
         <p className="muted">{t('finder.lead')}</p>
+        <p className="muted">{t('landing.flagship')}</p>
       </div>
       <div className="finder-body">
         <label className="search finder-search">

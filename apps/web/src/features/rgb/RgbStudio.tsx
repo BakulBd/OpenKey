@@ -32,9 +32,13 @@ function EffectColor({
   const hex = rgbToHex(value).toUpperCase();
   if (!palette)
     return (
-      <Field label={label} hint={hex}>
-        <input type="color" value={hex} onChange={(e) => onChange(hexToRgb(e.target.value))} />
-      </Field>
+      <label className="field">
+        <span className="field-label">{label}</span>
+        <span className="row">
+          <input type="color" value={hex} onChange={(e) => onChange(hexToRgb(e.target.value))} />
+          <code>{hex}</code>
+        </span>
+      </label>
     );
   return (
     <div className="field palette" role="group" aria-label={label}>
@@ -122,8 +126,7 @@ export function RgbStudio() {
         <SourceNote source={caps.read === 'device' ? 'device' : 'mirror'} />
         <WriteGateNote gate={g} />
       </div>
-      <Card title={t('rgb.effects')}>
-        <p className="small muted">{t('rgb.hardwareNative')}</p>
+      <Card title={t('rgb.chooseTitle')}>
         <div className="chips wrap" role="radiogroup" aria-label={t('rgb.effects')}>
           {cat.effects.map((e) => (
             <button
@@ -222,7 +225,6 @@ export function RgbStudio() {
               </Field>
             )}
           </div>
-          {caps.note && <p className="small muted">{caps.note}</p>}
         </Card>
       )}
       <ChangeBar
