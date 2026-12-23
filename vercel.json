@@ -5,7 +5,7 @@
   "buildCommand": "pnpm build:web",
   "outputDirectory": "apps/web/dist",
   "cleanUrls": false,
-  "trailingSlash": false,
+  "trailingSlash": true,
   "headers": [
     {
       "source": "/(.*)",
