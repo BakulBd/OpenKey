@@ -132,6 +132,12 @@ Added in December 2026, under the same rule:
   key codes, matrix sizes, key coordinates).
 - **hyperx-\***, **cooler-master**, **xpg-summoner**, **hyte-keeb-tkl**, **evision-v2** and the **fnatic-streak** keep-alive:
   OpenRGB (GPL-2.0), facts only (USB IDs, report layouts, LED orders, refresh intervals).
+- **drunkdeer**, **drunkdeer-classic** and **nuphy-u1**: facts read from the makers' own web apps (drunkdeer-antler.com and
+  drive.nuphy.io); none of their code is used or redistributed.
+- **cooler-master-v3**, **steelseries-apex3**, **steelseries-apex3-tkl**, **steelseries-apex-og**, **steelseries-m750**, **hyperx-elite-rgb**,
+  **msi-gk30**, **corsair-k55-xt**, **aoc-gk500**, **cougar-700k**, **evga-z**, **das-keyboard-rgb**, **red-square-keyrox**,
+  **lenovo-k500**, **lenovo-k510**, **skyloong-gk104**, **asus-sagaris** and **gaizhonggai**: OpenRGB (GPL-2.0), facts only (USB IDs,
+  report layouts, effect numbers, LED orders).
 - **Keychron, Lemokey and NuPhy layouts**: the manufacturers' QMK firmware (GPL-2.0), facts only (matrix
   positions, key positions, layer order, lighting and analog commands).
 

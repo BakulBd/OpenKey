@@ -4,7 +4,7 @@ import { KeyboardView } from '../../components/KeyboardView.js';
 import { useT } from '../../i18n/i18n.js';
 import { useKeyboard } from '../../state/keyboard.js';
 import { codeOf, printed, typingBoard } from './board.js';
-import { Hand } from './Hands.js';
+import { Hands } from './Hands.js';
 import { fingerOf, shiftFor, typingLayout } from './keys.js';
 import type { LayoutId } from './keys.js';
 import { fingerTint } from './tint.js';
@@ -15,7 +15,7 @@ export function useTypingBoard(layout: LayoutId) {
   return useMemo(() => typingBoard(own, typingLayout(layout)), [own, layout]);
 }
 
-/** The next key on the board, the finger for it on the hands, and both in words. */
+/** The next key on the board, the finger for it on the hands above it, and both in words. */
 export function Guide({
   next,
   layout,
@@ -61,14 +61,15 @@ export function Guide({
           </>
         )}
       </p>
-      <Hand side="left" active={fingers} colour={colour} />
-      <KeyboardView
-        layout={board}
-        label={t('typing.board')}
-        fill={tint}
-        pressed={(k) => codes.includes(codeOf(k) ?? '')}
-      />
-      <Hand side="right" active={fingers} colour={colour} />
+      <div className="type-stage">
+        <KeyboardView
+          layout={board}
+          label={t('typing.board')}
+          fill={tint}
+          pressed={(k) => codes.includes(codeOf(k) ?? '')}
+        />
+        <Hands board={board} active={fingers} colour={colour} idle={idle} />
+      </div>
     </div>
   );
 }

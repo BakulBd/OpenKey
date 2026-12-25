@@ -195,9 +195,9 @@ export const ROUTES: RouteDef[] = [
 export type RouteVisibility = 'show' | 'research' | 'hide';
 
 /**
- * Adaptive navigation: a device page appears only when the connected keyboard can use it. A feature
- * that exists on the hardware but whose protocol is unknown is shown as "research needed", never
- * hidden as if the hardware did not exist.
+ * Adaptive navigation: the menu lists a device page only when OpenKey can set it on the connected
+ * keyboard. What the keyboard has but its maker's app must set ("research") is named in the
+ * overview, and its page says so when it is opened by its address.
  */
 export function routeVisibility(
   r: RouteDef,

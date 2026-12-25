@@ -44,6 +44,8 @@ export interface DirectProtocol {
     opts: DriverOpts,
   ) => DirectLightingDriver;
   canRelease?: boolean;
+  /** The driver also starts the keyboard's built-in effects, which it may keep when unplugged. */
+  builtInEffects?: boolean;
   limitations?: string[];
 }
 
@@ -60,16 +62,22 @@ export function defineDirect(p: DirectProtocol): ProtocolDefinition {
       status: 'community',
       transports: { input: ['usb'], configuration: ['usb'] },
       verification: `Implemented from OpenRGB, whose users run it on these keyboards; tested against a simulator, not yet run by OpenKey.`,
-      safety: p.canRelease
-        ? 'Direct lighting only: colours are not stored by the keyboard, and “Keyboard’s own lighting” gives control back. Nothing is sent while detecting.'
-        : 'Direct lighting only: colours are not stored by the keyboard (unplug it to restore its own lighting). Nothing is sent while detecting.',
+      safety: p.builtInEffects
+        ? 'Lighting only: built-in effects may be kept by the keyboard, colours sent by the computer are not. Nothing is sent while detecting.'
+        : p.canRelease
+          ? 'Direct lighting only: colours are not stored by the keyboard, and “Keyboard’s own lighting” gives control back. Nothing is sent while detecting.'
+          : 'Direct lighting only: colours are not stored by the keyboard (unplug it to restore its own lighting). Nothing is sent while detecting.',
       provenance: [
         { source: 'public-reverse-engineering', reference: p.reference, status: Evidence.INFERRED },
       ],
       license: 'MIT',
       limitations: [
-        'Lighting only (direct mode): key maps, macros and the keyboard’s stored effects are not documented.',
-        'Colours are not stored and cannot be read back; OpenKey shows what it last sent.',
+        p.builtInEffects
+          ? 'Lighting only: the key map and macro commands of this keyboard are not public.'
+          : 'Lighting only (direct mode): key maps, macros and the keyboard’s stored effects are not documented.',
+        p.builtInEffects
+          ? 'The lighting cannot be read back; OpenKey shows what it last sent.'
+          : 'Colours are not stored and cannot be read back; OpenKey shows what it last sent.',
         ...(p.limitations ?? []),
       ],
       fixtures: [],

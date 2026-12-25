@@ -35,7 +35,6 @@ const m: Partial<Messages> = {
   'nav.lab': 'Исследовательская лаборатория',
   'nav.compat': 'Совместимость',
   'nav.settings': 'Настройки',
-  'nav.research': 'исследуется',
   'dev.none': 'Клавиатура не подключена',
   'dev.unnamed': 'HID-устройство без имени',
   'dev.fw': 'прошивка {v}',

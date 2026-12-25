@@ -1,5 +1,52 @@
 # Changelog
 
+## Unreleased — DrunkDeer A75 Pro, NuPhy, and lighting for 45 more keyboards
+
+Everything new here is simulator-tested and has not run on real hardware. It stays behind the experimental switch.
+Sources: docs/SOURCES_REVIEW.md ("DrunkDeer, NuPhy and more lighting keyboards, December 2026").
+
+**Keyboards with every setting of the maker's app**
+
+- **DrunkDeer A75 Pro, A75 Ultra, A75 Master, A75 Air, X60** (`19F5`,
+  [issue #25](https://github.com/BakulBd/OpenKey/issues/25)): the actuation point, both Rapid Trigger distances and the dead zones of
+  each key, key maps on four layers, macros, key pairs (SOCD), tap-or-hold and on/off keys, several actions at different depths of
+  one press, lighting, per-key colours, polling rate, sleep and key locks. All of it is saved in the keyboard and read back.
+- **DrunkDeer A75, G75, G65 and G60 of the first series** (`352D`, `1A81`): the keyboard says which model it is. Actuation, Rapid
+  Trigger, key maps, lighting, per-key colours, Turbo, and key pairs on the A75 Ultra, A75 Master and X60.
+- **NuPhy keyboards with magnetic switches**: the same settings as the A75 Pro, plus side lights.
+- **NuPhy Kick75, Air65, Air75 and Air100 V3, Halo Lite, Halo V2 ISO, Node75 and Node100**: key maps for Mac and Windows mode, macros,
+  key pairs, tap-or-hold and on/off keys, the knob, lighting and sleep. These are the models VIA does not know.
+
+**Lighting**
+
+- **15 more Razer keyboards** (67 now), among them Huntsman V3 Pro 8KHz, BlackWidow V4 Mini HyperSpeed and Joro.
+- **Cooler Master** MK721, CK721, CK721 LINE, CK351 and MasterKeys Pro L White; **Corsair** K55 RGB PRO XT; **HyperX** Alloy Elite RGB;
+  **SteelSeries** Apex 3, Apex 3 TKL, Apex 350, Apex OG and Apex M750.
+- New makers: **EVGA** Z15 and Z20, **MSI** Vigor GK30, **Das Keyboard** 4Q, 5Q and 5QS, **Lenovo Legion** K500 and K510 Mini Pro,
+  **AOC** GK500, **Cougar** 700K EVO, **Skyloong** GK104 Pro, **Red Square** Keyrox TKL, **ASUS** Sagaris GK1100 and **GaiZhongGai**
+  keyboards and keypads.
+- These offer the effects that run in the keyboard itself, not only colours sent by the computer. Browsers block the channel of the
+  Das Keyboard 4Q, so that one needs the OpenKey command line.
+
+**Typing course**
+
+- New hands. They lie on your keyboard, each finger reaches for its key and presses it, and the rest of the hand follows. They also
+  fit split and angled boards, and stand still when your system asks for less motion.
+
+**Clearer pages**
+
+- Pages about protocol research are no longer in the menu.
+- "Vial features" is now called "Advanced keys".
+- Keyboards that light up in zones say "Light zones" instead of "Per-key colour", and no longer offer patterns for single keys.
+- 12 more demo keyboards.
+
+**Fixed**
+
+- **DrunkDeer's first series** was handled with the commands of the newer keyboards, which it does not understand. It now has its own.
+- **DrunkDeer and NuPhy HE**: the Rapid Trigger distances ignored the unit each key uses, so they could be read and written ten times
+  too large or too small.
+- DrunkDeer and NuPhy HE keyboards that wait for new firmware are no longer listed or opened.
+
 ## Unreleased — AJAZZ, AULA, Akko, MonsGeek and many more
 
 Everything new here is simulator-tested and has not run on real hardware. It stays behind the experimental switch.

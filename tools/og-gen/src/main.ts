@@ -126,13 +126,13 @@ const BRAND_CARDS: [
   [
     'drunkdeer',
     'DrunkDeer',
-    'A75, G75, G65 and G60: actuation, Rapid Trigger and lighting.',
+    'A75, A75 Pro, X60, G75, G65 and G60: actuation, keys and lighting.',
     'drunkdeer-a75',
   ],
   [
     'nuphy',
     'NuPhy',
-    'Air, Field and Halo HE plus QMK/VIA boards: keys, lighting, actuation.',
+    'Air, Halo, Field, Kick75 and Node: keys, lighting and actuation.',
     'nuphy-air60he',
   ],
   ['zuoya', 'Zuoya', 'GMK87: its colour screen, clock and lighting.', 'gmk87'],

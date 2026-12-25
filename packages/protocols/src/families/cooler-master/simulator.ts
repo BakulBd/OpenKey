@@ -13,7 +13,7 @@ export class CoolerMasterSimulator {
   readonly device: MockHidDevice;
 
   constructor(productId = 0x0067, productName = 'Cooler Master keyboard', firmware = 'V1.01.00') {
-    const firstGeneration = productId === 0x3b || productId === 0x3c;
+    const firstGeneration = [0x3b, 0x3c, 0x47].includes(productId);
     this.device = new MockHidDevice({ vendorId: 0x2516, productId, productName }, [
       {
         info: { collections: [this.channel] },

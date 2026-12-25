@@ -85,15 +85,17 @@ Live static analysis of `https://drive2.rkgaming.com` (`assets/index-Cq0ERv1u.js
 - **MADLIONS Control** (`madlions`): **Implemented** (26 boards, `373B`).
 - **libhmk** (`hmk`): **Implemented** (keymaps, per-key actuation, Rapid Trigger, dynamic layout).
 - **MonsGeek HE / HallForge / Aether HE** (`royuan` `0xE5`/`0x65`, `drunkdeer`, `sparklink`, `sonix-aa55`, `hub-aa55`, `by-tech-v3`): **Implemented** with read-back verification across MonsGeek, Akko, DrunkDeer, NuPhy HE, RK HE, AJAZZ HE, and Dareu COOL 68 HE.
+- **DrunkDeer and NuPhy** (`drunkdeer`, `drunkdeer-classic`, `nuphy-u1`): **Implemented** from the makers' web apps: actuation, Rapid Trigger, key maps, lighting; macros and advanced keys where the keyboard has them.
 - **Wooting** (`wooting-rgb` + `qmk-via`): **Implemented** (RGB + direct per-key control; analog input remains OS-level SDK).
 
 ### P1 — Major Gaming & Additional Firmware Ecosystems
 
-- **Corsair (`ckb-next`)** → `corsair-cue` & `corsair-bragi` (42 models): **Implemented**.
-- **Razer (`OpenRazer`)** → `razer-chroma` (52 models): **Implemented**.
+- **Corsair (`ckb-next`)** → `corsair-cue`, `corsair-bragi` & `corsair-k55-xt` (43 models): **Implemented**.
+- **Razer (`OpenRazer`)** → `razer-chroma` (67 models): **Implemented**.
 - **Logitech (`Solaar` + `g810-led`)** → `logitech-hidpp` (G915/G815/Lightspeed) + `logitech-gled` (12 wired G-series): **Implemented**.
 - **ROCCAT (`Eruption`)** → `roccat-vulcan` (14 models): **Implemented**.
 - **Redragon / EVision (`OpenPeripherals` / `k582-control`)** → `evision`: **Implemented**.
+- **More boards from OpenRGB** → `cooler-master-v3`, `steelseries-apex3`, `steelseries-apex3-tkl`, `steelseries-apex-og`, `steelseries-m750`, `hyperx-elite-rgb`, `msi-gk30`, `aoc-gk500`, `cougar-700k`, `evga-z`, `das-keyboard-rgb`, `red-square-keyrox`, `lenovo-k500`, `lenovo-k510`, `skyloong-gk104`, `asus-sagaris`, `gaizhonggai`: **Implemented**, lighting only.
 - **Alienware (`k-rgb`)** → `alienware-rgb` (AW410K / AW510K): **Implemented**.
 - **System76 Launch / SonixQMK / Keychron QMK / Remap**: Supported natively via `qmk-via` (QMK/VIA/Vial).
 - **Kaleidoscope (Focus serial)** → `kaleidoscope-focus` (Keyboardio, Dygma): **Implemented** in December 2026, key maps only.

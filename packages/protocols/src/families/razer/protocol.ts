@@ -8,7 +8,7 @@ import type {
   ProtocolDefinition,
 } from '../../registry.js';
 import { ADAPTER_API_VERSION } from '../../registry.js';
-import { RazerDriver, RazerSession, firmwareCmd } from './driver.js';
+import { RazerDriver, RazerSession, probeCommand } from './driver.js';
 import { RAZER_MODELS, RAZER_PROTOCOL_ID, REPORT_BYTES, razerModel } from './models.js';
 
 /** The control collection: a 90-byte feature report without a report ID (not the boot keyboard). */
@@ -28,7 +28,7 @@ export const razerProtocol: ProtocolDefinition = {
     verification:
       'Implemented from openrazer and OpenRGB, which their users run on these keyboards; tested against a simulator, not yet run by OpenKey on a Razer keyboard.',
     safety:
-      'Lighting commands only. Each command waits for the keyboard’s “done”; brightness is read back. Device-mode, firmware and profile commands are never sent.',
+      'Writes only lighting and verifies brightness. Joro custom frames have no reply. Active profile and battery queries are read-only.',
     provenance: [
       {
         source: 'public-reverse-engineering',
@@ -45,6 +45,7 @@ export const razerProtocol: ProtocolDefinition = {
     ],
     license: 'MIT',
     limitations: [
+      'Fixed green starlight on 0214, 0217 and 0237 is unavailable because the standard effect ID is undocumented in the fact sheet.',
       'Lighting only: Razer key maps, macros and on-board profiles are not public.',
       'The effect cannot be read back from the keyboard; OpenKey shows what it last set (brightness is read).',
       'Per-key colours are set on the LED matrix grid (row · column), not on key labels, and last until another effect is chosen.',
@@ -71,7 +72,7 @@ export const razerProtocol: ProtocolDefinition = {
         reportId: 0,
         payloadPrefix: '00',
         purpose:
-          'Firmware version read (class 00, command 81): read-only; Synapse, openrazer and OpenRGB send it first.',
+          'Read brightness (03/83 or 0F/84) or the firmware version (00/81) according to model.',
         effect: 'none',
         evidence: Evidence.INFERRED,
       },
@@ -81,7 +82,7 @@ export const razerProtocol: ProtocolDefinition = {
         collection: '0001:0002',
         reportId: 0,
         payloadPrefix: '',
-        purpose: 'The answer has status 02 and echoes class 00 / command 81 with the version.',
+        purpose: 'The answer has status 02 and echoes the requested class and command.',
         effect: 'none',
         evidence: Evidence.INFERRED,
       },
@@ -90,7 +91,7 @@ export const razerProtocol: ProtocolDefinition = {
       razerModel(g.identity.vendorId, g.identity.productId)
         ? {
             auto: true,
-            reason: 'Razer’s own software reads the firmware version of this exact identity',
+            reason: 'Read-only identification query for a listed Razer model',
           }
         : { auto: false, reason: 'not a listed Razer keyboard' },
   },
@@ -131,18 +132,26 @@ export const razerProtocol: ProtocolDefinition = {
         steps: [],
         facts: {},
       };
-    const s = new RazerSession(await ctx.open(ch), model.transactionId);
-    const r = await s.run(firmwareCmd).catch(() => null);
+    const s = new RazerSession(
+      await ctx.open(ch),
+      model.transactionId,
+      undefined,
+      model.quirks?.waitMs,
+    );
+    const r = await s.run(probeCommand(model)).catch(() => null);
+    const brightness = model.quirks?.brightnessProbe;
+    const name = brightness ? 'brightness' : 'firmware version (00 81)';
+    const detail = !r ? 'no answer' : brightness ? String(r[10]) : `${r[8]}.${r[9]}`;
     const ok = !!r;
     return {
       status: ok ? 'pass' : 'fail',
       confidence: ok ? Evidence.VERIFIED : Evidence.HYPOTHESIS,
-      summary: ok ? `${model.name}, firmware ${r![8]}.${r![9]}` : 'No answer to the firmware read',
+      summary: ok ? `${model.name}, ${name} ${detail}` : `No answer to the ${name} read`,
       steps: [
         {
-          name: 'firmware version (00 81)',
+          name,
           status: ok ? 'pass' : 'fail',
-          detail: ok ? `${r![8]}.${r![9]}` : 'no answer',
+          detail,
         },
       ],
       facts: ok ? { model: model.name } : {},

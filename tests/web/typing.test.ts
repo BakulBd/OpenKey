@@ -13,7 +13,18 @@ import {
   weakKeys,
 } from '../../apps/web/src/features/typing/engine.js';
 import type { Run } from '../../apps/web/src/features/typing/engine.js';
+import { codeOf, typingBoard } from '../../apps/web/src/features/typing/board.js';
 import {
+  aim,
+  fingerShape,
+  framesOf,
+  palmPath,
+  poseFor,
+  restOf,
+  sideOf,
+} from '../../apps/web/src/features/typing/hand-shape.js';
+import {
+  FINGERS,
   LAYOUT_IDS,
   TYPING_CODES,
   fingerOf,
@@ -67,6 +78,57 @@ describe('typing: keys and fingers', () => {
         ['Semicolon', 'm'],
       ]),
     ).toBe('fr');
+  });
+});
+
+describe('typing: hands', () => {
+  const board = typingBoard(undefined, typingLayout('us'));
+  const frames = framesOf(board)!;
+
+  it('rests ten fingertips on ten different places', () => {
+    const { tips } = poseFor(frames, new Map());
+    expect(tips.size).toBe(10);
+    expect(new Set([...tips.values()].map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)).size).toBe(
+      10,
+    );
+  });
+
+  it('puts the right finger inside every key the course teaches', () => {
+    for (const code of TYPING_CODES) {
+      const finger = fingerOf(code)!;
+      const spot = aim(board, code, restOf(frames, finger))!;
+      const hit = board.keys.some(
+        (k) =>
+          codeOf(k) === code &&
+          spot.x > k.x &&
+          spot.x < k.x + k.w &&
+          spot.y > k.y &&
+          spot.y < k.y + k.h,
+      );
+      expect(hit, code).toBe(true);
+      expect(poseFor(frames, new Map([[finger, spot]])).tips.get(finger)).toEqual(spot);
+    }
+  });
+
+  it('draws clean outlines, also on a board with angled halves', () => {
+    const angled = {
+      ...board,
+      keys: board.keys.map((k) => ({ ...k, y: k.y + Math.abs(k.x - 7) * 0.15 })),
+    };
+    for (const b of [board, angled]) {
+      const f = framesOf(b)!;
+      const { tips, shift } = poseFor(f, new Map());
+      const paths = FINGERS.flatMap((finger) => {
+        const side = sideOf(finger);
+        return Object.values(fingerShape(f[side], finger, tips.get(finger)!, shift[side], 1, 54));
+      });
+      paths.push(palmPath(f.left, 54), palmPath(f.right, 54));
+      for (const d of paths) expect(d).toMatch(/^M[-\d. MCQZ]+$/);
+    }
+  });
+
+  it('draws no hands where the resting keys are missing', () => {
+    expect(framesOf({ ...board, keys: [] })).toBeNull();
   });
 });
 

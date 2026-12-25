@@ -13,6 +13,7 @@ import {
   sleep as realSleep,
 } from '@openkey/core';
 import type {
+  BatteryStatus,
   Capabilities,
   DeviceInfo,
   EffectCatalog,
@@ -24,7 +25,7 @@ import type {
   TransportMode,
 } from '@openkey/core';
 import type { HidDeviceGroup, HidInterfaceInfo, HidTransport } from '@openkey/hid';
-import { RAZER_PROTOCOL_ID, REPORT_BYTES } from './models.js';
+import { Effect, RAZER_PROTOCOL_ID, REPORT_BYTES } from './models.js';
 import type { RazerModel } from './models.js';
 
 export const Status = { NEW: 0, BUSY: 1, OK: 2, FAILED: 3, TIMEOUT: 4, UNSUPPORTED: 5 } as const;
@@ -39,6 +40,8 @@ export interface RazerCommand {
   args: number[];
   /** Data size field; defaults to the argument count. */
   size?: number;
+  tid?: number;
+  sendOnly?: boolean;
 }
 
 export function encode(tid: number, c: RazerCommand): Uint8Array {
@@ -66,33 +69,36 @@ export const brightnessGet = (set: 'std' | 'ext'): RazerCommand =>
     ? { cls: 0x0f, id: 0x84, args: [VARSTORE, BACKLIGHT, 0] }
     : { cls: 0x03, id: 0x83, args: [VARSTORE, BACKLIGHT, 0] };
 
-export const brightnessSet = (set: 'std' | 'ext', v: number): RazerCommand =>
+function readBrightness(model: RazerModel): RazerCommand {
+  return model.quirks?.standardRead
+    ? { ...brightnessGet('std'), tid: 0xff }
+    : brightnessGet(model.set);
+}
+
+export function probeCommand(model: RazerModel): RazerCommand {
+  return model.quirks?.brightnessProbe ? readBrightness(model) : firmwareCmd;
+}
+
+export const brightnessSet = (set: 'std' | 'ext', v: number, storage = VARSTORE): RazerCommand =>
   set === 'ext'
-    ? { cls: 0x0f, id: 0x04, args: [VARSTORE, BACKLIGHT, v] }
+    ? { cls: 0x0f, id: 0x04, args: [storage, BACKLIGHT, v] }
     : { cls: 0x03, id: 0x03, args: [VARSTORE, BACKLIGHT, v] };
 
-/** OpenKey's effect ids for Razer keyboards. */
-export const Effect = {
-  OFF: 0,
-  STATIC: 1,
-  BREATHING: 2,
-  SPECTRUM: 3,
-  WAVE: 4,
-  REACTIVE: 5,
-  STARLIGHT: 6,
-  CUSTOM: 7,
-} as const;
-
 /** The effect command for a lighting setting, in the model's command set. */
-export function effectCmd(set: 'std' | 'ext', c: RgbConfig): RazerCommand {
+export function effectCmd(
+  set: 'std' | 'ext',
+  c: RgbConfig,
+  storage = VARSTORE,
+  zeroBased = false,
+): RazerCommand {
   const { r, g, b } = c.color;
   const speed = Math.max(1, Math.min(3, Math.round(c.speed)));
-  const dir = c.direction === 'left' ? 2 : 1;
+  const dir = (c.direction === 'left' ? 2 : 1) - Number(zeroBased);
   if (set === 'ext') {
     const base = (effect: number, rest: number[] = []) => ({
       cls: 0x0f,
       id: 0x02,
-      args: [VARSTORE, BACKLIGHT, effect, ...rest],
+      args: [storage, BACKLIGHT, effect, ...rest],
     });
     switch (c.effect) {
       case Effect.OFF:
@@ -136,9 +142,14 @@ export function effectCmd(set: 'std' | 'ext', c: RgbConfig): RazerCommand {
 }
 
 /** One row of the custom frame (columns start..stop inclusive). */
-export function frameRowCmd(set: 'std' | 'ext', row: number, colors: readonly Rgb[]): RazerCommand {
+export function frameRowCmd(
+  set: 'std' | 'ext' | 'linear',
+  row: number,
+  colors: readonly Rgb[],
+): RazerCommand {
   const rgb = colors.flatMap((c) => [c.r, c.g, c.b]);
   const stop = colors.length - 1;
+  if (set === 'linear') return { cls: 0x03, id: 0x0c, args: [0, stop, ...rgb], size: 0x32 };
   return set === 'ext'
     ? { cls: 0x0f, id: 0x03, args: [0, 0, row, 0, stop, ...rgb] }
     : { cls: 0x03, id: 0x0b, args: [0xff, row, 0, stop, ...rgb] };
@@ -155,15 +166,17 @@ export class RazerSession {
     readonly transport: HidTransport,
     private readonly tid: number,
     private readonly sleep: (ms: number) => Promise<void> = realSleep,
+    private readonly waitMs = 2,
   ) {}
 
   run(c: RazerCommand): Promise<Uint8Array> {
     const go = async () => {
-      const req = encode(this.tid, c);
+      const req = encode(c.tid ?? this.tid, c);
       for (let send = 0; send < 3; send++) {
         await this.transport.sendFeatureReport(0, req);
+        if (c.sendOnly) return new Uint8Array(0);
         for (let read = 0; read < 25; read++) {
-          await this.sleep(2);
+          await this.sleep(this.waitMs);
           const r = await this.transport.receiveFeatureReport(0, REPORT_BYTES);
           if (r.length < REPORT_BYTES || r[6] !== c.cls || r[7] !== c.id) continue;
           if (r[0] === Status.BUSY || r[0] === Status.NEW) continue;
@@ -226,8 +239,10 @@ export class RazerDriver extends BaseKeyboardDriver {
       await this.opts.open(this.iface),
       this.model.transactionId,
       this.opts.sleep,
+      this.model.quirks?.waitMs,
     );
-    const r = await this.session.run(firmwareCmd);
+    const r = await this.session.run(probeCommand(this.model));
+    if (this.model.quirks?.brightnessProbe) return;
     this.firmware = `${r[8]}.${r[9]}`;
   }
 
@@ -268,11 +283,13 @@ export class RazerDriver extends BaseKeyboardDriver {
   getCapabilities(): Capabilities {
     const c = emptyCapabilities();
     const ev = Evidence.INFERRED;
-    const src = 'openrazer and OpenRGB (facts only), used daily on this model by their users';
+    const src = 'Lighting commands inferred from openrazer and OpenRGB';
     c.deviceInfo = feature(FeatureStatus.READ_ONLY, {
       read: 'device',
       confidence: Evidence.OBSERVED,
-      source: 'firmware version (00 81)',
+      source: this.model.quirks?.brightnessProbe
+        ? 'Model and brightness'
+        : 'firmware version (00 81)',
     });
     c.rgb = configurable('mirror', true, ev, {
       safety: SafetyLevel.SAFE_PERSISTENT,
@@ -280,18 +297,42 @@ export class RazerDriver extends BaseKeyboardDriver {
       value: 'built-in effects and brightness 0–255',
       note: 'The effect is stored in the keyboard but cannot be read back; brightness is read back after every change.',
     });
-    c.perKeyRgb = configurable('mirror', true, ev, {
-      safety: SafetyLevel.SAFE_VOLATILE,
-      source: src,
-      value: `${this.model.rows * this.model.cols} matrix cells`,
-      note: 'Shown until another effect is chosen or the keyboard is unplugged (custom frame).',
-    });
+    if (this.model.quirks?.battery)
+      c.battery = feature(FeatureStatus.READ_ONLY, {
+        read: 'device',
+        confidence: ev,
+        source: 'Battery level and charging state (07/80 and 07/84)',
+      });
+    if (!this.model.rows) c.perKeyRgb = feature(FeatureStatus.NOT_SUPPORTED);
+    else
+      c.perKeyRgb = configurable('mirror', true, ev, {
+        safety: SafetyLevel.SAFE_VOLATILE,
+        source: src,
+        value: `${this.model.rows * this.model.cols} matrix cells`,
+        note: 'Shown until another effect is chosen or the keyboard is unplugged (custom frame).',
+        ...(this.model.quirks?.sendOnly ? { acknowledged: false } : {}),
+      });
     for (const f of ['keymap', 'macros'] as const)
       c[f] = feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
         confidence: Evidence.INFERRED,
         note: 'Razer key maps and macros live in Synapse’s on-board profiles; their protocol is not public.',
       });
     return c;
+  }
+
+  override async getBattery(): Promise<BatteryStatus | null> {
+    if (!this.model.quirks?.battery) return super.getBattery();
+    const read = async (id: number) => {
+      const r = await this.s().run({ cls: 0x07, id, args: [0, 0] });
+      return r[9]!;
+    };
+    const raw = await read(0x80).catch(() => null);
+    if (raw === null) return null;
+    const state = await read(0x84).catch(() => null);
+    return {
+      level: Math.round((raw * 100) / 255),
+      charging: state === null ? null : state === 1,
+    };
   }
 
   async getDeviceInfo(): Promise<DeviceInfo> {
@@ -301,8 +342,8 @@ export class RazerDriver extends BaseKeyboardDriver {
       identity: this.group.identity,
       firmware: {
         version: this.firmware,
-        source: 'firmware version (00 81)',
-        confidence: Evidence.OBSERVED,
+        source: this.firmware ? 'firmware version (00 81)' : 'Version not queried',
+        confidence: this.firmware === null ? Evidence.UNKNOWN : Evidence.OBSERVED,
       },
       transport: this.transport,
       protocol: {
@@ -311,7 +352,7 @@ export class RazerDriver extends BaseKeyboardDriver {
         revision:
           this.model.set === 'ext' ? 'extended matrix commands' : 'standard matrix commands',
       },
-      battery: null,
+      battery: this.model.quirks?.battery ? await this.getBattery() : null,
       fields: [],
     };
   }
@@ -329,24 +370,25 @@ export class RazerDriver extends BaseKeyboardDriver {
       speed,
       direction,
     });
+    const q = this.model.quirks;
     const effects = [
       { id: Effect.STATIC, name: 'Static', controls: ctl(true, false, false) },
-      { id: Effect.BREATHING, name: 'Breathing', controls: ctl(true, true, false) },
+      { id: Effect.BREATHING, name: 'Breathing', controls: ctl(true, !q?.singleColor, false) },
       { id: Effect.SPECTRUM, name: 'Spectrum cycle', controls: ctl(false, false, false) },
       { id: Effect.WAVE, name: 'Wave', controls: ctl(false, false, false, ['left', 'right']) },
       { id: Effect.REACTIVE, name: 'Reactive', controls: ctl(true, false, true) },
       ...(this.model.set === 'ext'
-        ? [{ id: Effect.STARLIGHT, name: 'Starlight', controls: ctl(true, true, true) }]
+        ? [{ id: Effect.STARLIGHT, name: 'Starlight', controls: ctl(true, !q?.singleColor, true) }]
         : []),
       { id: Effect.CUSTOM, name: 'Per-key colours', controls: ctl(false, false, false) },
       { id: Effect.OFF, name: 'Off', controls: { ...ctl(false, false, false), brightness: false } },
-    ];
+    ].filter((e) => !q?.effects || q.effects.includes(e.id));
     return {
       effects,
       brightness: { min: 0, max: 255 },
       speed: { min: 1, max: 3 },
       offEffect: Effect.OFF,
-      customEffect: Effect.CUSTOM,
+      ...(this.model.rows ? { customEffect: Effect.CUSTOM } : {}),
     };
   }
 
@@ -354,7 +396,10 @@ export class RazerDriver extends BaseKeyboardDriver {
     return (
       (await this.opts.store.get<Mirror>(this.key)) ?? {
         rgb: {
-          effect: Effect.SPECTRUM,
+          effect:
+            this.model.quirks?.effects && !this.model.quirks.effects.includes(Effect.SPECTRUM)
+              ? Effect.STATIC
+              : Effect.SPECTRUM,
           color: { r: 0, g: 255, b: 0 },
           colorful: false,
           brightness: 255,
@@ -367,7 +412,7 @@ export class RazerDriver extends BaseKeyboardDriver {
   }
 
   private async brightness(): Promise<number> {
-    const r = await this.s().run(brightnessGet(this.model.set));
+    const r = await this.s().run(readBrightness(this.model));
     return r[10]!;
   }
 
@@ -376,14 +421,31 @@ export class RazerDriver extends BaseKeyboardDriver {
     return { ...m.rgb, brightness: await this.brightness() };
   }
 
+  private async storage(): Promise<number> {
+    if (!this.model.quirks?.activeProfile) return VARSTORE;
+    const r = await this.s()
+      .run({ cls: 0x05, id: 0x84, args: [0] })
+      .catch(() => null);
+    return r?.[8] ?? VARSTORE;
+  }
+
   override async setRgbConfig(c: RgbConfig): Promise<void> {
     if (!this.getRgbEffects().effects.some((e) => e.id === c.effect))
       throw new ProtocolError(`Effect ${c.effect} is not offered for this keyboard.`);
     const b = Math.max(0, Math.min(255, Math.round(c.brightness)));
     const m = await this.mirror();
+    const storage = await this.storage();
     if (c.effect === Effect.CUSTOM) await this.sendFrame(m.perKey);
-    else await this.s().run(effectCmd(this.model.set, c));
-    await this.s().run(brightnessSet(this.model.set, b));
+    else {
+      const { set, quirks: q } = this.model;
+      const standard = q?.standardEffects?.includes(c.effect);
+      if (q?.singleColor) c = { ...c, colorful: false };
+      const cmd = effectCmd(standard ? 'std' : set, c, storage, q?.zeroBasedWave);
+      if (standard) cmd.tid = 0xff;
+      else if (q?.tid3fEffects?.includes(c.effect)) cmd.tid = 0x3f;
+      await this.s().run(cmd);
+    }
+    await this.s().run(brightnessSet(this.model.set, b, storage));
     const back = await this.brightness();
     if (back !== b)
       throw new ReadbackMismatchError(`The keyboard kept brightness ${back}, not ${b}.`);
@@ -391,10 +453,12 @@ export class RazerDriver extends BaseKeyboardDriver {
   }
 
   override async getPerKeyRgb(): Promise<PerKeyRgb> {
+    if (!this.model.rows) return super.getPerKeyRgb();
     return (await this.mirror()).perKey;
   }
 
   override async setPerKeyRgb(colors: PerKeyRgb): Promise<void> {
+    if (!this.model.rows) return super.setPerKeyRgb(colors);
     await this.sendFrame(colors);
     const m = await this.mirror();
     await this.opts.store.set(this.key, {
@@ -404,14 +468,24 @@ export class RazerDriver extends BaseKeyboardDriver {
   }
 
   private async sendFrame(colors: PerKeyRgb): Promise<void> {
-    const { rows, cols, set } = this.model;
+    const { rows, cols, set, quirks: q } = this.model;
+    const format = q?.frame ?? set;
+    const send = (cmd: RazerCommand) => {
+      if (q?.standardEffects?.includes(Effect.CUSTOM)) cmd.tid = 0xff;
+      if (q?.sendOnly) cmd.sendOnly = true;
+      return this.s().run(cmd);
+    };
     for (let r = 0; r < rows; r++) {
       const row = Array.from(
         { length: cols },
         (_, c) => colors[r * cols + c] ?? { r: 0, g: 0, b: 0 },
       );
-      await this.s().run(frameRowCmd(set, r, row));
+      const cmd = frameRowCmd(format, r, row);
+      if (q?.frame === 'ext') cmd.size = 0x47;
+      if (q?.frame === 'std') cmd.size = 0x46;
+      await send(cmd);
     }
-    await this.s().run(effectCmd(set, { ...(await this.mirror()).rgb, effect: Effect.CUSTOM }));
+    const custom = { ...(await this.mirror()).rgb, effect: Effect.CUSTOM };
+    await send(effectCmd(format === 'linear' ? 'std' : format, custom));
   }
 }

@@ -63,11 +63,22 @@ export function PerKeyStudio() {
   const caps = device.caps.perKeyRgb;
   const g = gate('perKeyRgb');
 
-  const paint = (light: number | null) => {
+  const shared = !!device.driver.getRgbEffects().keysShareColor;
+
+  const paint = (light: number | null, click = false) => {
     if (light === null) return;
     const color = hexToRgb(brush);
-    if (deepEqual(h.present[light], color)) return;
-    setH(pushHistory(h, { ...h.present, [light]: color }));
+    const same = deepEqual(h.present[light], color);
+    if (!shared) {
+      if (!same) setH(pushHistory(h, { ...h.present, [light]: color }));
+      return;
+    }
+    // Keys that are only on or off: a click on a lit key turns it off, a new colour goes to all.
+    if (same && !click) return;
+    const off = { r: 0, g: 0, b: 0 };
+    const lit = lights.filter((l) => !deepEqual(onBoard(h.present, l), off));
+    const next = Object.fromEntries([...lit, light].map((l) => [l, color]));
+    setH(pushHistory(h, { ...h.present, ...next, ...(same ? { [light]: off } : {}) }));
   };
 
   const applyPattern = (pattern: PerKeyPatternId) => {
@@ -111,9 +122,11 @@ export function PerKeyStudio() {
           <Field label={t('perkey.brush')}>
             <input type="color" value={brush} onChange={(e) => setBrush(e.target.value)} />
           </Field>
-          <Field label={t('perkey.accent')}>
-            <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} />
-          </Field>
+          {!shared && (
+            <Field label={t('perkey.accent')}>
+              <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} />
+            </Field>
+          )}
           <button
             type="button"
             className="btn small"
@@ -169,24 +182,28 @@ export function PerKeyStudio() {
             </button>
           )}
         </div>
-        <div className="toolbar" role="group" aria-label={t('perkey.patterns')}>
-          <span className="small muted">{t('perkey.patterns')}</span>
-          {PER_KEY_PATTERNS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              className="btn small ghost"
-              onClick={() => applyPattern(p)}
-            >
-              <span
-                className={`pattern-sample sample-${p}`}
-                aria-hidden="true"
-                style={{ color: brush, backgroundColor: accent }}
-              />
-              {t(`perkey.pattern.${p}`)}
-            </button>
-          ))}
-        </div>
+        {!shared && (
+          <div className="toolbar" role="group" aria-label={t('perkey.patterns')}>
+            <span className="small muted">{t('perkey.patterns')}</span>
+            {PER_KEY_PATTERNS.filter(
+              (p) => p !== 'gaming-wasd' || layout.keys.some((k) => k.usage),
+            ).map((p) => (
+              <button
+                key={p}
+                type="button"
+                className="btn small ghost"
+                onClick={() => applyPattern(p)}
+              >
+                <span
+                  className={`pattern-sample sample-${p}`}
+                  aria-hidden="true"
+                  style={{ color: brush, backgroundColor: accent }}
+                />
+                {t(`perkey.pattern.${p}`)}
+              </button>
+            ))}
+          </div>
+        )}
         <p className="small muted">{t('perkey.help')}</p>
         {caps.note && <p className="small muted">{caps.note}</p>}
         <KeyboardView
@@ -200,7 +217,7 @@ export function PerKeyStudio() {
           highlight={(k) =>
             k.light !== null && !deepEqual(onBoard(h.present, k.light), onBoard(h.applied, k.light))
           }
-          onKey={(k) => paint(k.light)}
+          onKey={(k) => paint(k.light, true)}
           onKeyDrag={(k) => paint(k.light)}
         />
       </Card>

@@ -56,6 +56,8 @@ export interface EffectCatalog {
   offEffect?: number;
   /** Effect id that shows the per-key (custom) colour table. */
   customEffect?: number;
+  /** Per-key mode chooses which keys are lit; all of them show the same colour. */
+  keysShareColor?: boolean;
 }
 
 /**

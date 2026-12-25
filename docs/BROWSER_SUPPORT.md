@@ -24,6 +24,8 @@ serves on localhost.
   access in `chrome://settings/content/hid`.
 - Chromium blocks reports from standard keyboard and mouse collections (protected usages), so OpenKey
   cannot read typing over WebHID; the keyboard tester uses ordinary DOM key events while it is running.
+- Chromium also blocks the system-control collection. The Das Keyboard 4Q has its lighting there, so it works only with the
+  OpenKey command line.
 - WebHID does not expose USB interface numbers, endpoint intervals (bInterval), bcdDevice or the serial
   number on every platform. The Linux CLI shows these.
 - Two identical keyboards plugged in at once are listed as one product name; connect one at a time.

@@ -8,26 +8,32 @@ import type {
   ProbeResult,
   ProtocolDefinition,
 } from '../../registry.js';
-import { DRUNKDEER_PROTOCOL_ID, DRUNKDEER_REPORT_BYTES, DdCmd } from './constants.js';
+import { DRUNKDEER_PROTOCOL_ID, DRUNKDEER_REPORT_BYTES, USAGE, USAGE_PAGE } from './constants.js';
+import { loadDrawing } from './drawings.js';
 import { DrunkDeerDriver } from './driver.js';
-import { DRUNKDEER_MODELS, drunkDeerModel } from './models.js';
+import { DRUNKDEER_MODELS, drunkDeerModel, isUpdateMode } from './models.js';
 import { DrunkDeerSession } from './session.js';
 
-const SOURCE = 'Official DrunkDeer Antler web driver (drunkdeer-antler.com; facts only)';
+const SOURCES = [
+  'DrunkDeer’s own web app (drunkdeer-antler.com); facts only',
+  'NuPhy’s own web app (NuPhyIO); facts only',
+];
 
+/**
+ * The channel for settings is on the generic page, usage 0 (DrunkDeer's and NuPhy's apps open
+ * `usagePage: 1, usage: 0`), with 64-byte reports in both directions.
+ */
 export function findDrunkDeerChannel(group: HidDeviceGroup): HidInterfaceInfo | undefined {
-  const m = drunkDeerModel(group.identity.vendorId, group.identity.productId);
+  if (!drunkDeerModel(group.identity.vendorId, group.identity.productId)) return undefined;
+  const full = (reports: readonly { reportId: number; size: number }[]) =>
+    reports.some((r) => r.reportId === 0 && r.size === DRUNKDEER_REPORT_BYTES);
   return group.interfaces.find((iface) =>
-    iface.collections.some((c) => {
-      const pageMatch =
-        c.usagePage === 0xff00 || (m?.usagePage === 0x01 && c.usagePage === 0x01 && c.usage === 0);
-      if (!pageMatch) return false;
-      if (iface.sizesKnown === false) return !!m;
-      return (
-        c.outputReports.some((r) => r.reportId === 0 && r.size === DRUNKDEER_REPORT_BYTES) &&
-        c.inputReports.some((r) => r.reportId === 0 && r.size === DRUNKDEER_REPORT_BYTES)
-      );
-    }),
+    iface.collections.some(
+      (c) =>
+        c.usagePage === USAGE_PAGE &&
+        c.usage === USAGE &&
+        (iface.sizesKnown === false || (full(c.outputReports) && full(c.inputReports))),
+    ),
   );
 }
 
@@ -35,20 +41,20 @@ const PROBE_OPS: ProbeOperation[] = [
   {
     level: 'handshake',
     op: 'output',
-    collection: 'vendor 0xFF00',
+    collection: 'generic desktop, usage 0',
     reportId: 0,
-    payloadPrefix: `55 ${DdCmd.GET_INFO.toString(16).padStart(2, '0')}`,
-    purpose: 'Read DrunkDeer firmware version (0x55 0x03); read-only.',
+    payloadPrefix: '55 03',
+    purpose: 'Ask for the firmware version; read-only.',
     effect: 'none',
     evidence: Evidence.INFERRED,
   },
   {
     level: 'handshake',
     op: 'input-read',
-    collection: 'vendor 0xFF00',
+    collection: 'generic desktop, usage 0',
     reportId: 0,
     payloadPrefix: '',
-    purpose: 'Read 0xAA reply containing the firmware version bytes.',
+    purpose: 'Read the answer (AA 03 …) with the firmware version.',
     effect: 'none',
     evidence: Evidence.INFERRED,
   },
@@ -70,9 +76,9 @@ async function probe(ctx: ProbeContext): Promise<ProbeResult> {
     return {
       status: 'skipped',
       confidence: Evidence.INFERRED,
-      summary: 'Descriptor matches DrunkDeer Antler (handshake skipped in passive mode).',
+      summary: `USB number and channel of the ${m.brand} ${m.model}; nothing was sent.`,
       steps: [],
-      facts: { model: m.model },
+      facts: { model: `${m.brand} ${m.model}` },
     };
   }
   const t = await ctx.open(ch);
@@ -109,25 +115,33 @@ async function probe(ctx: ProbeContext): Promise<ProbeResult> {
 export const drunkDeerProtocol: ProtocolDefinition = {
   apiVersion: ADAPTER_API_VERSION,
   id: DRUNKDEER_PROTOCOL_ID,
-  name: 'DrunkDeer Antler & NuPhyIO U1 Hall-effect (0x55/0xAA)',
+  name: 'DrunkDeer & NuPhy magnetic (55/AA)',
   family: DRUNKDEER_PROTOCOL_ID,
   priority: 50,
-  supportedDevices: [...new Set(DRUNKDEER_MODELS.map((m) => m.model))].join(', '),
-  supportedFirmware: 'DrunkDeer Antler Hall-effect firmware (0xFF00, 64-byte 0x55/0xAA reports)',
-  requiredUsagePages: [0xff00],
+  supportedDevices: DRUNKDEER_MODELS.map((m) => `${m.brand} ${m.model}`).join(', '),
+  supportedFirmware: 'Any the makers’ web apps support; NuPhy’s first firmware has its own rules',
+  requiredUsagePages: [USAGE_PAGE],
   requiredReports: ['output + input report 0 (64 B)'],
-  evidence: [SOURCE],
+  evidence: SOURCES,
   manifest: {
-    version: '0.1.0',
+    version: '1.0.0',
     status: 'community',
     transports: { input: ['usb'], configuration: ['usb'] },
     verification:
-      'Implemented from DrunkDeer’s official Antler WebHID driver (drunkdeer-antler.com). Tested against a simulated DrunkDeer A75 Ultra; untested on real hardware by OpenKey.',
+      'Written from the makers’ own web apps and an owner’s diagnostics of a DrunkDeer A75 Pro. Tested with a simulated keyboard, not on a real one by OpenKey.',
     safety:
-      'Reads and verifies every lighting, system, per-key RGB, and Hall-effect actuation write. Bootloader, ROM flashing, calibration, and factory reset commands are hard-blocked in the session layer.',
-    provenance: [{ source: 'official-driver', reference: SOURCE, status: Evidence.INFERRED }],
+      'Every write is read back. The commands for firmware updates, calibration and factory reset are blocked, and so are the keyboards’ update-mode USB numbers.',
+    provenance: SOURCES.map((reference) => ({
+      source: 'official-driver' as const,
+      reference,
+      status: Evidence.INFERRED,
+    })),
     license: 'MIT',
-    limitations: ['Keymap, DKS/MT/TGL advanced actions, and macros are not yet wired into the UI.'],
+    limitations: [
+      'Changes apply to the profile that is active on the keyboard.',
+      'Distances are set in steps of 0.02 mm; finer values the maker’s app stored are kept until changed.',
+      'Macros play keys, not mouse buttons.',
+    ],
     fixtures: [],
     verifiedIdentities: [],
   },
@@ -136,7 +150,7 @@ export const drunkDeerProtocol: ProtocolDefinition = {
     autoConsent(group) {
       const m = drunkDeerModel(group.identity.vendorId, group.identity.productId);
       return m
-        ? { auto: true, reason: `listed ${m.brand} Hall-effect keyboard (${m.model})` }
+        ? { auto: true, reason: `listed ${m.brand} keyboard (${m.model})` }
         : { auto: false, reason: 'not a listed DrunkDeer or NuPhy HE USB ID' };
     },
   },
@@ -149,9 +163,11 @@ export const drunkDeerProtocol: ProtocolDefinition = {
         score: 0,
         reasons: [],
         rejections: [
-          !m
-            ? 'USB ID is not a listed DrunkDeer or NuPhy HE keyboard'
-            : 'no 0xFF00 / 0x01:0x00 64-byte interrupt IN/OUT channel found',
+          isUpdateMode(group.identity.vendorId, group.identity.productId)
+            ? 'the keyboard is waiting for new firmware; plug it in again to leave this mode'
+            : !m
+              ? 'not a USB number of a listed DrunkDeer or NuPhy HE keyboard'
+              : 'no settings channel (page 1, usage 0, 64-byte reports)',
         ],
       };
     }
@@ -167,10 +183,10 @@ export const drunkDeerProtocol: ProtocolDefinition = {
     const ch = findDrunkDeerChannel(group);
     const m = drunkDeerModel(group.identity.vendorId, group.identity.productId);
     if (!ch || !m) throw new ProtocolError('Not a supported DrunkDeer keyboard.');
-    return new DrunkDeerDriver(group, ch, m, {
+    return new DrunkDeerDriver(group, ch, m, await loadDrawing(m.drawing), {
       store: opts.store,
       open: async (iface) => new LoggingTransport(await group.openInterface(iface), opts.log),
-      session: { writeDelayMs: opts.cmdDelayMs ?? 10, sleep: opts.sleep },
+      session: { writeDelayMs: opts.cmdDelayMs, sleep: opts.sleep },
     });
   },
 };

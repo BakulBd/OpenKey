@@ -36,7 +36,7 @@ export class DrunkDeerSession {
     opts: DrunkDeerSessionOptions = {},
   ) {
     this.timeoutMs = opts.timeoutMs ?? 800;
-    this.writeDelayMs = opts.writeDelayMs ?? 10;
+    this.writeDelayMs = opts.writeDelayMs ?? 50;
     this.sleep = opts.sleep ?? defaultSleep;
   }
 
@@ -75,17 +75,13 @@ export class DrunkDeerSession {
         if (left <= 0) break;
         const r = await this.transport.readInputReport(left);
         if (!r) break;
-        if (r.length >= 8 && r[0] !== 0xa0) {
+        // Key travel, profile and lighting reports arrive in between and are no answer.
+        if (r.length >= 8 && r[0] === DRUNKDEER_RES_PREFIX && r[1] === args[0]) {
           reply = r;
           break;
         }
       }
       if (!reply) throw new TimeoutError('DrunkDeer keyboard did not answer in time.');
-      if (reply[0] !== DRUNKDEER_RES_PREFIX) {
-        throw new ProtocolError(
-          `Unexpected DrunkDeer response prefix 0x${reply[0]!.toString(16)} (expected 0xAA).`,
-        );
-      }
       return reply;
     };
 
@@ -117,28 +113,38 @@ export class DrunkDeerSession {
     return out;
   }
 
-  /** Writes a contiguous memory block in 56-byte chunks with 8-bit sum checksum and `isLast` flag. */
-  async writeBlock(cmd: number, baseAddr: number, data: Uint8Array): Promise<void> {
-    for (let off = 0; off < data.length; off += DRUNKDEER_CHUNK_BYTES) {
-      const len = Math.min(DRUNKDEER_CHUNK_BYTES, data.length - off);
+  /**
+   * Writes a contiguous memory block. With `before`, only the 56-byte packets that differ from it are
+   * sent; the last one carries the mark that ends a write.
+   */
+  async writeBlock(
+    cmd: number,
+    baseAddr: number,
+    data: Uint8Array,
+    before?: Uint8Array,
+  ): Promise<void> {
+    const offsets: number[] = [];
+    for (let off = 0; off < data.length; off += DRUNKDEER_CHUNK_BYTES)
+      if (
+        !before ||
+        data.subarray(off, off + DRUNKDEER_CHUNK_BYTES).some((v, i) => v !== before[off + i])
+      )
+        offsets.push(off);
+    for (const [n, off] of offsets.entries()) {
+      const chunk = data.subarray(off, off + DRUNKDEER_CHUNK_BYTES);
       const addr = baseAddr + off;
-      const isLast = off + len >= data.length ? 1 : 0;
-      const chunk = data.subarray(off, off + len);
-      let sum = len + lo(addr) + hi(addr) + isLast;
-      for (const b of chunk) sum += b;
+      const body = [chunk.length, lo(addr), hi(addr), n === offsets.length - 1 ? 1 : 0, ...chunk];
       await this.sendCommand(DRUNKDEER_REQ_PREFIX, [
         cmd,
         0x00,
-        sum & 0xff,
-        len,
-        lo(addr),
-        hi(addr),
-        isLast,
-        ...chunk,
+        body.reduce((sum, v) => sum + v, 0) & 0xff,
+        ...body,
       ]);
     }
+    if (offsets.length && this.writeDelayMs > 0) await this.sleep(this.writeDelayMs);
   }
 
+  /** As the number is printed: firmware 102 is stored as 0102. */
   async getFirmwareVersion(): Promise<string> {
     const r = await this.sendCommand(DRUNKDEER_REQ_PREFIX, [DdCmd.GET_INFO, 0x00, 32, 32]);
     const payload = r.subarray(8);
@@ -146,33 +152,9 @@ export class DrunkDeerSession {
     return ver.toString(16).toUpperCase();
   }
 
-  async getActiveProfile(): Promise<number> {
+  /** `offset`: where the block starts in the answer; 8 on NuPhy's first firmware. */
+  async getActiveProfile(offset = 0): Promise<number> {
     const r = await this.sendCommand(DRUNKDEER_REQ_PREFIX, [DdCmd.GET_BASE, 0x00, 32, 32]);
-    return r[8] ?? 0;
-  }
-
-  async getFunc(profile: number): Promise<Uint8Array> {
-    return this.readBlock(DdCmd.GET_FUNC, profile * 64, 64);
-  }
-
-  async setFunc(profile: number, data: Uint8Array): Promise<void> {
-    await this.writeBlock(DdCmd.SET_FUNC, profile * 64, data.subarray(0, 64));
-    if (this.writeDelayMs > 0) await this.sleep(this.writeDelayMs);
-  }
-
-  async getKeyColors(profile: number): Promise<Uint8Array> {
-    return this.readBlock(DdCmd.GET_KEY_COLORS, profile * 512, 512);
-  }
-
-  async setKeyColors(profile: number, data: Uint8Array): Promise<void> {
-    await this.writeBlock(DdCmd.SET_KEY_COLORS, profile * 512, data);
-  }
-
-  async getKeyTriggers(profile: number): Promise<Uint8Array> {
-    return this.readBlock(DdCmd.GET_TRIGGER, profile * 1024, 1024);
-  }
-
-  async setKeyTriggers(profile: number, data: Uint8Array): Promise<void> {
-    await this.writeBlock(DdCmd.SET_TRIGGER, profile * 1024, data);
+    return r[8 + offset] ?? 0;
   }
 }

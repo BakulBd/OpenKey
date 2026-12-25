@@ -203,41 +203,39 @@ const ASUS_ROG: readonly [number, string, 'usb' | '2.4ghz', boolean][] = [
   [0x18aa, 'TUF Gaming K7', 'usb', true],
 ];
 
-const DRUNKDEER: readonly [number, number, string][] = [
-  [0x19f5, 0xfb3e, 'A75 Ultra'],
-  [0x19f5, 0xaf12, 'A75 Ultra (wired)'],
-  [0x19f5, 0xfb5e, 'A75 Master'],
-  [0x19f5, 0xaf3c, 'A75 Master (wired)'],
-  [0x19f5, 0xfb5c, 'A75 Pro'],
-  [0x19f5, 0xaf3a, 'A75 Pro (wired)'],
-  [0x19f5, 0xfb63, 'A75 Pro (rev 2)'],
-  [0x19f5, 0xaf49, 'A75 Pro (rev 2 wired)'],
-  [0x19f5, 0xfb7b, 'A75 Air'],
-  [0x19f5, 0xfb50, 'X60 Future'],
-  [0x19f5, 0xaf26, 'X60 Future (wired)'],
-  [0x19f5, 0xfb42, 'X60 HE'],
-  [0x19f5, 0xaf16, 'X60 HE (wired)'],
-  [0x352d, 0x2382, 'A75'],
-  [0x352d, 0x2383, 'A75 (rev 2)'],
-  [0x352d, 0x2384, 'G65'],
-  [0x352d, 0x2386, 'G60'],
-  [0x352d, 0x2387, 'A75 Pro (classic)'],
-  [0x352d, 0x238f, 'G75'],
-  [0x352d, 0x2390, 'A75 Ultra (classic)'],
-  [0x352d, 0x2391, 'G60 / G65 (rev 2)'],
-  [0x352d, 0x2394, 'A75 / G75 Series'],
-  [0x352d, 0x23b3, 'A75 / G75 (rev 3)'],
-  [0x352d, 0x23b4, 'A75 / G75 (rev 4)'],
-  [0x352d, 0x23b5, 'A75 / G75 (rev 5)'],
-  [0x352d, 0x23b6, 'A75 / G75 (rev 6)'],
-  [0x1a81, 0x2094, 'DrunkDeer HE Series'],
+/**
+ * DrunkDeer's 19F5 series. While they wait for new firmware these keyboards have other numbers (AF12,
+ * AF16, AF26, AF3A, AF3C, AF49): those are left out, because nothing may be sent to them.
+ */
+const DRUNKDEER: readonly [number, string][] = [
+  [0xfb3e, 'A75 Ultra'],
+  [0xfb5e, 'A75 Master'],
+  [0xfb5c, 'A75 Pro'],
+  [0xfb63, 'A75 Pro (second version)'],
+  [0xfb7b, 'A75 Air'],
+  [0xfb50, 'X60 Future'],
+  [0xfb42, 'X60 HE'],
 ];
 
-/**
- * NuPhyIO U1 Hall-effect keyboards using the same 0x55/0xAA 64-byte WebHID protocol
- * as DrunkDeer Antler (on usagePage 0x01, usage 0x00), from NuPhy's official web driver
- * (`drive.nuphy.io`).
- */
+/** DrunkDeer's first keyboards. Models share numbers; the keyboard's own answer tells them apart. */
+const DRUNKDEER_CLASSIC: readonly [number, number, string][] = [
+  [0x352d, 0x2382, 'A75'],
+  [0x352d, 0x2383, 'A75 / A75 ISO'],
+  [0x352d, 0x2384, 'G65'],
+  [0x352d, 0x2386, 'G60'],
+  [0x352d, 0x2387, 'A75 Pro (first series)'],
+  [0x352d, 0x238f, 'G75'],
+  [0x352d, 0x2390, 'A75 Ultra (first series)'],
+  [0x352d, 0x2391, 'G60 / G65'],
+  [0x352d, 0x2394, 'A75 / G75 series'],
+  [0x352d, 0x23b3, 'A75 / G75 series (23B3)'],
+  [0x352d, 0x23b4, 'A75 / G75 series (23B4)'],
+  [0x352d, 0x23b5, 'A75 / G75 series (23B5)'],
+  [0x352d, 0x23b6, 'A75 / G75 series (23B6)'],
+  [0x1a81, 0x2094, 'first series'],
+];
+
+/** NuPhy keyboards with magnetic switches: the same firmware family as DrunkDeer's 19F5 series. */
 const NUPHY_HE: readonly [number, string][] = [
   [0xfe70, 'Field75 HE'],
   [0x6132, 'Field75 HE V2'],
@@ -248,6 +246,119 @@ const NUPHY_HE: readonly [number, string][] = [
   [0x6100, 'Gem80 HE'],
   [0x6130, 'BH65 HE'],
   [0xa011, 'WH80'],
+  [0x6131, 'Type 2nd'],
+];
+
+/** NuPhy keyboards with ordinary switches that NuPhy's web app sets up without VIA. */
+const NUPHY_U1: readonly [number, string][] = [
+  [0x1026, 'Kick75'],
+  [0x1027, 'Kick75 (high profile)'],
+  [0x1028, 'Air75 V3'],
+  [0x102a, 'Air75 V3 ISO'],
+  [0x1029, 'Air75 V3 JIS'],
+  [0x102b, 'Air65 V3'],
+  [0x1040, 'Air65 V3 ISO'],
+  [0x1042, 'Air65 V3 JIS'],
+  [0x102d, 'Air100 V3'],
+  [0x1039, 'Air100 V3 ISO'],
+  [0x103f, 'Air100 V3 JIS'],
+  [0x102f, 'Halo65 Lite'],
+  [0x102c, 'Halo75 Lite'],
+  [0x102e, 'Halo96 Lite'],
+  [0x1043, 'Halo75 V2 ISO'],
+  [0x1044, 'Halo96 V2 ISO'],
+  [0x1030, 'Node75'],
+  [0x1031, 'Node75 (high profile)'],
+  [0x1034, 'Node75 ISO'],
+  [0x1035, 'Node75 ISO (high profile)'],
+  [0x1032, 'Node75 JIS'],
+  [0x1033, 'Node75 JIS (high profile)'],
+  [0x1037, 'Node100'],
+  [0x1036, 'Node100 (high profile)'],
+  [0x103b, 'Node100 ISO'],
+  [0x1038, 'Node100 ISO (high profile)'],
+  [0x103c, 'Node100 JIS'],
+  [0x103a, 'Node100 JIS (high profile)'],
+];
+
+/**
+ * Keyboards with one lighting adapter each, from OpenRGB (GPL-2.0, facts only):
+ * [brand, vendor, product, model, adapter, controller, zones only].
+ */
+const LIGHTING_BOARDS: readonly [string, number, number, string, string, string, boolean?][] = [
+  ['SteelSeries', 0x1038, 0x161a, 'Apex 3', 'steelseries-apex3', 'SteelSeriesController', true],
+  [
+    'SteelSeries',
+    0x1038,
+    0x1622,
+    'Apex 3 TKL',
+    'steelseries-apex3-tkl',
+    'SteelSeriesController',
+    true,
+  ],
+  [
+    'SteelSeries',
+    0x1038,
+    0x1202,
+    'Apex OG / Fnatic',
+    'steelseries-apex-og',
+    'SteelSeriesController',
+    true,
+  ],
+  ['SteelSeries', 0x1038, 0x1206, 'Apex 350', 'steelseries-apex-og', 'SteelSeriesController', true],
+  ['SteelSeries', 0x1038, 0x0616, 'Apex M750', 'steelseries-m750', 'SteelSeriesController'],
+  ['HyperX', 0x0951, 0x16be, 'Alloy Elite RGB', 'hyperx-elite-rgb', 'HyperXAlloyEliteController'],
+  ['MSI', 0x0db0, 0x0b30, 'Vigor GK30', 'msi-gk30', 'MSIVigorController', true],
+  ['Corsair', 0x1b1c, 0x1ba1, 'K55 RGB PRO XT', 'corsair-k55-xt', 'CorsairK55RGBPROXTController'],
+  ['AOC', 0x3938, 0x1178, 'GK500', 'aoc-gk500', 'AOCKeyboardController'],
+  ['AOC', 0x3938, 0x1229, 'GK500 (1229)', 'aoc-gk500', 'AOCKeyboardController'],
+  ['Cougar', 0x060b, 0x7010, '700K EVO', 'cougar-700k', 'CougarKeyboardController'],
+  ['Cooler Master', 0x2516, 0x016f, 'MK721', 'cooler-master-v3', 'CoolerMasterController'],
+  [
+    'Cooler Master',
+    0x2516,
+    0x01c3,
+    'MK721 (receiver)',
+    'cooler-master-v3',
+    'CoolerMasterController',
+  ],
+  ['Cooler Master', 0x2516, 0x016d, 'CK721', 'cooler-master-v3', 'CoolerMasterController'],
+  [
+    'Cooler Master',
+    0x2516,
+    0x0183,
+    'CK721 (receiver)',
+    'cooler-master-v3',
+    'CoolerMasterController',
+  ],
+  ['Cooler Master', 0x2516, 0x01ee, 'CK721 LINE', 'cooler-master-v3', 'CoolerMasterController'],
+  [
+    'Cooler Master',
+    0x2516,
+    0x01f2,
+    'CK721 LINE (receiver)',
+    'cooler-master-v3',
+    'CoolerMasterController',
+  ],
+  ['Cooler Master', 0x2516, 0x014f, 'CK351', 'cooler-master-v3', 'CoolerMasterController'],
+  ['Das Keyboard', 0x24f0, 0x2037, '4Q RGB', 'das-keyboard-rgb', 'DasKeyboardController'],
+  ['Das Keyboard', 0x24f0, 0x2020, '5Q RGB', 'das-keyboard-rgb', 'DasKeyboardController'],
+  ['Das Keyboard', 0x24f0, 0x209a, '5QS RGB', 'das-keyboard-rgb', 'DasKeyboardController'],
+  ['Red Square', 0x1a2c, 0x1511, 'Keyrox TKL', 'red-square-keyrox', 'RedSquareKeyroxController'],
+  ['Red Square', 0x1a2c, 0x2511, 'Keyrox TKL V2', 'red-square-keyrox', 'RedSquareKeyroxController'],
+  ['EVGA', 0x3842, 0x2608, 'Z15', 'evga-z', 'EVGAKeyboardController'],
+  ['EVGA', 0x3842, 0x260e, 'Z15 ISO', 'evga-z', 'EVGAKeyboardController'],
+  ['EVGA', 0x3842, 0x260a, 'Z20', 'evga-z', 'EVGAKeyboardController'],
+  ['EVGA', 0x3842, 0x2610, 'Z20 UK', 'evga-z', 'EVGAKeyboardController'],
+  ['Lenovo', 0x17ef, 0x60d5, 'Legion K500', 'lenovo-k500', 'LenovoK500Controller'],
+  ['Lenovo', 0x17ef, 0x619a, 'Legion K510 Mini Pro', 'lenovo-k510', 'LenovoK510Controller', true],
+  ['Skyloong', 0x1ea7, 0x0907, 'GK104 Pro', 'skyloong-gk104', 'SkyloongController'],
+  ['ASUS', 0x0b05, 0x1835, 'Sagaris GK1100', 'asus-sagaris', 'AsusSagarisKeyboardController', true],
+  ['GaiZhongGai', 0x3061, 0x4700, '68+4 PRO', 'gaizhonggai', 'GaiZhongGaiController'],
+  ['GaiZhongGai', 0x3061, 0x4701, '42 PRO', 'gaizhonggai', 'GaiZhongGaiController'],
+  ['GaiZhongGai', 0x3061, 0x4770, '17+4+Touch PRO keypad', 'gaizhonggai', 'GaiZhongGaiController'],
+  ['GaiZhongGai', 0x3061, 0x4771, '17 PRO keypad', 'gaizhonggai', 'GaiZhongGaiController'],
+  ['GaiZhongGai', 0x3061, 0x4772, '20 PRO keypad', 'gaizhonggai', 'GaiZhongGaiController'],
 ];
 
 /**
@@ -405,6 +516,21 @@ const RAZER: readonly [number, string, 'usb' | '2.4ghz'][] = [
   [0x02e4, 'Huntsman V3 HE Magnetic Mini', 'usb'],
   [0x0244, 'Tartarus Pro', 'usb'],
   [0x022b, 'Tartarus V2', 'usb'],
+  [0x02b0, 'Huntsman V3 Pro Mini', 'usb'],
+  [0x02cf, 'Huntsman V3 Pro 8KHz', 'usb'],
+  [0x02ea, 'Huntsman V3 HE Magnetic Tenkeyless 8KHz', 'usb'],
+  [0x02b9, 'BlackWidow V4 Mini HyperSpeed (Wired)', 'usb'],
+  [0x02ba, 'BlackWidow V4 Mini HyperSpeed (Wireless)', '2.4ghz'],
+  [0x02cd, 'Joro', 'usb'],
+  [0x0269, 'Huntsman Mini (JP)', 'usb'],
+  [0x0235, 'BlackWidow Lite', 'usb'],
+  [0x0237, 'BlackWidow Essential', 'usb'],
+  [0x021f, 'Ornata', 'usb'],
+  [0x022c, 'Cynosa Chroma Pro', 'usb'],
+  [0x0204, 'DeathStalker Chroma', 'usb'],
+  [0x02e3, 'Reclusa X Mini 65%', 'usb'],
+  [0x0214, 'BlackWidow Ultimate 2016', 'usb'],
+  [0x0217, 'BlackWidow X Ultimate', 'usb'],
 ];
 
 /** Wooting boards of the RGB SDK (base product ids; v2 boards also use base + 1 and + 2). */
@@ -451,6 +577,7 @@ const EVISION_V2: readonly [string, number, number, string][] = [
 
 /** Cooler Master keyboards (vendor 2516): [product, model]. */
 const COOLER_MASTER = [
+  [0x0047, 'MasterKeys Pro L White'],
   [0x003b, 'MasterKeys Pro L RGB'],
   [0x003c, 'MasterKeys Pro S RGB'],
   [0x0069, 'MK850'],
@@ -1330,7 +1457,8 @@ const ENTRIES: readonly CatalogEntry[] = [
     mcu: 'Razer Chroma',
     family: 'razer-chroma',
     status: 'community',
-    hardware: { rgb: true, perKeyRgb: true },
+    // The Lite has one colour zone; its LED matrix is not documented.
+    hardware: { rgb: true, perKeyRgb: productId !== 0x0235 },
     evidence:
       'openrazer and OpenRGB (GPL-2.0, facts only): command set and transaction id per model',
   })),
@@ -1635,18 +1763,29 @@ const ENTRIES: readonly CatalogEntry[] = [
     hardware: { rgb: true, ...(perLed ? { perKeyRgb: true } : {}) },
     evidence: 'OpenRGB AsusAuraKeyboardController (GPL-2.0, facts only)',
   })),
-  ...DRUNKDEER.map(([vendorId, productId, model]): CatalogEntry => ({
+  ...DRUNKDEER.map(([productId, model]): CatalogEntry => ({
+    brand: 'DrunkDeer',
+    vendorId: 0x19f5,
+    productId,
+    model,
+    link: 'usb',
+    mcu: 'DrunkDeer (magnetic switches)',
+    family: 'drunkdeer',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true, hallEffect: true },
+    evidence: 'DrunkDeer’s own web app (drunkdeer-antler.com): 64-byte 55/AA reports on 0001:0000',
+  })),
+  ...DRUNKDEER_CLASSIC.map(([vendorId, productId, model]): CatalogEntry => ({
     brand: 'DrunkDeer',
     vendorId,
     productId,
     model,
     link: 'usb',
-    mcu: 'DrunkDeer Antler (Hall-effect)',
-    family: 'drunkdeer',
+    mcu: 'DrunkDeer first series (magnetic switches)',
+    family: 'drunkdeer-classic',
     status: 'community',
     hardware: { rgb: true, perKeyRgb: true, hallEffect: true },
-    evidence:
-      'Official DrunkDeer Antler web driver (drunkdeer-antler.com): 64-byte 0x55/0xAA reports on 0xFF00',
+    evidence: 'DrunkDeer’s own web app (drunkdeer-antler.com): report 4 (63 B) on FF00:0000',
   })),
   ...NUPHY_HE.map(([productId, model]): CatalogEntry => ({
     brand: 'NuPhy',
@@ -1654,13 +1793,38 @@ const ENTRIES: readonly CatalogEntry[] = [
     productId,
     model,
     link: 'usb',
-    mcu: 'NuPhyIO U1 (Hall-effect)',
+    mcu: 'NuPhy HE (magnetic switches)',
     family: 'drunkdeer',
     status: 'community',
     hardware: { rgb: true, perKeyRgb: true, hallEffect: true },
-    evidence:
-      'Official NuPhyIO web driver (drive.nuphy.io): 64-byte 0x55/0xAA U1 reports on 0x01:0x00',
+    evidence: 'NuPhy’s own web app (drive.nuphy.io): 64-byte 55/AA reports on 0001:0000',
   })),
+  ...NUPHY_U1.map(([productId, model]): CatalogEntry => ({
+    brand: 'NuPhy',
+    vendorId: 0x19f5,
+    productId,
+    model,
+    link: 'usb',
+    mcu: 'NuPhy U1',
+    family: 'nuphy-u1',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true },
+    evidence: 'NuPhy’s own web app (drive.nuphy.io): scrambled 64-byte 55/AA reports on 0001:0000',
+  })),
+  ...LIGHTING_BOARDS.map(
+    ([brand, vendorId, productId, model, family, controller, zones]): CatalogEntry => ({
+      brand,
+      vendorId,
+      productId,
+      model,
+      link: 'usb',
+      mcu: brand,
+      family,
+      status: 'community',
+      hardware: { rgb: true, ...(zones ? {} : { perKeyRgb: true }) },
+      evidence: `OpenRGB ${controller} (GPL-2.0, facts only)`,
+    }),
+  ),
   ...ROYUAN_WEB_BOARDS.map(([vendorId, productId, brand, model, hallEffect]): CatalogEntry => ({
     brand,
     vendorId,

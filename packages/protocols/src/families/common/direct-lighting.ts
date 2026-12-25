@@ -12,6 +12,7 @@ import type {
   Capabilities,
   DeviceInfo,
   EffectCatalog,
+  EffectDescriptor,
   KeyboardLayout,
   PerKeyRgb,
   Rgb,
@@ -58,7 +59,25 @@ export interface DirectSpec {
   keepAliveMs?: number;
   /** Slots without a key (light strips) that follow the solid colour. */
   solidExtras?: readonly number[];
+  /**
+   * The keyboard's own built-in effects that a documented command selects (`sendEffect`). Their ids
+   * start at `FIRST_BUILT_IN`; a higher speed is always faster, whatever the wire value is.
+   */
+  effects?: readonly EffectDescriptor[];
+  /** Brightness range of the built-in effects; solid colour uses the same scale (default 0–10). */
+  brightness?: { min: number; max: number };
+  /** Speed range of the built-in effects. */
+  speed?: { min: number; max: number };
+  /** Exact colours, when the built-in effects cannot show any other. */
+  palette?: readonly Rgb[];
+  /** The keyboard has built-in effects only: no solid or per-key colours from the computer. */
+  effectsOnly?: boolean;
+  /** Keys can only be on or off: all lit keys show the same colour. */
+  keysShareColor?: boolean;
 }
+
+/** Ids below this belong to `DirectEffect`. */
+export const FIRST_BUILT_IN = 100;
 
 const SIZE_NAME: Record<AnsiSize, string> = {
   '60': '60%',
@@ -134,6 +153,11 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
     );
   }
 
+  /** Starts one of `spec.effects`; `c` is already limited to the ranges of the effect list. */
+  protected sendEffect(c: RgbConfig): Promise<void> {
+    return Promise.reject(new ProtocolError(`Effect ${c.effect} is not offered.`));
+  }
+
   /** The open transport. Ask for it before every report: it is gone once disconnected. */
   protected tr(): HidTransport {
     return this.live().transport;
@@ -196,23 +220,28 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
       : this.spec.keepAliveMs
         ? 'it shows its own lighting again when you disconnect or close OpenKey'
         : 'unplug it to see its own lighting again (no command gives it back)';
-    const note = `Not stored by the keyboard: ${back}. OpenKey shows what it last sent.`;
+    const note = this.spec.effectsOnly
+      ? 'The keyboard keeps the effect but cannot report it; OpenKey shows what it last sent.'
+      : this.spec.effects
+        ? 'Built-in effects run in the keyboard. Solid and per-key colours are shown until another effect is chosen or the keyboard is unplugged. OpenKey shows what it last sent.'
+        : `Not stored by the keyboard: ${back}. OpenKey shows what it last sent.`;
     c.deviceInfo = feature(FeatureStatus.READ_ONLY, {
       read: 'device',
       confidence: Evidence.OBSERVED,
       source: 'USB identity',
     });
     c.rgb = configurable('mirror', true, this.spec.evidence, {
-      safety: SafetyLevel.SAFE_VOLATILE,
+      safety: this.spec.effects ? SafetyLevel.SAFE_PERSISTENT : SafetyLevel.SAFE_VOLATILE,
       source: this.spec.source,
       note,
     });
-    c.perKeyRgb = configurable('mirror', true, this.spec.evidence, {
-      safety: SafetyLevel.SAFE_VOLATILE,
-      source: this.spec.source,
-      value: `${this.layout.keys.filter((k) => k.light !== null).length} keys`,
-      note,
-    });
+    if (!this.spec.effectsOnly)
+      c.perKeyRgb = configurable('mirror', true, this.spec.evidence, {
+        safety: SafetyLevel.SAFE_VOLATILE,
+        source: this.spec.source,
+        value: `${this.layout.keys.filter((k) => k.light !== null).length} keys`,
+        note: this.spec.keysShareColor ? `All lit keys show the same colour. ${note}` : note,
+      });
     for (const f of ['keymap', 'macros'] as const)
       c[f] = feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
         confidence: Evidence.UNKNOWN,
@@ -245,16 +274,23 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
         ...(this.spec.canRelease
           ? [{ id: DirectEffect.KEYBOARD, name: 'Keyboard’s own lighting', controls: none }]
           : []),
-        {
-          id: DirectEffect.SOLID,
-          name: 'Solid colour',
-          controls: { ...none, color: true, brightness: true },
-        },
-        { id: DirectEffect.PER_KEY, name: 'Per-key colours', controls: none },
+        ...(this.spec.effectsOnly
+          ? []
+          : [
+              {
+                id: DirectEffect.SOLID,
+                name: 'Solid colour',
+                controls: { ...none, color: true, brightness: true },
+              },
+              { id: DirectEffect.PER_KEY, name: 'Per-key colours', controls: none },
+            ]),
+        ...(this.spec.effects ?? []),
       ],
-      brightness: { min: 0, max: 10 },
-      speed: { min: 0, max: 0 },
-      customEffect: DirectEffect.PER_KEY,
+      brightness: this.spec.brightness ?? { min: 0, max: 10 },
+      speed: this.spec.speed ?? { min: 0, max: 0 },
+      ...(this.spec.palette ? { palette: this.spec.palette } : {}),
+      ...(this.spec.effectsOnly ? {} : { customEffect: DirectEffect.PER_KEY }),
+      ...(this.spec.keysShareColor ? { keysShareColor: true } : {}),
     };
   }
 
@@ -262,11 +298,13 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
     return (
       (await this.opts.store.get<Mirror>(this.key)) ?? {
         rgb: {
-          effect: this.spec.canRelease ? DirectEffect.KEYBOARD : DirectEffect.SOLID,
+          effect: this.spec.canRelease
+            ? DirectEffect.KEYBOARD
+            : (this.spec.effects?.[0]?.id ?? DirectEffect.SOLID),
           color: { r: 255, g: 255, b: 255 },
           colorful: false,
-          brightness: 10,
-          speed: 0,
+          brightness: this.spec.brightness?.max ?? 10,
+          speed: Math.round(((this.spec.speed?.min ?? 0) + (this.spec.speed?.max ?? 0)) / 2),
           direction: 'right',
         },
         perKey: {},
@@ -280,6 +318,16 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
       link.controlled = false;
       link.touched = false;
       link.alive.holding = false;
+    });
+  }
+
+  /** The keyboard runs the effect itself, so a frame needs the lighting taken again. */
+  private builtIn(link: Link, c: RgbConfig): Promise<void> {
+    return link.alive.run(async () => {
+      link.alive.holding = false;
+      link.controlled = false;
+      await this.sendEffect(c);
+      link.touched = false;
     });
   }
 
@@ -307,13 +355,23 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
     return (await this.mirror()).rgb;
   }
 
-  override async setRgbConfig(c: RgbConfig): Promise<void> {
+  override async setRgbConfig(wanted: RgbConfig): Promise<void> {
     const link = this.live();
     const m = await this.mirror();
-    if (c.effect === DirectEffect.KEYBOARD && this.spec.canRelease) {
+    const { brightness, speed } = this.getRgbEffects();
+    const within = (v: number, o: { min: number; max: number }) =>
+      Math.max(o.min, Math.min(o.max, Math.round(v)));
+    const c = {
+      ...wanted,
+      brightness: within(wanted.brightness, brightness),
+      speed: within(wanted.speed, speed),
+    };
+    if (this.spec.effects?.some((e) => e.id === c.effect)) {
+      await this.builtIn(link, c);
+    } else if (c.effect === DirectEffect.KEYBOARD && this.spec.canRelease) {
       await this.release(link);
-    } else if (c.effect === DirectEffect.SOLID) {
-      const k = Math.max(0, Math.min(10, c.brightness)) / 10;
+    } else if (c.effect === DirectEffect.SOLID && !this.spec.effectsOnly) {
+      const k = c.brightness / brightness.max;
       const col = {
         r: Math.round(c.color.r * k),
         g: Math.round(c.color.g * k),
@@ -321,7 +379,7 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
       };
       const extras = this.spec.solidExtras ?? [];
       await this.show(link, (i) => (this.spec.leds[i] || extras.includes(i) ? col : OFF));
-    } else if (c.effect === DirectEffect.PER_KEY) {
+    } else if (c.effect === DirectEffect.PER_KEY && !this.spec.effectsOnly) {
       await this.show(link, (i) => this.keyColour(m.perKey, i));
     } else throw new ProtocolError(`Effect ${c.effect} is not offered.`);
     await this.opts.store.set(this.key, { ...m, rgb: c });
@@ -332,6 +390,7 @@ export abstract class DirectLightingDriver extends BaseKeyboardDriver {
   }
 
   override async setPerKeyRgb(colors: PerKeyRgb): Promise<void> {
+    if (this.spec.effectsOnly) throw new ProtocolError('This keyboard has no per-key colours.');
     await this.show(this.live(), (i) => this.keyColour(colors, i));
     const m = await this.mirror();
     await this.opts.store.set(this.key, {

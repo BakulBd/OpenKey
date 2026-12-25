@@ -18,6 +18,33 @@ export const REPORT_BYTES = 90;
 
 export type MatrixSet = 'std' | 'ext';
 
+/** OpenKey's effect ids for Razer keyboards. */
+export const Effect = {
+  OFF: 0,
+  STATIC: 1,
+  BREATHING: 2,
+  SPECTRUM: 3,
+  WAVE: 4,
+  REACTIVE: 5,
+  STARLIGHT: 6,
+  CUSTOM: 7,
+} as const;
+
+interface Quirks {
+  brightnessProbe?: boolean;
+  standardRead?: boolean;
+  activeProfile?: boolean;
+  battery?: boolean;
+  waitMs?: number;
+  zeroBasedWave?: boolean;
+  singleColor?: boolean;
+  effects?: readonly number[];
+  standardEffects?: readonly number[];
+  tid3fEffects?: readonly number[];
+  frame?: 'std' | 'ext' | 'linear';
+  sendOnly?: boolean;
+}
+
 export interface RazerModel {
   productId: number;
   name: string;
@@ -26,9 +53,43 @@ export interface RazerModel {
   transactionId: number;
   rows: number;
   cols: number;
+  quirks?: Quirks;
 }
 
-const MODELS: readonly [number, string, MatrixSet, number, number, number][] = [
+const ext: Quirks = { brightnessProbe: true, frame: 'ext' };
+const huntsman: Quirks = { ...ext, standardRead: true, activeProfile: true };
+const basic = [Effect.OFF, Effect.STATIC, Effect.BREATHING];
+const zones = [...basic, Effect.WAVE, Effect.CUSTOM];
+// Ultimate and Essential omit fixed green starlight until its standard effect ID is documented.
+const ultimate: Quirks = {
+  brightnessProbe: true,
+  frame: 'std',
+  effects: [...zones, Effect.REACTIVE],
+};
+const mini: Quirks = { ...ext, standardRead: true, zeroBasedWave: true };
+const wireless: Quirks = { ...ext, battery: true, waitMs: 4.9 };
+const lite: Quirks = { brightnessProbe: true, singleColor: true, effects: basic };
+const essential: Quirks = {
+  brightnessProbe: true,
+  frame: 'std',
+  singleColor: true,
+  effects: [...zones, Effect.SPECTRUM, Effect.REACTIVE],
+  standardEffects: [Effect.SPECTRUM, Effect.REACTIVE, Effect.CUSTOM],
+};
+const ornata: Quirks = {
+  ...ext,
+  zeroBasedWave: true,
+  singleColor: true,
+  effects: [...zones, Effect.REACTIVE, Effect.STARLIGHT],
+};
+const deathStalker: Quirks = {
+  brightnessProbe: true,
+  frame: 'linear',
+  effects: [...zones, Effect.SPECTRUM],
+};
+const reclusa: Quirks = { ...ext, tid3fEffects: [Effect.STATIC, Effect.REACTIVE] };
+
+const MODELS: readonly [number, string, MatrixSet, number, number, number, Quirks?][] = [
   [0x0241, 'BlackWidow 2019', 'ext', 0x1f, 6, 22],
   [0x0203, 'BlackWidow Chroma', 'std', 0x3f, 6, 22],
   [0x0211, 'BlackWidow Chroma Overwatch', 'std', 0x3f, 6, 22],
@@ -81,16 +142,33 @@ const MODELS: readonly [number, string, MatrixSet, number, number, number][] = [
   [0x02e4, 'Huntsman V3 HE Magnetic Mini', 'ext', 0x3f, 6, 22],
   [0x0244, 'Tartarus Pro', 'ext', 0x1f, 1, 21],
   [0x022b, 'Tartarus V2', 'ext', 0x1f, 4, 6],
+  [0x02b0, 'Huntsman V3 Pro Mini', 'ext', 0x1f, 5, 15, mini],
+  [0x02cf, 'Huntsman V3 Pro 8KHz', 'ext', 0x1f, 6, 22, huntsman],
+  [0x02ea, 'Huntsman V3 HE Magnetic Tenkeyless 8KHz', 'ext', 0x1f, 6, 22, huntsman],
+  [0x02b9, 'BlackWidow V4 Mini HyperSpeed (Wired)', 'ext', 0x1f, 5, 14, { ...ext, battery: true }],
+  [0x02ba, 'BlackWidow V4 Mini HyperSpeed (Wireless)', 'ext', 0x9f, 5, 14, wireless],
+  [0x02cd, 'Joro', 'ext', 0x1f, 6, 16, { ...ext, battery: true, sendOnly: true }],
+  [0x0269, 'Huntsman Mini (JP)', 'ext', 0x3f, 5, 15, { ...ext, zeroBasedWave: true }],
+  // No addressable matrix is documented for the Lite.
+  [0x0235, 'BlackWidow Lite', 'ext', 0x3f, 0, 0, lite],
+  [0x0237, 'BlackWidow Essential', 'ext', 0x3f, 6, 22, essential],
+  [0x021f, 'Ornata', 'ext', 0x3f, 6, 22, ornata],
+  [0x022c, 'Cynosa Chroma Pro', 'ext', 0x3f, 6, 22, { ...ext, zeroBasedWave: true }],
+  [0x0204, 'DeathStalker Chroma', 'std', 0xff, 1, 12, deathStalker],
+  [0x02e3, 'Reclusa X Mini 65%', 'ext', 0x1f, 5, 16, reclusa],
+  [0x0214, 'BlackWidow Ultimate 2016', 'std', 0xff, 6, 22, ultimate],
+  [0x0217, 'BlackWidow X Ultimate', 'std', 0xff, 6, 22, ultimate],
 ];
 
 export const RAZER_MODELS: readonly RazerModel[] = MODELS.map(
-  ([productId, name, set, transactionId, rows, cols]) => ({
+  ([productId, name, set, transactionId, rows, cols, quirks]) => ({
     productId,
     name: `Razer ${name}`,
     set,
     transactionId,
     rows,
     cols,
+    ...(quirks ? { quirks } : {}),
   }),
 );
 

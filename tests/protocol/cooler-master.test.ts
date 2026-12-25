@@ -1,7 +1,12 @@
 import { expect, it, vi } from 'vitest';
 import { Evidence, MemoryStateStore, PacketLog, TimeoutError } from '@openkey/core';
-import { DirectEffect, coolerMaster, createDefaultRegistry, openDriver } from '@openkey/protocols';
-import type { DirectLightingDriver } from '@openkey/protocols';
+import {
+  DirectEffect,
+  coolerMaster,
+  createDefaultRegistry,
+  openDriver,
+} from '../../packages/protocols/src/index.js';
+import type { DirectLightingDriver } from '../../packages/protocols/src/index.js';
 import { mapping } from '../../packages/protocols/src/families/cooler-master/boards.js';
 import facts from '../../packages/protocols/src/families/cooler-master/boards.json';
 
@@ -33,8 +38,8 @@ async function connect(sim: ReturnType<typeof simulator>) {
   return kb.driver as DirectLightingDriver;
 }
 
-it('maps every listed ANSI and ISO key and identifies all 17 identities silently', async () => {
-  expect(facts.boards).toHaveLength(15);
+it('maps every listed ANSI and ISO key and identifies all 18 identities silently', async () => {
+  expect(facts.boards).toHaveLength(16);
   const ids = new Set<number>();
   for (const board of facts.boards) {
     for (const id of board.productIds) {
@@ -68,11 +73,11 @@ it('maps every listed ANSI and ISO key and identifies all 17 identities silently
       }
     }
   }
-  expect(ids.size).toBe(17);
+  expect(ids.size).toBe(18);
 });
 
 it('keeps ISO keys without a known LED unlit and unassigned', () => {
-  const board = facts.boards.find((b) => b.iso)!;
+  const board = facts.boards.find((b) => b.model === 'MasterKeys Pro L RGB')!;
   const { layout } = mapping({ ...board, iso: 'ISO#=68' }, true);
   const key = layout.keys.find((k) => k.id === 'ISO\\');
   expect(key).toMatchObject({ light: null, slot: -1 });

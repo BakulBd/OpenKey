@@ -100,6 +100,26 @@ its own lighting when updates stop. Ducky, XPG and HYTE need to be unplugged.
 A repeat that fails ends the repeating, so an unplugged keyboard does not produce endless errors. Repeats are left out of
 the packet log unless they fail.
 
+## Direct lighting with built-in effects
+
+These adapters also start the effects that run in the keyboard. None can read its lighting back. "Back" says whether a command
+returns the keyboard to its own lighting.
+
+| Adapter             | Channel                                       | Colours from the computer                                       | Back |
+| ------------------- | --------------------------------------------- | --------------------------------------------------------------- | ---- |
+| `cooler-master-v3`  | `FF00:0002`, 64 B; receiver `FF0A:0001`, 32 B | command `0A` after choosing effect Custom in the active profile | no   |
+| `evga-z`            | `0008:004B`, feature 6 (791 B) and 7 (135 B)  | one frame of 196 slots with a checksum                          | yes  |
+| `das-keyboard-rgb`  | feature 1; `0001:0080` on the 4Q              | one packet for each key, then Apply                             | no   |
+| `red-square-keyrox` | `FF00:0002`, feature 0, 520 B                 | one frame                                                       | no   |
+| `lenovo-k500`       | feature 0 (8 B), output 0 (64 B)              | one colour and a bit for each key                               | no   |
+| `lenovo-k510`       | `FF1C:0092`, output 4, 63 B                   | none                                                            | no   |
+| `skyloong-gk104`    | output 0, 64 B, CRC-16                        | ten packets, then apply; no built-in effects                    | yes  |
+| `asus-sagaris`      | `FF02:0002`, output 6, 64 B                   | none; seven shared colours with 4 bits each                     | no   |
+| `gaizhonggai`       | output 0, 64 B                                | 21 keys in a packet, green before red; no built-in effects      | yes  |
+
+The commands that save a profile, change the sleep time, reset a keyboard or update its firmware are never sent. The Lenovo and ASUS
+keyboards keep an effect by themselves.
+
 ## `winbond-lighting`: magnetic boards
 
 AULA WIN60/68 HE (`2E3C:C365`) and the AJAZZ AK820 MAX by NACODEX (`0416:7372`) set their switches with command `21` on

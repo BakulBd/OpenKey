@@ -264,12 +264,12 @@ function App() {
         <DeviceChip />
         <nav>
           {sections.map((s) => {
-            const items = visible.filter((x) => x.r.section === s.id);
+            const items = visible.filter((x) => x.r.section === s.id && x.v !== 'research');
             if (!items.length) return null;
             return (
               <div key={s.id} className="nav-section">
                 <div className="nav-heading">{t(s.label)}</div>
-                {items.map(({ r, v }) => (
+                {items.map(({ r }) => (
                   <a
                     key={r.id}
                     href={href(r.id)}
@@ -282,11 +282,6 @@ function App() {
                   >
                     <Icon name={r.icon} />
                     <span>{t(r.label)}</span>
-                    {v === 'research' && (
-                      <span className="pill tiny st-not_yet_reverse_engineered">
-                        {t('nav.research')}
-                      </span>
-                    )}
                   </a>
                 ))}
               </div>
@@ -333,7 +328,9 @@ function App() {
           {needsConnect && device ? (
             <NotOnThisKeyboard
               route={active}
-              open={visible.filter((x) => x.r.section === 'device').map((x) => x.r)}
+              open={visible
+                .filter((x) => x.r.section === 'device' && x.v === 'show')
+                .map((x) => x.r)}
             />
           ) : needsConnect ? (
             <ConnectPrompt />

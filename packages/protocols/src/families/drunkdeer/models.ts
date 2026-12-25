@@ -1,310 +1,120 @@
+import type { KeyBrand } from './keys.js';
+
+/** Firmware numbers are read as they are printed, so 102 comes before 113. */
 export interface DrunkDeerModel {
-  brand: 'DrunkDeer' | 'NuPhy';
+  brand: KeyBrand;
   vendorId: number;
   productId: number;
   model: string;
-  usagePage: number;
-  layoutId: string;
+  /** Name of the key drawing. */
+  drawing: string;
+  /** Layer of the factory table that holds the Windows key map the drawing is matched with. */
+  matrixLayer: number;
+  /** Lights that take one colour, and where their block starts in the settings. */
+  zones?: { id: string; name: string; at: number }[];
+  /** Up to this firmware the active profile comes 8 bytes later and switch entries carry no mark. */
+  oldUntil?: number;
+  /** `block`: sleep times have bytes of their own; `none`: no sleep setting. */
+  sleep?: 'block' | 'none';
+  /** The sleep time can be set from this firmware on. */
+  sleepFrom?: number;
+  /** From this firmware on the keyboard repeats a macro as often as the key says. */
+  repeatFrom?: number;
 }
+
+const DRUNKDEER = 'DrunkDeer' as const;
+const NUPHY = 'NuPhy' as const;
+export const VENDOR = 0x19f5;
+
+const LOGO = { id: 'logo', name: 'Logo', at: 24 };
+const SIDE = { id: 'side', name: 'Side lights', at: 32 };
+const NUPHY_SIDE = { id: 'side', name: 'Side lights', at: 24 };
+const NUPHY_STRIP = { id: 'strip', name: 'Light strip', at: 35 };
+
+const dd = (
+  productId: number,
+  model: string,
+  drawing: string,
+  more: Partial<DrunkDeerModel> = {},
+) =>
+  ({
+    brand: DRUNKDEER,
+    vendorId: VENDOR,
+    productId,
+    model,
+    drawing,
+    matrixLayer: 0,
+    sleep: 'none',
+    ...more,
+  }) satisfies DrunkDeerModel;
+const np = (
+  productId: number,
+  model: string,
+  drawing: string,
+  more: Partial<DrunkDeerModel> = {},
+) =>
+  ({
+    brand: NUPHY,
+    vendorId: VENDOR,
+    productId,
+    model,
+    drawing,
+    matrixLayer: 4,
+    ...more,
+  }) satisfies DrunkDeerModel;
 
 /**
- * DrunkDeer Antler (`drunkdeer-antler.com`) and NuPhyIO U1 (`drive.nuphy.io`) Hall-effect
- * keyboards sharing the `0x55/0xAA` 64-byte Interrupt OUT/IN protocol (VID `0x19F5` / `0x352D` / `0x1A81`).
+ * Keyboards with magnetic switches that speak this protocol: DrunkDeer's 19F5 series and NuPhy's HE
+ * series run the same firmware family (both makers' web apps list these numbers).
+ *
+ * The keyboards show up under other numbers while they wait for new firmware (DrunkDeer AF12, AF16,
+ * AF26, AF3A, AF3C, AF49). Those are left out on purpose: nothing may be sent to them.
  */
 export const DRUNKDEER_MODELS: readonly DrunkDeerModel[] = [
-  // DrunkDeer Antler v2 / 8K series (VID 0x19F5)
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x19f5,
-    productId: 0xfb3e,
-    model: 'A75 Ultra',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x19f5,
-    productId: 0xaf12,
-    model: 'A75 Ultra (wired)',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x19f5,
-    productId: 0xfb5e,
-    model: 'A75 Master',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x19f5,
-    productId: 0xaf3c,
-    model: 'A75 Master (wired)',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x19f5,
-    productId: 0xfb5c,
-    model: 'A75 Pro',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x19f5,
-    productId: 0xaf3a,
-    model: 'A75 Pro (wired)',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x19f5,
-    productId: 0xfb63,
-    model: 'A75 Pro (rev 2)',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x19f5,
-    productId: 0xaf49,
-    model: 'A75 Pro (rev 2 wired)',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x19f5,
-    productId: 0xfb7b,
-    model: 'A75 Air',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x19f5,
-    productId: 0xfb50,
-    model: 'X60 Future',
-    usagePage: 0xff00,
-    layoutId: 'rk-c60',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x19f5,
-    productId: 0xaf26,
-    model: 'X60 Future (wired)',
-    usagePage: 0xff00,
-    layoutId: 'rk-c60',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x19f5,
-    productId: 0xfb42,
-    model: 'X60 HE',
-    usagePage: 0xff00,
-    layoutId: 'rk-c60',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x19f5,
-    productId: 0xaf16,
-    model: 'X60 HE (wired)',
-    usagePage: 0xff00,
-    layoutId: 'rk-c60',
-  },
-  // DrunkDeer Classic Antler series (VID 0x352D / 0x1A81)
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x352d,
-    productId: 0x2382,
-    model: 'A75',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x352d,
-    productId: 0x2383,
-    model: 'A75 (rev 2)',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x352d,
-    productId: 0x2384,
-    model: 'G65',
-    usagePage: 0xff00,
-    layoutId: 'dareu-cool68',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x352d,
-    productId: 0x2386,
-    model: 'G60',
-    usagePage: 0xff00,
-    layoutId: 'rk-c60',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x352d,
-    productId: 0x2387,
-    model: 'A75 Pro (classic)',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x352d,
-    productId: 0x238f,
-    model: 'G75',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x352d,
-    productId: 0x2390,
-    model: 'A75 Ultra (classic)',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x352d,
-    productId: 0x2391,
-    model: 'G60 / G65 (rev 2)',
-    usagePage: 0xff00,
-    layoutId: 'dareu-cool68',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x352d,
-    productId: 0x2394,
-    model: 'A75 / G75 Series',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x352d,
-    productId: 0x23b3,
-    model: 'A75 / G75 (rev 3)',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x352d,
-    productId: 0x23b4,
-    model: 'A75 / G75 (rev 4)',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x352d,
-    productId: 0x23b5,
-    model: 'A75 / G75 (rev 5)',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x352d,
-    productId: 0x23b6,
-    model: 'A75 / G75 (rev 6)',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'DrunkDeer',
-    vendorId: 0x1a81,
-    productId: 0x2094,
-    model: 'DrunkDeer HE Series',
-    usagePage: 0xff00,
-    layoutId: 'drunkdeer-a75',
-  },
-  // NuPhyIO U1 Hall-Effect keyboards (drive.nuphy.io, VID 0x19F5, usagePage 0x01 usage 0x00)
-  {
-    brand: 'NuPhy',
-    vendorId: 0x19f5,
-    productId: 0xfe70,
-    model: 'Field75 HE',
-    usagePage: 0x01,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'NuPhy',
-    vendorId: 0x19f5,
-    productId: 0x6132,
-    model: 'Field75 HE V2',
-    usagePage: 0x01,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'NuPhy',
-    vendorId: 0x19f5,
-    productId: 0xfee0,
-    model: 'Air60 HE',
-    usagePage: 0x01,
-    layoutId: 'rk-c60',
-  },
-  {
-    brand: 'NuPhy',
-    vendorId: 0x19f5,
-    productId: 0x6120,
-    model: 'Air75 HE',
-    usagePage: 0x01,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'NuPhy',
-    vendorId: 0x19f5,
-    productId: 0x6112,
-    model: 'Halo65 HE',
-    usagePage: 0x01,
-    layoutId: 'dareu-cool68',
-  },
-  {
-    brand: 'NuPhy',
-    vendorId: 0x19f5,
-    productId: 0x6113,
-    model: 'Halo65 HE Pro',
-    usagePage: 0x01,
-    layoutId: 'dareu-cool68',
-  },
-  {
-    brand: 'NuPhy',
-    vendorId: 0x19f5,
-    productId: 0x6100,
-    model: 'Gem80 HE',
-    usagePage: 0x01,
-    layoutId: 'drunkdeer-a75',
-  },
-  {
-    brand: 'NuPhy',
-    vendorId: 0x19f5,
-    productId: 0x6130,
-    model: 'BH65 HE',
-    usagePage: 0x01,
-    layoutId: 'dareu-cool68',
-  },
-  {
-    brand: 'NuPhy',
-    vendorId: 0x19f5,
-    productId: 0xa011,
-    model: 'WH80',
-    usagePage: 0x01,
-    layoutId: 'drunkdeer-a75',
-  },
+  dd(0xfb3e, 'A75 Ultra', 'a75'),
+  dd(0xfb5e, 'A75 Master', 'a75-master'),
+  dd(0xfb5c, 'A75 Pro', 'a75'),
+  dd(0xfb63, 'A75 Pro (second version)', 'a75'),
+  dd(0xfb7b, 'A75 Air', 'a75-air', { zones: [LOGO, SIDE] }),
+  dd(0xfb50, 'X60 Future', 'x60-future', { zones: [LOGO, SIDE] }),
+  dd(0xfb42, 'X60 HE', 'x60-he'),
+  np(0xfee0, 'Air60 HE', 'Air60HE', {
+    zones: [NUPHY_SIDE],
+    oldUntil: 109,
+    sleepFrom: 113,
+    repeatFrom: 115,
+  }),
+  np(0x6120, 'Air75 HE', 'Air75HE', { zones: [NUPHY_SIDE], sleepFrom: 105, repeatFrom: 108 }),
+  np(0xfe70, 'Field75 HE', 'Field75HE', {
+    zones: [NUPHY_SIDE],
+    oldUntil: 205,
+    sleepFrom: 206,
+    repeatFrom: 208,
+  }),
+  np(0x6132, 'Field75 HE V2', 'Field75HEV2', { zones: [NUPHY_SIDE], repeatFrom: 0 }),
+  np(0x6112, 'Halo65 HE', 'Halo65HE', {
+    matrixLayer: 0,
+    zones: [NUPHY_SIDE, NUPHY_STRIP],
+    oldUntil: 113,
+    sleepFrom: 115,
+    repeatFrom: 117,
+  }),
+  np(0x6113, 'Halo65 HE Pro', 'Halo65HE', { repeatFrom: 0 }),
+  np(0x6130, 'BH65 HE', 'BH65HE', { zones: [NUPHY_STRIP, NUPHY_SIDE], repeatFrom: 104 }),
+  np(0x6100, 'Gem80 HE', 'Gem80HE', { zones: [NUPHY_SIDE] }),
+  np(0xa011, 'WH80', 'WH80', {
+    matrixLayer: 0,
+    zones: [{ ...NUPHY_SIDE, name: 'Front light' }],
+    sleep: 'block',
+    repeatFrom: 0,
+  }),
+  np(0x6131, 'Type 2nd', 'Type2nd', { sleep: 'none', repeatFrom: 0 }),
 ];
 
-export function drunkDeerModel(vendorId: number, productId: number): DrunkDeerModel | undefined {
-  return DRUNKDEER_MODELS.find((m) => m.vendorId === vendorId && m.productId === productId);
-}
+export const drunkDeerModel = (vendorId: number, productId: number): DrunkDeerModel | undefined =>
+  DRUNKDEER_MODELS.find((m) => m.vendorId === vendorId && m.productId === productId);
+
+/** Numbers of the same keyboards while they wait for new firmware. */
+export const UPDATE_MODE_IDS: readonly number[] = [0xaf12, 0xaf16, 0xaf26, 0xaf3a, 0xaf3c, 0xaf49];
+export const isUpdateMode = (vendorId: number, productId: number): boolean =>
+  vendorId === VENDOR && UPDATE_MODE_IDS.includes(productId);

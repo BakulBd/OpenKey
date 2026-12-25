@@ -10,6 +10,10 @@ import { Status, crc } from './driver.js';
 export class RazerSimulator {
   readonly device: MockHidDevice;
   brightness = 200;
+  reads = 0;
+  activeProfile: number | null = 1;
+  battery: number | null = 255;
+  charging: boolean | null = false;
   effect: number[] = [];
   readonly frame = new Map<number, number[]>();
   readonly commands: Uint8Array[] = [];
@@ -56,6 +60,7 @@ export class RazerSimulator {
             this.answer = this.handle(d);
           },
           onFeatureGet: () => {
+            this.reads++;
             if (this.busyOnce) {
               this.busyOnce = false;
               const busy = this.answer.slice();
@@ -75,13 +80,23 @@ export class RazerSimulator {
     const [cls, id] = [d[6]!, d[7]!];
     const args = [...d.subarray(8, 8 + d[5]!)];
     if (cls === 0x00 && id === 0x81) r.set([1, 4], 8);
-    else if ((cls === 0x0f && id === 0x84) || (cls === 0x03 && id === 0x83))
+    else if (cls === 0x05 && id === 0x84) {
+      if (this.activeProfile === null) r[0] = Status.FAILED;
+      else r[8] = this.activeProfile;
+    } else if (cls === 0x07 && (id === 0x80 || id === 0x84)) {
+      const value = id === 0x80 ? this.battery : this.charging;
+      if (value === null) r[0] = Status.FAILED;
+      else r[9] = Number(value);
+    } else if ((cls === 0x0f && id === 0x84) || (cls === 0x03 && id === 0x83))
       r[10] = this.brightness;
     else if ((cls === 0x0f && id === 0x04) || (cls === 0x03 && id === 0x03))
       this.brightness = args[2]!;
     else if ((cls === 0x0f && id === 0x02) || (cls === 0x03 && id === 0x0a)) this.effect = args;
-    else if (cls === 0x0f && id === 0x03) this.frame.set(args[2]!, args.slice(5));
-    else if (cls === 0x03 && id === 0x0b) this.frame.set(args[1]!, args.slice(4));
+    else if (cls === 0x0f && id === 0x03)
+      this.frame.set(args[2]!, args.slice(5, 5 + 3 * (args[4]! + 1)));
+    else if (cls === 0x03 && id === 0x0b)
+      this.frame.set(args[1]!, args.slice(4, 4 + 3 * (args[3]! + 1)));
+    else if (cls === 0x03 && id === 0x0c) this.frame.set(0, args.slice(2, 2 + 3 * (args[1]! + 1)));
     else r[0] = Status.UNSUPPORTED;
     r[88] = crc(r);
     return r;

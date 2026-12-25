@@ -5,6 +5,7 @@ import { CoolerMasterDriver } from './driver.js';
 
 export { CoolerMasterDriver };
 export * from './simulator.js';
+export * from './v3.js';
 
 const report = (r: HidReportInfo) => r.reportId === 0 && r.size === 64;
 
@@ -25,6 +26,7 @@ const direct = defineDirect({
   limitations: [
     'Use the vendor software for key maps and macros.',
     'JIS keyboards and ISO keyboards without a known ISO map use the ANSI layout.',
+    'MasterKeys Pro L White has white LEDs and uses the brightest RGB channel for intensity.',
   ],
   make: (group, iface, model, opts) => {
     const board = boards.find((b) => b.model === model)!;

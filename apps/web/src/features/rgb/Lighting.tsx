@@ -25,6 +25,8 @@ export default function Lighting() {
         navigationMode(device.caps.lightZones) === 'show' ? 'zones' : null,
       ].filter(Boolean) as Tab[])
     : [];
+  // Some keyboards light up in wide zones: then the drawing shows zones and no keys.
+  const zonesOnly = device?.driver.getLayout()?.keys.every((k) => !k.usage);
   const [tab, setTab] = useState<Tab>(() =>
     readRoute() === 'perkey' && tabs.includes('perkey') ? 'perkey' : (tabs[0] ?? 'effects'),
   );
@@ -53,9 +55,9 @@ export default function Lighting() {
               }}
             >
               {t(
-                x === 'perkey'
+                x === 'perkey' && !zonesOnly
                   ? 'nav.perkey'
-                  : x === 'zones'
+                  : x !== 'effects'
                     ? 'feature.lightZones'
                     : 'rgb.effects',
               )}

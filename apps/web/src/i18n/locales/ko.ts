@@ -35,7 +35,6 @@ const m: Partial<Messages> = {
   'nav.lab': '연구 랩',
   'nav.compat': '호환성',
   'nav.settings': '설정',
-  'nav.research': '연구 중',
   'dev.none': '연결된 키보드 없음',
   'dev.unnamed': '이름 없는 HID 장치',
   'dev.fw': '펌웨어 {v}',

@@ -1,7 +1,7 @@
-import { Evidence, TimeoutError } from '@openkey/core';
-import type { DeviceInfo, Rgb } from '@openkey/core';
+import { Evidence, PLANE_DIRECTIONS, TimeoutError, planeDirection } from '@openkey/core';
+import type { DeviceInfo, EffectDescriptor, Rgb, RgbConfig } from '@openkey/core';
 import type { HidDeviceGroup, HidInterfaceInfo } from '@openkey/hid';
-import { DirectLightingDriver } from '../common/direct-lighting.js';
+import { DirectLightingDriver, FIRST_BUILT_IN } from '../common/direct-lighting.js';
 import { Mutex } from '../common/mutex.js';
 import type { DriverOpts } from '../oem-direct/protocols.js';
 import { mapping, source } from './boards.js';
@@ -42,6 +42,38 @@ const init: Record<string, Uint8Array[]> = {
   MK850: [magic(10)],
 };
 
+// The shared speed slider runs from slow to fast, even for descending wire ranges.
+const whiteModes: [string, number, number, number][] = [
+  ['Static', 0, 0, 1],
+  ['Breathing', 0x46, 0x27, 1],
+  ['Spectrum Cycle', 0x96, 0x68, 0],
+  ['Reactive', 0x3c, 0x2f, 2],
+  ['Rainbow Wave', 0x48, 0x2a, 1],
+  ['Ripple Effect', 0x96, 0x62, 2],
+  ['Cross', 0x2a, 0x48, 2],
+  ['Raindrops', 0x40, 0x08, 2],
+  ['Starfield', 0x46, 0x32, 2],
+  ['Snake', 0x48, 0x2a, 0],
+];
+
+const whiteEffects: EffectDescriptor[] = whiteModes.map(([name, , , count], code) => ({
+  id: FIRST_BUILT_IN + code,
+  name,
+  controls: {
+    color: count > 0,
+    color2: count === 2,
+    colorful: code === 5,
+    brightness: false,
+    speed: code !== 0,
+    direction: code === 4 ? [...PLANE_DIRECTIONS] : [],
+  },
+}));
+
+function white(c?: Rgb) {
+  const value = c ? Math.max(c.r, c.g, c.b) : 0;
+  return [value, value, value];
+}
+
 export class CoolerMasterDriver extends DirectLightingDriver {
   private readonly wire = new Mutex();
   private version: string | null = null;
@@ -66,6 +98,9 @@ export class CoolerMasterDriver extends DirectLightingDriver {
         canRelease: true,
         releaseOnDisconnect: true,
         solidExtras: board.otherLeds,
+        ...(group.identity.productId === 0x0047
+          ? { effects: whiteEffects, speed: { min: 0, max: 100 } }
+          : {}),
       },
       opts,
     );
@@ -127,8 +162,29 @@ export class CoolerMasterDriver extends DirectLightingDriver {
     await this.exchange(packet(0x41, 0));
   }
 
+  protected override async sendEffect(c: RgbConfig) {
+    const code = c.effect - FIRST_BUILT_IN;
+    const [, slow, fast, colors] = whiteModes[code]!;
+    const speed = Math.round(slow + ((fast - slow) * c.speed) / 100);
+    const direction = { left: 0, right: 4, up: 6, down: 2 }[planeDirection(c.direction)];
+    const p = packet(0x51, 0x2c, 0, 0, code);
+    p.fill(255, 8);
+    if (code !== 0) p.set([speed, 0, 255], 5);
+    if (code === 4) p[6] = direction;
+    if (code === 5 && c.colorful) p[6] = 0x80;
+    if (code === 7) p.set([0x6a, 0, speed], 5);
+    if (code === 8) p[7] = 0x10;
+    p.set(white(colors ? c.color : undefined), 10);
+    p.set(white(colors === 2 ? c.color2 : undefined), 13);
+    await this.exchange(packet(0x41, 1), packet(0x51, 0x28, 0, 0, code), p);
+  }
+
   protected override async sendFrame(frame: Rgb[]) {
-    const rgb = Uint8Array.from(frame.flatMap(({ r, g, b }) => [r, g, b]));
+    const rgb = Uint8Array.from(
+      this.group.identity.productId === 0x0047
+        ? frame.flatMap((c) => white(c))
+        : frame.flatMap(({ r, g, b }) => [r, g, b]),
+    );
     const packets: Uint8Array[] = [];
     if (this.board.gen === 1) {
       for (let i = 0; i < 8; i++) {

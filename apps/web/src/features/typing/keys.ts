@@ -35,18 +35,6 @@ const FINGER_OF = new Map<string, Finger>(
 );
 export const fingerOf = (code: string): Finger | undefined => FINGER_OF.get(code);
 
-/** Where each finger rests; everything else is a short trip from here and back. */
-const HOME: Partial<Record<Finger, string>> = {
-  'left-little': 'KeyA',
-  'left-ring': 'KeyS',
-  'left-middle': 'KeyD',
-  'left-index': 'KeyF',
-  'right-index': 'KeyJ',
-  'right-middle': 'KeyK',
-  'right-ring': 'KeyL',
-  'right-little': 'Semicolon',
-};
-
 const ROW_CODES = [
   'Backquote Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal',
   'KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft BracketRight Backslash',
@@ -54,19 +42,6 @@ const ROW_CODES = [
   'KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash',
 ].map((r) => r.split(' '));
 export const TYPING_CODES = ROW_CODES.flat();
-
-/** How far a finger leaves its resting key, in keys: right and down are positive. */
-export function reach(code: string): { across: number; down: number } {
-  if (code.startsWith('Shift')) return { across: code === 'ShiftLeft' ? -1 : 1.5, down: 1 };
-  const home = HOME[fingerOf(code) ?? 'left-thumb'];
-  const at = (c: string) => {
-    const row = ROW_CODES.findIndex((r) => r.includes(c));
-    return row < 0 ? null : { row, column: ROW_CODES[row]!.indexOf(c) - (row === 0 ? 1 : 0) };
-  };
-  const a = at(code);
-  const b = home ? at(home) : null;
-  return a && b ? { across: a.column - b.column, down: a.row - b.row } : { across: 0, down: 0 };
-}
 
 /** Plain and shifted characters per row; `□` marks accents that wait for a second key. */
 type Rows = readonly [plain: string, shifted: string][];

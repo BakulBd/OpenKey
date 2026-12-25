@@ -35,7 +35,6 @@ const m: Partial<Messages> = {
   'nav.lab': '研究实验室',
   'nav.compat': '兼容性',
   'nav.settings': '设置',
-  'nav.research': '研究中',
   'dev.none': '未连接键盘',
   'dev.unnamed': '未命名 HID 设备',
   'dev.fw': '固件 {v}',

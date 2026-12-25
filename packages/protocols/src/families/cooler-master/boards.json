@@ -3,6 +3,14 @@
   "vendorId": "0x2516",
   "boards": [
     {
+      "model": "MasterKeys Pro L White",
+      "gen": 1,
+      "productIds": ["0x0047"],
+      "size": "tkl",
+      "leds": "Esc=96 F1=97 F2=98 F3=99 F4=104 F5=105 F6=106 F7=112 F8=113 F9=114 F10=67 F11=68 F12=69 PrtSc=102 ScrLk=103 Pause=107 `=0 1=1 2=8 3=9 4=16 5=17 6=24 7=25 8=32 9=33 0=40 -=41 ==48 Backspace=49 Ins=56 Home=57 PgUp=64 Tab=2 Q=3 W=10 E=11 R=18 T=19 Y=26 U=27 I=34 O=35 P=42 [=43 ]=50 \\=51 Del=58 End=59 PgDn=66 Caps=4 A=5 S=12 D=13 F=20 G=21 H=28 J=29 K=36 L=37 ;=44 '=45 Enter=52 LShift=6 Z=7 X=14 C=15 V=22 B=23 N=30 M=31 ,=38 .=39 /=46 RShift=47 Up=61 LCtrl=91 LWin=90 LAlt=92 Space=93 RAlt=94 Fn=60 Menu=95 RCtrl=54 Left=63 Down=62 Right=70",
+      "iso": "ISO#=89 ISO\\=100"
+    },
+    {
       "model": "MasterKeys Pro L RGB",
       "gen": 1,
       "productIds": ["0x003B"],

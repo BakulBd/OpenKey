@@ -70,16 +70,20 @@ const EDITORS: readonly Group[] = [
     count: (e) => brand('Attack Shark')(e) || (e.family === 'royuan' && !brand('AJAZZ')(e)),
     marks: '●●●●◐·',
   },
-  { keyboards: '**DrunkDeer** A75, G60, G65, G75', count: brand('DrunkDeer'), marks: '·●●·●·' },
+  {
+    keyboards: '**DrunkDeer** A75, A75 Pro, X60, G60, G65, G75',
+    count: brand('DrunkDeer'),
+    marks: '●●●◐●·',
+  },
   {
     keyboards: '**MADLIONS** MAD60, MAD68, FIRE68, Z60 …',
     count: brand('MADLIONS'),
     marks: '●●●·●·',
   },
   {
-    keyboards: '**NuPhy** Air, Halo and Field, HE and VIA models',
+    keyboards: '**NuPhy** Air, Halo, Field, Kick75 and Node: HE, web-app and VIA models',
     count: brand('NuPhy'),
-    marks: '◐●◐◐◐·',
+    marks: '●●◐●◐·',
   },
   { keyboards: '**AULA** F75, F87, F99, F108, WIN60 HE …', count: brand('AULA'), marks: '◐●◐◐◐◐' },
   {
@@ -128,6 +132,15 @@ const LIGHTING: readonly [string, ...string[]][] = [
   ['Alienware'],
   ['XPG'],
   ['HYTE'],
+  ['MSI'],
+  ['AOC'],
+  ['Cougar'],
+  ['EVGA'],
+  ['Das Keyboard'],
+  ['GaiZhongGai'],
+  ['Lenovo Legion', 'Lenovo'],
+  ['Red Square'],
+  ['Skyloong'],
   ['A4Tech Bloody', 'A4Tech'],
 ];
 

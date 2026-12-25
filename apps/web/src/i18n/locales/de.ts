@@ -35,7 +35,6 @@ const m: Partial<Messages> = {
   'nav.lab': 'Forschungslabor',
   'nav.compat': 'Kompatibilität',
   'nav.settings': 'Einstellungen',
-  'nav.research': 'Forschung',
   'dev.none': 'Keine Tastatur verbunden',
   'dev.unnamed': 'Unbenanntes HID-Gerät',
   'dev.fw': 'FW {v}',

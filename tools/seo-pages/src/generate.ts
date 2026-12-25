@@ -531,7 +531,8 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
               <tr><td><a href="/brands/ajazz/">AJAZZ HE (AK680 MAX / PRO, AK820 MAX HE, ALUX, AK980 MAX)</a></td><td><a href="/protocols/sonix-aa55/">sonix-aa55</a></td><td>Per-key actuation, Rapid Trigger, Continuous RT, 1000–8000 Hz polling, macros, RGB</td></tr>
               <tr><td><a href="/brands/monsgeek/">Akko &amp; MonsGeek HE / TMR (FUN60, M1 V5 TMR)</a></td><td><a href="/protocols/royuan/">royuan</a></td><td>ROYUAN gen2 / RY5088 magnetism commands (0xE5/0x65), RGB, keymaps</td></tr>
               <tr><td><a href="/brands/dareu/">Dareu COOL 68 HE</a></td><td><a href="/protocols/by-tech-v3/">by-tech-v3</a></td><td>Actuation, Rapid Trigger, 1000–8000 Hz polling, 19 RGB effects, Per-Key RGB, 3 layers, 16 macros</td></tr>
-              <tr><td><a href="/brands/drunkdeer/">DrunkDeer &amp; NuPhy HE (36 USB IDs)</a></td><td><a href="/protocols/drunkdeer/">drunkdeer</a></td><td>Per-key actuation, Rapid Trigger, RGB &amp; per-key lighting</td></tr>
+              <tr><td><a href="/brands/drunkdeer/">DrunkDeer A75, A75 Pro, X60</a> &amp; <a href="/brands/nuphy/">NuPhy HE</a></td><td><a href="/protocols/drunkdeer/">drunkdeer</a></td><td>Per-key actuation, Rapid Trigger, dead zones, SOCD, tap-hold, key maps, macros, per-key lighting</td></tr>
+              <tr><td><a href="/brands/drunkdeer/">DrunkDeer first series (A75, G75, G65, G60)</a></td><td><a href="/protocols/drunkdeer-classic/">drunkdeer-classic</a></td><td>Per-key actuation, Rapid Trigger, key maps, per-key lighting</td></tr>
               <tr><td><a href="/protocols/hmk/">libhmk Open-Source HE Firmware</a></td><td><a href="/protocols/hmk/">hmk</a></td><td>Dynamic layout, keymaps, per-key actuation, Rapid Trigger</td></tr>
             </tbody>
           </table>

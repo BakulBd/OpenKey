@@ -15,6 +15,8 @@ import { roccatVulcanProtocol } from './families/roccat-vulcan/protocol.js';
 import { fnaticStreakProtocol } from './families/fnatic-streak/protocol.js';
 import { mountainEverestProtocol } from './families/mountain/protocol.js';
 import { drunkDeerProtocol } from './families/drunkdeer/protocol.js';
+import { drunkDeerClassicProtocol } from './families/drunkdeer-classic/protocol.js';
+import { nuPhyU1Protocol } from './families/nuphy-u1/protocol.js';
 import { royuanProtocol } from './families/royuan/protocol.js';
 import { rkClassicProtocol } from './families/rk-classic/protocol.js';
 import { sparkLinkProtocol } from './families/sparklink/protocol.js';
@@ -49,8 +51,26 @@ import {
 } from './families/oem-direct/hyperx.js';
 import { hyteKeebTklProtocol } from './families/oem-direct/hyte-keeb.js';
 import { xpgSummonerProtocol } from './families/oem-direct/xpg-summoner.js';
-import { coolerMasterProtocol } from './families/cooler-master/index.js';
+import { coolerMasterProtocol, coolerMasterV3Protocol } from './families/cooler-master/index.js';
 import { steelSeriesProtocol } from './families/oem-direct/steelseries.js';
+import {
+  steelseriesApex3Protocol,
+  steelseriesApex3TklProtocol,
+  steelseriesApexOgProtocol,
+  steelseriesM750Protocol,
+} from './families/oem-direct/steelseries-zones.js';
+import { hyperxEliteRgbProtocol } from './families/oem-direct/hyperx-elite-rgb.js';
+import { msiGk30Protocol } from './families/oem-direct/msi-gk30.js';
+import { corsairK55XtProtocol } from './families/oem-direct/corsair-k55-xt.js';
+import { aocGk500Protocol } from './families/oem-direct/aoc-gk500.js';
+import { cougar700kProtocol } from './families/oem-direct/cougar-700k.js';
+import { dasKeyboardProtocol } from './families/oem-direct/das-keyboard.js';
+import { redSquareKeyroxProtocol } from './families/oem-direct/red-square.js';
+import { evgaProtocol } from './families/oem-direct/evga.js';
+import { lenovoK500Protocol, lenovoK510Protocol } from './families/oem-direct/lenovo-legion.js';
+import { skyloongGk104Protocol } from './families/oem-direct/skyloong-gk104.js';
+import { asusSagarisProtocol } from './families/oem-direct/asus-sagaris.js';
+import { gaizhonggaiProtocol } from './families/oem-direct/gaizhonggai.js';
 import { logitechProtocol } from './families/logitech-hidpp/protocol.js';
 import type { ProtocolDefinition } from './registry.js';
 import { kaleidoscopeProtocol } from './families/kaleidoscope/protocol.js';
@@ -81,6 +101,8 @@ export * as roccatVulcan from './families/roccat-vulcan/index.js';
 export * as fnaticStreak from './families/fnatic-streak/index.js';
 export * as mountain from './families/mountain/index.js';
 export * as drunkDeer from './families/drunkdeer/index.js';
+export * as drunkDeerClassic from './families/drunkdeer-classic/index.js';
+export * as nuPhyU1 from './families/nuphy-u1/index.js';
 export * as via from './families/via/index.js';
 export * as royuan from './families/royuan/index.js';
 export * as rkClassic from './families/rk-classic/index.js';
@@ -135,6 +157,8 @@ export function createDefaultRegistry(): ProtocolRegistry {
     .register(fnaticStreakProtocol)
     .register(mountainEverestProtocol)
     .register(drunkDeerProtocol)
+    .register(drunkDeerClassicProtocol)
+    .register(nuPhyU1Protocol)
     .register(royuanProtocol)
     .register(rkClassicProtocol)
     .register(sparkLinkProtocol)
@@ -166,7 +190,25 @@ export function createDefaultRegistry(): ProtocolRegistry {
     .register(xpgSummonerProtocol)
     .register(hyteKeebTklProtocol)
     .register(coolerMasterProtocol)
+    .register(coolerMasterV3Protocol)
     .register(steelSeriesProtocol)
+    .register(steelseriesApex3Protocol)
+    .register(steelseriesApex3TklProtocol)
+    .register(steelseriesApexOgProtocol)
+    .register(steelseriesM750Protocol)
+    .register(hyperxEliteRgbProtocol)
+    .register(msiGk30Protocol)
+    .register(corsairK55XtProtocol)
+    .register(aocGk500Protocol)
+    .register(cougar700kProtocol)
+    .register(dasKeyboardProtocol)
+    .register(redSquareKeyroxProtocol)
+    .register(evgaProtocol)
+    .register(lenovoK500Protocol)
+    .register(lenovoK510Protocol)
+    .register(skyloongGk104Protocol)
+    .register(asusSagarisProtocol)
+    .register(gaizhonggaiProtocol)
     .register(logitechProtocol);
   for (const p of SIGNATURE_ADAPTERS) r.plan(p);
   return r;

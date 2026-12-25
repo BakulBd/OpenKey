@@ -136,11 +136,18 @@ const DEMOS: Record<
   'corsair-k100': (p) => ({ group: new p.corsair.CorsairBragiSimulator().device.group() }),
   'asus-azoth': (p) => ({ group: new p.asusRog.AsusRogSimulator().device.group() }),
   'drunkdeer-a75': (p) => ({ group: new p.drunkDeer.DrunkDeerSimulator().device.group() }),
+  'drunkdeer-g65': (p) => ({
+    group: new p.drunkDeerClassic.DrunkDeerClassicSimulator([11, 2, 1], 36, {
+      vendorId: 0x352d,
+      productId: 0x2384,
+      productName: 'DrunkDeer G65',
+    }).device.group(),
+  }),
+  'nuphy-air75-v3': (p) => ({ group: new p.nuPhyU1.NuPhyU1Simulator().device.group() }),
   'nuphy-air60he': (p) => ({
     group: new p.drunkDeer.DrunkDeerSimulator(
       { vendorId: 0x19f5, productId: 0xfee0, productName: 'NuPhy Air60 HE' },
-      0x01,
-      0x00,
+      '115',
     ).device.group(),
   }),
   'monsgeek-fun60': (p) => royuanBoard(p, 2305, 0x502f),
@@ -153,6 +160,18 @@ const DEMOS: Record<
   'hyperx-origins-60': (p) => ({
     group: p.oemDirect.hyperxAlloyOrigins60Simulator().device.group(),
   }),
+  'corsair-k55-xt': (p) => ({ group: p.oemDirect.corsairK55XtSimulator().device.group() }),
+  'cougar-700k': (p) => ({ group: p.oemDirect.cougar700kSimulator().device.group() }),
+  'steelseries-apex3': (p) => ({ group: p.oemDirect.steelseriesZonesSimulator().device.group() }),
+  'msi-gk30': (p) => ({ group: p.oemDirect.msiGk30Simulator().device.group() }),
+  'cooler-master-mk721': (p) => ({
+    group: p.coolerMaster.createCoolerMasterV3Simulator().device.group(),
+  }),
+  'evga-z20': (p) => ({ group: p.oemDirect.evgaSimulator(0x260a).device.group() }),
+  'lenovo-k500': (p) => ({ group: p.oemDirect.lenovoK500Simulator().device.group() }),
+  'skyloong-gk104': (p) => ({ group: p.oemDirect.skyloongGk104Simulator().device.group() }),
+  'red-square-keyrox': (p) => ({ group: p.oemDirect.createKeyroxSimulator().device.group() }),
+  'gaizhonggai-68': (p) => ({ group: p.oemDirect.gaizhonggaiSimulator().device.group() }),
   'hyte-keeb-tkl': (p) => ({ group: p.oemDirect.hyteKeebTklSimulator().device.group() }),
   'endorfy-omnis': (p) => ({ group: new p.evision.EVisionV2Simulator().device.group() }),
   'cooler-master-mk750': (p) => ({

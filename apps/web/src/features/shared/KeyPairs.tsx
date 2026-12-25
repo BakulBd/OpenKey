@@ -22,6 +22,8 @@ interface PairSetting {
 interface PairHost {
   /** False on boards of a family that has pairs in general. */
   readonly socdPairs?: boolean;
+  /** Where the keyboard has fewer than all four. */
+  readonly socdModes?: readonly PairMode[];
   /** Absent when the keyboard cannot report its pairs. */
   getSocdPairs?: () => Promise<PairSetting[]>;
   setSocdPair?: (a: number, b: number, mode: PairMode | 'off') => Promise<void>;
@@ -152,7 +154,7 @@ export function KeyPairs({
         ))}
         <Field label={t('act.socd.mode')}>
           <select value={mode} onChange={(e) => setMode(e.target.value as PairMode)}>
-            {MODES.map((m) => (
+            {(host.socdModes ?? MODES).map((m) => (
               <option key={m} value={m}>
                 {t(MODE_LABEL[m])}
               </option>
