@@ -51,6 +51,8 @@ export interface ByTechModel {
   /** Effect the vendor configuration selects by default (`DefLedIndex`). */
   defaultEffect?: number;
   brightnessMax: number;
+  /** A real one did not keep a change and stopped answering until it was plugged in again. */
+  readOnly?: boolean;
   /**
    * USB product IDs the identity is trusted on. RK's codes are generic (`a,0,0,0,0,0`), so an RK
    * entry is used only on the USB ID its code was published for.
@@ -88,6 +90,28 @@ const fw24 = (
 
 const F75_TABLES = ['f75', 'f75-fn59', 'f75-iso'] as const;
 
+/** Existing editor limit for a page taught by the owner, without a model effect list. */
+export const LEARNED_BRIGHTNESS_MAX = 5;
+
+function rebrand(identity: string, brand: string, model: string, source: string): ByTechModel {
+  return {
+    identity,
+    brand,
+    model,
+    layoutId: 'aula-keys',
+    pageLayout: null,
+    effects: null,
+    brightnessMax: LEARNED_BRIGHTNESS_MAX,
+    productIds: [0x010c],
+    source,
+  };
+}
+
+const k686 = (identity: string, source: string): ByTechModel => ({
+  ...rebrand(identity, 'Redragon', 'K686 Eisa Pro', source),
+  readOnly: true,
+});
+
 export const BY_TECH_MODELS: readonly ByTechModel[] = [
   fw24('03 00 00 00 00 cd', 'AULA', 'F75', 9, F75_TABLES),
   fw24('03 00 00 00 00 e1', 'AULA', 'F75 Wired', 9, F75_TABLES),
@@ -105,6 +129,7 @@ export const BY_TECH_MODELS: readonly ByTechModel[] = [
     source: 'leisiji/AulaSofwareLinux (MIT) README model table',
   },
   fw24('03 00 00 00 03 4d', 'AJAZZ', 'AK870 V2 (wired)', 4, ['ak870-v2']),
+  k686('03 00 00 00 01 20', 'Redragon KB.ini and a K686 read by Redragon-Control'),
   {
     identity: '0a 00 00 00 00 00',
     brand: 'RK',
@@ -159,13 +184,30 @@ export const BY_TECH_MODELS: readonly ByTechModel[] = [
 export const identityHex = (b: Uint8Array): string =>
   Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(' ');
 
+/** Keep the actual six bytes for storage even when only the suffix identifies the model. */
+function modelFor010cSuffix(identity: Uint8Array): ByTechModel | undefined {
+  if (identity.length !== 6) return undefined;
+  const hex = identityHex(identity);
+  const source = 'OpenRGB model code suffix on 258A:010C';
+  switch (identity[5]) {
+    case 0xbe:
+      return rebrand(hex, 'Kreo', 'Swarm', source);
+    case 0xa3:
+      return rebrand(hex, 'LEOBOG', 'Hi75C Pro', source);
+    case 0x05:
+      return k686(hex, source);
+  }
+  return undefined;
+}
+
 export function modelFor(identity: Uint8Array, productId?: number): ByTechModel | undefined {
   const hex = identityHex(identity);
-  return BY_TECH_MODELS.find(
+  const exact = BY_TECH_MODELS.find(
     (m) =>
       m.identity === hex &&
       (!m.productIds || (productId !== undefined && m.productIds.includes(productId))),
   );
+  return exact ?? (productId === 0x010c ? modelFor010cSuffix(identity) : undefined);
 }
 
 /** `ui index, hw effect, speed, brightness, direction, random, colour` rows shared by every Fw=24 profile. */

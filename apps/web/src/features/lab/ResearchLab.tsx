@@ -160,32 +160,34 @@ function Evidence() {
                 </div>
               </dl>
               {c.probe && c.probe.steps.length > 0 && (
-                <table className="tbl small mono-cells">
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('lab.evidence.step')}</th>
-                      <th scope="col">{t('overview.col.status')}</th>
-                      <th scope="col">{t('lab.evidence.answer')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {c.probe.steps.map((st, i) => (
-                      <tr key={i}>
-                        <td>{st.name}</td>
-                        <td>{st.status}</td>
-                        <td className="wrap-any">
-                          {st.detail}
-                          {st.raw && (
-                            <div className="muted">
-                              {st.raw.slice(0, 48)}
-                              {st.raw.length > 48 ? ' …' : ''}
-                            </div>
-                          )}
-                        </td>
+                <div className="table-wrap">
+                  <table className="tbl small mono-cells">
+                    <thead>
+                      <tr>
+                        <th scope="col">{t('lab.evidence.step')}</th>
+                        <th scope="col">{t('overview.col.status')}</th>
+                        <th scope="col">{t('lab.evidence.answer')}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {c.probe.steps.map((st, i) => (
+                        <tr key={i}>
+                          <td>{st.name}</td>
+                          <td>{st.status}</td>
+                          <td className="wrap-any">
+                            {st.detail}
+                            {st.raw && (
+                              <div className="muted">
+                                {st.raw.slice(0, 48)}
+                                {st.raw.length > 48 ? ' …' : ''}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </li>
           ))}

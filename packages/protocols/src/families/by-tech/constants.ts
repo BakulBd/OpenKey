@@ -48,6 +48,25 @@ export const Cmd = {
   SET_SCREEN_PARAM: 0x0b,
 } as const;
 
+/** Only operations used by the page, matrix, macro, palette and screen codecs. */
+export const READ_COMMANDS: ReadonlySet<number> = new Set([
+  Cmd.GET_INFO,
+  Cmd.GET_LED,
+  Cmd.GET_POWER,
+  0x83,
+  0x86,
+  0x85,
+  0x8a,
+]);
+export const WRITE_COMMANDS: ReadonlySet<number> = new Set([
+  Cmd.SET_LED,
+  Cmd.SET_SCREEN_PARAM,
+  0x03,
+  0x06,
+  0x05,
+  0x0a,
+]);
+
 /** `SetScreenParam` payload: 14 bytes. */
 export const SCREEN_PARAM_BYTES = 14;
 

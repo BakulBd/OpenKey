@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MODEL_GUIDE } from '@openkey/devices';
+import { CATALOG, MODEL_GUIDE } from '@openkey/devices';
+import { createDefaultRegistry, SERIAL_PROTOCOLS } from '@openkey/protocols';
 import { VIA_BOARDS } from '@openkey/devices/via-index';
 import {
   modelGuideMarkdown,
@@ -61,6 +62,26 @@ describe('public claims', () => {
       expect(new Set(families)).toEqual(new Set([PROTOCOL_FAMILIES]));
       expect(new Set(ids)).toEqual(new Set([Math.floor(KNOWN_IDS / 100) * 100]));
     });
+});
+
+describe('adapter names', () => {
+  const registry = createDefaultRegistry();
+  const known = new Set(
+    [...registry.list(), ...registry.planned(), ...SERIAL_PROTOCOLS].map((p) => p.id),
+  );
+
+  it('the catalogue and the model guide only name adapters that exist', () => {
+    const named = [
+      ...CATALOG.filter((e) => e.status === 'community' || e.status === 'verified').flatMap((e) =>
+        e.family.split(' or '),
+      ),
+      ...MODEL_GUIDE.flatMap((g) => [
+        ...g.adapters,
+        ...(g.revisions ?? []).flatMap((r) => r.adapter ?? []),
+      ]),
+    ];
+    expect([...new Set(named)].filter((id) => !known.has(id))).toEqual([]);
+  });
 });
 
 describe('research sources and the VIA index', () => {

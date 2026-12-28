@@ -98,6 +98,20 @@ export function fittingTables(tables: readonly AulaTable[], codes: readonly numb
     .map((t) => t.table);
 }
 
+/** Without a model table, a tie cannot be resolved by the order of the pictures. */
+export async function recogniseTable(codes: readonly number[]): Promise<AulaTable | null> {
+  let best = 0;
+  let winner: AulaTable | null = null;
+  for (const table of await aulaTables(AULA_TABLES)) {
+    const fit = tableFit(table, codes);
+    if (fit > best) {
+      best = fit;
+      winner = table;
+    } else if (fit === best) winner = null;
+  }
+  return winner;
+}
+
 /** Wide (ANSI) or tall (ISO) Enter key. */
 export const tableShape = (t: AulaTable): 'ansi' | 'iso' =>
   t.id.endsWith('-iso') ? 'iso' : 'ansi';

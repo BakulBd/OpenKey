@@ -355,7 +355,9 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 0;
+  /* 24px to press, without making the line of text taller. */
+  padding: 2px 0;
+  margin: -2px 0;
   border: 0;
   background: none;
   color: var(--accent);
@@ -460,6 +462,7 @@ input[type='file'] {
   border: 0;
   height: 100%;
   flex: 1;
+  min-width: 0;
   padding: 0;
   background: transparent;
   outline: none;
@@ -1771,6 +1774,7 @@ progress {
 }
 .finder-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   min-width: 0;
 }

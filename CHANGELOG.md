@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased — more keyboards
+
+Everything new here is simulator-tested by OpenKey and stays behind the experimental switch. Where another project tried the same commands
+on a real keyboard, the model guide says so. Packets: [docs/protocol/more-families.md](docs/protocol/more-families.md).
+
+**New keyboards**
+
+- **MCHOSE Ace 68 Air III, Ace 68 V2 III and Mix 87 III**: key maps, macros, advanced keys, key pairs (SOCD), lighting, per-key colours,
+  actuation, Rapid Trigger, polling rate and the keyboard's profiles.
+- **Redragon K721WRB** and **Wraith W75**: actuation, Rapid Trigger, lighting, polling rate, and a whole new key map with macros.
+- **Redragon K617, K614, K618, K530 Pro, K633, K641, K652 Pro and KS82-B**: 21 effects with exact colours. For colours on single keys, choose
+  the picture of your keyboard (K617 and KS82-B so far).
+- **Machenike K500-B94**: live colours for the whole keyboard and for single keys while OpenKey is open.
+- **HHKB Studio**, US layout: key maps on four layers and four profiles. The Japanese layout is recognised, not changed.
+- **Kreo Swarm** and **LEOBOG Hi75C Pro**: key maps, macros and per-key colours. **Kreo Hive 65**: its keys are shown.
+- **Redragon K686 Eisa Pro**: read only, because a real one stopped answering after a change over the cable.
+- **AULA F2067** (Aegis 2067usb): 20 lighting effects.
+
+**Fixed**
+
+- The **AJAZZ × NACODEX AK820 MAX**, the Redragon K721WRB and the Wraith W75 have the same USB number. OpenKey now asks the keyboard for its
+  name, so none of them gets the key grid of another.
+- On narrow phones the home page was wider than the screen until its font had loaded, and a table of the Device Lab ran off the edge.
+- Small text buttons are easier to press.
+
 ## Unreleased — AULA WIN 60 SE
 
 Everything new here is simulator-tested and has not run on real hardware. It stays behind the experimental switch.

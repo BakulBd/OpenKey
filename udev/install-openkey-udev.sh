@@ -664,6 +664,21 @@ SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1b30", MODE="06
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1b78", MODE="0660", GROUP="plugdev", TAG+="uaccess"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1c5e", MODE="0660", GROUP="plugdev", TAG+="uaccess"
 
+# MCHOSE magnetic keyboards (M HUB protocol)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="41e4", ATTRS{idProduct}=="2132", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3837", ATTRS{idProduct}=="3024", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3837", ATTRS{idProduct}=="300d", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# AULA F2067 (SEMICO)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1a2c", ATTRS{idProduct}=="9cf4", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# HHKB Studio (PFU)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04fe", ATTRS{idProduct}=="0016", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04fe", ATTRS{idProduct}=="0015", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# Redragon K617 family, Machenike K500 (SinoWealth)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="258a", ATTRS{idProduct}=="0049", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
 # AULA WIN 60 SE (PhotonLink protocol, magnetic switches)
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="38a6", ATTRS{idProduct}=="291a", MODE="0660", GROUP="plugdev", TAG+="uaccess"
 

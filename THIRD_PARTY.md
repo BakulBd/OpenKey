@@ -135,6 +135,11 @@ Added in December 2026, under the same rule:
 - **drunkdeer**, **drunkdeer-classic** and **nuphy-u1**: facts read from the makers' own web apps (drunkdeer-antler.com and
   drive.nuphy.io); none of their code is used or redistributed.
 - **photonlink**: facts read from AULA's own web driver (A HUB, hub.aulacn.com); none of its code is used or redistributed.
+- **sinowealth-pages**: Syozik/Redragon-keyboard-linux-app, AkumaRyujin/K500LEDCONTROLLER and EvanSunde/Sinodragon-cpp (no licence), facts only (report layout, effect order, LED numbers).
+- **hhkb-studio**: yuja/hhkb-studio-tools (MIT) and team-mirae/openhhkb, facts only (packets, key grid, profile numbers).
+- **by-tech**, Kreo, LEOBOG and Redragon K686 rebrands: OpenRGB (GPL-2.0), wfoyt/Redragon-Control (MIT), yashsinghcodes/kreo-backlight and PushkarDesai-06/Kreo-Hive65-Rgb-Linux, facts only (model codes, LED positions, what a real keyboard accepted).
+- **mchose** and **m484**: OpenMouse keyboard-protocol (AGPL-3.0), facts only: packets, limits and what that project tried on real keyboards.
+- **semico-lighting**, AULA F2067: progzone122/aegis-2067usb-protocol (GPL-3.0), facts only (one lighting report and the effect names).
 - **cooler-master-v3**, **steelseries-apex3**, **steelseries-apex3-tkl**, **steelseries-apex-og**, **steelseries-m750**, **hyperx-elite-rgb**,
   **msi-gk30**, **corsair-k55-xt**, **aoc-gk500**, **cougar-700k**, **evga-z**, **das-keyboard-rgb**, **red-square-keyrox**,
   **lenovo-k500**, **lenovo-k510**, **skyloong-gk104**, **asus-sagaris** and **gaizhonggai**: OpenRGB (GPL-2.0), facts only (USB IDs,

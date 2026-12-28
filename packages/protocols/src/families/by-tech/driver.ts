@@ -34,8 +34,9 @@ import type {
 } from '@openkey/core';
 import { getLayout } from '@openkey/devices';
 import type { HidDeviceGroup, HidInterfaceInfo, HidTransport } from '@openkey/hid';
-import { BY_TECH_PROTOCOL_ID, Cmd, screenParams } from './constants.js';
-import { aulaLayout, fittingTables, tableShape } from './aula.js';
+import { BY_TECH_PROTOCOL_ID, Cmd, SINOWEALTH_VID, screenParams } from './constants.js';
+import { aulaLayout, fittingTables, recogniseTable, tableShape } from './aula.js';
+import { hivePicture } from './hive.js';
 import type { AulaTable } from './aula.js';
 import { MACRO_LIMITS, MacroCmd, encodeMacros, macroStoreDiff } from './macros.js';
 import {
@@ -43,6 +44,7 @@ import {
   AULA_SELF_DEFINE,
   AULA_SLEEP,
   AULA_WIRELESS_CUSTOM,
+  LEARNED_BRIGHTNESS_MAX,
   SELF_DEFINE,
   effectCatalog,
   identityHex,
@@ -120,6 +122,9 @@ export interface ByTechDriverOptions extends ByTechSessionOptions {
   open: (iface: HidInterfaceInfo) => Promise<HidTransport>;
 }
 
+const READ_ONLY_NOTE =
+  'OpenKey only reads this model: a real one did not keep a change and had to be unplugged.';
+
 /**
  * Driver for the BY Tech OEM protocol. Lighting and sleep are read from the keyboard's own settings
  * page and written back with only the changed bytes patched; every write is followed by a read-back.
@@ -152,6 +157,7 @@ export class ByTechDriver extends BaseKeyboardDriver {
   async connect(): Promise<void> {
     const t = await this.opts.open(this.iface);
     this.session = new ByTechSession(t, this.reportId, this.opts);
+    this.session.readOnly = !!this.model?.readOnly;
     if (!this.model?.pageLayout)
       this.learned =
         (await this.opts.store.get<LearnedLayout>(learnedLayoutKey(this.identity))) ?? null;
@@ -162,6 +168,10 @@ export class ByTechDriver extends BaseKeyboardDriver {
       this.aula = this.shapes.find((t) => t.id === chosen) ?? this.shapes[0] ?? null;
       this.palette = !!(await this.readPalette().catch(() => null));
       this.cachedLayout = null;
+    } else if (this.tryTables) {
+      const codes = await this.readCodes(0).catch(() => null);
+      this.aula = codes ? await recogniseTable(codes) : null;
+      this.cachedLayout = codes && !this.aula && !this.model ? hivePicture(codes) : null;
     }
   }
 
@@ -185,6 +195,23 @@ export class ByTechDriver extends BaseKeyboardDriver {
     this.aula = table;
     this.cachedLayout = null;
     await this.opts.store.set(this.shapeKey(), id);
+  }
+
+  private get tryTables(): boolean {
+    const { vendorId, productId } = this.group.identity;
+    return (
+      this.transport === 'usb' &&
+      vendorId === SINOWEALTH_VID &&
+      productId === 0x010c &&
+      this.reportId === 6 &&
+      this.identity.length === 6 &&
+      !this.model?.aulaTables &&
+      !this.model?.matrix
+    );
+  }
+
+  private get inferredTable(): boolean {
+    return !!this.aula && !this.model?.aulaTables;
   }
 
   /** AULA and AJAZZ boards: marked key blocks, seven stored colours per effect, macros. */
@@ -279,9 +306,10 @@ export class ByTechDriver extends BaseKeyboardDriver {
 
   /** A layer's key block as the keyboard holds it. */
   private async readBlock(layer: number): Promise<Uint8Array> {
-    const size = this.fw24 ? MARKED_MATRIX_BYTES : MATRIX_BYTES;
+    const marked = this.fw24 || this.tryTables;
+    const size = marked ? MARKED_MATRIX_BYTES : MATRIX_BYTES;
     const raw = await this.s().read(MatrixCmd.GET_KEY_MATRIX, matrixParameter(layer), size);
-    if (this.fw24 && !hasMatrixMarker(raw))
+    if (marked && !hasMatrixMarker(raw))
       throw new ProtocolError('The key table read from the keyboard has no 5A A5 end marker.');
     return raw;
   }
@@ -410,9 +438,10 @@ export class ByTechDriver extends BaseKeyboardDriver {
     }
     if (next.every((c, i) => c === current[i])) return;
     const param = matrixParameter(layer);
-    const data = this.fw24 ? patchMatrix(block, next) : writeMatrix(next);
+    const marked = this.fw24 || this.inferredTable;
+    const data = marked ? patchMatrix(block, next) : writeMatrix(next);
     await this.s().write(MatrixCmd.SET_KEY_MATRIX, param, data);
-    if (this.fw24) await this.pause(STORE_MS);
+    if (marked) await this.pause(STORE_MS);
     const back = await this.readCodes(layer);
     const off = next.flatMap((c, i) => (back[i] === c ? [] : [i]));
     if (off.length)
@@ -436,7 +465,7 @@ export class ByTechDriver extends BaseKeyboardDriver {
    */
   override async setPerKeyRgb(colors: PerKeyRgb): Promise<void> {
     this.requireMatrix();
-    this.requireLayout();
+    if (!this.inferredTable) this.requireLayout();
     const current = await this.s().read(MatrixCmd.GET_LED_COLORS, 0, COLOR_BYTES);
     const next = patchColors(current, colors);
     if (this.fw24) {
@@ -444,11 +473,11 @@ export class ByTechDriver extends BaseKeyboardDriver {
       await this.pause(REPAINT_MS);
     }
     await this.s().write(MatrixCmd.SET_LED_COLORS, 0, next);
-    if (this.fw24) await this.pause(STORE_MS);
+    if (this.fw24 || this.inferredTable) await this.pause(STORE_MS);
     const back = await this.s().read(MatrixCmd.GET_LED_COLORS, 0, COLOR_BYTES);
     if (back.some((v, i) => v !== next[i]))
       throw new ReadbackMismatchError('The keyboard did not keep the per-key colours.');
-    if (!this.fw24) await this.patch({ effect: SELF_DEFINE });
+    if (!this.fw24 && !this.inferredTable) await this.patch({ effect: SELF_DEFINE });
   }
 
   /** Selects the per-key effect; its brightness is raised only when it would show nothing. */
@@ -517,7 +546,13 @@ export class ByTechDriver extends BaseKeyboardDriver {
     // Third-party hardware evidence (F75) is INFERRED for OpenKey; a layout the owner confirmed on
     // this keyboard by its own key presses is OBSERVED. Both stay behind the experimental opt-in.
     const ev = this.layoutLearned ? Evidence.OBSERVED : Evidence.INFERRED;
-    if (layout) {
+    if (this.model?.readOnly) {
+      c.rgb = feature(FeatureStatus.READ_ONLY, {
+        read: layout ? 'device' : 'none',
+        confidence: Evidence.INFERRED,
+        note: READ_ONLY_NOTE,
+      });
+    } else if (layout) {
       c.rgb = configurable('device', true, ev, {
         safety: SafetyLevel.SAFE_PERSISTENT,
         source: this.layoutLearned
@@ -552,22 +587,25 @@ export class ByTechDriver extends BaseKeyboardDriver {
         note: 'The settings page is readable, but its layout is not confirmed for this model. Confirm it with your keyboard’s lighting shortcut (Lighting → Teach OpenKey).',
       });
     }
-    if (layout?.winLock !== undefined)
+    if (!this.model?.readOnly && layout?.winLock !== undefined)
       c.winLock = configurable('device', true, ev, {
         safety: SafetyLevel.SAFE_PERSISTENT,
         source: 'settings page byte 0x0F (the vendor’s Windows driver)',
         note: 'Read-modify-write with read-back verification.',
       });
-    const web = this.fw24
-      ? 'the vendor’s own Windows driver: key matrix 0x83/0x03 and colour table 0x86/0x06; tested by others over the cable on an AULA F75 and F87 PRO'
-      : 'RK’s own web driver (drive.rkgaming.com, protocol BeiYing): key matrix 0x83/0x03 and colour table 0x86/0x06';
+    const web =
+      this.fw24 || this.inferredTable
+        ? 'the vendor’s own Windows driver: key matrix 0x83/0x03 and colour table 0x86/0x06; tested by others over the cable on an AULA F75 and F87 PRO'
+        : 'RK’s own web driver (drive.rkgaming.com, protocol BeiYing): key matrix 0x83/0x03 and colour table 0x86/0x06';
     c.perKeyRgb =
-      this.matrix && layout
+      this.matrix && (layout || this.inferredTable)
         ? configurable('device', true, Evidence.INFERRED, {
             safety: SafetyLevel.SAFE_PERSISTENT,
             source: web,
             value: `${this.getLayout().keys.filter((k) => k.light !== null).length} keys`,
-            note: 'Read from the keyboard, changed, written back and read again. Applying switches the lighting to the per-key effect.',
+            note: this.inferredTable
+              ? 'OpenKey recognised the picture from the keys the keyboard holds. Colours are saved and checked; choose the per-key effect on the keyboard itself.'
+              : 'Read from the keyboard, changed, written back and read again. Applying switches the lighting to the per-key effect.',
           })
         : feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
             confidence: Evidence.INFERRED,
@@ -588,7 +626,9 @@ export class ByTechDriver extends BaseKeyboardDriver {
       const keys = {
         safety: SafetyLevel.CAUTION,
         source: web,
-        note: 'Read from the keyboard; the whole layer is written back with your changes and read again. Fn keys stay as they are.',
+        note: this.inferredTable
+          ? 'OpenKey recognised the picture from the keys the keyboard holds. Check it before writing.'
+          : 'Read from the keyboard; the whole layer is written back with your changes and read again. Fn keys stay as they are.',
       };
       c.keymap = configurable('device', true, Evidence.INFERRED, {
         ...keys,
@@ -620,6 +660,14 @@ export class ByTechDriver extends BaseKeyboardDriver {
       confidence: Evidence.INFERRED,
       note: 'A reset command exists in the vendor driver; OpenKey does not send it.',
     });
+    if (this.model?.readOnly)
+      for (const id of ['keymap', 'fnLayer', 'macros', 'perKeyRgb'] as const)
+        if (c[id].write)
+          c[id] = feature(FeatureStatus.READ_ONLY, {
+            read: c[id].read,
+            confidence: Evidence.INFERRED,
+            note: READ_ONLY_NOTE,
+          });
     return c;
   }
 
@@ -730,7 +778,7 @@ export class ByTechDriver extends BaseKeyboardDriver {
         controls: { color: true, colorful: true, brightness: true, speed: true, direction: [] },
       })),
       palette: fixed,
-      brightness: { min: 0, max: this.model?.brightnessMax ?? 5 },
+      brightness: { min: 0, max: this.model?.brightnessMax ?? LEARNED_BRIGHTNESS_MAX },
       speed: { min: 0, max: 4 },
     };
   }

@@ -98,6 +98,27 @@ const EDITORS: readonly Group[] = [
     marks: '◐●◐◐◐◐',
   },
   {
+    keyboards: '**MCHOSE** Ace 68 Air III, Ace 68 V2 III, Mix 87 III',
+    count: brand('MCHOSE'),
+    marks: '●●●●●·',
+  },
+  {
+    keyboards: '**Redragon K721WRB**, Wraith W75',
+    count: (e) => e.family === 'm484',
+    marks: '●●·●●·',
+  },
+  {
+    keyboards: '**HHKB** Studio',
+    count: brand('HHKB'),
+    marks: '●·····',
+  },
+  {
+    keyboards:
+      '**Redragon K617**, K614, K618, K530 Pro, K633, K641, K652 Pro, KS82-B; Machenike K500',
+    count: '1',
+    marks: '·●●···',
+  },
+  {
     keyboards: '**ENDORFY** Thock, Thock Wireless, Thock V2, Omnis, Celeris; SPC Gear GK630K',
     count: brand('ENDORFY', 'SPC Gear'),
     marks: '●●●●··',

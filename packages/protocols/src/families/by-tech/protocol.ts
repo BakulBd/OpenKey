@@ -153,7 +153,7 @@ export const byTechProtocol: ProtocolDefinition = {
     verification:
       'Implemented from a third-party implementation verified on an AULA F75. Not yet verified by OpenKey on hardware; writes are experimental and always read back.',
     safety:
-      'Identification is one read request, always asked first. The settings page, key layers and colour table are read, patched, written back and read again; models with an unconfirmed layout are read-only until the owner confirms it with the keyboard’s own shortcuts. Fn keys are never changed. Macros are written whole and read back. No reset (0x11) or firmware command is sent.',
+      'Identification requires consent and one read. Settings writes require a known or taught page layout. The Redragon K686 is never written to. Key layers and colours are patched and checked by reading them back. Fn keys stay unchanged. Macros are written together and read back.',
     provenance: [
       {
         source: 'public-reverse-engineering',
@@ -200,10 +200,10 @@ export const byTechProtocol: ProtocolDefinition = {
     ],
     license: 'MIT',
     limitations: [
-      'Key maps and per-key colours need the model’s key table: RK R75 and M87 (normal, FN1 and FN2 layers), AULA F75, F87, F87 PRO, F99, F99 Pro and F108 and AJAZZ AK870 V2 (normal and Fn layers). All of it is read from the keyboard and read back after each write.',
-      'Macros: AULA and AJAZZ boards only.',
+      'Key maps and per-key colours require a known matrix or a unique match to the keys on a wired 258A:010C keyboard.',
+      'Macros require a matching AULA or AJAZZ key table.',
       'Some models are sold as ANSI and ISO keyboards with the same model code: the owner picks the Enter key on the Keymap page.',
-      'Unknown models: read-only until the settings-page layout is confirmed with the keyboard’s own lighting shortcuts.',
+      'An unknown settings layout needs confirmation with the keyboard’s lighting shortcuts. The Redragon K686 is read-only: a real one stopped answering after a change.',
       'USB cable only (use the AULA wireless adapter for 2.4 GHz / Bluetooth); on macOS, toggle the keyboard to Windows mode (Fn+W) if it ignores configuration commands.',
     ],
     fixtures: [],

@@ -95,6 +95,8 @@ export const REPORT_ID = 0x01;
 export const REPORT_BYTES = 63;
 export const LIGHTING_HEADER = [0x07, 0x00, 0x00, 0x00, 0x0e] as const;
 export const DEVICE_INFO_CMD = 0x0d;
+/** How the AK820 MAX by NACODEX names itself in the answer to 0D. */
+export const NACODEX_PRODUCT = 'SG8994HERGB';
 export const PRODUCT_NAME = 'Gaming Keyboard';
 
 /** One key's distances on the editor's 0–255 scale. */
@@ -869,6 +871,13 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
       const text = Array.from(r.subarray(5, 5 + Math.min(len, REPORT_BYTES - 5)), (b) =>
         b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : '',
       ).join('');
+      // Other keyboards share 0416:7372 (Redragon K721WRB, Wraith W75) but have another key grid.
+      if (this.hallEffect === 'nacodex' && /^M484,/.test(text) && !text.includes(NACODEX_PRODUCT)) {
+        await this.disconnect();
+        throw new ProtocolError(
+          'This keyboard says that it is not an AK820 MAX, so OpenKey does not treat it as one.',
+        );
+      }
       const parsed = parseAulaHeInfo(text);
       if (parsed.model) this.detectedModel = parsed.model;
       if (parsed.firmware) this.firmwareVersion = parsed.firmware;

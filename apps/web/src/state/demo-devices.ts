@@ -144,6 +144,16 @@ const DEMOS: Record<
   'corsair-k100': (p) => ({ group: new p.corsair.CorsairBragiSimulator().device.group() }),
   'asus-azoth': (p) => ({ group: new p.asusRog.AsusRogSimulator().device.group() }),
   'aula-win60-se': (p) => ({ group: new p.photonLink.PhotonLinkSimulator().device.group() }),
+  'redragon-k617': (p) => ({
+    group: new p.sinowealthPages.SinowealthPagesSimulator().device.group(),
+    consent: ['sinowealth-pages'],
+  }),
+  'machenike-k500': (p) => ({
+    group: new p.sinowealthPages.SinowealthPagesSimulator('stream').device.group(),
+  }),
+  'hhkb-studio': (p) => ({ group: new p.hhkbStudio.HhkbStudioSimulator().device.group() }),
+  'mchose-ace68-air3': (p) => ({ group: new p.mchose.MchoseSimulator().device.group() }),
+  'redragon-k721wrb': (p) => ({ group: new p.m484.M484Simulator().device.group() }),
   'drunkdeer-a75': (p) => ({ group: new p.drunkDeer.DrunkDeerSimulator().device.group() }),
   'drunkdeer-g65': (p) => ({
     group: new p.drunkDeerClassic.DrunkDeerClassicSimulator([11, 2, 1], 36, {

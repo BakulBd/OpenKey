@@ -18,6 +18,10 @@ import { drunkDeerProtocol } from './families/drunkdeer/protocol.js';
 import { drunkDeerClassicProtocol } from './families/drunkdeer-classic/protocol.js';
 import { nuPhyU1Protocol } from './families/nuphy-u1/protocol.js';
 import { photonLinkProtocol } from './families/photonlink/protocol.js';
+import { sinowealthPagesProtocol } from './families/sinowealth-pages/protocol.js';
+import { hhkbStudioProtocol } from './families/hhkb-studio/protocol.js';
+import { mchoseProtocol } from './families/mchose/protocol.js';
+import { m484Protocol } from './families/m484/protocol.js';
 import { royuanProtocol } from './families/royuan/protocol.js';
 import { rkClassicProtocol } from './families/rk-classic/protocol.js';
 import { sparkLinkProtocol } from './families/sparklink/protocol.js';
@@ -105,6 +109,10 @@ export * as drunkDeer from './families/drunkdeer/index.js';
 export * as drunkDeerClassic from './families/drunkdeer-classic/index.js';
 export * as nuPhyU1 from './families/nuphy-u1/index.js';
 export * as photonLink from './families/photonlink/index.js';
+export * as sinowealthPages from './families/sinowealth-pages/index.js';
+export * as hhkbStudio from './families/hhkb-studio/index.js';
+export * as mchose from './families/mchose/index.js';
+export * as m484 from './families/m484/index.js';
 export * as via from './families/via/index.js';
 export * as royuan from './families/royuan/index.js';
 export * as rkClassic from './families/rk-classic/index.js';
@@ -161,6 +169,10 @@ export function createDefaultRegistry(): ProtocolRegistry {
     .register(drunkDeerProtocol)
     .register(drunkDeerClassicProtocol)
     .register(photonLinkProtocol)
+    .register(sinowealthPagesProtocol)
+    .register(hhkbStudioProtocol)
+    .register(mchoseProtocol)
+    .register(m484Protocol)
     .register(nuPhyU1Protocol)
     .register(royuanProtocol)
     .register(rkClassicProtocol)

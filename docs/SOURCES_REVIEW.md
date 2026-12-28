@@ -32,6 +32,27 @@ The packets are described in [protocol/sonix-feature.md](protocol/sonix-feature.
 **Left out on purpose:** the key swaps of the Thock Compact Wireless, the polling rate of the V2 boards (the maker's two programs give the
 same number different rates), and the mouse wheel on keys of the wired boards.
 
+## Keyboards added at the end of December 2026
+
+Read on 2026-12-29 as text, never run. Facts only.
+
+| Source                                                                                                                                                                               | Licence  | Used for                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | --------------------------------------------------------------------------------------------------------- |
+| [OpenMouse-Project/keyboard-protocol](https://github.com/OpenMouse-Project/keyboard-protocol)                                                                                        | AGPL-3.0 | MCHOSE M HUB, Redragon K721WRB and Wraith W75: packets, limits, what that project tried on real keyboards |
+| [Syozik/Redragon-keyboard-linux-app](https://github.com/Syozik/Redragon-keyboard-linux-app)                                                                                          | none     | Redragon K617 family: pages, effects, LED numbers                                                         |
+| [AkumaRyujin/K500LEDCONTROLLER](https://github.com/AkumaRyujin/K500LEDCONTROLLER), [EvanSunde/Sinodragon-cpp](https://github.com/EvanSunde/Sinodragon-cpp)                           | none     | Machenike K500: the live colour report and its key order                                                  |
+| [yuja/hhkb-studio-tools](https://github.com/yuja/hhkb-studio-tools)                                                                                                                  | MIT      | HHKB Studio: packets, key grid, profiles                                                                  |
+| [team-mirae/openhhkb](https://github.com/team-mirae/openhhkb)                                                                                                                        | CC0-1.0  | HHKB Studio: interfaces and the updater to stay away from                                                 |
+| [wfoyt/Redragon-Control](https://github.com/wfoyt/Redragon-Control)                                                                                                                  | MIT      | Redragon K686: model code, and what happened after a change over the cable                                |
+| [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)                                                                                                                                | GPL-2.0  | model codes of the Kreo Swarm, LEOBOG Hi75C Pro and K686                                                  |
+| [PushkarDesai-06/Kreo-Hive65-Rgb-Linux](https://github.com/PushkarDesai-06/Kreo-Hive65-Rgb-Linux), [yashsinghcodes/kreo-backlight](https://github.com/yashsinghcodes/kreo-backlight) | none     | Kreo Hive 65 key order; that a Kreo Swarm takes the settings page                                         |
+| [progzone122/aegis-2067usb-protocol](https://github.com/progzone122/aegis-2067usb-protocol)                                                                                          | GPL-3.0  | AULA F2067: lighting report and effect names                                                              |
+
+The packets are described in [protocol/more-families.md](protocol/more-families.md).
+
+**Left out on purpose:** every reset, calibration and firmware command these sources mention; the key maps of the Redragon K617 family, which
+nobody has documented; changes to the Redragon K686 over the cable.
+
 ## AULA WIN 60 SE, December 2026
 
 Read on 2026-12-29 as text, never run. Facts only.

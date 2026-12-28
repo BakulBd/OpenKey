@@ -106,3 +106,24 @@ describe('SEMICO firmware (keyboards known from their Windows drivers)', () => {
     expect(driver.getLayout().keys.length).toBeGreaterThan(80);
   });
 });
+
+describe('SEMICO firmware (AULA F2067)', () => {
+  it('sends the report of its source as an output report, with three speeds', async () => {
+    const { detection, driver, sim } = await connect(new semico.SemicoSimulator(semico.F2067));
+    expect(detection.selected?.protocolId).toBe('semico-lighting');
+    const { brightness, speed, effects } = driver.getRgbEffects();
+    expect([brightness, speed, effects.length]).toEqual([
+      { min: 0, max: 5 },
+      { min: 1, max: 3 },
+      20,
+    ]);
+    expect(effects.filter((e) => !e.controls.speed).map((e) => e.name)).toEqual(['Steady']);
+    await driver.setRgbConfig(cfg(8, 5, 2));
+    await driver.setRgbConfig(cfg(12, 0, 5));
+    expect(sim.packets).toEqual([]);
+    expect(sim.outputs.map((p) => Buffer.from(p).toString('hex'))).toEqual([
+      'ffff0705010000',
+      'ffff0b00020000',
+    ]);
+  });
+});

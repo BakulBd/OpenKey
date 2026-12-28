@@ -1,6 +1,8 @@
-import { sleep as realSleep } from '@openkey/core';
+import { ProtocolError, sleep as realSleep } from '@openkey/core';
 import type { HidTransport } from '@openkey/hid';
 import {
+  READ_COMMANDS,
+  WRITE_COMMANDS,
   Cmd,
   IDENTITY_BYTES,
   INFO_IDENTITY,
@@ -29,6 +31,8 @@ export interface ByTechSessionOptions {
 export class ByTechSession {
   private readonly delay: number;
   private readonly sleep: (ms: number) => Promise<void>;
+  /** Refuses every write, for a model whose real keyboard could not take one. */
+  readOnly = false;
 
   constructor(
     readonly transport: HidTransport,
@@ -66,6 +70,7 @@ export class ByTechSession {
 
   /** Requests `len` bytes with a read command (bit 7 set) and returns them. */
   read(command: number, parameter: number, len: number): Promise<Uint8Array> {
+    if (!READ_COMMANDS.has(command)) return Promise.reject(new Error('Read command refused'));
     return this.serial(() => this.readNow(command, parameter, len));
   }
 
@@ -86,6 +91,13 @@ export class ByTechSession {
 
   /** Sends `data` with a write command, split into numbered packages. */
   write(command: number, parameter: number, data: Uint8Array): Promise<void> {
+    if (this.readOnly)
+      return Promise.reject(
+        new ProtocolError(
+          'OpenKey only reads this keyboard: a real one stopped answering after a change.',
+        ),
+      );
+    if (!WRITE_COMMANDS.has(command)) return Promise.reject(new Error('Write command refused'));
     return this.serial(async () => {
       for (const report of writeFrames(command, parameter, data)) {
         await this.sleep(this.delay);

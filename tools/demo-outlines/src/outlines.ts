@@ -2,7 +2,13 @@ import { MemoryStateStore, PacketLog, isMouseDriver } from '@openkey/core';
 import type { KeyboardLayout, PhysicalKey } from '@openkey/core';
 import { ansiLayout, getLayout } from '@openkey/devices';
 import { VIA_PROFILES } from '@openkey/devices/catalog';
-import { createDefaultRegistry, kaleidoscope, openDriver, zmk } from '@openkey/protocols';
+import {
+  createDefaultRegistry,
+  kaleidoscope,
+  openDriver,
+  sinowealthPages,
+  zmk,
+} from '@openkey/protocols';
 import { demoDevice } from '../../../apps/web/src/state/demo-devices.js';
 import { DEMO_KINDS } from '../../../apps/web/src/state/demo-kinds.js';
 import type { DemoKind } from '../../../apps/web/src/state/demo-kinds.js';
@@ -51,6 +57,8 @@ const STAND_INS: Partial<Record<DemoKind, () => KeyboardLayout>> = {
   vial: () => sixty,
   // Its driver lists the key slots it read; the board itself is a 60 %.
   'monsgeek-fun60': () => sixty,
+  'redragon-k617': () => sinowealthPages.picture('pages', 'k617'),
+  'machenike-k500': () => sinowealthPages.picture('stream', 'k500'),
 };
 const sixty = ansiLayout({
   id: '60',

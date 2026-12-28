@@ -832,10 +832,11 @@ describe('Winbond keyboards (FL Esports MK870)', () => {
       return { ...c, driver: c.driver as winbond.WinbondDriver };
     };
 
-    it('is recognised without a packet and drawn with its own 82 keys', async () => {
+    it('is told apart by one identity question and drawn with its own 82 keys', async () => {
       const { detection, detectionTraffic, driver } = await nacodex();
       expect(detection.selected?.protocolId).toBe('winbond-lighting');
-      expect(detectionTraffic).toBe(0);
+      // The Redragon K721WRB and Wraith W75 have the same USB number, so detection asks for the name.
+      expect(detectionTraffic).toBe(1);
       expect((await driver.getDeviceInfo()).firmware.version).toBe('V1.13.17');
       const { keys, width, height } = driver.getLayout();
       expect(keys).toHaveLength(82);
@@ -854,6 +855,14 @@ describe('Winbond keyboards (FL Esports MK870)', () => {
       // The status of a real one says that it has neither per-key colours nor a polling rate to set.
       for (const f of ['perKeyRgb', 'pollingRate', 'fnLayer'] as const)
         expect(caps[f].write, f).toBeFalsy();
+    });
+
+    it('refuses another keyboard with the same USB number', async () => {
+      await expect(
+        nacodex((sim) => {
+          sim.infoString = 'M484,22,KB,XX,OTHERBOARD,V1.13.17';
+        }),
+      ).rejects.toThrow(/not an AK820 MAX/);
     });
 
     /** The 132 entries of the last base layer the keyboard received. */

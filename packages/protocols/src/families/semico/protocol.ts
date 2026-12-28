@@ -118,6 +118,30 @@ export const AK870_MODES: readonly [number, string][] = [
   [20, 'Spreading wings'],
 ];
 
+/** The AULA F2067's effects under the names of its source. */
+export const F2067_MODES: readonly [number, string][] = [
+  [1, 'Swim'],
+  [2, 'Sea'],
+  [3, 'Rainbow wheel'],
+  [4, 'Ripples'],
+  [5, 'Scanner'],
+  [6, 'Crossfire'],
+  [7, 'Breathing'],
+  [8, 'Bloom'],
+  [9, 'Shadow'],
+  [10, 'Comet tail'],
+  [11, 'Windmill'],
+  [12, 'Steady'],
+  [13, 'Stars twinkle'],
+  [14, 'Neon stream'],
+  [15, 'Instant'],
+  [16, 'Scan forward'],
+  [17, 'Collision'],
+  [18, 'Rotating storm'],
+  [19, 'Random'],
+  [20, 'Waterfall'],
+];
+
 export interface SemicoModel {
   vendorId: number;
   productId: number;
@@ -125,6 +149,12 @@ export interface SemicoModel {
   modes: readonly [number, string][];
   /** Levels offered; the lowest is sent as 0. */
   brightness: { min: number; max: number };
+  /** Speed levels, 5 where none are named; the slowest is sent as 0. */
+  speeds?: number;
+  /** How the source sends report 7: a feature report where nothing is named. */
+  report?: 'output';
+  /** The effect that does not move; 1 where none is named. */
+  still?: number;
   /** Lighting shown before OpenKey wrote anything: the keyboard cannot report it. */
   assumed: { effect: number; brightness: number; speed: number };
   /** Preset recorded with Fn on the keyboard. */
@@ -190,15 +220,31 @@ export const AK870 = fromDriver(
     layoutId: 'ajazz-ak870-v2',
   },
 );
-export const MODELS: readonly SemicoModel[] = [AK992, AK820, AK832, F75, AK870];
+export const F2067: SemicoModel = {
+  vendorId: 0x1a2c,
+  productId: 0x9cf4,
+  model: 'AULA F2067 (Aegis 2067usb)',
+  modes: F2067_MODES,
+  brightness: { min: 0, max: 5 },
+  speeds: 3,
+  still: 12,
+  report: 'output',
+  assumed: { effect: 8, brightness: 5, speed: 2 },
+  layoutId: 'aula-f108-pro',
+  source:
+    'progzone122/aegis-2067usb-protocol (GPL-3.0; facts only): lighting report captured from the vendor software',
+};
+export const MODELS: readonly SemicoModel[] = [AK992, AK820, AK832, F75, AK870, F2067];
 
-const isChannel = (c: HidCollection) =>
-  c.usagePage === 0xff01 &&
-  c.featureReports.some((r) => r.reportId === REPORT_ID && r.size === REPORT_BYTES);
-const channel = (g: { interfaces: HidInterfaceInfo[] }) =>
-  g.interfaces.find((i) => i.collections.some(isChannel));
 const modelOf = (g: HidDeviceGroup) =>
   MODELS.find((m) => m.vendorId === g.identity.vendorId && m.productId === g.identity.productId);
+const isChannel = (c: HidCollection, model?: SemicoModel) =>
+  c.usagePage === 0xff01 &&
+  (model?.report === 'output' ? c.outputReports : c.featureReports).some(
+    (r) => r.reportId === REPORT_ID && r.size === REPORT_BYTES,
+  );
+const channel = (g: HidDeviceGroup) =>
+  g.interfaces.find((i) => i.collections.some((c) => isChannel(c, modelOf(g))));
 
 /** The mode packet (without the report ID). */
 export function modePacket(
@@ -211,7 +257,15 @@ export function modePacket(
     throw new ProtocolError(`Mode ${mode} is not one of the keyboard’s modes.`);
   const { min, max } = model.brightness;
   const bright = clamp(brightness, min, max) - min;
-  const p = Uint8Array.of(0xff, 0xff, mode - 1, bright, clamp(speed, 1, 5) - 1, 0x00, 0x00);
+  const p = Uint8Array.of(
+    0xff,
+    0xff,
+    mode - 1,
+    bright,
+    clamp(speed, 1, model.speeds ?? 5) - 1,
+    0,
+    0,
+  );
   if (FORBIDDEN.includes(p[0]!)) throw new ProtocolError('Refusing a firmware-update command.');
   return p;
 }
@@ -306,12 +360,12 @@ export class SemicoDriver extends BaseKeyboardDriver {
           color: false,
           colorful: false,
           brightness: true,
-          speed: id !== 1 && id !== this.spec.customEffect,
+          speed: id !== (this.spec.still ?? 1) && id !== this.spec.customEffect,
           direction: [],
         },
       })),
       brightness: this.spec.brightness,
-      speed: { min: 1, max: 5 },
+      speed: { min: 1, max: this.spec.speeds ?? 5 },
       ...(this.spec.customEffect ? { customEffect: this.spec.customEffect } : {}),
     };
   }
@@ -332,7 +386,8 @@ export class SemicoDriver extends BaseKeyboardDriver {
     const packet = modePacket(c.effect, c.brightness, c.speed, this.spec);
     const wait = this.lastWrite + MIN_MODE_INTERVAL_MS - Date.now();
     if (wait > 0) await (this.opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(wait);
-    await this.t.sendFeatureReport(REPORT_ID, packet);
+    if (this.spec.report === 'output') await this.t.sendOutputReport(REPORT_ID, packet);
+    else await this.t.sendFeatureReport(REPORT_ID, packet);
     this.lastWrite = Date.now();
     await this.opts.store.set(this.key, c);
   }
@@ -381,7 +436,7 @@ export const semicoProtocol: ProtocolDefinition = {
   family: SEMICO_PROTOCOL_ID,
   priority: 42,
   supportedDevices:
-    'AJAZZ AK992 (1A2C:9C00), AK820 (1A2C:9605), AK832 white (1A2C:7701), AK870 mixed colours (1A2C:980A); AULA F75 wired, single colour (1A2C:9407)',
+    'AJAZZ AK992 (1A2C:9C00), AK820 (1A2C:9605), AK832 white (1A2C:7701), AK870 mixed colours (1A2C:980A); AULA F75 wired, single colour (1A2C:9407), F2067 (1A2C:9CF4)',
   supportedFirmware: 'SEMICO firmware 700N (device 0x0116); AK820 firmware 1.16',
   requiredUsagePages: [0xff01],
   requiredReports: ['FF01 feature id 7 7B'],

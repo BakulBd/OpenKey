@@ -5,6 +5,8 @@ import { AK992, REPORT_BYTES, REPORT_ID } from './protocol.js';
 export class SemicoSimulator {
   readonly device: MockHidDevice;
   readonly packets: Uint8Array[] = [];
+  /** Packets that came as output reports (the F2067). */
+  readonly outputs: Uint8Array[] = [];
 
   constructor({ vendorId, productId }: { vendorId: number; productId: number } = AK992) {
     this.device = new MockHidDevice(
@@ -41,7 +43,10 @@ export class SemicoSimulator {
               },
             ],
           },
-          behavior: { onFeatureSet: (_id, d) => void this.packets.push(d) },
+          behavior: {
+            onFeatureSet: (_id, d) => void this.packets.push(d),
+            onOutput: (_id, d) => void this.outputs.push(d),
+          },
         },
       ],
     );

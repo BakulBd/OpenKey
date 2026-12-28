@@ -244,6 +244,85 @@ const RULES: readonly HintRule[] = [
     sources: ['OpenRGB AsusAuraKeyboardController (facts only)'],
   },
   {
+    id: 'mchose',
+    title: 'MCHOSE M HUB keyboards (magnetic switches)',
+    channel: {
+      usagePage: 0x0001,
+      usage: 0x0000,
+      output: { reportId: 0, size: 64 },
+      input: { reportId: 0, size: 64 },
+    },
+    vendorIds: [0x41e4, 0x3837],
+    models: [
+      { vendorId: 0x41e4, productId: 0x2132, name: 'MCHOSE Ace 68 Air III' },
+      { vendorId: 0x3837, productId: 0x3024, name: 'MCHOSE Ace 68 V2 III' },
+      { vendorId: 0x3837, productId: 0x300d, name: 'MCHOSE Mix 87 III' },
+    ],
+    facts: [
+      '64-byte reports without a report ID: 55, command, 0, checksum, size, offset, 0, data; the answer starts with AA',
+      'other MCHOSE keyboards on 3837 speak a different protocol with report 4D, which OpenKey does not know',
+    ],
+    sources: ['OpenMouse keyboard-protocol, MCHOSE notes (AGPL-3.0; facts only)'],
+  },
+  {
+    id: 'm484',
+    title: 'Redragon K721WRB and Wraith W75 (M484, magnetic switches)',
+    channel: {
+      usagePage: 0xff1b,
+      usage: 0x0091,
+      output: { reportId: 1, size: 63 },
+      input: { reportId: 1, size: 63 },
+    },
+    vendorIds: [0x0416],
+    models: [
+      { vendorId: 0x0416, productId: 0x7372, name: 'Redragon K721WRB' },
+      { vendorId: 0x0416, productId: 0x7372, name: 'Wraith W75 V1' },
+    ],
+    facts: [
+      'command 0D returns the product text, which tells the K721WRB, the W75 and other keyboards on 0416:7372 apart',
+      'key maps and macros can be written but not read back',
+    ],
+    sources: ['OpenMouse keyboard-protocol, Redragon and Wraith notes (AGPL-3.0; facts only)'],
+  },
+  {
+    id: 'hhkb-studio',
+    title: 'PFU HHKB Studio',
+    channel: {
+      usagePage: 0xff60,
+      usage: 0x0061,
+      output: { reportId: 0, size: 32 },
+      input: { reportId: 0, size: 32 },
+    },
+    vendorIds: [0x04fe],
+    models: [
+      { vendorId: 0x04fe, productId: 0x0016, name: 'HHKB Studio (US layout)' },
+      { vendorId: 0x04fe, productId: 0x0015, name: 'HHKB Studio (Japanese layout)' },
+    ],
+    facts: [
+      '32-byte reports like VIA’s: 12 reads and 13 writes the key map of the active profile, 26 bytes at a time',
+      'a collection on page FF00 belongs to the firmware updater; OpenKey never talks to it',
+    ],
+    sources: ['yuja/hhkb-studio-tools (MIT; facts only)'],
+  },
+  {
+    id: 'sinowealth-pages',
+    title: 'Redragon K617 family and Machenike K500 (SinoWealth)',
+    channel: { usagePage: 0xff00, feature: { reportId: 6, size: 1031 } },
+    vendorIds: [0x258a],
+    models: [
+      { vendorId: 0x258a, productId: 0x0049, name: 'Redragon K617 family' },
+      { vendorId: 0x258a, productId: 0x0049, name: 'Machenike K500-B94' },
+    ],
+    facts: [
+      'feature report 5 asks for a page, feature report 6 carries 1,024 bytes of it: settings, colour table, colours of single keys',
+      'the K500 has a live colour frame in feature report 8 (381 bytes) instead',
+      'report 5 is also the way into the chip’s boot loader, so OpenKey can send four read requests on it and nothing else',
+    ],
+    sources: [
+      'Syozik/Redragon-keyboard-linux-app, AkumaRyujin/K500LEDCONTROLLER, EvanSunde/Sinodragon-cpp (facts only)',
+    ],
+  },
+  {
     id: 'photonlink',
     title: 'AULA WIN 60 SE (PhotonLink, magnetic switches)',
     channel: {
