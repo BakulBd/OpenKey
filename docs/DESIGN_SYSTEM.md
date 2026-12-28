@@ -45,6 +45,8 @@ cover the app, and adding one would cost bundle size without solving a measured 
 | `Tabs`                            | `components/Tabs.tsx`                                    | two to four views of one page                                                                                                                                                    |
 | `Tile`                            | `features/tft/Tile.tsx`                                  | one animated picture to choose; a still comes first and it moves only while visible                                                                                              |
 | `LineChart`                       | `features/typing/LineChart.tsx`                          | one value over time, always with a table of the same numbers next to it                                                                                                          |
+| `EffectPreview`                   | `features/rgb/EffectPreview.tsx`                         | the connected keyboard playing a lighting effect; `useLights` paints any `KeyboardView` inside a `.lit` box                                                                      |
+| `PressDemo`                       | `features/actuation/PressDemo.tsx`                       | one key press from the side with the moments that count, for the switch settings                                                                                                 |
 | `NotOnThisKeyboard`               | `features/connect/ConnectPrompt.tsx`                     | an old link to a page the connected keyboard has nothing for                                                                                                                     |
 | Settings rows                     | `.settings > .setting`                                   | what a group of settings is on the left, its controls on the right, a rule between                                                                                               |
 | Plain disclosure                  | `details.plain-details`                                  | help that belongs to the control above it, without a box                                                                                                                         |
@@ -68,6 +70,10 @@ cover the app, and adding one would cost bundle size without solving a measured 
   of real boards (`tools/art/src/board.ts`).
 - **Movement explains.** A finger taps the next key, a bar grows with each press, a picture shows what will run
   on the screen. Nothing moves only to decorate, and with "reduce motion" everything stands still and still works.
+- **Two kinds of movement.** Something that changed (a page, a dialog, a new key name) moves once and within `--dur`. Something that
+  shows how a feature works (an effect, a key press) may repeat, stands still out of sight, and has a pause button.
+- **Drawings are honest.** An effect is drawn from its name, so the page says that the keyboard may show it differently, and a name that
+  says nothing gets no drawing.
 - **Every dead end has a way out.** A page that cannot do something says why in one sentence and offers the
   next step as its main button. A question is never repeated without saying what came of the last one.
 - **Plain words.** Say what a control does in a short sentence. Counts use `{n:change|changes}` in

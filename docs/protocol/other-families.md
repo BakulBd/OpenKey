@@ -120,6 +120,37 @@ returns the keyboard to its own lighting.
 The commands that save a profile, change the sleep time, reset a keyboard or update its firmware are never sent. The Lenovo and ASUS
 keyboards keep an effect by themselves.
 
+## `evision-v2`: ENDORFY, KeebMonkey and BYGG
+
+Second-generation EVision firmware: output and input report 4 with 64 bytes, a checksum, the command, a length and an offset. Lighting
+is described in OpenRGB. ENDORFY's own programs do more with the same packets; OpenKey offers these on the 62 boards in
+[`endorfy-boards.ts`](../../packages/devices/src/endorfy-boards.ts):
+
+| Command    | Meaning                                                         | Boards      |
+| ---------- | --------------------------------------------------------------- | ----------- |
+| `01`, `02` | begin and end of a change                                       | all         |
+| `03`       | number of LEDs and macro space; also the identity check         | all         |
+| `05`, `06` | read and write a profile: effect, colour and settings           | all         |
+| `07`       | factory code of every place in the key matrix, three bytes each | ENDORFY     |
+| `1B`       | LED of every place in the key matrix                            | ENDORFY     |
+| `09`       | write the key map; second half is the Mac layer on V2           | ENDORFY     |
+| `08`       | read the key map                                                | V2, Celeris |
+| `26`, `27` | read and write the two Fn layers                                | V2, Celeris |
+| `0A`, `0B` | read and write per-key colours, 512 bytes a set                 | all         |
+| `15`       | write all 16 macros                                             | ENDORFY     |
+| `1A`, `B3` | battery level, firmware version                                 | wireless V2 |
+
+- OpenKey asks for `07` and `1B` when it connects and finds each key by its factory code. If the keyboard does not answer, only the
+  effects are offered (on the Omnis also per-key colours, from OpenRGB's table).
+- Settings of a profile, counted from its effect: 18 swaps W A S D with the arrows, 19 rollover, 20 Win lock, 21 polling rate (0 = 1000,
+  1 = 500, 2 = 250, 3 = 125 Hz). The two programs for the V2 disagree about the polling numbers, so it is not offered there.
+- The wired boards confirm a key map but cannot read it back. OpenKey shows what it wrote and always sends the whole map.
+- V2 boards answer without a checksum and may set the error byte in an answer with good data. There OpenKey compares command and offset, and
+  reads back what it wrote. The receiver has the product ID after the keyboard's and takes 24 bytes at a time instead of 56.
+
+Never sent: factory reset (`0D`), firmware update (report 5, `EE EE 00`) and `14`, `17`, `1C`, `21`, `30`, `CC`, which nobody has
+explained.
+
 ## `winbond-lighting`: magnetic boards
 
 AULA WIN60/68 HE (`2E3C:C365`) and the AJAZZ AK820 MAX by NACODEX (`0416:7372`) set their switches with command `21` on

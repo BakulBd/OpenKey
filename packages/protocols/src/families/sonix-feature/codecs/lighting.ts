@@ -102,6 +102,23 @@ export function effectCatalog(brightnessMax: number, speedMax: number): EffectCa
   };
 }
 
+/** ENDORFY's list: no "off", and other effects take a direction (their model file's `attribute`). */
+export function endorfyEffectCatalog(brightnessMax: number, speedMax: number): EffectCatalog {
+  const { offEffect: _, ...rest } = effectCatalog(brightnessMax, speedMax);
+  const direction: Record<number, readonly Direction[]> = {
+    0x0a: ['up', 'down'],
+    0x0c: [],
+    0x13: [],
+  };
+  return {
+    ...rest,
+    effects: SONIX_FEATURE_EFFECTS.filter((e) => e.id !== 0x00).map((e) => ({
+      ...e,
+      controls: { ...e.controls, direction: [...(direction[e.id] ?? e.controls.direction)] },
+    })),
+  };
+}
+
 export function encodeLightingData(cfg: RgbConfig, catalog: EffectCatalog): Uint8Array {
   const p = new Uint8Array(PACKET_SIZE);
   p[LIGHT_OFFSETS.effect] = cfg.effect & 0xff;

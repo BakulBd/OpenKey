@@ -25,6 +25,7 @@ import type {
   LayerId,
   Macro,
   MacroLimits,
+  MacroPlayMode,
   RgbConfig,
   SettingsSchema,
   SystemSettings,
@@ -824,6 +825,10 @@ export class ViaDriver extends BaseKeyboardDriver {
     for (const l of layers) await this.setKeymap(l);
   }
 
+  /** QMK plays a macro once per press. */
+  override getMacroPlayModes(): readonly MacroPlayMode[] {
+    return ['once'];
+  }
   override getMacroLimits(): MacroLimits {
     return {
       slots: this.macroCount,

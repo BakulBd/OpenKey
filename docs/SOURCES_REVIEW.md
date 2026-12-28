@@ -11,6 +11,25 @@ resemblance never unlocks a write: every adapter still identifies the keyboard f
 Depth: **read** = source read for this review and cross-checked against OpenKey; **skimmed** = layout and
 key files looked at; **licence only** = licence and activity checked, not read in depth this session.
 
+## ENDORFY keyboards, December 2026
+
+Read on 2026-12-28 as text, never run. Facts only.
+
+| Source                                                                                            | Licence            | Used for                                                                     |
+| ------------------------------------------------------------------------------------------------- | ------------------ | ---------------------------------------------------------------------------- |
+| "ENDORFY Thock Wireless" Windows driver and its model files                                       | proprietary        | USB numbers, key and LED numbers, packets and settings of the Thock Wireless |
+| "Endorfy Wired Keyboards", the Thock V2 / Celeris program and the web app at software.endorfy.com | proprietary        | USB numbers, key codes, macros, settings and layers of the EVision boards    |
+| [qMvhmoud/ENDORFY-macOS](https://github.com/qMvhmoud/ENDORFY-macOS)                               | MIT                | cross-check of the V2 commands, tested by its author on a Thock V2           |
+| [cocoKoniQ/signalrgb-spc-gear](https://github.com/cocoKoniQ/signalrgb-spc-gear)                   | MIT                | cross-check of the SPC Gear GK630K                                           |
+| [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) EVision V2 controller                       | GPL-2.0            | lighting packets and the LED numbers of the Omnis                            |
+| Diagnostics of issue #26                                                                          | the owner's report | USB identity and report sizes of a Thock 75% Wireless                        |
+
+The packets are described in [protocol/sonix-feature.md](protocol/sonix-feature.md#endorfys-build) and
+[protocol/other-families.md](protocol/other-families.md#evision-v2-endorfy-keebmonkey-and-bygg).
+
+**Left out on purpose:** the key swaps of the Thock Compact Wireless, the polling rate of the V2 boards (the maker's two programs give the
+same number different rates), and the mouse wheel on keys of the wired boards.
+
 ## DrunkDeer, NuPhy and more lighting keyboards, December 2026
 
 Read on 2026-12-24 as text, never run. Facts only.

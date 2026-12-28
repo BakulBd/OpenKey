@@ -6,6 +6,7 @@ import {
   formatDiffValue,
   planRestore,
   restoreBackup,
+  sectionFeature,
   validateBackup,
 } from '@openkey/core';
 import type { Backup, BackupChange, BackupSection, RestorePlan, TxResult } from '@openkey/core';
@@ -16,7 +17,7 @@ import { Dialog } from '../../components/Dialog.js';
 import { deleteRecord, listRecords, newId, saveRecord } from '../../state/db.js';
 import type { StoredRecord } from '../../state/db.js';
 import { APP_VERSION } from '../../config.js';
-import { SECTION_FEATURE, sectionNames } from '../shared/sections.js';
+import { sectionNames } from '../shared/sections.js';
 
 export const PROFILE_TEMPLATES = [
   'coding',
@@ -117,13 +118,16 @@ export default function Profiles() {
 
   /** Step 2: after the review, each section passes the safety gate, then is written and verified where possible. */
   const activate = async () => {
-    if (!review) return;
+    if (!review || !device) return;
     const { r, backup, plan, current } = review;
     setReview(null);
     for (const s of plan.sections)
       if (
         s !== 'tft' &&
-        !(await confirmWrite(SECTION_FEATURE[s], t('profiles.activate', { name: r.name })))
+        !(await confirmWrite(
+          sectionFeature(s, device.caps),
+          t('profiles.activate', { name: r.name }),
+        ))
       )
         return;
     const res = await writing(t('profiles.activate', { name: r.name }), (d) =>

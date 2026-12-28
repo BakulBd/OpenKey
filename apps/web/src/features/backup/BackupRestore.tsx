@@ -6,6 +6,7 @@ import {
   formatDiffValue,
   planRestore,
   restoreBackup,
+  sectionFeature,
   validateBackup,
 } from '@openkey/core';
 import type { Backup, BackupChange, BackupSection, RestorePlan, TxResult } from '@openkey/core';
@@ -16,7 +17,7 @@ import { Dialog } from '../../components/Dialog.js';
 import { APP_VERSION } from '../../config.js';
 import { deleteRecord, listRecords, newId, saveRecord } from '../../state/db.js';
 import type { StoredRecord } from '../../state/db.js';
-import { SECTION_FEATURE, sectionNames } from '../shared/sections.js';
+import { sectionNames } from '../shared/sections.js';
 
 /**
  * Backup and restore. Restore always follows: import → validate → compare → diff → confirm → write →
@@ -111,7 +112,7 @@ export default function BackupRestore() {
       if (s === 'tft') continue;
       if (
         !(await confirmWrite(
-          SECTION_FEATURE[s],
+          sectionFeature(s, device.caps),
           t('backup.gate', { section: sectionNames(t, [s]) }),
         ))
       )
@@ -125,12 +126,12 @@ export default function BackupRestore() {
 
   const sectionOk =
     plan?.sections.filter(
-      (s) => s !== 'tft' && gate(SECTION_FEATURE[s]).decision.kind !== 'blocked',
+      (s) => s !== 'tft' && gate(sectionFeature(s, device.caps)).decision.kind !== 'blocked',
     ) ?? [];
 
-  const included = (Object.keys(SECTION_FEATURE) as (keyof typeof SECTION_FEATURE)[]).filter(
-    (s) => device.caps[SECTION_FEATURE[s]].read !== 'none',
-  );
+  const included = (
+    ['keymap', 'fnLayers', 'rgb', 'perKeyRgb', 'macros', 'settings'] as const
+  ).filter((s) => device.caps[sectionFeature(s, device.caps)].read !== 'none');
   const visibleChanges = changes.filter((c) => sectionOk.includes(c.section as BackupSection));
 
   return (

@@ -87,7 +87,7 @@ describe('second-generation EVision keyboards', () => {
     direction: 'right' as const,
   };
 
-  async function connectV2(sim = new evision.EVisionV2Simulator()) {
+  async function connectV2(sim = new evision.EVisionV2Simulator(V2_BOARDS[2])) {
     const registry = createDefaultRegistry();
     const group = sim.device.group();
     const detection = await registry.detect(group, { level: 'handshake' });
@@ -105,7 +105,7 @@ describe('second-generation EVision keyboards', () => {
       protocolId: 'evision-v2',
       identification: 'identified',
     });
-    const silent = new evision.EVisionV2Simulator(V2_BOARDS[0], 0);
+    const silent = new evision.EVisionV2Simulator(V2_BOARDS[2], 0);
     const other = await createDefaultRegistry().detect(silent.device.group(), {
       level: 'handshake',
     });
@@ -137,11 +137,11 @@ describe('second-generation EVision keyboards', () => {
   it('stores per-key colours in the current set and leaves the logo LEDs alone', async () => {
     const { sim, driver } = await connectV2();
     const set = 512 * 2;
-    sim.colours.set([1, 2, 3], set + 1 * 3); // slot 1 has no key
-    const w = driver.getLayout().keys.find((k) => k.id === 'W')!.light!;
+    sim.colours.set([1, 2, 3], set + 6 * 3); // slot 6 has no key
+    const w = driver.getLayout().keys.find((k) => k.label === 'W')!.light!;
     await driver.setPerKeyRgb({ [w]: { r: 9, g: 8, b: 7 } });
     expect([...sim.colours.subarray(set + w * 3, set + w * 3 + 3)]).toEqual([9, 8, 7]);
-    expect([...sim.colours.subarray(set + 3, set + 6)]).toEqual([1, 2, 3]);
+    expect([...sim.colours.subarray(set + 18, set + 21)]).toEqual([1, 2, 3]);
     expect([sim.config[0x41], sim.config[0x41 + 0x19]]).toEqual([0x14, 2]);
     expect((await driver.getPerKeyRgb())[w]).toEqual({ r: 9, g: 8, b: 7 });
   });
@@ -182,7 +182,7 @@ describe('second-generation EVision keyboards', () => {
     sim.config[0] = 0xff;
     await driver.setRgbConfig(effect);
     expect([sim.config[0], sim.config[1]]).toEqual([0, effect.effect]);
-    const wide = new evision.EVisionV2Simulator(V2_BOARDS[0], 171);
+    const wide = new evision.EVisionV2Simulator(V2_BOARDS[2], 171);
     const found = await createDefaultRegistry().detect(wide.device.group(), { level: 'handshake' });
     expect(found.selected).toBeFalsy();
   });

@@ -1,4 +1,4 @@
-import { BACKUP_FORMAT, BACKUP_VERSION, planRestore } from './backup.js';
+import { BACKUP_FORMAT, BACKUP_VERSION, planRestore, sectionFeature } from './backup.js';
 import type { Backup, BackupSection, RestorePlan } from './backup.js';
 import { withoutDefaults } from './model/keymap.js';
 import type { KeymapState, LayerId } from './model/keymap.js';
@@ -6,7 +6,7 @@ import { usedRgbFields } from './model/lighting.js';
 import type { RgbConfig } from './model/lighting.js';
 import type { KeyboardDriver } from './driver.js';
 import { isOpenKeyError } from './errors.js';
-import type { Capabilities, FeatureId } from './model/capabilities.js';
+import type { Capabilities } from './model/capabilities.js';
 import { runTransaction } from './transaction.js';
 import type { Transaction, TxResult } from './transaction.js';
 
@@ -60,7 +60,7 @@ export async function collectBackup(
     source: 'device' | 'mirror' | 'none',
     fn: () => Promise<Backup[K]>,
   ) => {
-    if (!readable || caps[SECTION_FEATURE[section]].includeInBackup === false) return;
+    if (!readable || caps[sectionFeature(section, caps)].includeInBackup === false) return;
     const v = await attempt(fn);
     if (v !== undefined) {
       (backup as unknown as Record<string, unknown>)[section] = v;
@@ -84,24 +84,14 @@ export async function collectBackup(
     driver.getPerKeyRgb(),
   );
   await take('macros', caps.macros.read !== 'none', caps.macros.read, () => driver.getMacros());
-  await take('settings', caps.sleep.read !== 'none', caps.sleep.read, () =>
-    driver.getSystemSettings(),
-  );
+  const settings = caps[sectionFeature('settings', caps)].read;
+  await take('settings', settings !== 'none', settings, () => driver.getSystemSettings());
   if (caps.tft.write) {
     const st = await attempt(() => driver.getTftStatus());
     backup.tft = st?.lastUpload ? { lastUpload: st.lastUpload } : {};
   }
   return backup;
 }
-
-const SECTION_FEATURE: Record<Exclude<BackupSection, 'tft'>, FeatureId> = {
-  keymap: 'keymap',
-  fnLayers: 'fnLayer',
-  rgb: 'rgb',
-  perKeyRgb: 'perKeyRgb',
-  macros: 'macros',
-  settings: 'sleep',
-};
 
 /** One transaction per section or keymap layer; read-back only where the device itself reports the value. */
 function sectionTransaction(
@@ -110,7 +100,7 @@ function sectionTransaction(
   section: Exclude<BackupSection, 'tft'>,
   layer: LayerId,
 ): Transaction<unknown> {
-  const fromDevice = caps[SECTION_FEATURE[section]].read === 'device';
+  const fromDevice = caps[sectionFeature(section, caps)].read === 'device';
   const io: Record<
     Exclude<BackupSection, 'tft'>,
     { write(v: unknown): Promise<void>; read(): Promise<unknown> }
@@ -147,10 +137,20 @@ function sectionTransaction(
       : section === 'rgb'
         ? { normalize: (v: unknown) => usedRgbFields(v as RgbConfig, driver.getRgbEffects()) }
         : {}),
-    acknowledged: caps[SECTION_FEATURE[section]].acknowledged ?? true,
+    acknowledged: caps[sectionFeature(section, caps)].acknowledged ?? true,
     apply: io[section].write,
     ...(fromDevice ? { readbackFromDevice: io[section].read } : {}),
   };
+}
+
+/**
+ * Writing the colours of single keys also makes the keyboard show them. When the backup was made
+ * with another effect on, that effect therefore has to be written after them.
+ */
+function effectComesLast(driver: KeyboardDriver, backup: Backup, sections: BackupSection[]) {
+  if (!backup.rgb || !sections.includes('rgb') || !sections.includes('perKeyRgb')) return false;
+  const { customEffect } = driver.getRgbEffects();
+  return customEffect !== undefined && backup.rgb.effect !== customEffect;
 }
 
 /**
@@ -173,10 +173,25 @@ export async function restoreBackup(
       throw new Error(`This keyboard has no ${layer}. No changes sent.`);
   }
   const results: { section: BackupSection; result: TxResult<unknown> }[] = [];
-  for (const s of p.sections) {
+  const effectLast = effectComesLast(driver, backup, p.sections);
+  const order = effectLast
+    ? p.sections.flatMap((s): BackupSection[] =>
+        s === 'rgb' ? ['perKeyRgb', 'rgb'] : s === 'perKeyRgb' ? [] : [s],
+      )
+    : p.sections;
+  for (const s of order) {
     if (s === 'tft' || backup[s] === undefined) continue;
+    // The effect read before the restore is no longer the one that is on.
+    const covered =
+      effectLast &&
+      s === 'rgb' &&
+      results.some((r) => r.section === 'perKeyRgb' && r.result.outcome !== 'NO_CHANGES');
     const jobs: { layer: LayerId; before: unknown; next: unknown }[] = [
-      { layer: s === 'fnLayers' ? 'fn' : 'base', before: current?.[s], next: backup[s] },
+      {
+        layer: s === 'fnLayers' ? 'fn' : 'base',
+        before: covered ? undefined : current?.[s],
+        next: backup[s],
+      },
     ];
     if (s === 'fnLayers') {
       const { additionalLayers, ...fn } = backup.fnLayers!;

@@ -51,7 +51,17 @@ function choice(flag: string, raw: string, options: SettingOption[] | undefined)
 }
 
 type Flags = Partial<
-  Record<'sleep' | 'key-response' | 'win-lock' | 'alt-tab-lock' | 'alt-f4-lock', string | undefined>
+  Record<
+    | 'sleep'
+    | 'key-response'
+    | 'polling-rate'
+    | 'win-lock'
+    | 'alt-tab-lock'
+    | 'alt-f4-lock'
+    | 'nkro'
+    | 'swap-arrows',
+    string | undefined
+  >
 >;
 export function settingsChange(
   cur: SystemSettings,
@@ -63,6 +73,7 @@ export function settingsChange(
   for (const [flag, field] of [
     ['sleep', 'sleepTime'],
     ['key-response', 'keyResponseTime'],
+    ['polling-rate', 'pollingRateHz'],
   ] as const) {
     const value = flags[flag];
     if (value === undefined) continue;
@@ -75,6 +86,8 @@ export function settingsChange(
     ['win-lock', 'disableWinKey'],
     ['alt-tab-lock', 'disableAltTab'],
     ['alt-f4-lock', 'disableAltF4'],
+    ['nkro', 'nKeyRollover'],
+    ['swap-arrows', 'swapArrows'],
   ] as const) {
     const value = flags[flag];
     if (value === undefined) continue;

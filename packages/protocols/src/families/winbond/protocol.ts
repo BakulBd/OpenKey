@@ -1315,6 +1315,9 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
       : ['default', 'disabled', 'keyboard', 'special', 'macro'];
   }
 
+  override getMacroPlayModes(): readonly MacroPlayMode[] {
+    return ['once', 'repeat', 'toggle', 'while-held'];
+  }
   override getMacroLimits(): MacroLimits {
     return MACRO_LIMITS;
   }

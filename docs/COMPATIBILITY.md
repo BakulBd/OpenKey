@@ -74,4 +74,7 @@ None of these is hardware-tested by OpenKey yet (🟨). Boards added in December
 | XPG Summoner, HYTE Keeb TKL                                    | USB                 | —                   | unplug to restore their effects                                                |
 | Keyboardio, Dygma                                              | USB serial          | key map             | macros and colours stay in Chrysalis or Bazecor                                |
 | AJAZZ AK35i V4 (German ISO)                                    | USB                 | per-key             | lighting only                                                                  |
-| Endorfy Omnis, KeebMonkey WK870, BYGG CSB-ICL01                | USB                 | yes                 | stored by the keyboard; logo and edge lights unchanged                         |
+| KeebMonkey WK870, BYGG CSB-ICL01                               | USB                 | yes                 | stored by the keyboard; logo and edge lights unchanged                         |
+| ENDORFY Thock Wireless (26 boards)                             | USB                 | per-key             | key map, macros, lighting, polling rate and locks                              |
+| ENDORFY Thock V2, Celeris (26 boards)                          | USB, 2.4 GHz        | yes, except macros  | four key layers, macros, lighting, locks; battery on wireless boards           |
+| ENDORFY wired Thock and Omnis, SPC Gear GK630K (36 boards)     | USB                 | all but keys/macros | key map, macros, lighting, polling rate and locks                              |

@@ -28,6 +28,8 @@ export const FEATURES = [
   'gameMode',
   'winLock',
   'altLocks',
+  'nKeyRollover',
+  'arrowSwap',
   'sleep',
   'keyResponse',
   'debounce',

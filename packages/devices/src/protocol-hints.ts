@@ -183,15 +183,17 @@ const RULES: readonly HintRule[] = [
   },
   {
     id: 'evision',
-    title: 'EVision keyboard firmware (Redragon, AJAZZ AK820 wired RGB …)',
+    title: 'EVision keyboard firmware (Redragon, ENDORFY, AJAZZ AK820 wired RGB …)',
     channel: { usagePage: 0xff1c, output: { reportId: 4, size: 63 } },
-    vendorIds: [0x0c45, 0x320f],
+    vendorIds: [0x0c45, 0x320f, 0x3299, 0x3738],
     facts: [
       'output report 4 of 63 bytes with a 16-bit checksum; 0x06 parameters, 0x11 custom colours',
+      'second generation: 0x03 answers AA 55 and the number of LEDs, 0x07 the factory key matrix, 0x09 writes keys, 0x0B colours, 0x15 macros',
     ],
     sources: [
       'OpenRGB EVisionKeyboardController (facts only)',
       'Official AJAZZ AK820 wired RGB driver',
+      'ENDORFY’s own programs (facts only)',
     ],
   },
   {

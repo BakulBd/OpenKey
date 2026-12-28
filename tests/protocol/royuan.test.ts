@@ -293,23 +293,26 @@ describe('the boards of ROYUAN’s app', () => {
   });
 
   it('have distances, effects and times a keyboard can take', () => {
+    // Collected first: one `expect` for each of 80,000 numbers takes seconds on a busy machine.
+    const wrong: string[] = [];
+    const check = (b: royuan.RoyuanModel, what: string, ok: boolean) => {
+      if (!ok) wrong.push(`${b.name}: ${what}`);
+    };
     for (const b of boards) {
       if (b.travel) {
         const [max, step, rtMin, rtMax] = b.travel;
-        expect(max, b.name).toBeGreaterThan(1);
-        expect(max, b.name).toBeLessThanOrEqual(4);
-        expect(step, b.name).toBeGreaterThanOrEqual(b.gen2 ? 0.01 : 0.1);
-        expect(rtMin, b.name).toBeLessThan(rtMax);
+        check(b, `travel ${max}`, max > 1 && max <= 4);
+        check(b, `step ${step}`, step >= (b.gen2 ? 0.01 : 0.1));
+        check(b, `Rapid Trigger from ${rtMin} to ${rtMax}`, rtMin < rtMax);
       }
       for (const [mode, , brightness] of b.effects) {
-        expect(mode, b.name).toBeGreaterThan(0);
-        expect(mode, b.name).toBeLessThanOrEqual(24);
-        // Fed by a program on the computer.
-        expect([20, 21, 22, 25], b.name).not.toContain(mode);
-        expect(brightness, b.name).toBeGreaterThan(0);
+        // 20, 21, 22 and 25 are fed by a program on the computer.
+        check(b, `effect ${mode}`, mode > 0 && mode <= 24 && ![20, 21, 22, 25].includes(mode));
+        check(b, `brightness ${brightness}`, brightness > 0);
       }
-      expect(b.debounce ?? 1, b.name).toBeGreaterThan(0);
+      check(b, `debounce ${b.debounce}`, (b.debounce ?? 1) > 0);
     }
+    expect(wrong).toEqual([]);
   });
 
   /** The first listed board with these features, on a simulator. */

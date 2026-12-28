@@ -27,6 +27,7 @@ import type {
   LightZone,
   Macro,
   MacroLimits,
+  MacroPlayMode,
   PerKeyRgb,
   RgbConfig,
   SettingsSchema,
@@ -525,6 +526,9 @@ export class NuPhyU1Driver extends BaseKeyboardDriver {
 
   // ── Macros ──────────────────────────────────────────────────────────────────────────────────────
 
+  override getMacroPlayModes(): readonly MacroPlayMode[] {
+    return ['once'];
+  }
   override getMacroLimits(): MacroLimits {
     return MACRO_LIMITS;
   }

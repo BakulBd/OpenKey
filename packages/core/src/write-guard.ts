@@ -47,6 +47,8 @@ function carriedFeatures(method: string, args: readonly unknown[]): readonly Fea
   const out: FeatureId[] = [];
   if (s.pollingRateHz !== undefined) out.push('pollingRate');
   if (s.gameMode !== undefined) out.push('gameMode');
+  if (s.nKeyRollover !== undefined) out.push('nKeyRollover');
+  if (s.swapArrows !== undefined) out.push('arrowSwap');
   return out;
 }
 

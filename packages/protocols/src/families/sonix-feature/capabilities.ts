@@ -37,6 +37,7 @@ function applyLimits(caps: Capabilities, limits: ModelLimits, model: string) {
       source,
       note: `The vendor program of the ${model} has no such setting.`,
     });
+  if (limits.endorfy) applyEndorfy(caps, limits);
   caps.rgb = {
     ...caps.rgb,
     source,
@@ -52,6 +53,22 @@ function applyLimits(caps: Capabilities, limits: ModelLimits, model: string) {
       source,
       note: 'The keyboard reports the colours it is showing, dimmed by its brightness, not the stored table. OpenKey shows what it last wrote.',
     });
+}
+
+/** What ENDORFY's settings page has on top of the family, and where its features differ. */
+function applyEndorfy(caps: Capabilities, { source, missing }: ModelLimits) {
+  const setting = configurable('mirror', true, S, { safety: SafetyLevel.CAUTION, source });
+  caps.nKeyRollover = setting;
+  if (!missing?.includes('arrowSwap')) caps.arrowSwap = setting;
+  caps.pollingRate = {
+    ...setting,
+    note: 'How often the keyboard reports over the cable. 1000 Hz is the fastest.',
+  };
+  caps.battery = feature(FeatureStatus.NOT_SUPPORTED, {
+    confidence: S,
+    source,
+    note: 'The vendor program does not read the battery.',
+  });
 }
 
 const S = Evidence.OBSERVED;

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { domCodeToUsage } from '@openkey/core';
+import { domCodeToUsage, hexToRgb } from '@openkey/core';
 import type { KeyboardLayout, PhysicalKey } from '@openkey/core';
 import ak820 from '@openkey/devices/layouts/ak820-max.json' with { type: 'json' };
 import { Icon } from '../../components/Icon.js';
@@ -7,6 +7,8 @@ import { KeyboardView } from '../../components/KeyboardView.js';
 import { useT } from '../../i18n/i18n.js';
 import type { MessageKey } from '../../i18n/i18n.js';
 import { useReducedMotion } from '../../state/useReducedMotion.js';
+import type { Look, Scene } from '../rgb/effect-look.js';
+import { useLights } from '../rgb/useLights.js';
 
 /** The AK820 MAX, with its screen and knob drawn roughly where the real board has them. */
 const BOARD: KeyboardLayout = {
@@ -39,6 +41,14 @@ const REMAPS: Record<string, string> = {
   PgDn: 'Vol −',
 };
 const PAINTS = ['#0f6d74', '#4fb5a8', '#f2ca80', '#df5128', '#f4f6f2', '#0b0d0c'];
+/** What the lighting view can play; null is painting by hand. */
+const EFFECTS = [
+  [null, 'hero.effect.paint'],
+  ['wave', 'hero.effect.wave'],
+  ['ripple', 'hero.effect.ripple'],
+  ['rain', 'hero.effect.rain'],
+] as const satisfies readonly (readonly [Look | null, MessageKey])[];
+type Effect = (typeof EFFECTS)[number][0];
 const FAST = new Set(['W', 'A', 'S', 'D']);
 
 const travel = (k: PhysicalKey) =>
@@ -141,11 +151,28 @@ export function HeroBoard() {
   const [key, setKey] = useState<PhysicalKey | null>(null);
   const [brush, setBrush] = useState(PAINTS[3]!);
   const [paint, setPaint] = useState(startPaint);
+  const [effect, setEffect] = useState<Effect>('wave');
+  const box = useRef<HTMLDivElement>(null);
   const still = useReducedMotion();
   const [playing, setPlaying] = useState(!still);
   useEffect(() => setPlaying(!still), [still]);
   const screen = useMemo(() => <Screen playing={playing} />, [playing]);
+  const running = view === 'lighting' ? effect : null;
+  const scene = useMemo<Scene | null>(
+    () =>
+      running && {
+        look: running,
+        color: hexToRgb(brush),
+        rainbow: running === 'wave',
+        brightness: 1,
+        speed: 0.45,
+        direction: running === 'rain' ? 'down' : 'right',
+      },
+    [running, brush],
+  );
+  useLights(box, BOARD, scene, playing);
   const use = (k: PhysicalKey) => {
+    if (running) return;
     if (view === 'lighting') setPaint((p) => ({ ...p, [k.id]: brush }));
     else setKey(k);
   };
@@ -154,7 +181,7 @@ export function HeroBoard() {
       ? t('hero.sends', { key: key.label, action: REMAPS[key.label] ?? key.label })
       : key && view === 'actuation'
         ? t('hero.travels', { key: key.label, mm: travel(key).toFixed(1) })
-        : t(`hero.hint.${view}`);
+        : t(running ? `hero.effect.${running}.d` : `hero.hint.${view}`);
   return (
     <section className="hero-board" aria-label={t('hero.board')}>
       <div className="hero-bar">
@@ -175,6 +202,21 @@ export function HeroBoard() {
           {caption}
         </p>
         {view === 'lighting' && (
+          <div className="hero-effects" role="group" aria-label={t('rgb.effects')}>
+            {EFFECTS.map(([id, label]) => (
+              <button
+                key={label}
+                type="button"
+                className="chip"
+                aria-pressed={effect === id}
+                onClick={() => setEffect(id)}
+              >
+                {t(label)}
+              </button>
+            ))}
+          </div>
+        )}
+        {view === 'lighting' && running !== 'wave' && (
           <div className="hero-paints" role="group" aria-label={t('hero.colours')}>
             {PAINTS.map((c) => (
               <button
@@ -189,30 +231,34 @@ export function HeroBoard() {
           </div>
         )}
       </div>
-      <KeyboardView
-        layout={BOARD}
-        label={t('hero.board')}
-        selected={view === 'lighting' ? null : (key?.slot ?? null)}
-        legend={(k) =>
-          view === 'keymap'
-            ? REMAPS[k.label]
-            : view === 'actuation'
-              ? travel(k).toFixed(1)
-              : undefined
-        }
-        fill={(k) =>
-          view === 'lighting'
-            ? paint[k.id]
-            : view === 'actuation'
-              ? travelColor(travel(k))
-              : undefined
-        }
-        highlight={(k) => view === 'keymap' && k.label in REMAPS}
-        pressed={(k) => held.has(k.usage)}
-        onKey={use}
-        onKeyDrag={use}
-        screen={screen}
-      />
+      <div ref={box} className={running ? 'lit' : undefined}>
+        <KeyboardView
+          layout={BOARD}
+          label={t('hero.board')}
+          selected={view === 'lighting' ? null : (key?.slot ?? null)}
+          legend={(k) =>
+            view === 'keymap'
+              ? REMAPS[k.label]
+              : view === 'actuation'
+                ? travel(k).toFixed(1)
+                : undefined
+          }
+          fill={(k) =>
+            view === 'lighting'
+              ? running
+                ? undefined
+                : paint[k.id]
+              : view === 'actuation'
+                ? travelColor(travel(k))
+                : undefined
+          }
+          highlight={(k) => view === 'keymap' && k.label in REMAPS}
+          pressed={(k) => held.has(k.usage)}
+          onKey={use}
+          onKeyDrag={use}
+          screen={screen}
+        />
+      </div>
       <p className="hero-foot small muted">
         <span>{t('hero.private')}</span>
         <button
@@ -222,7 +268,7 @@ export function HeroBoard() {
           onClick={() => setPlaying(!playing)}
         >
           <Icon name={playing ? 'pause' : 'play'} size={14} />{' '}
-          {t(playing ? 'preview.pause' : 'preview.play')}
+          {t(playing ? 'motion.pause' : 'motion.play')}
         </button>
       </p>
     </section>

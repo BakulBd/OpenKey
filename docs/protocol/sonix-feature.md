@@ -25,6 +25,9 @@ More boards use these commands:
   RECCAZR KW75. USB names, key and LED numbers, screen sizes and level ranges are in
   [`sonix-boards.ts`](../../packages/devices/src/sonix-boards.ts). Tested on the simulator only.
 
+- **ENDORFY Thock Wireless** (26 boards): the same commands with other packets in a few places, see
+  [ENDORFY's build](#endorfys-build).
+
 The AK650 and AK832 Pro answer as `05AC:024F` on the cable, an identity many 2.4 GHz receivers use too. The AK650 is recognised
 by its product name; owners of an AK980 V2 or AK832 Pro pick the model on the device page.
 
@@ -155,6 +158,25 @@ Sleep: 0 never, 1 = 1 min, 2 = 5 min, 3 = 30 min. Key response levels 1–5. OBS
   frames, padded with `0xFF` to whole 4096-byte chunks.
 - `IMAGE` sub-command = slot (list selection + 1); `gif_count = 1` on this model.
 - A single frame needs 9 chunks; two frames 17.
+
+## ENDORFY's build
+
+Read in the "ENDORFY Thock Wireless" Windows driver and checked against the diagnostics of an owner
+([issue #26](https://github.com/BakulBd/OpenKey/issues/26)). OBSERVED; tested on the simulator only.
+
+- The commands go to the **keyboard interface itself** (`0001:0006`, 64-byte feature report without a report ID). A keyboard interface
+  proves nothing, so OpenKey uses it only for the 26 USB IDs in [`sonix-boards.ts`](../../packages/devices/src/sonix-boards.ts). Chrome
+  and Edge allow feature reports there; Linux needs the udev rule for the vendor.
+- The product ID names the size and the language of the keys. The USB name is the same for every language.
+- One layer of keys, no screen, clock, sleep timer or key response. The driver cannot turn the light off or read the battery.
+- FINISH is acknowledged like START, and the per-key effect carries the brightness in use.
+- Settings data:
+
+```
+0 00  1 01  4 disable Win  8 polling rate (0 = 125, 1 = 250, 2 = 500, 3 = 1000 Hz)  9 six keys at a time  10 W A S D ↔ arrows  … 62 AA  63 55
+```
+
+Byte 10 means something else on the Compact, so OpenKey leaves it at 0 there.
 
 ## Safety
 

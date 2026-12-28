@@ -1,4 +1,4 @@
-import { SONIX_BOARDS } from '@openkey/devices';
+import { SONIX_BOARDS, endorfyBoard } from '@openkey/devices';
 import { VIA_PROFILES } from '@openkey/devices/catalog';
 import type { HidDeviceGroup } from '@openkey/hid';
 import type * as ProtocolsModule from '@openkey/protocols';
@@ -29,6 +29,14 @@ const sonix =
       }).device.group(),
     };
   };
+
+const endorfy =
+  (vendorId: number, productId: number) =>
+  (p: Protocols): DemoDevice => ({
+    group: new p.evision.EVisionV2Simulator(
+      endorfyBoard(vendorId, productId)!.board,
+    ).device.group(),
+  });
 
 /** `consent`: a simulator cannot be harmed, so its identification read needs no question. */
 const DEMOS: Record<
@@ -173,7 +181,10 @@ const DEMOS: Record<
   'red-square-keyrox': (p) => ({ group: p.oemDirect.createKeyroxSimulator().device.group() }),
   'gaizhonggai-68': (p) => ({ group: p.oemDirect.gaizhonggaiSimulator().device.group() }),
   'hyte-keeb-tkl': (p) => ({ group: p.oemDirect.hyteKeebTklSimulator().device.group() }),
-  'endorfy-omnis': (p) => ({ group: new p.evision.EVisionV2Simulator().device.group() }),
+  'endorfy-omnis': endorfy(0x3299, 0x0012),
+  'endorfy-thock-75-wireless': sonix('endorfy-thock-75-wireless-it'),
+  'endorfy-thock-v2': endorfy(0x3738, 0x00c4),
+  'endorfy-celeris': endorfy(0x3738, 0x00ba),
   'cooler-master-mk750': (p) => ({
     group: new p.coolerMaster.CoolerMasterSimulator().device.group(),
   }),

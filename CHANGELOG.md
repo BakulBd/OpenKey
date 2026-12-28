@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased — ENDORFY keyboards
+
+Everything new here is simulator-tested and has not run on real hardware. It stays behind the experimental switch.
+Sources: docs/SOURCES_REVIEW.md ("ENDORFY keyboards, December 2026").
+
+**More keyboards**
+
+- **ENDORFY Thock 75%, TKL, Compact and full size Wireless** (`3299`, 26 boards,
+  [issue #26](https://github.com/BakulBd/OpenKey/issues/26)): key map, macros, lighting, per-key colours, polling rate, Win lock,
+  N-key rollover and swapping W A S D with the arrows. On the cable.
+- **ENDORFY Thock V2 and Celeris 1800** (`3738`, on the cable and through their receivers): four key layers (Windows, Mac and an Fn
+  layer for each), macros, lighting, per-key colours, Win lock, rollover, battery. Key maps are read back from the keyboard.
+- **ENDORFY wired Thock, Thock TKL, Thock 75%, Thock Compact and Omnis, and SPC Gear GK630K Tournament** (`3299`, 36 boards): key map,
+  macros, lighting, per-key colours, polling rate and the same settings. The Omnis had lighting only before.
+- Key pictures for the American, German, Italian, Czech, Hungarian, Nordic, British and French versions.
+
+**Movement that explains**
+
+- **Lighting**: your keyboard plays the chosen effect as a drawing, with your colour, speed, brightness and direction. Effects that
+  follow typing answer to the keys you press. It is an example, and says so; effects whose name says nothing get no drawing.
+- **Magnetic switches**: a key seen from the side shows when a press counts, and what Rapid Trigger changes, while you move the
+  sliders.
+- **Macros**: "Show the timing" plays the steps in the editor without sending them.
+- **Start page**: the lighting view plays effects, and new key names appear one after another.
+- Pages, dialogs, notices, tabs, the change bar and folded help open with a short movement. The pictures of the cable guide act out
+  their step. Everything stands still when your system asks for less motion, and every longer animation has a pause button.
+
+**Fixed**
+
+- **Backup**: settings of keyboards without a sleep timer were missing from the backup file.
+- **Restore**: the keyboard showed the per-key colours instead of the effect it had when the backup was made.
+- **Macros**: the key picker offered ways to play a macro that VIA, NuPhy, DrunkDeer and other keyboards do not have, and never
+  offered "while the key is held" where it exists. It now lists what the connected keyboard can do.
+
 ## Unreleased — DrunkDeer A75 Pro, NuPhy, and lighting for 45 more keyboards
 
 Everything new here is simulator-tested and has not run on real hardware. It stays behind the experimental switch.

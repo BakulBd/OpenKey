@@ -1,7 +1,7 @@
 import { useEditorRead } from '../shared/useEditorRead.js';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { deepEqual, isMouseDriver } from '@openkey/core';
+import { SETTINGS_FEATURES, deepEqual, isMouseDriver } from '@openkey/core';
 import type { FeatureId, SystemSettings, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
@@ -17,15 +17,16 @@ const KEYS: (keyof SystemSettings)[] = [
   'disableAltTab',
   'disableAltF4',
   'gameMode',
+  'nKeyRollover',
+  'swapArrows',
 ];
 
-/** The capability whose policy governs a settings write: the first writable one, in risk order. */
-const SETTINGS_FEATURES: FeatureId[] = [
-  'sleep',
-  'keyResponse',
-  'pollingRate',
+/** The features shown as switches. */
+const SWITCHES: readonly FeatureId[] = [
   'winLock',
   'altLocks',
+  'nKeyRollover',
+  'arrowSwap',
   'gameMode',
 ];
 
@@ -127,7 +128,7 @@ export default function DeviceSettings() {
               </Field>
             )}
           </div>
-          {(caps.winLock.write || caps.altLocks.write || caps.gameMode.write) && (
+          {SWITCHES.some((f) => caps[f].write) && (
             <div className="toggle-list">
               {caps.winLock.write && (
                 <Toggle
@@ -150,6 +151,21 @@ export default function DeviceSettings() {
                     onChange={(on) => setS({ ...s, disableAltF4: on })}
                   />
                 </>
+              )}
+              {caps.nKeyRollover.write && (
+                <Toggle
+                  label={t('device.nkro')}
+                  hint={t('device.nkroHint')}
+                  checked={!!s.nKeyRollover}
+                  onChange={(on) => setS({ ...s, nKeyRollover: on })}
+                />
+              )}
+              {caps.arrowSwap.write && (
+                <Toggle
+                  label={t('device.arrowSwap')}
+                  checked={!!s.swapArrows}
+                  onChange={(on) => setS({ ...s, swapArrows: on })}
+                />
               )}
               {caps.gameMode.write && (
                 <Toggle

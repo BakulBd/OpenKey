@@ -476,6 +476,7 @@ export default function KeymapStudio() {
                   onChange={setAction}
                   kinds={kinds}
                   macroSlots={macroSlots}
+                  playModes={device.driver.getMacroPlayModes()}
                   query={query}
                   onQuery={setQuery}
                   specials={device.driver.getSpecialActions(layer)}

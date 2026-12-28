@@ -632,6 +632,10 @@ input[type='file'] {
   color: var(--text-3);
 }
 .nav-item {
+  position: relative;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -652,6 +656,12 @@ input[type='file'] {
 }
 .nav-item .pill {
   margin-left: auto;
+}
+.nav-item .icon {
+  transition: color var(--dur-fast);
+}
+.nav-item.on .icon {
+  color: var(--accent);
 }
 .side-foot {
   margin-top: auto;
@@ -695,6 +705,16 @@ main {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+/* A page rises a little when it opens, so it is clear that the content is new. */
+.page {
+  animation: page-in var(--dur) var(--ease);
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
 }
 .page.narrow {
   max-width: 760px;
@@ -772,7 +792,9 @@ main {
   gap: 14px;
 }
 .empty,
+/* Most pages are there before anybody can read this; it only shows up when it takes longer. */
 .loading {
+  animation: fade-in var(--dur) 200ms backwards;
   padding: 24px;
   text-align: center;
   color: var(--text-3);
@@ -857,6 +879,7 @@ pre.scroll {
 }
 .tab {
   position: relative;
+  transition: color var(--dur-fast);
   border: 0;
   background: none;
   font: 600 15px/1.3 var(--legend);
@@ -867,9 +890,20 @@ pre.scroll {
   margin-bottom: -1px;
   white-space: nowrap;
 }
+.tab::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -3px;
+  height: 3px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transition: transform var(--dur) var(--ease);
+}
 .tab.on {
   color: var(--text);
-  border-bottom-color: var(--accent);
+}
+.tab.on::after {
+  transform: none;
 }
 .dot-badge {
   display: inline-block;
@@ -1018,10 +1052,19 @@ pre.scroll {
 }
 .kb-key .kb-top,
 .kb-key text {
-  transition: transform 60ms ease-out;
+  transition:
+    transform 60ms ease-out,
+    fill var(--dur) var(--ease);
+}
+.kb-cap {
+  transition:
+    fill var(--dur) var(--ease),
+    stroke var(--dur-fast);
 }
 .kb-key.is-pressed .kb-top,
 .kb-key.is-pressed text,
+.kb-key.is-down .kb-top,
+.kb-key.is-down text,
 .kb[role='grid'] .kb-key:active .kb-top,
 .kb[role='grid'] .kb-key:active text {
   transform: translateY(3px);
@@ -1250,6 +1293,18 @@ legend {
   color: var(--text-3);
   padding-left: 18px;
 }
+/* Playing a macro here: the step fills from left to right for as long as it takes. */
+.events li.is-now {
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)) no-repeat left / 100% 100%;
+}
+.events li.is-now[style*='--wait'] {
+  animation: step-wait var(--wait) linear;
+}
+@keyframes step-wait {
+  from {
+    background-size: 0 100%;
+  }
+}
 .events li {
   display: flex;
   align-items: center;
@@ -1417,6 +1472,24 @@ progress {
 .dialog::backdrop {
   background: rgb(5 7 10 / 55%);
 }
+.dialog[open] {
+  animation: dialog-in var(--dur) var(--ease);
+}
+.dialog[open]::backdrop {
+  animation: fade-in var(--dur) linear;
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.98;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
 .dialog-warn {
   border-top: 3px solid var(--warn);
 }
@@ -1482,6 +1555,15 @@ progress {
   border-top: 3px solid var(--info);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-lg);
+}
+.notice {
+  animation: notice-in var(--dur) var(--ease);
+}
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    translate: 24px 0;
+  }
 }
 .notice-body {
   flex: 1;
@@ -2189,6 +2271,21 @@ a.dev-chip:hover {
   border-radius: var(--radius);
   background: var(--bg-raised);
   box-shadow: var(--shadow-lg);
+}
+/* The bar comes up from the edge it stands on; the tick of a finished change is set last. */
+.changebar {
+  animation: bar-in var(--dur) var(--ease);
+}
+@keyframes bar-in {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+.cb-verified .cb-state > .icon,
+.cb-saved-unverified .cb-state > .icon,
+.connect-steps .done .icon {
+  animation: done-pop 260ms var(--ease);
 }
 .cb-state {
   display: flex;
@@ -4503,4 +4600,272 @@ a.chip {
   .landing-nav .nav-wide {
     display: none;
   }
+}
+
+/* ---------- Drawing of a lighting effect ---------- */
+/* The keyboard as in a dark room: light comes out around the caps and through the lettering. */
+.lit {
+  --key-case: #141716;
+  --key-cap: #2a302d;
+  --key-text: #59625e;
+  --cap-off: #1f2422;
+}
+.lit .kb {
+  min-width: 0;
+}
+.lit .kb-cap,
+.lit .kb-key:not(.is-painted) :is(.kb-label, .kb-sub) {
+  fill: var(--light, var(--key-cap));
+  transition: none;
+}
+.lit .kb-label,
+.lit .kb-sub {
+  transition: transform 60ms ease-out;
+}
+.lit .kb-top {
+  fill: color-mix(in srgb, var(--light, var(--cap-off)) 12%, var(--cap-off));
+  transition: transform 60ms ease-out;
+}
+.lit .kb-knob,
+.lit .kb-dial {
+  fill: #323936;
+}
+.rgb-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 16px 24px;
+  align-items: start;
+}
+.rgb-controls {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.rgb-studio > :only-child {
+  grid-column: 1 / -1;
+}
+.effect-preview {
+  position: sticky;
+  top: 16px;
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  min-width: 0;
+}
+.effect-preview figcaption,
+.press-demo figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 18px;
+  margin-top: 8px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+.press-demo figcaption {
+  align-items: baseline;
+}
+/* The sliders of a switch that was just turned on stand clear of its rule. */
+.toggle-row + .form-grid {
+  margin-top: 14px;
+}
+.effect-preview figcaption > span {
+  flex: 1 1 260px;
+}
+.effect-preview .kb-scroll-hint {
+  display: none;
+}
+@media (max-width: 1080px) {
+  .rgb-studio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .effect-preview {
+    position: static;
+    grid-column: 1;
+    max-width: 640px;
+  }
+}
+
+/* ---------- One key press from the side (magnetic switches) ---------- */
+.press-demo {
+  max-width: 760px;
+  margin: 0 0 18px;
+}
+.press-demo > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.press-demo figcaption strong {
+  color: var(--text);
+  font: 650 15px/1.4 var(--legend);
+}
+.press-demo figcaption > span {
+  flex: 1 1 200px;
+}
+.pd-housing {
+  fill: var(--key-mod-top);
+  stroke: var(--key-mod);
+  stroke-width: 3;
+}
+.pd-stem {
+  fill: var(--key-esc-top);
+}
+.pd-cap {
+  fill: var(--key-top);
+  stroke: var(--key-cap);
+  stroke-width: 3;
+  transition: fill var(--dur-fast);
+}
+.on > .pd-cap {
+  fill: var(--accent);
+  stroke: var(--accent-side);
+}
+.pd-edge {
+  stroke: var(--border);
+}
+.pd-point {
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.pd-scale,
+.pd-point-label {
+  fill: var(--text-2);
+  font: 600 12px var(--legend);
+  text-anchor: end;
+}
+.pd-point-label {
+  fill: var(--text);
+  text-anchor: start;
+}
+.pd-letter {
+  fill: var(--accent-text);
+  font: 650 14px var(--legend);
+}
+.pd-line,
+.pd-held {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.pd-held {
+  stroke: var(--accent);
+  stroke-width: 5;
+}
+.pd-count {
+  fill: var(--accent);
+}
+.pd-dot {
+  fill: var(--bg-raised);
+  stroke: var(--text-2);
+  stroke-width: 3;
+}
+.pd-dot.on {
+  stroke: var(--accent);
+  fill: var(--accent);
+}
+
+/* ---------- Movement that shows what changed ---------- */
+/* A new keyboard on the overview: its keys appear from left to right, once. */
+.device-board .kb-key {
+  animation: key-found 320ms var(--ease) backwards;
+  animation-delay: calc(var(--x) * 22ms);
+}
+@keyframes key-found {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+/* A key that got another job sinks and comes back with its new lettering. */
+.kb-key.is-mapped .kb-sub {
+  animation: legend-in 260ms var(--ease) backwards;
+}
+.hero-board .kb-key.is-mapped .kb-sub {
+  animation-delay: calc(var(--x) * 45ms);
+}
+@keyframes legend-in {
+  from {
+    opacity: 0;
+    translate: 0 5px;
+  }
+}
+/* Boxes that open grow to their size instead of jumping, where the browser can. */
+@supports (interpolate-size: allow-keywords) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    overflow-clip-margin: 6px;
+    transition:
+      height var(--dur) var(--ease),
+      content-visibility var(--dur) allow-discrete;
+  }
+  details[open]::details-content {
+    height: auto;
+  }
+}
+
+/* The three pictures of the cable guide act out their step twice, then rest on the result. */
+.cable-art .mv-plug {
+  animation: art-plug 2.2s var(--ease) 2;
+}
+@keyframes art-plug {
+  0%,
+  15% {
+    translate: 0 -9px;
+  }
+  45%,
+  100% {
+    translate: 0 0;
+  }
+}
+.cable-art .mv-knob {
+  animation: art-knob 2.2s var(--ease) 2;
+}
+@keyframes art-knob {
+  0%,
+  15% {
+    translate: -80px 0;
+  }
+  50%,
+  100% {
+    translate: 0 0;
+  }
+}
+.cable-art .mv-pick {
+  animation: art-pick 2.2s var(--ease) 2;
+}
+@keyframes art-pick {
+  0%,
+  25% {
+    opacity: 0;
+  }
+  45%,
+  100% {
+    opacity: 1;
+  }
+}
+.cable-steps > li:nth-child(2) .cable-art * {
+  animation-delay: 0.5s;
+}
+.cable-steps > li:nth-child(3) .cable-art * {
+  animation-delay: 1s;
+}
+
+/* The lighting view of the start page: effects next to the colours. */
+.hero-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.hero-effects .chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
 }

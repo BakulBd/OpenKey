@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStateStore } from '@openkey/core';
+import { readFileSync } from 'node:fs';
+import { MemoryStateStore, collectBackup, planRestore, validateBackup } from '@openkey/core';
+import { MockHidDevice } from '@openkey/hid';
 import type { PhysicalKey } from '@openkey/core';
 import { SONIX_BOARDS, getLayout, sonixBoard } from '@openkey/devices';
 import { connectKeyboard, createDefaultRegistry, sonixFeature } from '@openkey/protocols';
@@ -36,6 +38,18 @@ const EVERYTHING = [
   'sleep',
   'altLocks',
 ] as const;
+
+const zeros = (n: number): number[] => new Array<number>(n).fill(0);
+type HidShape = {
+  collections: {
+    usagePage: string;
+    usage: string;
+    inputReports: { reportId: number; size: number }[];
+    outputReports: { reportId: number; size: number }[];
+    featureReports: { reportId: number; size: number }[];
+  }[];
+};
+const NOT_ON_ENDORFY: readonly string[] = ['fnLayer', 'realtimeRgb', 'sleep', 'altLocks'];
 
 describe('AJAZZ AK980 V2', () => {
   it('draws 97 keys without overlaps, with the key numbers of the vendor driver', () => {
@@ -151,31 +165,32 @@ describe('boards of the same vendor program', () => {
     expect(sonixBoard(0x0c45, 0x1234, 'AKS075')).toBeUndefined();
   });
 
-  it.each(['ajazz-ak650', 'ajazz-ak832-pro', ...SONIX_BOARDS.map((b) => b.id)])(
-    'draws %s without overlaps, one number per key',
-    (id) => {
-      const { keys, width, height, extras = [] } = getLayout(id);
-      expect(new Set(keys.map((k) => k.slot)).size).toBe(keys.length);
-      expect(new Set(keys.map((k) => k.id)).size).toBe(keys.length);
-      keys.forEach((a, i) => {
-        // Slot 143 is the trailer of the key table.
-        expect(a.slot >= 1 && a.slot < 143 && a.light === a.slot, a.label).toBe(true);
-        expect(a.x + a.w <= width && a.y + a.h <= height, a.label).toBe(true);
-        for (const b of keys.slice(i + 1))
-          expect(overlaps(a, b), `${a.label}/${b.label}`).toBe(false);
-        for (const e of extras)
-          expect(overlaps(a, { ...a, ...e, id: a.id } as PhysicalKey), `${a.label}/${e.kind}`).toBe(
-            false,
-          );
-      });
-    },
-  );
+  it.each([
+    'ajazz-ak650',
+    'ajazz-ak832-pro',
+    ...new Set(SONIX_BOARDS.map((b) => b.layout ?? b.id)),
+  ])('draws %s without overlaps, one number per key', (id) => {
+    const { keys, width, height, extras = [] } = getLayout(id);
+    expect(new Set(keys.map((k) => k.slot)).size).toBe(keys.length);
+    expect(new Set(keys.map((k) => k.id)).size).toBe(keys.length);
+    keys.forEach((a, i) => {
+      // Slot 143 is the trailer of the key table.
+      expect(a.slot >= 1 && a.slot < 143 && a.light === a.slot, a.label).toBe(true);
+      expect(a.x + a.w <= width && a.y + a.h <= height, a.label).toBe(true);
+      for (const b of keys.slice(i + 1))
+        expect(overlaps(a, b), `${a.label}/${b.label}`).toBe(false);
+      for (const e of extras)
+        expect(overlaps(a, { ...a, ...e, id: a.id } as PhysicalKey), `${a.label}/${e.kind}`).toBe(
+          false,
+        );
+    });
+  });
 
   it('numbers a key as the hardware-verified AK820 MAX PLUS and the F108 Pro do', () => {
     const verified = new Map(getLayout('ak820-max').keys.map((k) => [k.usage, k.slot]));
     const f108 = new Map(getLayout('aula-f108-pro').keys.map((k) => [k.usage, k.slot]));
     for (const b of SONIX_BOARDS)
-      for (const k of getLayout(b.id).keys) {
+      for (const k of getLayout(b.layout ?? b.id).keys) {
         // The right half of the AKS075's split space bar has a number of its own.
         if (!k.usage || (k.usage === 0x2c && k.slot === 86)) continue;
         expect(verified.get(k.usage) ?? k.slot, `${b.id} ${k.label}`).toBe(k.slot);
@@ -195,7 +210,8 @@ describe('boards of the same vendor program', () => {
         expect(info.model).toBe(`${b.brand} ${b.model}`);
         expect(info.modelChoices).toBeUndefined();
         const caps = driver.getCapabilities();
-        for (const f of EVERYTHING) expect(caps[f].write, f).toBe(true);
+        for (const f of EVERYTHING)
+          expect(caps[f].write, f).toBe(!b.endorfy || !NOT_ON_ENDORFY.includes(f));
         for (const f of ['tft', 'tftGif', 'tftClock'] as const)
           expect(caps[f].status === 'NOT_SUPPORTED', f).toBe(!b.screen);
         if (b.screen) {
@@ -242,5 +258,127 @@ describe('boards of the same vendor program', () => {
     });
     await driver.setSystemSettings({ sleepTime: 1 });
     expect(sent(sim)[2]!.slice(0, 9)).toEqual([0, 0, 0, 0, 0, 0, 1, 0, 0]);
+  });
+});
+
+describe('ENDORFY Thock Wireless', () => {
+  const thock = (name = 'Thock 75% Wireless Keyboard', pid = 0x009e) => setup(name, 0x3299, pid);
+
+  it('is recognised from the diagnostics of issue #26, by its exact USB identity only', async () => {
+    const bundle = JSON.parse(
+      readFileSync('fixtures/diagnostics/endorfy-thock-75-wireless-3299-009e.json', 'utf8'),
+    ) as { device: { productName: string; interfaces: HidShape[] } };
+    const group = (productId: number, productName = bundle.device.productName) =>
+      new MockHidDevice(
+        { vendorId: 0x3299, productId, productName },
+        bundle.device.interfaces.map((i, n) => ({
+          info: {
+            interfaceNumber: n,
+            collections: i.collections.map((c) => ({
+              ...c,
+              usagePage: Number(c.usagePage),
+              usage: Number(c.usage),
+            })),
+          },
+          behavior: {},
+        })),
+      ).group();
+    const { match } = sonixFeature.sonixFeatureProtocol;
+    expect(match(group(0x009e))).toMatchObject({ applicable: true, rejections: [] });
+    // The keyboard interface alone proves nothing: another ID or name is not asked.
+    expect(match(group(0x1234)).applicable).toBe(false);
+    expect(match(group(0x009e, 'Another keyboard')).applicable).toBe(false);
+  });
+
+  it('draws the Italian board with its keys, letters and knob', async () => {
+    const { driver } = await thock();
+    const layout = driver.getLayout();
+    expect(layout.keys).toHaveLength(84);
+    const label = (slot: number) => layout.keys.find((k) => k.slot === slot)?.label;
+    expect([label(48), label(65), label(66), label(110), label(111)]).toEqual([
+      'È',
+      'Ò',
+      'À',
+      'Ù',
+      '<',
+    ]);
+    expect(label(16)).toBe('Mute');
+    expect((await driver.getDeviceInfo()).model).toBe('ENDORFY Thock 75% Wireless (Italian)');
+    expect(driver.getLayerIds()).toEqual(['base']);
+  });
+
+  it('writes lighting and per-key colours as its own program does', async () => {
+    const { sim, driver } = await thock();
+    expect(driver.getRgbEffects().effects.map((e) => e.id)).toEqual(
+      Array.from({ length: 19 }, (_, i) => i + 1),
+    );
+    await driver.setRgbConfig({
+      effect: 11,
+      color: { r: 1, g: 2, b: 3 },
+      colorful: true,
+      brightness: 4,
+      speed: 2,
+      direction: 'right',
+    });
+    expect(sent(sim).map((p) => p.slice(0, 16))).toEqual([
+      [0x04, 0x18, ...zeros(14)],
+      [0x04, 0x13, 0, 0, 0, 0, 0, 0, 1, ...zeros(7)],
+      [11, 1, 2, 3, 0, 0, 0, 0, 1, 4, 2, 1, 0, 0, 0xaa, 0x55],
+      [0x04, 0x02, ...zeros(14)],
+      [0x04, 0xf0, ...zeros(14)],
+    ]);
+    sim.device.traffic.length = 0;
+    await driver.setPerKeyRgb({ 56: { r: 9, g: 8, b: 7 } });
+    const packets = sent(sim);
+    // The brightness in use travels with the per-key effect; the speed is zero.
+    expect(packets[2]!.slice(0, 16)).toEqual([0x80, ...zeros(8), 4, 0, 0, 0, 0, 0xaa, 0x55]);
+    expect(packets[6]!.slice(0, 9)).toEqual([0x04, 0x23, 0, 0, 0, 0, 0, 0, 9]);
+    expect(packets.slice(7, 16).flat().slice(224, 228)).toEqual([56, 9, 8, 7]);
+    expect((await driver.getPerKeyRgb())[56]).toEqual({ r: 9, g: 8, b: 7 });
+  });
+
+  it('writes its own settings packet', async () => {
+    const { sim, driver } = await thock();
+    expect(driver.getSettingsSchema().pollingRateHz?.map((o) => o.value)).toEqual([
+      1000, 500, 250, 125,
+    ]);
+    await driver.setSystemSettings({
+      pollingRateHz: 500,
+      disableWinKey: true,
+      nKeyRollover: false,
+      swapArrows: true,
+    });
+    const [start, command, data, save, ...rest] = sent(sim);
+    expect([start, command, save].map((p) => p!.slice(0, 9))).toEqual([
+      [0x04, 0x18, ...zeros(7)],
+      [0x04, 0x17, 1, 0, 0, 0, 0, 0, 1],
+      [0x04, 0x02, ...zeros(7)],
+    ]);
+    expect(rest).toEqual([]);
+    expect(data).toEqual([0, 1, 0, 0, 1, 0, 0, 0, 2, 1, 1, ...zeros(51), 0xaa, 0x55]);
+    await expect(driver.setSystemSettings({ pollingRateHz: 8000 })).rejects.toThrow('8000');
+  });
+
+  it('never sends a command its program does not have', async () => {
+    const { sim, driver } = await thock('Thock Compact Keyboard', 0x0037);
+    const caps = driver.getCapabilities();
+    for (const f of ['fnLayer', 'realtimeRgb', 'arrowSwap', 'sleep', 'tftClock'] as const)
+      expect(caps[f].write, f).toBe(false);
+    await expect(
+      driver.setKeymap({ layer: 'fn', slots: {}, provenance: 'mirror' }),
+    ).rejects.toThrow();
+    await expect(driver.restoreDefaults('fnLayer')).rejects.toThrow();
+    await expect(driver.streamRealtime([])).rejects.toThrow();
+    expect(sent(sim)).toEqual([]);
+  });
+
+  it('keeps its settings in a backup, although it has no sleep timer', async () => {
+    const { driver } = await thock();
+    await driver.setSystemSettings({ pollingRateHz: 250 });
+    const backup = await collectBackup(driver);
+    expect(backup.settings).toMatchObject({ pollingRateHz: 250, nKeyRollover: true });
+    expect(validateBackup(backup).errors).toEqual([]);
+    const plan = planRestore(backup, await driver.getDeviceInfo(), driver.getCapabilities());
+    expect(plan.sections).toContain('settings');
   });
 });

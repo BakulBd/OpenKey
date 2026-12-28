@@ -94,17 +94,19 @@ describe('angled keys in definition files', () => {
 
 describe('built-in board drawings', () => {
   it('keeps every key inside its board, for angled boards as well', () => {
+    // Collected first: one `expect` for every edge of every key takes seconds on a busy machine.
+    const outside: string[] = [];
     const angled = VIA_PROFILES.filter((p) => {
       const { layout } = buildBoard(p).definition;
       for (const k of layout.keys) {
-        const b = keyBounds(k);
-        expect(b.left, `${p.name} ${k.id}`).toBeGreaterThan(-0.01);
-        expect(b.top, `${p.name} ${k.id}`).toBeGreaterThan(-0.01);
-        expect(b.right, `${p.name} ${k.id}`).toBeLessThan(layout.width + 0.01);
-        expect(b.bottom, `${p.name} ${k.id}`).toBeLessThan(layout.height + 0.01);
+        const { left, top, right, bottom } = keyBounds(k);
+        const inside = left > -0.01 && top > -0.01;
+        if (!inside || !(right < layout.width + 0.01) || !(bottom < layout.height + 0.01))
+          outside.push(`${p.name} ${k.id}: ${[left, top, right, bottom].join(' ')}`);
       }
       return layout.keys.some((k) => k.angle);
     });
+    expect(outside).toEqual([]);
     expect(angled).toHaveLength(23);
   });
 });

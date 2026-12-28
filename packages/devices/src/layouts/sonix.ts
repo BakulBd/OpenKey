@@ -151,6 +151,62 @@ const GERMAN: Record<string, string> = {
 };
 /** What a British keyboard prints on the keys an American one does not have. */
 const BRITISH: Record<string, string> = { '<': '\\', RAlt: 'Alt Gr' };
+/** Where the national layouts below differ from an American keyboard. */
+const ITALIAN: Record<string, string> = {
+  '`': '\\',
+  '-': "'",
+  '=': 'Ì',
+  '[': 'È',
+  ']': '+',
+  ';': 'Ò',
+  "'": 'À',
+  '#': 'Ù',
+  '/': '-',
+  RAlt: 'Alt Gr',
+};
+const NORDIC: Record<string, string> = {
+  '`': '|',
+  '-': '+',
+  '=': '\\',
+  '[': 'Å',
+  ']': '¨',
+  ';': 'Ø',
+  "'": 'Æ',
+  '#': "'",
+  '/': '-',
+  RAlt: 'Alt Gr',
+};
+const HUNGARIAN: Record<string, string> = {
+  '`': '0',
+  '0': 'Ö',
+  '-': 'Ü',
+  '=': 'Ó',
+  Y: 'Z',
+  Z: 'Y',
+  '[': 'Ő',
+  ']': 'Ú',
+  ';': 'É',
+  "'": 'Á',
+  '#': 'Ű',
+  '<': 'Í',
+  '/': '-',
+  RAlt: 'Alt Gr',
+};
+/** Czech boards of these makers have the American shape. */
+const CZECH: Record<string, string> = {
+  '`': ';',
+  '-': '=',
+  '=': '´',
+  Y: 'Z',
+  Z: 'Y',
+  '[': 'Ú',
+  ']': ')',
+  ';': 'Ů',
+  "'": '§',
+  '\\': '¨',
+  '/': '-',
+  RAlt: 'Alt Gr',
+};
 
 const F_EVEN = 'Esc +0.25 F1 F2 F3 F4 +0.25 F5 F6 F7 F8 +0.25 F9 F10 F11 F12';
 const F_WIDE = 'Esc +1 F1 F2 F3 F4 +0.5 F5 F6 F7 F8 +0.5 F9 F10 F11 F12';
@@ -181,6 +237,40 @@ const PAD5 = 'KP0*2 KP.';
 
 const TKL = [NAV_TOP, NAV_BOTTOM, A_ROW, `${Z_ROW_LONG} +1.25 Up`, BIG_MODS];
 
+const FRENCH: Record<string, string> = {
+  '`': '²',
+  '1': '&',
+  '2': 'É',
+  '3': '"',
+  '4': "'",
+  '5': '(',
+  '6': '-',
+  '7': 'È',
+  '8': '_',
+  '9': 'Ç',
+  '0': 'À',
+  '-': ')',
+  Q: 'A',
+  W: 'Z',
+  '[': '^',
+  ']': '$',
+  A: 'Q',
+  ';': 'M',
+  "'": 'Ù',
+  '#': '*',
+  Z: 'W',
+  M: ',',
+  ',': ';',
+  '.': ':',
+  '/': '!',
+  RAlt: 'Alt Gr',
+};
+/** The same rows with the tall Enter and the extra key beside the left Shift. */
+const iso = (rows: readonly string[]): string[] =>
+  rows.map((row) =>
+    row.replace(Q_ROW, Q_ROW_ISO).replace(A_ROW, A_ROW_ISO).replace('LShift*2.25', 'LShift*1.25 <'),
+  );
+
 /** Knob and screen as the vendor's picture of the board shows them. */
 type Extra = readonly [kind: 'knob' | 'screen', x: number, y: number, w?: number, h?: number];
 type Board = readonly [
@@ -189,7 +279,89 @@ type Board = readonly [
   more?: { labels?: Record<string, string>; extras?: readonly Extra[] },
 ];
 
+/** ENDORFY sells one shape in several languages; the pictures differ only in the print. */
+export type ThockLanguage = 'us' | 'uk' | 'cz' | 'de' | 'fr' | 'no' | 'hu' | 'it';
+const LANGUAGES: Record<
+  ThockLanguage,
+  readonly [name: string, labels: Record<string, string>, shape?: typeof iso]
+> = {
+  us: ['US', {}],
+  uk: ['UK', BRITISH, iso],
+  cz: ['Czech', CZECH],
+  de: ['German', GERMAN, iso],
+  fr: ['French', FRENCH, iso],
+  no: ['Nordic', NORDIC, iso],
+  hu: ['Hungarian', HUNGARIAN, iso],
+  it: ['Italian', ITALIAN, iso],
+};
+export type ThockShape = 'tkl' | 'full' | 'compact' | '75' | 'celeris';
+/**
+ * The shapes of the ENDORFY boards. The full-size and 75% ones have a volume knob (Mute), the
+ * Celeris a volume wheel at its left edge.
+ */
+const THOCK_SHAPES: Record<ThockShape, readonly [name: string, rows: readonly string[]]> = {
+  tkl: ['Thock TKL', [`${F_WIDE} +0.25 PrtSc ScrLk Pause`, ...TKL]],
+  full: [
+    'Thock',
+    [
+      `${F_WIDE} +0.25 PrtSc ScrLk Pause +3.25 Mute`,
+      `${NAV_TOP} +0.25 ${PAD1}`,
+      `${NAV_BOTTOM} +0.25 ${PAD2}`,
+      `${A_ROW} +3.5 ${PAD3}`,
+      `${Z_ROW_LONG} +1.25 Up +1.25 ${PAD4}`,
+      `${BIG_MODS} +0.25 ${PAD5}`,
+    ],
+  ],
+  compact: [
+    'Thock Compact',
+    [
+      `Esc ${NUMBERS}`,
+      Q_ROW,
+      A_ROW,
+      Z_ROW_LONG,
+      `${MODS} Space*6.25 RAlt*1.25 Menu*1.25 RCtrl*1.25 Fn*1.25`,
+    ],
+  ],
+  '75': [
+    'Thock 75%',
+    [
+      `${F_EVEN} +0.25 PrtSc Mute`,
+      `${NUMBER_ROW} Ins`,
+      `${Q_ROW} Del`,
+      `${A_ROW} PgUp`,
+      `${Z_ROW} Up PgDn`,
+      `${THREE_MODS} ${ARROWS}`,
+    ],
+  ],
+  celeris: [
+    'Celeris 1800',
+    [
+      '+1.25 Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Ins Del +0.5 Home End PgUp PgDn',
+      `Vol+ +0.25 \` ${NUMBERS} +0.5 ${PAD1}`,
+      `Vol- +0.25 ${Q_ROW} +0.5 ${PAD2}`,
+      `+1.25 ${A_ROW} +0.5 ${PAD3}`,
+      `Mute +0.25 ${Z_ROW} +0.25 Up +0.25 ${PAD4}`,
+      `+1.25 ${THREE_MODS} +0.25 ${ARROWS} +0.25 KP0 KP.`,
+    ],
+  ],
+};
+/** Picture of one ENDORFY board: `endorfy-thock-75-it`, `endorfy-celeris-de`. */
+export const thockLayoutId = (shape: ThockShape, language: ThockLanguage): string =>
+  `endorfy-${shape === 'celeris' ? shape : `thock-${shape}`}-${language}`;
+/** “Italian” … for the names of the boards. */
+export const languageName = (language: ThockLanguage): string => LANGUAGES[language][0];
+
+const THOCK_BOARDS: Record<string, Board> = Object.fromEntries(
+  Object.entries(THOCK_SHAPES).flatMap(([shape, [name, rows]]) =>
+    Object.entries(LANGUAGES).map(([language, [print, labels, change]]): [string, Board] => [
+      thockLayoutId(shape as ThockShape, language as ThockLanguage),
+      [`ENDORFY ${name}, ${print}`, change ? change(rows) : rows, { labels }],
+    ]),
+  ),
+);
+
 const BOARDS: Record<string, Board> = {
+  ...THOCK_BOARDS,
   'ajazz-ak650': [
     'AJAZZ AK650',
     [`Esc ${NUMBERS}`, `${Q_ROW} Del`, `${A_ROW} PgUp`, `${Z_ROW} Up PgDn`, TWO_MODS],

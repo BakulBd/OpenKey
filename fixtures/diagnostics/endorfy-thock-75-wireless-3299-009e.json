@@ -1,0 +1,797 @@
+{
+  "format": "openkey-support-bundle",
+  "version": 2,
+  "createdAt": "2026-12-26T16:36:40.154Z",
+  "environment": {
+    "appVersion": "0.2.0",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "platform": "Windows",
+    "webHid": true,
+    "secureContext": true
+  },
+  "device": {
+    "vendorId": "0x3299",
+    "productId": "0x009E",
+    "productName": "Thock 75% Wireless Keyboard",
+    "transport": "usb",
+    "interfaces": [
+      {
+        "collections": [
+          {
+            "usagePage": "0x0001",
+            "usage": "0x0006",
+            "inputReports": [],
+            "outputReports": [],
+            "featureReports": [
+              {
+                "reportId": 0,
+                "size": 64
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "collections": [
+          {
+            "usagePage": "0xFFFF",
+            "usage": "0x0001",
+            "inputReports": [
+              {
+                "reportId": 5,
+                "size": 3
+              }
+            ],
+            "outputReports": [],
+            "featureReports": []
+          },
+          {
+            "usagePage": "0x000C",
+            "usage": "0x0001",
+            "inputReports": [
+              {
+                "reportId": 3,
+                "size": 2
+              }
+            ],
+            "outputReports": [],
+            "featureReports": []
+          }
+        ]
+      }
+    ]
+  },
+  "adapter": null,
+  "detection": {
+    "confidence": "UNKNOWN",
+    "verdict": "UNKNOWN",
+    "reasons": [
+      "No adapter or known protocol family matches these descriptors."
+    ],
+    "candidates": []
+  },
+  "capabilities": {},
+  "connectionState": "READY",
+  "recentErrors": [],
+  "excluded": [
+    "typing data",
+    "macro contents",
+    "keymaps",
+    "packet payloads",
+    "file names",
+    "serial number"
+  ],
+  "analysis": {
+    "signature": "0x0001:0x0006 in[] out[] feature[0:64] | 0x000C:0x0001 in[3:2] out[] feature[] + 0xFFFF:0x0001 in[5:3] out[] feature[]",
+    "fingerprint": "d1f29b3e",
+    "channels": [
+      {
+        "interfaceIndex": 1,
+        "usagePage": "0xFFFF",
+        "usage": "0x0001",
+        "kind": "input-only",
+        "reportIds": [
+          5
+        ],
+        "frameBytes": 4
+      }
+    ],
+    "hints": [],
+    "candidates": [
+      {
+        "id": "madlions",
+        "family": "madlions",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "vendor ID is not 373B"
+        ]
+      },
+      {
+        "id": "gmk87",
+        "family": "gmk87",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "not 320F:5055 or 320F:5088"
+        ]
+      },
+      {
+        "id": "sparklink",
+        "family": "sparklink",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "No 64-byte SparkLink 0xFFA0/0x0001 vendor HID channel."
+        ]
+      },
+      {
+        "id": "qmk-via",
+        "family": "qmk-via",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "no bidirectional FF60:0061 raw HID channel"
+        ]
+      },
+      {
+        "id": "logitech-gled",
+        "family": "logitech-gled",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "vendor ID is not 046D"
+        ]
+      },
+      {
+        "id": "alienware-rgb",
+        "family": "alienware-rgb",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "vendor ID is not 04F2"
+        ]
+      },
+      {
+        "id": "hmk",
+        "family": "hmk",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "no FFAB:00AB collection"
+        ]
+      },
+      {
+        "id": "hub-aa55",
+        "family": "hub-aa55",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "no FF68/FF60:0061 channel with 32/64-byte reports"
+        ]
+      },
+      {
+        "id": "cherry-rgb",
+        "family": "cherry-rgb",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "vendor ID is not 046A"
+        ]
+      },
+      {
+        "id": "roccat-vulcan",
+        "family": "roccat-vulcan",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "vendor ID is not 1E7D or 10F5"
+        ]
+      },
+      {
+        "id": "fnatic-streak",
+        "family": "fnatic-streak",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "vendor ID is not 2F0E"
+        ]
+      },
+      {
+        "id": "mountain-everest",
+        "family": "mountain-everest",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "vendor ID is not 3282"
+        ]
+      },
+      {
+        "id": "sonix-feature",
+        "family": "sonix-feature",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "no FF13:0001 collection with a 64-byte feature report",
+          "no FF68:0061 collection with a 4096-byte output report (TFT data pipe)"
+        ]
+      },
+      {
+        "id": "by-tech-v3",
+        "family": "by-tech-v3",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "no input + output report 9 of 63 bytes (BY Tech v3 channel)"
+        ]
+      },
+      {
+        "id": "dareu-tg",
+        "family": "dareu-tg",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "not a Dareu (260D) TG/HS 64-byte feature-report keyboard"
+        ]
+      },
+      {
+        "id": "drunkdeer",
+        "family": "drunkdeer",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "not a USB number of a listed DrunkDeer or NuPhy HE keyboard"
+        ]
+      },
+      {
+        "id": "drunkdeer-classic",
+        "family": "drunkdeer-classic",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "not a USB number of DrunkDeer’s first series"
+        ]
+      },
+      {
+        "id": "nuphy-u1",
+        "family": "nuphy-u1",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "not a USB number of a listed NuPhy keyboard"
+        ]
+      },
+      {
+        "id": "yjx-mouse",
+        "family": "yjx-mouse",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "not an AJ139 V2 MC identity"
+        ]
+      },
+      {
+        "id": "aj179-mouse",
+        "family": "aj179-mouse",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "not an AJ179 identity"
+        ]
+      },
+      {
+        "id": "razer-chroma",
+        "family": "razer-chroma",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "not a listed Razer keyboard"
+        ]
+      },
+      {
+        "id": "wooting-rgb",
+        "family": "wooting-rgb",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "not a listed Wooting keyboard"
+        ]
+      },
+      {
+        "id": "steelseries-apex",
+        "family": "steelseries-apex",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "not a listed SteelSeries Apex"
+        ]
+      },
+      {
+        "id": "sonix-aa55",
+        "family": "sonix-aa55",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "no online-driver command collection (FF68/FF80/FF00/FF01/FF1B)"
+        ]
+      },
+      {
+        "id": "sonix-dongle",
+        "family": "sonix-dongle",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "not a known AJAZZ/AULA receiver identity"
+        ]
+      },
+      {
+        "id": "corsair-cue",
+        "family": "corsair-cue",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB ID is not a listed Corsair Legacy CUE keyboard"
+        ]
+      },
+      {
+        "id": "corsair-bragi",
+        "family": "corsair-bragi",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB ID is not a listed Corsair Bragi V2 keyboard"
+        ]
+      },
+      {
+        "id": "asus-rog",
+        "family": "asus-rog",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB ID is not a listed ASUS ROG / TUF keyboard"
+        ]
+      },
+      {
+        "id": "royuan",
+        "family": "royuan",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "no FFFF:0001/0002 collection with a 64-byte feature report"
+        ]
+      },
+      {
+        "id": "logitech-hidpp",
+        "family": "logitech-hidpp",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "not a Logitech device"
+        ]
+      },
+      {
+        "id": "rk-m87-receiver",
+        "family": "by-tech",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "not the RK M87 receiver"
+        ]
+      },
+      {
+        "id": "evision-v2",
+        "family": "evision-v2",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "no FF1C collection with output report 4 (63 B)",
+          "USB identity not in the second-generation EVision list"
+        ]
+      },
+      {
+        "id": "rk-classic",
+        "family": "rk-classic",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "no feature report 0x0A of 64 bytes"
+        ]
+      },
+      {
+        "id": "semico-lighting",
+        "family": "semico-lighting",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "no FF01 feature report 7 of 7 bytes"
+        ]
+      },
+      {
+        "id": "winbond-lighting",
+        "family": "winbond-lighting",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "no FF1B:0091 output report 1 of 63 bytes"
+        ]
+      },
+      {
+        "id": "evision",
+        "family": "evision",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "no FF1C collection with output report 4 (63 B)"
+        ]
+      },
+      {
+        "id": "bloody-b820r",
+        "family": "bloody-b820r",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "hyperx-alloy-origins",
+        "family": "hyperx-alloy-origins",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "hyperx-alloy-elite-2",
+        "family": "hyperx-alloy-elite-2",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "hyperx-alloy-origins-60",
+        "family": "hyperx-alloy-origins-60",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "hyperx-alloy-origins-core",
+        "family": "hyperx-alloy-origins-core",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "hyperx-origins-2-65",
+        "family": "hyperx-origins-2-65",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "hyperx-alloy-fps",
+        "family": "hyperx-alloy-fps",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "ducky-rgb",
+        "family": "ducky-rgb",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "xpg-summoner",
+        "family": "xpg-summoner",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "hyte-keeb-tkl",
+        "family": "hyte-keeb-tkl",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "cooler-master",
+        "family": "cooler-master",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "cooler-master-v3",
+        "family": "cooler-master-v3",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "steelseries-apex3",
+        "family": "steelseries-apex3",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "steelseries-apex3-tkl",
+        "family": "steelseries-apex3-tkl",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "steelseries-apex-og",
+        "family": "steelseries-apex-og",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "steelseries-m750",
+        "family": "steelseries-m750",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "hyperx-elite-rgb",
+        "family": "hyperx-elite-rgb",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "msi-gk30",
+        "family": "msi-gk30",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "corsair-k55-xt",
+        "family": "corsair-k55-xt",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "aoc-gk500",
+        "family": "aoc-gk500",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "cougar-700k",
+        "family": "cougar-700k",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "das-keyboard-rgb",
+        "family": "das-keyboard-rgb",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "red-square-keyrox",
+        "family": "red-square-keyrox",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "evga-z",
+        "family": "evga-z",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "lenovo-k500",
+        "family": "lenovo-k500",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "lenovo-k510",
+        "family": "lenovo-k510",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "skyloong-gk104",
+        "family": "skyloong-gk104",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "asus-sagaris",
+        "family": "asus-sagaris",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "gaizhonggai",
+        "family": "gaizhonggai",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "USB identity not listed"
+        ]
+      },
+      {
+        "id": "aula-receiver",
+        "family": "by-tech",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "no 19-byte report 0x13 in both directions"
+        ]
+      },
+      {
+        "id": "by-tech",
+        "family": "by-tech",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "no feature report 6 or 9 of 519 bytes (BY Tech command channel)"
+        ]
+      },
+      {
+        "id": "crs-aa55cc33",
+        "family": "crs-aa55cc33",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "Requires 1A2C:8FFF or A036 and one FF02:0002 64-byte report 0 pair over USB or 2.4 GHz"
+        ]
+      },
+      {
+        "id": "hid-lamparray",
+        "family": "hid-lamparray",
+        "applicable": false,
+        "score": 0,
+        "reasons": [],
+        "rejections": [
+          "no HID LampArray collection (usage page 0x59, usage 0x01)"
+        ]
+      }
+    ],
+    "features": {},
+    "protocolChecks": []
+  }
+}

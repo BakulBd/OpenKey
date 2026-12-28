@@ -1,4 +1,5 @@
 import { AJAZZ_WEB, MAKER_APP, OTHER_MAKERS } from './catalog.js';
+import { ENDORFY_BOARDS } from './endorfy-boards.js';
 import { ROYUAN_APP } from './royuan-app.js';
 import type { RoyuanAppRow } from './royuan-app.js';
 import { SONIX_BOARDS } from './sonix-boards.js';
@@ -244,6 +245,58 @@ const sonixRevisions = (...ids: string[]): ModelRevision[] =>
         : `USB name ${names}`,
     };
   });
+
+/**
+ * ENDORFY sells each shape in several languages and keycaps, each with its own USB ID; the guide
+ * names the shape and lists the IDs.
+ */
+const endorfyRevision = (
+  name: string,
+  tell: string,
+  {
+    boards,
+    ...how
+  }: Pick<ModelRevision, 'chip'> & {
+    adapter: string;
+    boards: readonly { vendorId: number; productId: number; receiverId?: number }[];
+  },
+): ModelRevision => ({
+  name,
+  ...how,
+  ids: boards
+    .flatMap((b) =>
+      [b.productId, ...(b.receiverId ? [b.receiverId] : [])].map((p) => [b.vendorId, p]),
+    )
+    .map((id) => id.map((n) => n!.toString(16).toUpperCase().padStart(4, '0')).join(':')),
+  status: 'community',
+  tell,
+});
+const THOCK_SHAPES = [
+  ['full', 'full-size'],
+  ['tkl', 'TKL'],
+  ['75', '75%'],
+  ['compact', 'Compact (65%)'],
+] as const;
+/** `model`: “Thock V2 TKL Wireless” … before the language. */
+const evisionEndorfy = (name: string, model: RegExp, tell: string): ModelRevision =>
+  endorfyRevision(name, tell, {
+    chip: 'EVision, second generation',
+    adapter: 'evision-v2',
+    boards: ENDORFY_BOARDS.filter((b) => model.test(b.model)),
+  });
+const thockWireless = (shape: string, name: string): ModelRevision =>
+  endorfyRevision(
+    `${name}, USB cable`,
+    `USB name “Thock${{ '75': ' 75% Wireless', tkl: ' TKL Wireless', compact: ' Compact', full: ' Wireless' }[shape]!} Keyboard”`,
+    {
+      chip: 'Sonix',
+      adapter: 'sonix-feature',
+      boards: SONIX_BOARDS.filter((b) => b.id.startsWith(`endorfy-thock-${shape}-`)),
+    },
+  );
+const ENDORFY_TESTED =
+  'Built from ENDORFY’s own programs and not yet tried on the keyboard by OpenKey, so changes ask for experimental writes.';
+
 const SONIX_FEATURES =
   'lighting, per-key colours, key maps on both layers, macros, sleep time and key locks';
 const SONIX_START = SONIX_FEATURES.replace('l', 'L');
@@ -2224,11 +2277,49 @@ export const MODEL_GUIDE: readonly GuideEntry[] = withRoyuanApp(
     },
     {
       brand: 'ENDORFY',
-      model: 'Thock / Thock 75% (SPC Gear GK630K / GK650K)',
+      model: 'Thock Wireless, Thock 75% Wireless, Thock TKL Wireless, Thock Compact Wireless',
       group: 'gaming',
-      level: 'depends',
-      adapters: ['evision', 'qmk-via'],
-      note: 'Central Europe’s popular mechanical keyboard series: EVision-based RGB revisions work automatically via the EVision adapter (18 effects + per-key RGB); newer wireless/proprietary revisions can be inspected in Device Lab.',
+      level: 'adapter',
+      adapters: ['sonix-feature'],
+      note: `Over the cable: 19 lighting effects, per-key colours, key map, macros, Win lock, N-key rollover, WASD and arrow swap, and polling rate up to 1000 Hz. The receiver and Bluetooth only type. ${ENDORFY_TESTED}`,
+      revisions: THOCK_SHAPES.map(([shape, name]) => thockWireless(shape, name)),
+    },
+    {
+      brand: 'ENDORFY',
+      model: 'Thock V2, Thock V2 75%, Thock V2 TKL, Thock V2 Compact (wired and Wireless)',
+      group: 'gaming',
+      level: 'adapter',
+      adapters: ['evision-v2'],
+      note: `By cable or through the 2.4 GHz receiver: 20 lighting effects, per-key colours, key maps for Windows and Mac with their Fn layers, macros, Win lock, N-key rollover, WASD and arrow swap, battery level. The keyboard itself says where its keys are. ${ENDORFY_TESTED}`,
+      revisions: THOCK_SHAPES.map(([shape, name]) =>
+        evisionEndorfy(
+          name,
+          {
+            full: /^Thock V2( Wireless)? \(/,
+            tkl: /^Thock V2 TKL/,
+            '75': /^Thock V2 75%/,
+            compact: /^Thock V2 Compact/,
+          }[shape],
+          'Configured with ENDORFY’s web page software.endorfy.com/thock-v2',
+        ),
+      ),
+    },
+    {
+      brand: 'ENDORFY',
+      model: 'Thock, Thock 75%, Thock TKL, Thock Compact (wired)',
+      group: 'gaming',
+      level: 'adapter',
+      adapters: ['evision-v2'],
+      note: `19 lighting effects, per-key colours, key map, macros, Win lock, N-key rollover, WASD and arrow swap, and polling rate up to 1000 Hz. The keyboard itself says where its keys are. ${ENDORFY_TESTED}`,
+      revisions: THOCK_SHAPES.map(([shape, name]) =>
+        evisionEndorfy(
+          name,
+          { full: /^Thock \(/, tkl: /^Thock TKL/, '75': /^Thock 75%/, compact: /^Thock Compact/ }[
+            shape
+          ],
+          'Configured with the program “Endorfy Wired Keyboards”',
+        ),
+      ),
     },
     {
       brand: 'ENDORFY',
@@ -2236,14 +2327,39 @@ export const MODEL_GUIDE: readonly GuideEntry[] = withRoyuanApp(
       group: 'gaming',
       level: 'adapter',
       adapters: ['evision-v2'],
-      note: '19 lighting effects with brightness, speed and direction, and per-key colours. All of it is stored by the keyboard and read back (OpenRGB facts, experimental). The edge lights keep their settings.',
+      note: `19 lighting effects, per-key colours, key map, macros, Win lock, N-key rollover, WASD and arrow swap, and polling rate up to 1000 Hz. The edge lights keep their settings. ${ENDORFY_TESTED}`,
       revisions: [
+        evisionEndorfy('wired', /^Omnis/, 'Configured with the program “Endorfy Wired Keyboards”'),
+      ],
+    },
+    {
+      brand: 'ENDORFY',
+      model: 'Celeris 1800',
+      group: 'gaming',
+      level: 'adapter',
+      adapters: ['evision-v2'],
+      note: `By cable or through the 2.4 GHz receiver: 20 lighting effects, per-key colours, key maps for Windows and Mac with their Fn layers, macros, Win lock, N-key rollover, WASD and arrow swap, battery level. ${ENDORFY_TESTED}`,
+      revisions: [
+        evisionEndorfy(
+          '96%, with a volume wheel',
+          /^Celeris/,
+          'Configured with ENDORFY’s web page software.endorfy.com/celeris-us',
+        ),
+      ],
+    },
+    {
+      brand: 'SPC Gear',
+      model: 'GK630K Tournament',
+      group: 'gaming',
+      level: 'adapter',
+      adapters: ['evision-v2'],
+      note: 'The older name of ENDORFY. Lighting effects from a public reverse-engineering project; per-key colours, key map and macros when the keyboard says where its keys are, as the wired Thock does. Not yet tried on the keyboard by OpenKey, so changes ask for experimental writes. Other GK models have USB IDs nobody has published: please send their diagnostics.',
+      revisions: [evisionEndorfy('wired', /^GK630K/, 'USB vendor 3299')],
+      sources: [
         {
-          name: 'wired',
-          chip: 'EVision, second generation',
-          adapter: 'evision-v2',
-          ids: ['3299:0012'],
-          status: 'community',
+          repo: 'cocoKoniQ/signalrgb-spc-gear',
+          license: 'MIT',
+          covers: 'Live colours and lighting settings of the GK630K',
         },
       ],
     },

@@ -57,6 +57,17 @@ async function frame(ms) {
   frames.push({ file, ms });
 }
 
+/** Films a drawing that moves by itself: every picture stays as long as it took to take the next. */
+async function film(ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const start = Date.now();
+    await frame(0);
+    await page.waitForTimeout(40);
+    frames.at(-1).ms = Date.now() - start;
+  }
+}
+
 async function moveTo(locator, steps = 5) {
   await locator.scrollIntoViewIfNeeded();
   const box = await locator.boundingBox();
@@ -116,9 +127,16 @@ try {
 
   await open('AJAZZ AK820 MAX (screen)', '#/keymap');
   await page.goto(url + '#/rgb');
+  caption = 'See an effect before you send it';
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Rainbow colours' }).check();
+  await film(900);
+  await click(page.getByRole('radio', { name: 'Ripples', exact: true }));
+  await film(1800);
+  await page.getByRole('button', { name: 'Discard changes' }).click();
   await page.getByRole('tab', { name: 'Per-key colour' }).click();
   caption = 'Paint every key';
-  const keys = page.locator('.kb-key');
+  const keys = page.locator('.kb-key:visible');
   await keys.first().waitFor();
   await page.getByRole('button', { name: 'All off' }).click();
   const spots = await keys.evaluateAll((els) =>
@@ -151,8 +169,11 @@ try {
   await click(page.getByRole('button', { name: 'Select WASD' }));
   await frame(500);
   await click(page.getByRole('button', { name: /^FPS/ }));
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await frame(1700);
+  await page.locator('.press-demo').evaluate((el) => {
+    window.scrollTo(0, el.getBoundingClientRect().bottom + window.scrollY - 600);
+  });
+  await page.locator('.press-demo').getByRole('button', { name: 'Play' }).click();
+  await film(2600);
 
   await open('AJAZZ AK820 MAX (screen)', '#/keymap');
   await page.goto(url + '#/screen');

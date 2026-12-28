@@ -193,9 +193,14 @@ function validSettings(s: unknown) {
     ['sleepTime', 'keyResponseTime', 'fnSwitch', 'pollingRateHz'].every(
       (k) => s[k] === undefined || Number.isFinite(s[k]),
     ) &&
-    ['disableWinKey', 'disableAltTab', 'disableAltF4', 'gameMode'].every(
-      (k) => s[k] === undefined || typeof s[k] === 'boolean',
-    ) &&
+    [
+      'disableWinKey',
+      'disableAltTab',
+      'disableAltF4',
+      'gameMode',
+      'nKeyRollover',
+      'swapArrows',
+    ].every((k) => s[k] === undefined || typeof s[k] === 'boolean') &&
     (s.extra === undefined || (isObject(s.extra) && Object.values(s.extra).every(Number.isFinite)))
   );
 }
@@ -327,15 +332,37 @@ export function validateBackup(raw: unknown): ValidationResult {
   return { ok: true, errors, warnings, backup };
 }
 
-const SECTION_FEATURE: Record<BackupSection, FeatureId> = {
+/** The capability behind each part of a backup, except the settings, which are many. */
+export const SECTION_FEATURE = {
   keymap: 'keymap',
   fnLayers: 'fnLayer',
   rgb: 'rgb',
   perKeyRgb: 'perKeyRgb',
   macros: 'macros',
-  settings: 'sleep',
   tft: 'tft',
-};
+} as const satisfies Record<Exclude<BackupSection, 'settings'>, FeatureId>;
+
+/** What the keyboard settings page can change; the first one a keyboard has speaks for them all. */
+export const SETTINGS_FEATURES = [
+  'sleep',
+  'keyResponse',
+  'pollingRate',
+  'winLock',
+  'altLocks',
+  'nKeyRollover',
+  'arrowSwap',
+  'gameMode',
+] as const satisfies readonly FeatureId[];
+
+/** The capability that governs one part of a backup on this keyboard. */
+export function sectionFeature(section: BackupSection, caps: Capabilities): FeatureId {
+  if (section !== 'settings') return SECTION_FEATURE[section];
+  return (
+    SETTINGS_FEATURES.find((f) => caps[f].write) ??
+    SETTINGS_FEATURES.find((f) => caps[f].read !== 'none') ??
+    'sleep'
+  );
+}
 
 export interface RestorePlan {
   compatible: boolean;
@@ -385,7 +412,7 @@ export function planRestore(
   for (const s of ['keymap', 'fnLayers', 'rgb', 'perKeyRgb', 'macros', 'settings'] as const) {
     if (backup[s] === undefined) continue;
     if (otherModel && !opts.allowOtherModel && SLOT_SECTIONS.includes(s)) continue;
-    const feature = SECTION_FEATURE[s];
+    const feature = sectionFeature(s, caps);
     const support = caps[feature];
     if ((s === 'keymap' || s === 'fnLayers') && support.includeInBackup === false) {
       blocked.push(`Cannot restore ${s} until the keyboard layout is loaded.`);

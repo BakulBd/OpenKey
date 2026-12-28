@@ -1,16 +1,20 @@
 import { useStorageError } from '../../state/useStorageError.js';
 import { useEditorRead } from '../shared/useEditorRead.js';
 import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { deepEqual, domCodeToUsage, usageName, validateMacro } from '@openkey/core';
 import type { Macro, MacroEvent, MacroLimits, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
 import { Card, Empty, PageHeader, SourceNote } from '../../components/ui.js';
+import { Icon } from '../../components/Icon.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
 import { listRecords, newId, saveRecord } from '../../state/db.js';
 
 const VISIBLE_SLOTS = 32;
+/** The playback marks a step at least this long, so that it can be seen. */
+const SEEN_MS = 90;
 
 function eventText(e: MacroEvent, t: ReturnType<typeof useT>): string {
   if (e.type === 'delay') return t('macros.wait', { ms: e.ms });
@@ -65,6 +69,20 @@ export default function MacroStudio() {
   );
   // Stop recording when the page is left or the box loses focus: no background capture.
   useEffect(() => () => setRecording(false), []);
+
+  /** The step the playback is at, or null. */
+  const [step, setStep] = useState<number | null>(null);
+  const playing = step === null ? undefined : macros.find((m) => m.index === sel)?.events[step];
+  const events = macros.find((m) => m.index === sel)?.events.length ?? 0;
+  useEffect(() => {
+    if (step === null) return;
+    // A key takes no time of its own; it is shown just long enough to be seen.
+    const timer = setTimeout(
+      () => setStep(step + 1 < events ? step + 1 : null),
+      playing?.type === 'delay' ? Math.max(SEEN_MS, playing.ms) : SEEN_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [step, playing, events]);
 
   if (!device) return null;
   if (!applied) return pending;
@@ -185,7 +203,10 @@ export default function MacroStudio() {
                     type="button"
                     className={sel === i ? 'on' : ''}
                     aria-current={sel === i}
-                    onClick={() => setSel(i)}
+                    onClick={() => {
+                      setSel(i);
+                      setStep(null);
+                    }}
                   >
                     {t('macros.slot', { n: i + 1 })}{' '}
                     <span className="muted small">
@@ -207,6 +228,7 @@ export default function MacroStudio() {
                 aria-pressed={recording}
                 onClick={() => {
                   setRecording(!recording);
+                  setStep(null);
                   last.current = performance.now();
                   box.current?.focus();
                 }}
@@ -242,6 +264,15 @@ export default function MacroStudio() {
               <button
                 type="button"
                 className="btn ghost"
+                disabled={!current.events.length || recording}
+                onClick={() => setStep(step === null ? 0 : null)}
+              >
+                <Icon name={step === null ? 'play' : 'pause'} size={15} />{' '}
+                {t(step === null ? 'macros.preview' : 'macros.previewStop')}
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
                 disabled={!current.events.length}
                 onClick={() => setEvents([])}
               >
@@ -266,7 +297,15 @@ export default function MacroStudio() {
           ) : (
             <ol className="events">
               {current.events.map((e, i) => (
-                <li key={i}>
+                <li
+                  key={i}
+                  className={step === i ? 'is-now' : undefined}
+                  style={
+                    e.type === 'delay'
+                      ? ({ '--wait': `${Math.max(SEEN_MS, e.ms)}ms` } as CSSProperties)
+                      : undefined
+                  }
+                >
                   {e.type === 'delay' ? (
                     <label>
                       {t('macros.waitLabel')}{' '}

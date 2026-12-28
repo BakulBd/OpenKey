@@ -30,6 +30,7 @@ import type {
   LayerId,
   Macro,
   MacroLimits,
+  MacroPlayMode,
   PerKeyRgb,
   PhysicalKey,
   RgbConfig,
@@ -548,6 +549,9 @@ export class RoyuanDriver extends BaseKeyboardDriver {
 
   // ── Macros ──────────────────────────────────────────────────────────────────────────────────────
 
+  override getMacroPlayModes(): readonly MacroPlayMode[] {
+    return ['once', 'repeat', 'toggle', 'while-held'];
+  }
   override getMacroLimits(): MacroLimits {
     return this.macrosOffered ? MACRO_LIMITS : super.getMacroLimits();
   }

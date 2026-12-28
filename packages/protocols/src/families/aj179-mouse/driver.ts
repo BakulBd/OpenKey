@@ -21,6 +21,7 @@ import type {
   LayerId,
   Macro,
   MacroLimits,
+  MacroPlayMode,
   MouseDriver,
   MouseSchema,
   MouseSettings,
@@ -380,6 +381,9 @@ export class Aj179MouseDriver extends BaseKeyboardDriver implements MouseDriver 
     await this.setKeymap({ layer: 'base', slots: {}, provenance: 'mirror' });
   }
 
+  override getMacroPlayModes(): readonly MacroPlayMode[] {
+    return ['once', 'repeat', 'toggle', 'while-held'];
+  }
   override getMacroLimits(): MacroLimits {
     return MACRO_LIMITS;
   }

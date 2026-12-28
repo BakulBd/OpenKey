@@ -1,3 +1,4 @@
+import { ProtocolError } from '@openkey/core';
 import type { SettingsSchema, SystemSettings } from '@openkey/core';
 import { PACKET_SIZE } from '../constants.js';
 import { withTrailer } from '../frame.js';
@@ -80,4 +81,33 @@ export function decodeSettingsData(p: Uint8Array): SystemSettings {
     sleepTime: p[SETTINGS_OFFSETS.sleepTime] ?? 0,
     keyResponseTime: p[SETTINGS_OFFSETS.keyResponseTime] ?? 0,
   };
+}
+
+/**
+ * ENDORFY's settings packet: [1]=01 [4]=disable Win key [8]=polling rate [9]=six keys at a time
+ * [10]=W A S D and the arrows swapped … [62..63]=AA 55. It has no Alt locks, sleep or key response.
+ */
+export const ENDORFY_POLLING_HZ: readonly number[] = [125, 250, 500, 1000];
+
+export const ENDORFY_SETTINGS_SCHEMA: SettingsSchema = {
+  pollingRateHz: ENDORFY_POLLING_HZ.map((value) => ({ value, label: `${value} Hz` })).reverse(),
+};
+
+export const ENDORFY_DEFAULT_SETTINGS: SystemSettings = {
+  disableWinKey: false,
+  pollingRateHz: 1000,
+  nKeyRollover: true,
+};
+
+export function encodeEndorfySettings(s: SystemSettings): Uint8Array {
+  const rate = ENDORFY_POLLING_HZ.indexOf(s.pollingRateHz ?? 1000);
+  if (rate < 0)
+    throw new ProtocolError(`This keyboard has no polling rate of ${s.pollingRateHz} Hz`);
+  const p = new Uint8Array(PACKET_SIZE);
+  p[1] = 1;
+  p[4] = s.disableWinKey ? 1 : 0;
+  p[8] = rate;
+  p[9] = (s.nKeyRollover ?? true) ? 0 : 1;
+  p[10] = s.swapArrows ? 1 : 0;
+  return withTrailer(p);
 }

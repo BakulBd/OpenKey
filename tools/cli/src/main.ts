@@ -8,6 +8,7 @@ import {
   diffBackups,
   explainError,
   FEATURES,
+  SETTINGS_FEATURES,
   hex16,
   hexToRgb,
   macroToText,
@@ -78,6 +79,7 @@ Configuration (writes ask for confirmation unless --yes)
   macro list | macro set <slot> "<events>" | macro clear
         events: "down:a,wait:20,up:a"  (key/mouse:left, wait in ms)
   settings get | settings set [--sleep N] [--key-response N] [--win-lock on|off] [--alt-tab-lock on|off] [--alt-f4-lock on|off]
+               [--polling-rate HZ] [--nkro on|off] [--swap-arrows on|off]
       Use settings get for supported values. For Keychron wireless sleep, N is in seconds.
   clock sync                                    Set the screen clock to the host time
   tft info
@@ -132,6 +134,9 @@ function parse(argv: string[]) {
       'win-lock': { type: 'string' },
       'alt-tab-lock': { type: 'string' },
       'alt-f4-lock': { type: 'string' },
+      'polling-rate': { type: 'string' },
+      nkro: { type: 'string' },
+      'swap-arrows': { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
       'read-lighting': { type: 'boolean', default: false },
     },
@@ -557,14 +562,7 @@ async function cmdSettings(flags: GlobalFlags, p: Parsed, sub: string | undefine
     if (sub === 'get' || !sub) {
       const caps = d.getCapabilities();
       const source =
-        [
-          caps.sleep,
-          caps.keyResponse,
-          caps.winLock,
-          caps.altLocks,
-          caps.pollingRate,
-          caps.gameMode,
-        ].find((f) => f.read !== 'none')?.read ?? 'none';
+        SETTINGS_FEATURES.map((f) => caps[f].read).find((read) => read !== 'none') ?? 'none';
       out(flags, { settings: cur, schema, source }, () =>
         [
           ...Object.entries(cur).map(([key, value]) => `${key}: ${JSON.stringify(value)}`),

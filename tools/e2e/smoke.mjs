@@ -349,13 +349,15 @@ for (const scheme of ['light', 'dark'])
     const board = page.getByRole('region', { name: 'Example keyboard' });
     await board.getByRole('button', { name: 'Lighting' }).click();
     await board.getByRole('button', { name: 'Lighting', pressed: true }).waitFor();
+    await board.locator('.lit .kb-key[style*="--light"]').first().waitFor();
+    await board.getByRole('button', { name: 'Paint', exact: true }).click();
     await board.getByRole('group', { name: 'Paint colour' }).getByRole('button').nth(3).click();
     await board.locator('.kb-key').nth(20).click();
     await page.keyboard.down('g');
     await board.locator('.kb-key.is-pressed').waitFor();
     await page.keyboard.up('g');
-    await board.getByRole('button', { name: 'Pause the screen' }).click();
-    await board.getByRole('button', { name: 'Play the screen', pressed: true }).waitFor();
+    await board.getByRole('button', { name: 'Pause' }).click();
+    await board.getByRole('button', { name: 'Play', pressed: true }).waitFor();
     const search = page.getByRole('searchbox', { name: /Search demos/ });
     await search.fill('0x1A2C:0x8FFF');
     if (
@@ -1174,7 +1176,10 @@ section(async () => {
   await page.waitForURL(/#\/overview/);
   await page.goto(base + '#/actuation');
   await page.getByRole('button', { name: 'Select all' }).click();
+  // The drawing of one press counts again as soon as Rapid Trigger is on.
+  await page.getByText('This movement types 1 letter').waitFor();
   await page.getByLabel('Rapid Trigger').check();
+  await page.getByText('This movement types 2 letters').waitFor();
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await expectVerifiedDemoWrite(page);
   const rt = await page.locator('.kb-key .kb-sub').filter({ hasText: 'RT' }).count();
@@ -1208,6 +1213,52 @@ section(async () => {
     failures.push('HMK: Import settings cannot be reached with the keyboard');
   if (shots) await page.screenshot({ path: `${shots}/hmk-actuation.png`, fullPage: true });
   results.push(`hmk demo: Rapid Trigger on ${rt} keys, written and verified`);
+  await ctx.close();
+});
+
+// ENDORFY Thock demo: the drawing plays the chosen effect, follows typing and can be paused; a macro
+// shows its timing without being sent.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[effects] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'ENDORFY Thock 75% Wireless');
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/rgb');
+  const picture = () =>
+    page
+      .locator('.lit .kb-key')
+      .evaluateAll((keys) => keys.map((k) => k.style.getPropertyValue('--light')).join());
+  await page.locator('.lit .kb-key[style*="--light"]').first().waitFor();
+  const first = await picture();
+  await page.waitForFunction(
+    (was) =>
+      [...document.querySelectorAll('.lit .kb-key')]
+        .map((k) => k.style.getPropertyValue('--light'))
+        .join() !== was,
+    first,
+  );
+  await page.getByRole('radio', { name: 'Ripples' }).click();
+  await page.getByText(/This effect follows your typing/).waitFor();
+  await page.keyboard.down('g');
+  await page.locator('.lit .kb-key.is-down').filter({ hasText: /^G$/ }).waitFor();
+  await page.keyboard.up('g');
+  await page.locator('.effect-preview').getByRole('button', { name: 'Pause' }).click();
+  await page.locator('.effect-preview').getByRole('button', { name: 'Play' }).waitFor();
+  const paused = await picture();
+  await page.waitForTimeout(300);
+  if ((await picture()) !== paused) failures.push('effects: the drawing moves after Pause');
+  if (shots) await page.screenshot({ path: `${shots}/effect-preview.png` });
+
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await page.locator('nav a[href="#/macros"]').first().click();
+  await page.getByRole('button', { name: /click/i }).click();
+  await page.getByRole('button', { name: 'Show the timing' }).click();
+  await page.locator('.events li.is-now').waitFor();
+  await page.locator('.events li.is-now').waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Show the timing' }).waitFor();
+  results.push('effects: drawn, typed, paused; macro timing shown');
   await ctx.close();
 });
 

@@ -89,11 +89,11 @@ function sonixProfile(b: SonixBoard): ModelProfile {
     productIds: [hex(b.productId)],
     productNames: [...b.names],
     firmwareRange: { min: null, max: null, tested: [] },
-    usagePages: ['0xFF13', '0xFF68'],
-    usages: { '0xFF13': ['0x01'], '0xFF68': ['0x61'] },
+    usagePages: b.endorfy ? ['0x0001'] : ['0xFF13', '0xFF68'],
+    usages: b.endorfy ? { '0x0001': ['0x06'] } : { '0xFF13': ['0x01'], '0xFF68': ['0x61'] },
     protocolFamily: 'sonix-feature',
     variant: b.id,
-    layout: b.id,
+    layout: b.layout ?? b.id,
     transportModes: {
       usb: { configuration: 'supported', evidence },
       '2.4ghz': { configuration: 'unknown', evidence: 'Not studied for this board.' },
@@ -113,7 +113,7 @@ function sonixProfile(b: SonixBoard): ModelProfile {
           delayUnitMs: 2,
         }
       : null,
-    rgb: { brightnessMax: levels, speedMax: levels, defaultEffect: 11, perKey: true },
+    rgb: { brightnessMax: levels, speedMax: b.speeds ?? levels, defaultEffect: 11, perKey: true },
     macros: { slots: 100, storageBytes: 3584, eventBudgetBytes: 2700 },
     knob: {
       configurable: false,
@@ -332,6 +332,7 @@ export function matchProfiles(
   return out.sort((a, b) => b.score - a.score);
 }
 export * from './catalog.js';
+export * from './endorfy-boards.js';
 export * from './layouts/ansi.js';
 export * from './guide.js';
 export * from './protocol-hints.js';

@@ -35,7 +35,14 @@ const mouse = (e: CatalogEntry) => e.family.includes('mouse');
 /** Makers of boards with Sonix's Windows-driver or web-driver firmware that have no row of their own. */
 const sonixMaker = (e: CatalogEntry) =>
   /^sonix-(aa55|feature)$/.test(e.family) &&
-  !brand('AJAZZ', 'AULA', 'RK', 'Royal Kludge', 'EVision (Redragon, Glorious, AJAZZ …)')(e);
+  !brand(
+    'AJAZZ',
+    'AULA',
+    'RK',
+    'Royal Kludge',
+    'ENDORFY',
+    'EVision (Redragon, Glorious, AJAZZ …)',
+  )(e);
 const SONIX_MAKERS = new Set(
   CATALOG.filter((e) => sonixMaker(e) && e.brand !== OTHER_MAKERS).map((e) => e.brand),
 ).size;
@@ -87,6 +94,11 @@ const EDITORS: readonly Group[] = [
   },
   { keyboards: '**AULA** F75, F87, F99, F108, WIN60 HE …', count: brand('AULA'), marks: '◐●◐◐◐◐' },
   {
+    keyboards: '**ENDORFY** Thock, Thock Wireless, Thock V2, Omnis, Celeris; SPC Gear GK630K',
+    count: brand('ENDORFY', 'SPC Gear'),
+    marks: '●●●●··',
+  },
+  {
     keyboards: `**Epomaker, LEOBOG, Womier, Feker, Mechlands, GANSS, VTER, LANGTU, LATENPOW** and ${SONIX_MAKERS - 9} other makers`,
     count: sonixMaker,
     marks: '●●●●◐◐',
@@ -119,9 +131,8 @@ const LIGHTING: readonly [string, ...string[]][] = [
   ['Roccat and Turtle Beach Vulcan', 'Roccat', 'Turtle Beach'],
   ['Wooting'],
   [
-    'Redragon, Glorious, Endorfy and other EVision boards',
+    'Redragon, Glorious and other EVision boards',
     'EVision (Redragon, Glorious, AJAZZ …)',
-    'Endorfy',
     'KeebMonkey',
     'BYGG',
   ],

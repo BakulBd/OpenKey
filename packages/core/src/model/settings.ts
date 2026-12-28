@@ -13,6 +13,10 @@ export interface SystemSettings {
   disableAltTab?: boolean;
   disableAltF4?: boolean;
   gameMode?: boolean;
+  /** Every key pressed at once counts; off: six at a time, for old computers and BIOS menus. */
+  nKeyRollover?: boolean;
+  /** W A S D and the arrow keys trade places. */
+  swapArrows?: boolean;
   pollingRateHz?: number;
   extra?: Record<string, number>;
 }

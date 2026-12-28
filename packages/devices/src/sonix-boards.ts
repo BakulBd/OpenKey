@@ -1,3 +1,6 @@
+import { languageName, thockLayoutId } from './layouts/sonix.js';
+import type { ThockLanguage, ThockShape } from './layouts/sonix.js';
+
 /**
  * Keyboards that speak the AJAZZ Windows-driver protocol (`sonix-feature`) and name themselves on
  * USB. AJAZZ, AULA, Epomaker, Feker and others ship the same vendor program with a different model
@@ -17,12 +20,21 @@ export interface SonixBoard {
   screen?: readonly [width: number, height: number, frames: number];
   /** Highest brightness and speed step, 5 on most boards. */
   levels?: number;
+  /** Highest speed step where it differs from the brightness. */
+  speeds?: number;
   /** The vendor's picture of the board shows a knob or volume wheel. */
   knob?: true;
   /** The name is one several AJAZZ keyboards could carry, so the owner confirms the model. */
   ask?: true;
   /** Vendor program the row comes from. */
   driver: string;
+  /** Key picture, when it is not the board’s own: one shape sold under several USB IDs. */
+  layout?: string;
+  /**
+   * ENDORFY’s build of the firmware: commands go to the keyboard interface itself (`0001:0006`),
+   * there is one layer of keys, and the settings packet has other fields.
+   */
+  endorfy?: true;
 }
 
 const UPGEAR = 'Epomaker Upgear Driver 1.0.0.3';
@@ -34,7 +46,87 @@ const SONIX = 0x0c45;
 /** Apple’s vendor ID, which many keyboards and receivers use without being Apple products. */
 const APPLE = 0x05ac;
 
+const ENDORFY = 0x3299;
+type Thock = readonly [
+  shape: ThockShape,
+  model: string,
+  name: string,
+  boards: readonly (readonly [pid: number, language: ThockLanguage, keycaps?: string])[],
+];
+/** ENDORFY names every language alike on USB; only the product ID tells them apart. */
+const THOCK_WIRELESS: readonly Thock[] = [
+  [
+    '75',
+    'Thock 75% Wireless',
+    'Thock 75% Wireless Keyboard',
+    [
+      [0x003a, 'us'],
+      [0x0073, 'us', 'pudding'],
+      [0x0090, 'no'],
+      [0x0081, 'de'],
+      [0x0082, 'de', 'pudding'],
+      [0x0083, 'de', 'white pudding'],
+      [0x0089, 'cz'],
+      [0x0097, 'hu'],
+      [0x009e, 'it'],
+    ],
+  ],
+  [
+    'tkl',
+    'Thock TKL Wireless',
+    'Thock TKL Wireless Keyboard',
+    [
+      [0x0070, 'us'],
+      [0x0074, 'us', 'pudding'],
+      [0x0091, 'no'],
+      [0x007d, 'de'],
+      [0x007f, 'de', 'pudding'],
+      [0x008a, 'cz'],
+      [0x0098, 'hu'],
+      [0x009f, 'it'],
+    ],
+  ],
+  [
+    'compact',
+    'Thock Compact Wireless',
+    'Thock Compact Keyboard',
+    [
+      [0x0037, 'us'],
+      [0x008f, 'no'],
+      [0x0084, 'de', 'black pudding'],
+      [0x0086, 'de', 'pudding'],
+      [0x0088, 'cz'],
+      [0x0096, 'hu'],
+      [0x009d, 'it'],
+    ],
+  ],
+  [
+    'full',
+    'Thock Wireless',
+    'Thock Wireless Keyboard',
+    [
+      [0x003d, 'us'],
+      [0x0075, 'us', 'pudding'],
+    ],
+  ],
+];
+
 export const SONIX_BOARDS: readonly SonixBoard[] = [
+  ...THOCK_WIRELESS.flatMap(([shape, model, name, boards]) =>
+    boards.map(([productId, language, keycaps]): SonixBoard => ({
+      id: ['endorfy-thock', shape, 'wireless', language, ...(keycaps?.split(' ') ?? [])].join('-'),
+      brand: 'ENDORFY',
+      model: `${model} (${languageName(language)}${keycaps ? `, ${keycaps} keycaps` : ''})`,
+      vendorId: ENDORFY,
+      productId,
+      names: [name],
+      ...(shape === '75' || shape === 'full' ? { knob: true } : {}),
+      ...(shape === 'compact' ? { speeds: 4 } : {}),
+      driver: 'ENDORFY Thock Wireless Driver',
+      layout: thockLayoutId(shape, language),
+      endorfy: true,
+    })),
+  ),
   {
     id: 'ajazz-aks075',
     brand: 'AJAZZ',

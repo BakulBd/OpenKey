@@ -42,7 +42,7 @@ async function shot(page, name) {
 
 /** Paints the per-key board left to right through the hue wheel (locally; nothing is applied). */
 async function paintRainbow(page) {
-  const keys = page.locator('.kb-key');
+  const keys = page.locator('.kb-key:visible');
   await keys.first().waitFor();
   const boxes = await keys.evaluateAll((els) =>
     els.map((e) => {
@@ -107,6 +107,8 @@ try {
 
     await go(page, '#/rgb');
     await page.getByRole('heading', { name: 'Lighting' }).first().waitFor();
+    await page.getByRole('checkbox', { name: 'Rainbow colours' }).check();
+    await page.locator('.lit .kb-key[style*="--light"]').first().waitFor();
     await shot(page, 'lighting');
     await page.getByRole('tab', { name: 'Per-key colour' }).click();
     await paintRainbow(page);
@@ -175,7 +177,10 @@ try {
     await go(page, '#/actuation');
     await page.getByRole('button', { name: 'Select WASD' }).click();
     await page.getByRole('button', { name: /^FPS/ }).click();
-    await page.evaluate(() => window.scrollTo(0, 0));
+    // The drawing of one press, with the keys it belongs to above it.
+    await page.locator('.press-demo').evaluate((el) => {
+      window.scrollTo(0, el.getBoundingClientRect().bottom + window.scrollY - 560);
+    });
     await shot(page, 'actuation');
   });
 
@@ -186,6 +191,7 @@ try {
     await shot(page, 'keymap-light');
     await go(page, '#/rgb');
     await page.getByRole('heading', { name: 'Lighting' }).first().waitFor();
+    await page.getByRole('checkbox', { name: 'Rainbow colours' }).check();
     await shot(page, 'lighting-light');
   });
 } finally {

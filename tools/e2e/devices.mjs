@@ -98,7 +98,7 @@ try {
   const landing = await browser.newPage({ viewport: desktop, reducedMotion: 'reduce' });
   await landing.goto(url);
   await landing.locator('.demo-options .demo').first().waitFor();
-  await landing.getByRole('button', { name: 'Play the screen' }).waitFor();
+  await landing.getByRole('button', { name: 'Play', exact: true }).waitFor();
   await landing.locator('.demo-picker .more-button').click();
   const names = await landing
     .locator('.demo-options .demo')

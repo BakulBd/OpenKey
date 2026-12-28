@@ -23,8 +23,10 @@ import {
 import {
   SONIX_FEATURE_PROTOCOL_ID,
   SonixFeatureDriver,
+  controlInterface,
   descriptorReportId,
   storedVariant,
+  usesKeyboardInterface,
 } from './driver.js';
 import { SonixFeatureSession } from './session.js';
 import { resolveVariant } from './variants.js';
@@ -33,6 +35,9 @@ const isControl = (c: HidCollection) =>
   c.usagePage === CONTROL_USAGE_PAGE &&
   c.usage === CONTROL_USAGE &&
   reportSize(c.featureReports) === PACKET_SIZE;
+/** ENDORFY's boards take the same packets on the keyboard's own interface. */
+const isKeyboardControl = (c: HidCollection) =>
+  c.usagePage === 0x01 && c.usage === 0x06 && reportSize(c.featureReports) === PACKET_SIZE;
 const isData = (c: HidCollection) =>
   c.usagePage === DATA_USAGE_PAGE &&
   c.usage === DATA_USAGE &&
@@ -42,10 +47,31 @@ const isData = (c: HidCollection) =>
 const pageOnly = (page: number, usage: number) => (i: HidInterfaceInfo) =>
   i.sizesKnown === false && i.collections.some((c) => c.usagePage === page && c.usage === usage);
 
+/** A keyboard interface says nothing about the protocol, so only the exact USB identity counts. */
+function matchKeyboardInterface(group: HidDeviceGroup): CandidateMatch {
+  const sized = findInterface(group, isKeyboardControl);
+  const found = sized ?? group.interfaces.find(pageOnly(0x01, 0x06));
+  const { model } = resolveVariant(group.identity).profile;
+  return {
+    applicable: !!found,
+    score: found ? (sized ? 90 : 70) : 0,
+    reasons: found
+      ? [
+          `USB identity of the ${model} in the vendor program’s device list`,
+          sized
+            ? 'keyboard interface with a 64-byte feature report (no report ID)'
+            : 'report sizes not exposed by this platform; the START probe decides',
+        ]
+      : [],
+    rejections: found ? [] : ['no keyboard interface with a 64-byte feature report'],
+  };
+}
+
 function match(group: HidDeviceGroup): CandidateMatch {
   const reasons: string[] = [];
   const rejections: string[] = [];
   let score = 0;
+  if (usesKeyboardInterface(group)) return matchKeyboardInterface(group);
   let ctrl = findInterface(group, isControl);
   let data = findInterface(group, isData);
   if (!ctrl && group.interfaces.some(pageOnly(CONTROL_USAGE_PAGE, CONTROL_USAGE))) {
@@ -81,6 +107,7 @@ function match(group: HidDeviceGroup): CandidateMatch {
 }
 
 const SONIX_VID = 0x0c45;
+const COLLECTIONS = 'FF13:0001 (ENDORFY: 0001:0006)';
 
 /**
  * Identities the official AK820 MAX / AK820 PRO and AULA F108 Pro Windows drivers send START to
@@ -119,7 +146,7 @@ export const sonixFeatureProbePlan: ProbePlan = {
     {
       level: 'passive',
       op: 'feature-get',
-      collection: 'FF13:0001',
+      collection: COLLECTIONS,
       reportId: 0,
       payloadPrefix: '',
       purpose:
@@ -130,7 +157,7 @@ export const sonixFeatureProbePlan: ProbePlan = {
     {
       level: 'handshake',
       op: 'feature-set',
-      collection: 'FF13:0001',
+      collection: COLLECTIONS,
       reportId: 0,
       payloadPrefix: '04 18',
       purpose:
@@ -141,7 +168,7 @@ export const sonixFeatureProbePlan: ProbePlan = {
     {
       level: 'handshake',
       op: 'feature-get',
-      collection: 'FF13:0001',
+      collection: COLLECTIONS,
       reportId: 0,
       payloadPrefix: '',
       purpose: 'Read the acknowledgement (04 18 00 01).',
@@ -175,9 +202,7 @@ async function probe(ctx: ProbeContext): Promise<ProbeResult> {
   facts.profile = variant.profile.id;
   facts.knownModel = variant.known;
 
-  const ctrlIface =
-    findInterface(ctx.group, isControl) ??
-    ctx.group.interfaces.find(pageOnly(CONTROL_USAGE_PAGE, CONTROL_USAGE));
+  const ctrlIface = controlInterface(ctx.group);
   if (!ctrlIface)
     return {
       status: 'fail',
@@ -244,7 +269,7 @@ async function probe(ctx: ProbeContext): Promise<ProbeResult> {
     ? {
         status: 'pass',
         confidence: Evidence.VERIFIED,
-        summary: 'Firmware acknowledged the official START handshake on the FF13 control pipe.',
+        summary: 'Firmware acknowledged the official START handshake.',
         steps,
         facts,
         // The acknowledgement must echo START (parseAck checks it), which a different family would not do.
@@ -330,10 +355,14 @@ export const sonixFeatureProtocol: ProtocolDefinition = {
   family: 'sonix-feature',
   priority: 50,
   supportedDevices:
-    'AK820 MAX / MAX PLUS (TFT), AK820 Pro (Windows-driver firmware), AK980 V2, AK650, AK832 Pro, AKS075, AK870 V2; AULA F75 Max, EA75 MAX, F108 Pro, NOVA75; Epomaker EA75, EK68, G84 Pro, HE75 Tri, TH99, TH108; Feker Alice60 and Galaxy; siblings with the same topology',
+    'AK820 MAX / MAX PLUS (TFT), AK820 Pro (Windows-driver firmware), AK980 V2, AK650, AK832 Pro, AKS075, AK870 V2; AULA F75 Max, EA75 MAX, F108 Pro, NOVA75; Epomaker EA75, EK68, G84 Pro, HE75 Tri, TH99, TH108; Feker Alice60 and Galaxy; ENDORFY Thock Wireless (75%, TKL, Compact, full size); siblings with the same topology',
   supportedFirmware: 'Tested: AK820 MAX bcdDevice 1.07',
   requiredUsagePages: [CONTROL_USAGE_PAGE, DATA_USAGE_PAGE],
-  requiredReports: ['FF13:0001 feature id0 64B', 'FF68:0061 output id0 4096B (TFT only)'],
+  requiredReports: [
+    'FF13:0001 feature id0 64B',
+    'FF68:0061 output id0 4096B (TFT only)',
+    '0001:0006 feature id0 64B (ENDORFY boards, by USB identity)',
+  ],
   evidence: [
     'Official AJAZZ AK820 MAX&MAX PLUS ColorScreen driver V1.0.0.5 DeviceDriver.exe (FUN_0044eed0, FUN_0044f3a0, FUN_0044f2d0 …)',
     'aar-rafi/aks075-linux (Ghidra + USB capture of the sibling AKS075)',

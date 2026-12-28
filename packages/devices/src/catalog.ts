@@ -1,5 +1,6 @@
 import ajazzWeb from './ajazz-web.json' with { type: 'json' };
 import makerApp from './maker-app.json' with { type: 'json' };
+import { ENDORFY_BOARDS } from './endorfy-boards.js';
 import { SONIX_BOARDS } from './sonix-boards.js';
 import { VIA_PROFILES } from './via-profiles.js';
 export { VIA_PROFILES, viaProfileFor, type ViaProfile } from './via-profiles.js';
@@ -570,7 +571,6 @@ const EVISION: readonly [number, number][] = [
 
 /** Second-generation EVision firmware: [brand, vendor, product, model]. */
 const EVISION_V2: readonly [string, number, number, string][] = [
-  ['Endorfy', 0x3299, 0x0012, 'Omnis'],
   ['KeebMonkey', 0x320f, 0x50f6, 'WK870'],
   ['BYGG', 0x320f, 0x5041, 'CSB-ICL01'],
 ];
@@ -1567,6 +1567,25 @@ const ENTRIES: readonly CatalogEntry[] = [
     hardware: { rgb: true, perKeyRgb: true },
     evidence: 'OpenRGB EVisionV2KeyboardController (GPL-2.0, facts only)',
   })),
+  // ---- ENDORFY boards with the same firmware, each by cable and through its receiver
+  ...ENDORFY_BOARDS.flatMap((b) => {
+    const entry = (productId: number, link: CatalogEntry['link']): CatalogEntry => ({
+      brand: b.brand,
+      vendorId: b.vendorId,
+      productId,
+      model: link === 'usb' ? b.model : `${b.model}, 2.4 GHz receiver`,
+      link,
+      mcu: 'EVision firmware, second generation',
+      family: 'evision-v2',
+      status: 'community',
+      hardware: { rgb: true, perKeyRgb: true },
+      evidence:
+        b.brand === 'ENDORFY'
+          ? 'ENDORFY’s own programs: USB identity, key picture and commands (facts only)'
+          : 'cocoKoniQ/signalrgb-spc-gear (MIT)',
+    });
+    return [entry(b.productId, 'usb'), ...(b.receiverId ? [entry(b.receiverId, '2.4ghz')] : [])];
+  }),
   // ---- Direct-lighting boards documented by OpenRGB (facts only)
   {
     brand: 'A4Tech',

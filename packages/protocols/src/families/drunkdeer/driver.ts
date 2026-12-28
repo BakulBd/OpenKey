@@ -29,6 +29,7 @@ import type {
   LightZone,
   Macro,
   MacroLimits,
+  MacroPlayMode,
   PerKeyRgb,
   RgbConfig,
   SettingsSchema,
@@ -581,6 +582,9 @@ export class DrunkDeerDriver extends BaseKeyboardDriver {
   private get repeatsMacros(): boolean {
     const { brand, repeatFrom } = this.model;
     return brand === 'DrunkDeer' || (repeatFrom !== undefined && this.version >= repeatFrom);
+  }
+  override getMacroPlayModes(): readonly MacroPlayMode[] {
+    return this.repeatsMacros ? ['once', 'repeat'] : ['once'];
   }
   override getMacroLimits(): MacroLimits {
     return macroLimits(this.macroSlots);

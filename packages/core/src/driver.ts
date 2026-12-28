@@ -1,7 +1,7 @@
 import { UnsupportedFeatureError } from './errors.js';
 import type { Capabilities, FeatureId } from './model/capabilities.js';
 import type { BatteryStatus, DeviceInfo, TransportMode } from './model/device.js';
-import type { KeyActionKind, KeymapState, LayerId } from './model/keymap.js';
+import type { KeyActionKind, KeymapState, LayerId, MacroPlayMode } from './model/keymap.js';
 import type { KeyShape, KeyboardLayout } from './model/layout.js';
 import type { EffectCatalog, LightZone, PerKeyRgb, RgbConfig } from './model/lighting.js';
 import type { Macro, MacroLimits } from './model/macros.js';
@@ -83,6 +83,8 @@ export interface KeyboardDriver {
   getFnLayers(): Promise<KeymapState[]>;
   setFnLayers(layers: KeymapState[]): Promise<void>;
 
+  /** How a key can play a macro. The editor offers only these. */
+  getMacroPlayModes(): readonly MacroPlayMode[];
   getMacroLimits(): MacroLimits;
   getMacros(): Promise<Macro[]>;
   setMacros(macros: Macro[]): Promise<void>;
@@ -188,6 +190,10 @@ export abstract class BaseKeyboardDriver implements KeyboardDriver {
   }
   async setFnLayers(layers: KeymapState[]): Promise<void> {
     for (const l of layers) await this.setKeymap({ ...l, layer: 'fn' });
+  }
+  /** What most makers' drivers have; an adapter names its own where the keyboard differs. */
+  getMacroPlayModes(): readonly MacroPlayMode[] {
+    return ['once', 'repeat', 'toggle'];
   }
   getMacroLimits(): MacroLimits {
     return unsupported('macros');

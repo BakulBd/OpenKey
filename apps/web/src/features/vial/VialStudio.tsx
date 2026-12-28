@@ -330,6 +330,7 @@ function Entries({ host, kind }: { host: VialHost; kind: Exclude<Tab, 'settings'
             onChange={(a) => update(set(entry, host.encodeKey(a)))}
             kinds={host.getKeyActionKinds()}
             macroSlots={0}
+            playModes={[]}
             query={query}
             onQuery={setQuery}
             specials={host.getSpecialActions()}

@@ -21,6 +21,11 @@ export interface ModelLimits {
   settings?: SystemSettings;
   /** The settings packet marks the key locks as on only when one of them is. */
   lockFlag?: boolean;
+  /**
+   * ENDORFY's build: the per-key effect carries the brightness in use, FINISH is acknowledged, the
+   * settings packet has its own fields, and the vendor program has no way to turn the light off.
+   */
+  endorfy?: boolean;
 }
 
 /** False for a command nobody has seen on this model. */
@@ -38,6 +43,26 @@ export interface SonixFeatureVariant {
   limits?: ModelLimits;
 }
 
+/** Features of the family that ENDORFY's program does not have. */
+const NOT_ENDORFY: readonly FeatureId[] = [
+  'fnLayer',
+  'realtimeRgb',
+  'sleep',
+  'keyResponse',
+  'altLocks',
+];
+const ENDORFY_LIMITS: Record<string, ModelLimits> = Object.fromEntries(
+  SONIX_BOARDS.filter((b) => b.endorfy).map((b) => [
+    b.id,
+    {
+      source: `${b.driver} (vendor program, read for its packets)`,
+      // The Compact has other key swaps in that place, which are not decoded.
+      missing: b.id.includes('compact') ? [...NOT_ENDORFY, 'arrowSwap'] : NOT_ENDORFY,
+      endorfy: true,
+    } satisfies ModelLimits,
+  ]),
+);
+
 /** The first generation of the vendor program (2022–2024): same commands, small packet differences. */
 const firstGeneration = (program: string, customLevels: number): ModelLimits => ({
   source: `${program} (vendor program, read for its packets)`,
@@ -46,6 +71,7 @@ const firstGeneration = (program: string, customLevels: number): ModelLimits => 
 });
 
 const LIMITS: Record<string, ModelLimits> = {
+  ...ENDORFY_LIMITS,
   'ajazz-ak35i-v4': {
     known: ['perKey'],
     exact: true,

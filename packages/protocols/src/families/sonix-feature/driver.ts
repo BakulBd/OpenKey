@@ -9,7 +9,7 @@ import {
   formatBcd,
   toHex,
 } from '@openkey/core';
-import type { KeyActionKind } from '@openkey/core';
+import type { FeatureId, KeyActionKind } from '@openkey/core';
 import type {
   Capabilities,
   DeviceInfo,
@@ -35,7 +35,7 @@ import type {
 } from '@openkey/core';
 import { LoggingTransport, findInterface } from '@openkey/hid';
 import type { HidDeviceGroup, HidInterfaceInfo, HidTransport } from '@openkey/hid';
-import { getLayout } from '@openkey/devices';
+import { getLayout, sonixBoard } from '@openkey/devices';
 import type { DriverOptions } from '../../registry.js';
 import {
   CONTROL_USAGE_PAGE,
@@ -56,6 +56,7 @@ import {
   customModePacketWithLevels,
   decodePerKeyTable,
   effectCatalog,
+  endorfyEffectCatalog,
   encodeLightingData,
   encodePerKeyTable,
   encodeRealtimeTable,
@@ -63,9 +64,12 @@ import {
 import { MACRO_LIMITS, encodeMacroStorage } from './codecs/macros.js';
 import {
   DEFAULT_SETTINGS,
+  ENDORFY_DEFAULT_SETTINGS,
+  ENDORFY_SETTINGS_SCHEMA,
   SETTINGS_ENABLE,
   SETTINGS_SCHEMA,
   SETTINGS_SUB,
+  encodeEndorfySettings,
   encodeSettingsData,
 } from './codecs/settings.js';
 import { encodeTimeData } from './codecs/time.js';
@@ -89,6 +93,21 @@ export function descriptorReportId(
   }
   return REPORT_ID;
 }
+
+/** Boards whose commands go to the keyboard interface itself, by their exact USB identity. */
+export const usesKeyboardInterface = (group: HidDeviceGroup): boolean => {
+  const { vendorId, productId, productName } = group.identity;
+  return !!sonixBoard(vendorId, productId, productName)?.endorfy;
+};
+
+/** The interface that takes the commands, whatever report sizes this platform can tell. */
+export const controlInterface = (group: HidDeviceGroup): HidInterfaceInfo | undefined =>
+  findInterface(
+    group,
+    usesKeyboardInterface(group)
+      ? (c) => c.usagePage === 0x01 && c.usage === 0x06
+      : (c) => c.usagePage === CONTROL_USAGE_PAGE,
+  );
 
 const MIRROR = {
   keymap: (layer: LayerId) => `keymap/${layer}`,
@@ -152,7 +171,8 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
       : this.identity;
     this.layout = getLayout(variant.profile.layout);
     const rgb = variant.profile.rgb;
-    this.catalog = effectCatalog(rgb?.brightnessMax ?? 5, rgb?.speedMax ?? 5);
+    const catalog = variant.limits?.endorfy ? endorfyEffectCatalog : effectCatalog;
+    this.catalog = catalog(rgb?.brightnessMax ?? 5, rgb?.speedMax ?? 5);
   }
 
   /** The owner names the model of a keyboard that only reports a generic USB name. */
@@ -174,9 +194,9 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
         'the firmware does not accept configuration over Bluetooth; connect by USB cable',
       );
     }
-    const ctrlIface = findInterface(this.group, (c) => c.usagePage === CONTROL_USAGE_PAGE);
+    const ctrlIface = controlInterface(this.group);
     if (!ctrlIface)
-      throw new UnsupportedFeatureError('configuration', 'control interface (FF13) not present');
+      throw new UnsupportedFeatureError('configuration', 'control interface not present');
     const dataIface = findInterface(this.group, (c) => c.usagePage === DATA_USAGE_PAGE);
     const control = new LoggingTransport(await this.group.openInterface(ctrlIface), this.log);
     this.transports.push(control);
@@ -210,6 +230,12 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
       throw new SafetyBlockedError(
         `${what} is blocked on the ${this.variant.profile.model}: nobody has published this command for it.`,
       );
+  }
+
+  /** Never lifted either: the vendor program of this model has no such command. */
+  private requireOffered(feature: FeatureId): void {
+    if (this.variant.limits?.missing?.includes(feature))
+      throw new UnsupportedFeatureError(feature, `the ${this.variant.profile.model} has none`);
   }
 
   private requireKnownVariant(what: string): void {
@@ -321,6 +347,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
 
   override async setKeymap(state: KeymapState): Promise<void> {
     this.requireCaptured('keymap', 'Keymap writing');
+    if (state.layer === 'fn') this.requireOffered('fnLayer');
     this.requireKnownVariant('Keymap writing');
     const table = encodeKeymapTable(state);
     const cmd = state.layer === 'fn' ? Cmd.KEYMAP_FN : Cmd.KEYMAP_BASE;
@@ -367,7 +394,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
       await s.command(Cmd.LIGHT_MODE, { arg8: 1 });
       await s.sendPacket(data, false);
       await s.command(Cmd.SAVE);
-      await s.command(Cmd.FINISH, {}, { handshake: false });
+      await s.command(Cmd.FINISH, {}, { handshake: !!this.variant.limits?.endorfy });
     });
     await this.store.set(MIRROR.rgb, config);
   }
@@ -406,14 +433,17 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
 
   override async setPerKeyRgb(colors: PerKeyRgb): Promise<void> {
     this.requireCaptured('perKey', 'Per-key lighting');
-    const exact = this.variant.limits?.exact;
+    const { exact, endorfy } = this.variant.limits ?? {};
     const table = encodePerKeyTable(exact ? this.everyLight(colors) : colors);
     const levels = this.variant.limits?.customLevels;
+    const prev = await this.getRgbConfig();
     const mode = exact
       ? customModePacketWithLevels(CUSTOM_EFFECT, this.catalog.brightness.max)
       : levels
         ? customModePacketWithLevels(CUSTOM_EFFECT, levels, levels)
-        : customModePacket(CUSTOM_EFFECT);
+        : endorfy
+          ? customModePacketWithLevels(CUSTOM_EFFECT, prev.brightness)
+          : customModePacket(CUSTOM_EFFECT);
     const s = this.s();
     await s.transaction(async () => {
       // FUN_0044b900: switch the effect to the per-key table (0x80) first.
@@ -421,7 +451,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
       await s.command(Cmd.LIGHT_MODE, { arg8: 1 });
       await s.sendPacket(mode, false);
       await s.command(Cmd.SAVE);
-      await s.command(Cmd.FINISH, {}, { handshake: false });
+      await s.command(Cmd.FINISH, {}, { handshake: !!endorfy });
       // FUN_0044ba10: per-key table.
       await s.command(Cmd.START);
       await s.command(Cmd.PER_KEY_RGB, { arg8: TABLE_PACKETS });
@@ -430,13 +460,13 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
       await s.command(Cmd.FINISH, {}, { handshake: !exact });
     });
     await this.store.set(MIRROR.perKey, colors);
-    const prev = await this.getRgbConfig();
     await this.store.set(MIRROR.rgb, { ...prev, effect: CUSTOM_EFFECT });
   }
 
   /** Live colours without persisting (FUN_004329e0). */
   async streamRealtime(colors: [number, Rgb][]): Promise<void> {
     this.requireCaptured('perKey', 'Live lighting');
+    this.requireOffered('realtimeRgb');
     let frame = colors;
     const exact = !!this.variant.limits?.exact;
     if (exact) {
@@ -640,27 +670,28 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
   // ---------------------------------------------------------------- settings
 
   override getSettingsSchema(): SettingsSchema {
-    return SETTINGS_SCHEMA;
+    return this.variant.limits?.endorfy ? ENDORFY_SETTINGS_SCHEMA : SETTINGS_SCHEMA;
   }
 
   override async getSystemSettings(): Promise<SystemSettings> {
     return (
-      (await this.store.get<SystemSettings>(MIRROR.settings)) ?? {
-        ...DEFAULT_SETTINGS,
-        ...this.variant.limits?.settings,
-      }
+      (await this.store.get<SystemSettings>(MIRROR.settings)) ??
+      (this.variant.limits?.endorfy
+        ? ENDORFY_DEFAULT_SETTINGS
+        : { ...DEFAULT_SETTINGS, ...this.variant.limits?.settings })
     );
   }
 
   override async setSystemSettings(settings: SystemSettings): Promise<void> {
     this.requireCaptured('settings', 'Changing keyboard settings');
     const merged = { ...(await this.getSystemSettings()), ...settings };
-    const data = encodeSettingsData(merged, this.variant.limits?.lockFlag);
+    const { endorfy, lockFlag } = this.variant.limits ?? {};
+    const data = endorfy ? encodeEndorfySettings(merged) : encodeSettingsData(merged, lockFlag);
     const s = this.s();
     await s.transaction(async () => {
       await s.command(Cmd.START);
       await s.command(Cmd.SETTINGS, { sub: SETTINGS_SUB, arg8: SETTINGS_ENABLE });
-      await s.sendPacket(data, false);
+      await s.sendPacket(data, !!endorfy);
       await s.command(Cmd.SAVE);
     });
     await this.store.set(MIRROR.settings, merged);
@@ -670,6 +701,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
     scope: 'keymap' | 'fnLayer' | 'macros' | 'lighting',
   ): Promise<void> {
     this.requireCaptured('keymap', 'Restoring defaults');
+    if (scope === 'fnLayer') this.requireOffered('fnLayer');
     switch (scope) {
       case 'keymap':
         return this.setKeymap({ layer: 'base', slots: {}, provenance: 'mirror' });

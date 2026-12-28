@@ -11,6 +11,7 @@ import { KeyboardView } from '../../components/KeyboardView.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
 import { KeyPairs, hasKeyPairs } from '../shared/KeyPairs.js';
+import { PressDemo } from './PressDemo.js';
 
 type Actuation = hmk.HmkActuation & { locked?: boolean };
 
@@ -85,6 +86,9 @@ function distanceScale(host: ActuationHost | undefined, switchMm: number) {
     mm: (v: number) => mmFor(v, switchMm),
   };
 }
+
+/** Travel of Keychron's magnetic switches, whose settings stop a little earlier. */
+const TRAVEL_MM = 4;
 
 const same = (a?: Actuation, b?: Actuation) => JSON.stringify(a) === JSON.stringify(b);
 const isStep = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 255;
@@ -449,6 +453,14 @@ export default function ActuationStudio() {
       </Card>
       {first && (
         <Card title={t('act.settings', { n: selected.size })}>
+          <PressDemo
+            point={Number(mm(first.actuationPoint))}
+            down={first.rtDown ? Number(mm(first.rtDown)) : 0}
+            up={first.rtUp ? Number(mm(first.rtUp)) : 0}
+            continuous={!!host.continuousRt && first.continuous}
+            letter={layout.keys.find((k) => k.slot === picked[0])?.label ?? ''}
+            travel={he ? TRAVEL_MM : (host.travelMm?.full ?? profile.maxMm)}
+          />
           <div className="row wrap act-presets" role="group" aria-label={t('act.presets')}>
             <span className="small muted">{t('act.presets')}</span>
             {ACTUATION_PRESETS.map((p) => (

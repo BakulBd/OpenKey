@@ -42,6 +42,7 @@ export function KeyPicker({
   onChange,
   kinds,
   macroSlots,
+  playModes,
   query,
   onQuery,
   specials = [],
@@ -53,6 +54,8 @@ export function KeyPicker({
   onChange: (a: KeyAction) => void;
   kinds: readonly KeyActionKind[];
   macroSlots: number;
+  /** How a key of this keyboard can play a macro. */
+  playModes: readonly MacroPlayMode[];
   query: string;
   onQuery: (q: string) => void;
   /** Firmware functions the driver offers as `special` actions (QMK Transparent, lighting keys …). */
@@ -234,15 +237,17 @@ export function KeyPicker({
                 </option>
               ))}
             </select>
-            {value.kind === 'macro' && (
+            {value.kind === 'macro' && (playModes.length > 1 || value.mode !== playModes[0]) && (
               <select
                 aria-label={t('keymap.macroMode')}
                 value={value.mode}
                 onChange={(e) => onChange({ ...value, mode: e.target.value as MacroPlayMode })}
               >
-                <option value="once">{t('keymap.mode.once')}</option>
-                <option value="repeat">{t('keymap.mode.repeat')}</option>
-                <option value="toggle">{t('keymap.mode.toggle')}</option>
+                {[...new Set([...playModes, value.mode])].map((mode) => (
+                  <option key={mode} value={mode}>
+                    {t(`keymap.mode.${mode}`)}
+                  </option>
+                ))}
               </select>
             )}
             {value.kind === 'macro' && value.mode === 'repeat' && (

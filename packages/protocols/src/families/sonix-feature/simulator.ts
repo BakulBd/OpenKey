@@ -1,6 +1,7 @@
 import { MockHidDevice } from '@openkey/hid';
 import type { MockBehavior } from '@openkey/hid';
 import type { DeviceIdentity } from '@openkey/core';
+import { sonixBoard } from '@openkey/devices';
 import {
   ACK_OFFSET,
   ACK_OK,
@@ -97,6 +98,44 @@ export function sonixFeatureInterfaces() {
   };
 }
 
+/** The two interfaces of an ENDORFY Thock Wireless, as issue #26 reports them. */
+function endorfyInterfaces() {
+  const { control } = sonixFeatureInterfaces();
+  return {
+    keyboard: {
+      interfaceNumber: 0,
+      collections: [
+        {
+          usagePage: 0x01,
+          usage: 0x06,
+          inputReports: [{ reportId: 0, size: 8 }],
+          outputReports: [{ reportId: 0, size: 1 }],
+          featureReports: control.collections[0]!.featureReports,
+        },
+      ],
+    },
+    media: {
+      interfaceNumber: 1,
+      collections: [
+        {
+          usagePage: 0xffff,
+          usage: 0x01,
+          inputReports: [{ reportId: 5, size: 3 }],
+          outputReports: [],
+          featureReports: [],
+        },
+        {
+          usagePage: 0x0c,
+          usage: 0x01,
+          inputReports: [{ reportId: 3, size: 2 }],
+          outputReports: [],
+          featureReports: [],
+        },
+      ],
+    },
+  };
+}
+
 type Pending = { cmd: number; expectBytes: number; buffer: number[] } | null;
 
 /** Observable firmware state. */
@@ -177,12 +216,26 @@ export class SonixFeatureSimulator {
         }
       },
     };
-    this.device = new MockHidDevice(identity, [
-      { info: ifs.keyboard, behavior: {} },
-      { info: ifs.media, behavior: {} },
-      { info: ifs.data, behavior: dataPipe },
-      { info: ifs.control, behavior: control },
-    ]);
+    const endorfy = sonixBoard(
+      identity.vendorId,
+      identity.productId,
+      identity.productName,
+    )?.endorfy;
+    const thock = endorfyInterfaces();
+    this.device = new MockHidDevice(
+      identity,
+      endorfy
+        ? [
+            { info: thock.keyboard, behavior: control },
+            { info: thock.media, behavior: {} },
+          ]
+        : [
+            { info: ifs.keyboard, behavior: {} },
+            { info: ifs.media, behavior: {} },
+            { info: ifs.data, behavior: dataPipe },
+            { info: ifs.control, behavior: control },
+          ],
+    );
   }
 
   private onFeature(data: Uint8Array): void {

@@ -216,7 +216,13 @@ export function KeyboardView({
                     else refs.current.delete(k.id);
                   }}
                   className={cls}
-                  style={color ? ({ '--paint': color } as CSSProperties) : undefined}
+                  data-key={k.id}
+                  style={
+                    {
+                      '--x': Math.round(k.x * 10) / 10,
+                      ...(color ? { '--paint': color } : {}),
+                    } as CSSProperties
+                  }
                   transform={
                     k.angle
                       ? `rotate(${k.angle} ${(k.x + k.w / 2) * UNIT} ${(k.y + k.h / 2) * UNIT})`

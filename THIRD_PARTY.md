@@ -138,6 +138,9 @@ Added in December 2026, under the same rule:
   **msi-gk30**, **corsair-k55-xt**, **aoc-gk500**, **cougar-700k**, **evga-z**, **das-keyboard-rgb**, **red-square-keyrox**,
   **lenovo-k500**, **lenovo-k510**, **skyloong-gk104**, **asus-sagaris** and **gaizhonggai**: OpenRGB (GPL-2.0), facts only (USB IDs,
   report layouts, effect numbers, LED orders).
+- **ENDORFY keyboards** (**sonix-feature** and **evision-v2**): facts read from ENDORFY's own programs and web app; none of their code is
+  used or redistributed. Cross-checked with [qMvhmoud/ENDORFY-macOS](https://github.com/qMvhmoud/ENDORFY-macOS) and
+  [cocoKoniQ/signalrgb-spc-gear](https://github.com/cocoKoniQ/signalrgb-spc-gear) (both MIT), facts only.
 - **Keychron, Lemokey and NuPhy layouts**: the manufacturers' QMK firmware (GPL-2.0), facts only (matrix
   positions, key positions, layer order, lighting and analog commands).
 
