@@ -16,7 +16,7 @@
     "@openkey/protocols": "workspace:*",
     "@openkey/tft": "workspace:*",
     "jpeg-js": "^0.4.4",
-    "node-hid": "^3.1.2",
+    "node-hid": "^3.5.0",
     "pngjs": "^7.0.0"
   },
   "devDependencies": {

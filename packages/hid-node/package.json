@@ -11,6 +11,6 @@
   "dependencies": {
     "@openkey/core": "workspace:*",
     "@openkey/hid": "workspace:*",
-    "node-hid": "^3.1.2"
+    "node-hid": "^3.5.0"
   }
 }
