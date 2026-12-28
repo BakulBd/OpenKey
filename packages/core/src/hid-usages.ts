@@ -170,6 +170,19 @@ export function consumerUsages(): { usage: number; name: string }[] {
   return Object.entries(CONSUMER).map(([k, name]) => ({ usage: Number(k), name }));
 }
 
+/**
+ * The same for one keyboard, given its keys. Browsers call two keys "Backslash": 0x31 above the wide
+ * Enter of a US board and 0x32 beside the tall Enter of the others (ù on an Italian board).
+ */
+export function domCodeToUsageOn(
+  code: string,
+  keys: readonly { usage: number }[],
+): number | undefined {
+  const usage = domCodeToUsage(code);
+  const has = (u: number) => keys.some((k) => k.usage === u);
+  return usage === 0x31 && !has(0x31) && has(0x32) ? 0x32 : usage;
+}
+
 /** Maps a DOM KeyboardEvent.code to a HID Keyboard usage (for macro recording). */
 export function domCodeToUsage(code: string): number | undefined {
   if (/^Key[A-Z]$/.test(code)) return 0x04 + code.charCodeAt(3) - 65;

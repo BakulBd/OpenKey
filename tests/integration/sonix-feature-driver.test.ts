@@ -89,7 +89,7 @@ describe('sonix-feature driver against the firmware simulator', () => {
   it('writes lighting and reads per-key colours back from the device', async () => {
     const { driver, sim } = await setup();
     await driver.setRgbConfig({
-      effect: 1,
+      effect: 10,
       color: { r: 0, g: 0, b: 255 },
       colorful: false,
       brightness: 4,
@@ -97,7 +97,7 @@ describe('sonix-feature driver against the firmware simulator', () => {
       direction: 'up',
     });
     expect(Array.from(sim.state.lighting!.subarray(0, 12))).toEqual([
-      1, 0, 0, 255, 0, 0, 0, 0, 0, 4, 2, 2,
+      10, 0, 0, 255, 0, 0, 0, 0, 0, 4, 2, 2,
     ]);
     await driver.setPerKeyRgb({ 1: { r: 10, g: 20, b: 30 } });
     const colors = await driver.getPerKeyRgb();

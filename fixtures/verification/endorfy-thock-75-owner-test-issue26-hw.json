@@ -1,0 +1,54 @@
+{
+  "description": "Owner hardware test of the ENDORFY Thock 75% Wireless (Italian) from OpenKey (experimental writes), reported in OpenKey issue #26",
+  "date": "2026-12-28",
+  "device": "ENDORFY Thock 75% Wireless, USB cable (3299:009E 'Thock 75% Wireless Keyboard')",
+  "transport": "usb",
+  "interface": "0001:0006, feature report 0 (64 B)",
+  "reportId": 0,
+  "host": "not told",
+  "confidence": "VERIFIED",
+  "source": "hardware",
+  "method": "The keyboard's owner applied each feature from OpenKey and looked at the keyboard itself. The keyboard cannot report keys or lighting effects, so there is no read-back. Per-key colours were read from the keyboard for the owner's backup file.",
+  "verified": [
+    {
+      "feature": "rgb",
+      "commands": [
+        "START",
+        "LIGHT_MODE",
+        "SAVE",
+        "FINISH"
+      ],
+      "result": "all lighting effects work"
+    },
+    {
+      "feature": "keymap",
+      "commands": [
+        "START",
+        "KEYMAP_BASE",
+        "SAVE",
+        "FINISH"
+      ],
+      "result": "Print, Ins and Delete swapped places and work"
+    }
+  ],
+  "notTested": [
+    {
+      "feature": "perKeyRgb",
+      "reason": "the read was seen in the backup file; writing was not named in the report"
+    },
+    {
+      "feature": "macros",
+      "reason": "not named in the report"
+    },
+    {
+      "feature": "pollingRate",
+      "reason": "not named in the report"
+    }
+  ],
+  "observations": [
+    "Rolling and Tilt: code 0 (sent for 'left' by that version of OpenKey) runs to the right, code 1 to the left.",
+    "Rotating runs anticlockwise.",
+    "Effect 13 (Explode in ENDORFY's program) looks like Launch, effect 14 (Launch) like Ripples and effect 15 (Ripples) like Explode, as it appears to the owner.",
+    "The key beside the tall Enter (ù, HID usage 0x32) reaches the browser as 'Backslash'."
+  ]
+}

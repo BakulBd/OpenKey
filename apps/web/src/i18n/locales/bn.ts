@@ -1242,6 +1242,8 @@ const m: Partial<Messages> = {
   'rgb.brightness': 'উজ্জ্বলতা {v}',
   'rgb.speed': 'গতি {v}',
   'rgb.direction': 'দিক',
+  'rgb.capsLock':
+    'Caps Lock চালু থাকলে কিবোর্ড ওই কী-টি সাদা করে দেয়। সেটা দেখতে সাদা বাদে অন্য যেকোনো রং বেছে নিন।',
   'rgb.perKeyMode': 'প্রতি কীতে আলাদা',
   'rgb.dir.left': 'বামে',
   'rgb.dir.right': 'ডানে',

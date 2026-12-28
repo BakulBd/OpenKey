@@ -5,7 +5,7 @@
  "interface": "FF13:0001 (control, feature reports)",
  "reportId": 0,
  "command": "LIGHT_MODE 0x13 + data packet",
- "evidence": "DeviceDriver.exe FUN_0042b100 (packet), FUN_0042ab40 (field meaning), FUN_00438xxx (direction radios)",
+ "evidence": "DeviceDriver.exe FUN_0042b100 (packet), FUN_0042ab40 (field meaning), FUN_00438xxx (direction radios); the picture of the first radio, img_direction_left.png, is an arrow to the right",
  "confidence": "OBSERVED",
  "example": {
   "config": {
@@ -18,7 +18,7 @@
    "colorful": false,
    "brightness": 5,
    "speed": 3,
-   "direction": "left"
+   "direction": "right"
   },
   "sequence": [
    {
@@ -59,8 +59,8 @@
   ]
  },
  "directions": {
-  "left": 0,
-  "right": 1,
+  "right": 0,
+  "left": 1,
   "up": 2,
   "down": 3
  },

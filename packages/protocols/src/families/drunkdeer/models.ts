@@ -20,7 +20,13 @@ export interface DrunkDeerModel {
   sleepFrom?: number;
   /** From this firmware on the keyboard repeats a macro as often as the key says. */
   repeatFrom?: number;
+  /** Where an owner confirmed key changes and lighting on this model. */
+  ownerTest?: string;
 }
+
+/** Owner test of the A75 Pro, OpenKey issue #25 (2026-12-28). */
+export const A75_PRO_OWNER_TEST =
+  'fixtures/verification/drunkdeer-a75-pro-owner-test-issue25-hw.json';
 
 const DRUNKDEER = 'DrunkDeer' as const;
 const NUPHY = 'NuPhy' as const;
@@ -73,7 +79,7 @@ const np = (
 export const DRUNKDEER_MODELS: readonly DrunkDeerModel[] = [
   dd(0xfb3e, 'A75 Ultra', 'a75'),
   dd(0xfb5e, 'A75 Master', 'a75-master'),
-  dd(0xfb5c, 'A75 Pro', 'a75'),
+  dd(0xfb5c, 'A75 Pro', 'a75', { ownerTest: A75_PRO_OWNER_TEST }),
   dd(0xfb63, 'A75 Pro (second version)', 'a75'),
   dd(0xfb7b, 'A75 Air', 'a75-air', { zones: [LOGO, SIDE] }),
   dd(0xfb50, 'X60 Future', 'x60-future', { zones: [LOGO, SIDE] }),

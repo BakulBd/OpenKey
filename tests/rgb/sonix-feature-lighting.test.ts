@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RgbConfig } from '@openkey/core';
+import type { Direction, RgbConfig } from '@openkey/core';
 import { sonixFeature } from '@openkey/protocols';
 import { fixture, hex } from '../helpers.js';
 
@@ -21,14 +21,12 @@ describe('sonix-feature lighting codec', () => {
     expect(sonixFeature.decodeLightingData(data)).toEqual(fx.example.config);
   });
 
-  it('maps directions from the official radio wiring', () => {
-    for (const [dir, code] of Object.entries({ left: 0, right: 1, up: 2, down: 3 })) {
-      const d = sonixFeature.encodeLightingData(
-        { ...fx.example.config, direction: dir as RgbConfig['direction'] },
-        catalog,
-      );
-      expect(d[11]).toBe(code);
-    }
+  it('sends the way the light moves, not the side it comes from (issue #26)', () => {
+    const code = (direction: Direction, effect = 0x0a) =>
+      sonixFeature.encodeLightingData({ ...fx.example.config, effect, direction }, catalog)[11];
+    expect([code('right'), code('left'), code('up'), code('down')]).toEqual([0, 1, 2, 3]);
+    // Static has no direction and Rolling only two; the programs leave the byte at zero.
+    expect([code('left', 0x01), code('up', 0x0b), code('left', 0x0b)]).toEqual([0, 0, 1]);
   });
 
   it('clamps brightness and speed to the catalog range', () => {

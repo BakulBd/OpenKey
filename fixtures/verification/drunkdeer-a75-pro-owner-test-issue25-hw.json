@@ -1,0 +1,39 @@
+{
+  "description": "Owner hardware test of the DrunkDeer A75 Pro from OpenKey (experimental writes), reported in OpenKey issue #25",
+  "date": "2026-12-28",
+  "device": "DrunkDeer A75 Pro, USB cable (19F5:FB5C)",
+  "transport": "usb",
+  "interface": "0001:0000, output and input report 0 (64 B)",
+  "reportId": 0,
+  "host": "not told",
+  "confidence": "VERIFIED",
+  "source": "hardware",
+  "method": "The keyboard's owner changed settings from OpenKey, tried them on the keyboard and unplugged it to see whether they stay. OpenKey reads every write back.",
+  "verified": [
+    {
+      "feature": "keymap",
+      "result": "key map works, single keys can be changed; changes stay after unplugging and reconnecting"
+    },
+    {
+      "feature": "rgb",
+      "result": "lighting works; changes stay after unplugging and reconnecting"
+    }
+  ],
+  "notTested": [
+    {
+      "feature": "actuation",
+      "reason": "the report says that everything works as expected but does not name the switch point"
+    },
+    {
+      "feature": "rapidTrigger",
+      "reason": "not named in the report"
+    },
+    {
+      "feature": "macros",
+      "reason": "not named in the report"
+    }
+  ],
+  "observations": [
+    "The firmware version was not told."
+  ]
+}

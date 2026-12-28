@@ -107,6 +107,7 @@ function match(group: HidDeviceGroup): CandidateMatch {
 }
 
 const SONIX_VID = 0x0c45;
+const THOCK_75_OWNER_TEST = 'fixtures/verification/endorfy-thock-75-owner-test-issue26-hw.json';
 const COLLECTIONS = 'FF13:0001 (ENDORFY: 0001:0006)';
 
 /**
@@ -292,7 +293,7 @@ export const sonixFeatureProtocol: ProtocolDefinition = {
     status: 'verified',
     transports: { input: ['usb', '2.4ghz', 'bluetooth'], configuration: ['usb'] },
     verification:
-      'Verified on an AK820 MAX PLUS (0C45:8009, fw 1.07, USB): detection, handshake, per-key read, and the keymap, Fn layer, macro, lighting, per-key, screen, clock and settings writes. Other variants and links are reproduced from the official driver.',
+      'Verified on an AK820 MAX PLUS (0C45:8009, fw 1.07, USB): detection, handshake, per-key read, and the keymap, Fn layer, macro, lighting, per-key, screen, clock and settings writes. The owner of an ENDORFY Thock 75% Wireless (3299:009E) confirmed key changes and lighting effects. Other variants and links are reproduced from the official driver.',
     safety:
       'Verified writes are offered after a confirmation; everything else needs the experimental opt-in. Most settings cannot be read back; OpenKey mirrors what it wrote. No firmware, bootloader or erase command exists in this adapter.',
     provenance: [
@@ -312,6 +313,11 @@ export const sonixFeatureProtocol: ProtocolDefinition = {
         status: Evidence.VERIFIED,
       },
       {
+        source: 'hardware-verification',
+        reference: THOCK_75_OWNER_TEST,
+        status: Evidence.VERIFIED,
+      },
+      {
         source: 'official-driver',
         reference:
           'AJAZZ AK820 MAX&MAX PLUS driver V1.0.0.5 (docs/reverse-engineering/official-driver-analysis.md)',
@@ -327,7 +333,7 @@ export const sonixFeatureProtocol: ProtocolDefinition = {
     license: 'MIT',
     limitations: [
       'Keymap, macros, lighting and settings cannot be read back; OpenKey shows what it last wrote.',
-      'Writes are verified on the AK820 MAX PLUS over USB only; live per-key preview and default restore are not verified.',
+      'Writes are verified over USB on the AK820 MAX PLUS, and key changes and lighting effects on the ENDORFY Thock 75% Wireless; live per-key preview and default restore are not verified.',
       'No configuration over Bluetooth; the 2.4 GHz receiver is a separate adapter.',
       'The firmware version is not reported; bcdDevice is only a hint.',
     ],
@@ -335,6 +341,7 @@ export const sonixFeatureProtocol: ProtocolDefinition = {
       'fixtures/device-info/ak820-max-plus-start-handshake-hw.json',
       'fixtures/rgb/ak820-max-plus-read-per-key-hw.json',
       'fixtures/verification/ak820-max-plus-owner-test-hw.json',
+      THOCK_75_OWNER_TEST,
       'fixtures/diagnostics/ak820-max-plus-descriptors.json',
     ],
     verifiedIdentities: [
@@ -349,6 +356,14 @@ export const sonixFeatureProtocol: ProtocolDefinition = {
         evidence:
           'fixtures/device-info/ak820-max-plus-start-handshake-hw.json, fixtures/verification/ak820-max-plus-owner-test-hw.json',
       },
+      {
+        vendorId: 0x3299,
+        productId: 0x009e,
+        productName: 'Thock 75% Wireless Keyboard',
+        transport: 'usb',
+        scope: 'key changes and lighting effects',
+        evidence: THOCK_75_OWNER_TEST,
+      },
     ],
   },
   name: 'AJAZZ Windows-driver protocol (feature reports on FF13 + 4096-byte data on FF68)',
@@ -356,7 +371,8 @@ export const sonixFeatureProtocol: ProtocolDefinition = {
   priority: 50,
   supportedDevices:
     'AK820 MAX / MAX PLUS (TFT), AK820 Pro (Windows-driver firmware), AK980 V2, AK650, AK832 Pro, AKS075, AK870 V2; AULA F75 Max, EA75 MAX, F108 Pro, NOVA75; Epomaker EA75, EK68, G84 Pro, HE75 Tri, TH99, TH108; Feker Alice60 and Galaxy; ENDORFY Thock Wireless (75%, TKL, Compact, full size); siblings with the same topology',
-  supportedFirmware: 'Tested: AK820 MAX bcdDevice 1.07',
+  supportedFirmware:
+    'Tested: AK820 MAX bcdDevice 1.07; ENDORFY Thock 75% Wireless (version not told)',
   requiredUsagePages: [CONTROL_USAGE_PAGE, DATA_USAGE_PAGE],
   requiredReports: [
     'FF13:0001 feature id0 64B',

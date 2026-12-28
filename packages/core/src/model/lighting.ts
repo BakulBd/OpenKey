@@ -44,6 +44,8 @@ export interface EffectDescriptor {
     speed: boolean;
     direction: Direction[];
   };
+  /** Way an effect without a direction setting runs, where an owner has seen it. For drawings. */
+  runs?: Direction;
 }
 
 export interface EffectCatalog {
@@ -58,6 +60,8 @@ export interface EffectCatalog {
   customEffect?: number;
   /** Per-key mode chooses which keys are lit; all of them show the same colour. */
   keysShareColor?: boolean;
+  /** The firmware lights the Caps Lock key white while Caps Lock is on, whatever the effect. */
+  capsLockTurnsWhite?: boolean;
 }
 
 /**

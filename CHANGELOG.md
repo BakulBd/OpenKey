@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased — tested by owners
+
+Two owners tried OpenKey on keyboards that had only been tested with a simulator, and told us what they saw.
+
+**Confirmed on real keyboards**
+
+- **ENDORFY Thock 75% Wireless**, Italian (`3299:009E`, [issue #26](https://github.com/BakulBd/OpenKey/issues/26)): changing keys and
+  the lighting effects.
+- **DrunkDeer A75 Pro** (`19F5:FB5C`, [issue #25](https://github.com/BakulBd/OpenKey/issues/25)): changing keys and lighting. Changes
+  stay after unplugging.
+
+On these two keyboards these changes no longer need the experimental switch. Everything else does until an owner has tried it.
+
+**Fixed**
+
+- **Lighting direction**: "left" moved to the right and "right" to the left on ENDORFY Thock Wireless, AJAZZ, AULA, Epomaker and other
+  boards with the same Windows driver, and on their 2.4 GHz receivers. A profile or backup saved with left or right before this fix now
+  runs the other way than it did; choose the direction once more.
+- **ENDORFY Thock Wireless**: "Scrolling" sent a direction the keyboard does not know. The effects ENDORFY calls Explode, Launch and
+  Ripples now have the names of what the keys do, and "Rotating" turns the right way in the drawing.
+- **Key tester, typing and the lighting drawing**: the key beside a tall Enter (ù on an Italian keyboard, # on a German one) lights up
+  and has its own name. It was called Backslash before.
+
+**New**
+
+- **ENDORFY Thock 75% Wireless and Thock Wireless**: the Lighting page says that the keyboard turns the Caps Lock key white while Caps
+  Lock is on, and that white lighting hides it.
+
 ## Unreleased — ENDORFY keyboards
 
 Everything new here is simulator-tested and has not run on real hardware. It stays behind the experimental switch.

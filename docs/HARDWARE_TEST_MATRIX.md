@@ -77,9 +77,15 @@ Every other catalogue entry is community, research or unsupported — see the Co
 3. AULA F75/F99 owners: identification and lighting writes with read-back.
 4. Latency lab: vendor input reports and key-event cadence.
 
-## Adapters added in December 2026 (no hardware run yet)
+## Adapters added in December 2026
 
-Implemented from the sources in [SOURCES_REVIEW.md](SOURCES_REVIEW.md) and tested against simulators only.
+Implemented from the sources in [SOURCES_REVIEW.md](SOURCES_REVIEW.md) and tested against simulators only. Two exceptions, both
+reported on 2026-12-28:
+
+- **ENDORFY Thock 75% Wireless** (`3299:009E`): an owner confirmed key changes and lighting effects
+  ([`endorfy-thock-75-owner-test-issue26-hw.json`](../fixtures/verification/endorfy-thock-75-owner-test-issue26-hw.json)).
+- **DrunkDeer A75 Pro** (`19F5:FB5C`): an owner confirmed key changes and lighting, also after unplugging
+  ([`drunkdeer-a75-pro-owner-test-issue25-hw.json`](../fixtures/verification/drunkdeer-a75-pro-owner-test-issue25-hw.json)).
 
 | Adapter                                                                                                            | Keyboards                                                                                                             | Implemented                                                                                                                                                                       | Read-back                       | An owner can confirm                                                                  |
 | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------- |

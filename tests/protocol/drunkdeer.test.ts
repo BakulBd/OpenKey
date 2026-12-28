@@ -52,6 +52,18 @@ describe('DrunkDeer and NuPhy keyboards with magnetic switches', () => {
     await driver.disconnect();
   });
 
+  it('counts the owner’s test for the A75 Pro and for what they named', async () => {
+    const level = async (sim?: InstanceType<typeof DrunkDeerSimulator>) => {
+      const { driver } = await open(sim);
+      const { keymap, rgb, actuation, macros } = driver.getCapabilities();
+      await driver.disconnect();
+      return [keymap, rgb, actuation, macros].map((c) => c.confidence);
+    };
+    const { VERIFIED, INFERRED } = Evidence;
+    expect(await level()).toEqual([VERIFIED, VERIFIED, INFERRED, INFERRED]);
+    expect(await level(new DrunkDeerSimulator(AIR60, '116'))).toEqual(Array(4).fill(INFERRED));
+  });
+
   it('works out the key numbers from the keyboard, for every model', async () => {
     for (const m of DRUNKDEER_MODELS) {
       const sim = new DrunkDeerSimulator(

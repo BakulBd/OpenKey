@@ -203,7 +203,7 @@ describe('AULA NOVA75 over its 2.4 GHz receiver', () => {
     const [pre, light] = outputs().slice(before);
     expect(pre).toEqual(Array.from(sonixDongle.donglePacket([0x0f])));
     expect(light!.slice(0, 19)).toEqual([
-      5, 0x10, 0, 1, 0, 128, 255, 0, 0, 0, 0, 0, 6, 3, 1, 0, 0, 0xaa, 0x55,
+      5, 0x10, 0, 1, 0, 128, 255, 0, 0, 0, 0, 0, 6, 3, 0, 0, 0, 0xaa, 0x55,
     ]);
     expect(light![31]).toBe(sonixDongle.dongleChecksum(new Uint8Array(light!)));
   });

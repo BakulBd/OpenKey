@@ -35,6 +35,8 @@ export interface SonixBoard {
    * there is one layer of keys, and the settings packet has other fields.
    */
   endorfy?: true;
+  /** ENDORFY's manual of the board: its Caps Lock key turns white while Caps Lock is on. */
+  whiteCapsLock?: true;
 }
 
 const UPGEAR = 'Epomaker Upgear Driver 1.0.0.3';
@@ -120,7 +122,7 @@ export const SONIX_BOARDS: readonly SonixBoard[] = [
       vendorId: ENDORFY,
       productId,
       names: [name],
-      ...(shape === '75' || shape === 'full' ? { knob: true } : {}),
+      ...(shape === '75' || shape === 'full' ? { knob: true, whiteCapsLock: true } : {}),
       ...(shape === 'compact' ? { speeds: 4 } : {}),
       driver: 'ENDORFY Thock Wireless Driver',
       layout: thockLayoutId(shape, language),

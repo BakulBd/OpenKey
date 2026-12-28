@@ -20,7 +20,7 @@ describe('2.4 GHz receiver protocol', () => {
       colorful: false,
       brightness: 3,
       speed: 2,
-      direction: 'left',
+      direction: 'right',
     });
     expect(Array.from(p.subarray(0, 19))).toEqual([
       5, 0x10, 0, 6, 255, 255, 255, 0, 0, 0, 0, 0, 3, 2, 0, 0, 0, 0xaa, 0x55,

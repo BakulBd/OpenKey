@@ -23,6 +23,8 @@ Read on 2026-12-28 as text, never run. Facts only.
 | [cocoKoniQ/signalrgb-spc-gear](https://github.com/cocoKoniQ/signalrgb-spc-gear)                   | MIT                | cross-check of the SPC Gear GK630K                                           |
 | [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) EVision V2 controller                       | GPL-2.0            | lighting packets and the LED numbers of the Omnis                            |
 | Diagnostics of issue #26                                                                          | the owner's report | USB identity and report sizes of a Thock 75% Wireless                        |
+| The owner's test in issue #26 (2026-12-28)                                                        | the owner's report | directions, what effects 12 to 15 look like, key changes and lighting work   |
+| ENDORFY's manuals EY5A118 and EY5A120                                                             | proprietary        | the Caps Lock key turns white while Caps Lock is on                          |
 
 The packets are described in [protocol/sonix-feature.md](protocol/sonix-feature.md#endorfys-build) and
 [protocol/other-families.md](protocol/other-families.md#evision-v2-endorfy-keebmonkey-and-bygg).

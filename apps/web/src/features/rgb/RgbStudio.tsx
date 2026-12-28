@@ -164,6 +164,7 @@ export function RgbStudio() {
             <p className="callout info">{t('rgb.chooseEffect')}</p>
           ) : (
             <Card title={t('rgb.parameters')}>
+              {cat.capsLockTurnsWhite && <p className="small muted">{t('rgb.capsLock')}</p>}
               <div className="form-grid">
                 {(ctl?.color ?? true) && (
                   <EffectColor

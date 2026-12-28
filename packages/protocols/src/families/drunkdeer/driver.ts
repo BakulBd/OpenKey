@@ -275,10 +275,18 @@ export class DrunkDeerDriver extends BaseKeyboardDriver {
       confidence: Evidence.OBSERVED,
       source,
     });
-    c.keymap = write({ note: 'Every write is read back. Changes apply to the active profile.' });
+    // An owner's test counts for the model it was made on.
+    const tested = this.model.ownerTest && {
+      confidence: Evidence.VERIFIED,
+      source: `${source}; owner test (${this.model.ownerTest})`,
+    };
+    c.keymap = {
+      ...write({ note: 'Every write is read back. Changes apply to the active profile.' }),
+      ...tested,
+    };
     c.fnLayer = write({ value: 'Three more layers' });
     c.macros = write({ note: 'Keys only. All macros of a profile share 2 KB.' });
-    c.rgb = write();
+    c.rgb = { ...write(), ...tested };
     c.perKeyRgb = write({ value: `${this.matrixSlots.length} keys` });
     if (this.model.zones)
       c.lightZones = write({ note: 'Giving one of these lights a colour turns its rainbow off.' });

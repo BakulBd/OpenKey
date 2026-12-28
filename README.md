@@ -64,9 +64,10 @@ OpenKey speaks **71 protocol families** and knows **3,143 USB IDs**.
 Look up your exact model in the app under **Compatibility**, or in the [model guide](docs/MODEL_GUIDE.md). OpenKey
 decides from the keyboard it detects, because one name is often sold with different chips inside.
 
-**What has been tested on real keyboards:** the AJAZZ AK820 MAX / MAX PLUS and the FL Esports MK870, each by an owner.
-The other adapters come from vendor drivers, open-source projects and captures sent by owners. They pass tests against
-simulated keyboards, but nobody has confirmed them on hardware yet. Their changes stay behind an **experimental** switch
+**What has been tested on real keyboards:** the AJAZZ AK820 MAX / MAX PLUS, the FL Esports MK870, and key changes and lighting
+on the ENDORFY Thock 75% Wireless and the DrunkDeer A75 Pro, each by an owner. The other adapters come from vendor drivers,
+open-source projects and captures sent by owners. They pass tests against simulated keyboards, but nobody has confirmed them
+on hardware yet. Their changes stay behind an **experimental** switch
 until an owner does. The [hardware test matrix](docs/HARDWARE_TEST_MATRIX.md) lists the state of every feature.
 
 ## Get started

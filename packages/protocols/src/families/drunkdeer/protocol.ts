@@ -11,7 +11,13 @@ import type {
 import { DRUNKDEER_PROTOCOL_ID, DRUNKDEER_REPORT_BYTES, USAGE, USAGE_PAGE } from './constants.js';
 import { loadDrawing } from './drawings.js';
 import { DrunkDeerDriver } from './driver.js';
-import { DRUNKDEER_MODELS, drunkDeerModel, isUpdateMode } from './models.js';
+import {
+  A75_PRO_OWNER_TEST,
+  DRUNKDEER_MODELS,
+  VENDOR,
+  drunkDeerModel,
+  isUpdateMode,
+} from './models.js';
 import { DrunkDeerSession } from './session.js';
 
 const SOURCES = [
@@ -128,22 +134,37 @@ export const drunkDeerProtocol: ProtocolDefinition = {
     status: 'community',
     transports: { input: ['usb'], configuration: ['usb'] },
     verification:
-      'Written from the makers’ own web apps and an owner’s diagnostics of a DrunkDeer A75 Pro. Tested with a simulated keyboard, not on a real one by OpenKey.',
+      'Written from the makers’ own web apps and an owner’s diagnostics of a DrunkDeer A75 Pro. That owner confirmed key changes and lighting on the keyboard; everything else is tested with a simulated keyboard only.',
     safety:
       'Every write is read back. The commands for firmware updates, calibration and factory reset are blocked, and so are the keyboards’ update-mode USB numbers.',
-    provenance: SOURCES.map((reference) => ({
-      source: 'official-driver' as const,
-      reference,
-      status: Evidence.INFERRED,
-    })),
+    provenance: [
+      ...SOURCES.map((reference) => ({
+        source: 'official-driver' as const,
+        reference,
+        status: Evidence.INFERRED,
+      })),
+      {
+        source: 'hardware-verification',
+        reference: A75_PRO_OWNER_TEST,
+        status: Evidence.VERIFIED,
+      },
+    ],
     license: 'MIT',
     limitations: [
       'Changes apply to the profile that is active on the keyboard.',
       'Distances are set in steps of 0.02 mm; finer values the maker’s app stored are kept until changed.',
       'Macros play keys, not mouse buttons.',
     ],
-    fixtures: [],
-    verifiedIdentities: [],
+    fixtures: [A75_PRO_OWNER_TEST],
+    verifiedIdentities: [
+      {
+        vendorId: VENDOR,
+        productId: 0xfb5c,
+        transport: 'usb',
+        scope: 'key changes and lighting',
+        evidence: A75_PRO_OWNER_TEST,
+      },
+    ],
   },
   probePlan: {
     operations: PROBE_OPS,

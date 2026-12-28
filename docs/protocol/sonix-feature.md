@@ -99,8 +99,12 @@ Data packets are plain 64-byte feature reports that do **not** start with `04`.
 Effects (official name table, language ids 521–540): 0 LED off, 1 Static, 2 Single On, 3 Single Off,
 4 Glittering, 5 Falling, 6 Colourful, 7 Breath, 8 Spectrum, 9 Outward, 10 Scrolling, 11 Rolling,
 12 Rotating, 13 Explode, 14 Launch, 15 Ripples, 16 Flowing, 17 Pulsating, 18 Tilt, 19 Shuttle;
-0x80 = per-key table. Brightness and speed 0–5 (`brightness_max`, `speed_max`). Direction:
-left 0, right 1, up 2, down 3 (radio wiring in the light page). OBSERVED.
+0x80 = per-key table. Brightness and speed 0–5 (`brightness_max`, `speed_max`). OBSERVED.
+
+Direction is the way the light moves: right 0, left 1, up 2, down 3; 0 for effects without one. The programs name their first button
+after the side the light comes from. ENDORFY's calls it "From left", AJAZZ's shows an arrow to the right in `img_direction_left.png`.
+The online driver uses the same codes, and an owner saw them on an ENDORFY Thock 75% Wireless
+([issue #26](https://github.com/BakulBd/OpenKey/issues/26)). OpenKey had 0 and 1 the wrong way round until 2026-12-28.
 
 ## Tables: keymap, per-key colours
 
@@ -162,7 +166,9 @@ Sleep: 0 never, 1 = 1 min, 2 = 5 min, 3 = 30 min. Key response levels 1–5. OBS
 ## ENDORFY's build
 
 Read in the "ENDORFY Thock Wireless" Windows driver and checked against the diagnostics of an owner
-([issue #26](https://github.com/BakulBd/OpenKey/issues/26)). OBSERVED; tested on the simulator only.
+([issue #26](https://github.com/BakulBd/OpenKey/issues/26)). That owner changed keys and tried every effect from OpenKey on a Thock
+75% Wireless (VERIFIED, `fixtures/verification/endorfy-thock-75-owner-test-issue26-hw.json`). Everything else, and the other 25
+boards, is OBSERVED and tested on the simulator only.
 
 - The commands go to the **keyboard interface itself** (`0001:0006`, 64-byte feature report without a report ID). A keyboard interface
   proves nothing, so OpenKey uses it only for the 26 USB IDs in [`sonix-boards.ts`](../../packages/devices/src/sonix-boards.ts). Chrome
@@ -170,6 +176,11 @@ Read in the "ENDORFY Thock Wireless" Windows driver and checked against the diag
 - The product ID names the size and the language of the keys. The USB name is the same for every language.
 - One layer of keys, no screen, clock, sleep timer or key response. The driver cannot turn the light off or read the battery.
 - FINISH is acknowledged like START, and the per-key effect carries the brightness in use.
+- Scrolling (10) has one switch for its direction: "To bottom" is 0, "To top" is 1.
+- The owner saw effect 13 (Explode in ENDORFY's list) behave like Launch, 14 (Launch) like Ripples and 15 (Ripples) like Explode.
+  OpenKey names them that way on ENDORFY's boards. Rotating (12) runs anticlockwise.
+- The firmware turns the Caps Lock key white while Caps Lock is on (manuals of the Thock 75% Wireless, EY5A118, and the Thock Wireless,
+  EY5A120). The program has no command to choose that colour. The Compact has a light of its own for it.
 - Settings data:
 
 ```

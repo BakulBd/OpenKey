@@ -707,6 +707,8 @@ export const en = {
   'rgb.brightness': 'Brightness {v}',
   'rgb.speed': 'Speed {v}',
   'rgb.direction': 'Direction',
+  'rgb.capsLock':
+    'While Caps Lock is on, the keyboard turns that key white. To see it, choose any colour but white.',
   'rgb.dir.left': 'Left',
   'rgb.dir.right': 'Right',
   'rgb.dir.up': 'Up',

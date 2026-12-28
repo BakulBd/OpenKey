@@ -121,7 +121,7 @@ describe('AJAZZ AK35i V4', () => {
       colorful: false,
       brightness: 2,
       speed: 3,
-      direction: 'left',
+      direction: 'right',
     });
     // The capture reads the colours back right afterwards; that read is compared below.
     expect(sent(sim)).toEqual(captured('global-blue-brightness2').slice(0, -1));

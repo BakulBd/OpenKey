@@ -26,6 +26,8 @@ export interface ModelLimits {
    * settings packet has its own fields, and the vendor program has no way to turn the light off.
    */
   endorfy?: boolean;
+  /** The Caps Lock key turns white while Caps Lock is on. */
+  whiteCapsLock?: boolean;
 }
 
 /** False for a command nobody has seen on this model. */
@@ -59,6 +61,7 @@ const ENDORFY_LIMITS: Record<string, ModelLimits> = Object.fromEntries(
       // The Compact has other key swaps in that place, which are not decoded.
       missing: b.id.includes('compact') ? [...NOT_ENDORFY, 'arrowSwap'] : NOT_ENDORFY,
       endorfy: true,
+      ...(b.whiteCapsLock ? { whiteCapsLock: true } : {}),
     } satisfies ModelLimits,
   ]),
 );

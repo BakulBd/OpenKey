@@ -91,6 +91,26 @@ export function isTestedUnit(
   );
 }
 
+/** Features that owners tried from OpenKey and confirmed, for their exact keyboard over USB. */
+const OWNER_TESTS: Record<string, { features: readonly FeatureId[]; source: string }> = {
+  'endorfy-thock-75-wireless-it': {
+    features: ['keymap', 'rgb'],
+    source:
+      'owner test, OpenKey issue #26 (fixtures/verification/endorfy-thock-75-owner-test-issue26-hw.json)',
+  },
+};
+
+function applyOwnerTest(caps: Capabilities, id: string) {
+  const { features, source } = OWNER_TESTS[id] ?? { features: [] };
+  for (const f of features)
+    caps[f] = {
+      ...caps[f],
+      confidence: C,
+      source: `${caps[f].source}; ${source}`,
+      note: 'The keyboard cannot report this back; OpenKey shows what it last wrote.',
+    };
+}
+
 /**
  * Capabilities of the Windows-driver firmware family, per link. Every status cites its evidence;
  * "not implemented" is never reported as "not supported".
@@ -193,7 +213,7 @@ export function sonixFeatureCapabilities(
     note:
       W === C
         ? 'The firmware cannot report its lighting; OpenKey shows what it last wrote.'
-        : 'Direction codes and which controls each effect honours are not yet verified.',
+        : 'Which controls each effect honours is not yet verified.',
   });
   caps.perKeyRgb = configurable('device', true, W, {
     safety: SAFE_PERSISTENT,
@@ -265,5 +285,6 @@ export function sonixFeatureCapabilities(
   });
   // debounce, profiles, firmware, actuation …: no evidence either way, so they stay UNKNOWN.
   if (variant.limits) applyLimits(caps, variant.limits, p.model);
+  if (transport === 'usb') applyOwnerTest(caps, variant.id);
   return caps;
 }

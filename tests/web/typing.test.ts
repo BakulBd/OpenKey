@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { domCodeToUsageOn } from '@openkey/core';
+import { LAYOUTS, getLayout } from '@openkey/devices';
 import {
   LESSONS,
   addKeys,
@@ -78,6 +80,29 @@ describe('typing: keys and fingers', () => {
         ['Semicolon', 'm'],
       ]),
     ).toBe('fr');
+  });
+});
+
+describe('typing: the key beside a tall Enter', () => {
+  const thock = getLayout('endorfy-thock-75-it');
+
+  it('is on the board and stands for Backslash, as browsers call it', () => {
+    const board = typingBoard(thock, typingLayout('us'));
+    expect(board.keys.find((k) => k.usage === 0x32)).toBeDefined();
+    expect(board.keys.filter((k) => codeOf(k) === 'Backslash')).toHaveLength(1);
+  });
+
+  it('is told apart from the US key by the keys the board has', () => {
+    expect(domCodeToUsageOn('Backslash', thock.keys)).toBe(0x32);
+    expect(domCodeToUsageOn('Backslash', getLayout('ak820-max').keys)).toBe(0x31);
+    expect(domCodeToUsageOn('KeyA', thock.keys)).toBe(0x04);
+  });
+
+  it('no drawing has both keys, so the browser’s name is never ambiguous', () => {
+    for (const [id, { keys }] of Object.entries(LAYOUTS)) {
+      const [us, iso] = [0x31, 0x32].map((u) => keys.some((k) => k.usage === u));
+      expect(us && iso, id).toBe(false);
+    }
   });
 });
 

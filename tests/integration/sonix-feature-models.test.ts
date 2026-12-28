@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { MemoryStateStore, collectBackup, planRestore, validateBackup } from '@openkey/core';
+import {
+  Evidence,
+  MemoryStateStore,
+  collectBackup,
+  planRestore,
+  validateBackup,
+} from '@openkey/core';
 import { MockHidDevice } from '@openkey/hid';
-import type { PhysicalKey } from '@openkey/core';
+import type { Direction, PhysicalKey } from '@openkey/core';
 import { SONIX_BOARDS, getLayout, sonixBoard } from '@openkey/devices';
 import { connectKeyboard, createDefaultRegistry, sonixFeature } from '@openkey/protocols';
 import { noSleep } from '../helpers.js';
@@ -318,7 +324,7 @@ describe('ENDORFY Thock Wireless', () => {
       colorful: true,
       brightness: 4,
       speed: 2,
-      direction: 'right',
+      direction: 'left',
     });
     expect(sent(sim).map((p) => p.slice(0, 16))).toEqual([
       [0x04, 0x18, ...zeros(14)],
@@ -335,6 +341,34 @@ describe('ENDORFY Thock Wireless', () => {
     expect(packets[6]!.slice(0, 9)).toEqual([0x04, 0x23, 0, 0, 0, 0, 0, 0, 9]);
     expect(packets.slice(7, 16).flat().slice(224, 228)).toEqual([56, 9, 8, 7]);
     expect((await driver.getPerKeyRgb())[56]).toEqual({ r: 9, g: 8, b: 7 });
+  });
+
+  it('moves and names the effects as the owner of a Thock 75% saw them (issue #26)', async () => {
+    const { sim, driver } = await thock();
+    const config = await driver.getRgbConfig();
+    const byte = async (effect: number, direction: Direction) => {
+      await driver.setRgbConfig({ ...config, effect, direction });
+      return sim.state.lighting![11];
+    };
+    expect([await byte(11, 'right'), await byte(11, 'left')]).toEqual([0, 1]);
+    // Scrolling has one switch in ENDORFY's program: "To bottom" is 0, "To top" is 1.
+    expect([await byte(10, 'down'), await byte(10, 'up')]).toEqual([0, 1]);
+    const { effects, capsLockTurnsWhite } = driver.getRgbEffects();
+    const effect = (id: number) => effects.find((e) => e.id === id)!;
+    expect([13, 14, 15].map((id) => effect(id).name)).toEqual(['Launch', 'Ripples', 'Explode']);
+    expect(effect(12)).toMatchObject({ runs: 'anticlockwise', controls: { direction: [] } });
+    expect(capsLockTurnsWhite).toBe(true);
+  });
+
+  it('counts the owner’s test for the keyboard it was made on, and for nothing else', async () => {
+    const level = async (...board: Parameters<typeof thock>) => {
+      const caps = (await thock(...board)).driver.getCapabilities();
+      return [caps.keymap, caps.rgb, caps.macros, caps.perKeyRgb].map((c) => c.confidence);
+    };
+    const { VERIFIED, OBSERVED } = Evidence;
+    expect(await level()).toEqual([VERIFIED, VERIFIED, OBSERVED, OBSERVED]);
+    // The German board of the same series.
+    expect(await level('Thock 75% Wireless Keyboard', 0x0081)).toEqual(Array(4).fill(OBSERVED));
   });
 
   it('writes its own settings packet', async () => {

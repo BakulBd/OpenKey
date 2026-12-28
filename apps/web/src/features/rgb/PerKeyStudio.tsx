@@ -206,6 +206,9 @@ export function PerKeyStudio() {
         )}
         <p className="small muted">{t('perkey.help')}</p>
         {caps.note && <p className="small muted">{caps.note}</p>}
+        {device.driver.getRgbEffects().capsLockTurnsWhite && (
+          <p className="small muted">{t('rgb.capsLock')}</p>
+        )}
         <KeyboardView
           scrollHint={t('kb.scrollHint')}
           layout={layout}

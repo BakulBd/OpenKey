@@ -38,18 +38,39 @@ export const LIGHT_OFFSETS = {
   trailer: 14,
 } as const;
 
-/** Radio-button wiring in FUN_0042ab40/FUN_00438xxx: right=1/left=0 (horizontal), up=2/down=3 (vertical). */
+/**
+ * Where the light moves to. The programs name their first button after the side the light comes from
+ * (ENDORFY: "From left"; AJAZZ: `img_direction_left.png`, a picture of an arrow to the right), so
+ * code 0 runs to the right. The online driver uses the same codes, and an owner of an ENDORFY Thock
+ * 75% Wireless saw it on the keyboard (issue #26).
+ */
 export const DIRECTION_CODES: Record<PlaneDirection, number> = {
-  left: 0,
-  right: 1,
+  right: 0,
+  left: 1,
   up: 2,
   down: 3,
 };
+/** ENDORFY's program has one switch with two positions: "To bottom" is 0 and "To top" is 1. */
+export const ENDORFY_DIRECTION_CODES: typeof DIRECTION_CODES = {
+  ...DIRECTION_CODES,
+  down: 0,
+  up: 1,
+};
 export const DIRECTION_CONFIDENCE = Evidence.OBSERVED;
 
+/** The direction byte. The programs leave it at 0 for an effect without a direction. */
+export function directionByte(
+  { effect, direction }: RgbConfig,
+  { effects }: EffectCatalog,
+  codes = DIRECTION_CODES,
+): number {
+  const offered = effects.find((e) => e.id === effect)?.controls.direction;
+  return offered?.includes(direction) ? codes[planeDirection(direction)] : 0;
+}
+
 type Ctl = EffectDescriptor['controls'];
-const H: Direction[] = ['left', 'right'];
-const HV: Direction[] = ['left', 'right', 'up', 'down'];
+const H: Direction[] = ['right', 'left'];
+const HV: Direction[] = ['right', 'left', 'up', 'down'];
 const full = (direction: Direction[] = []): Ctl => ({
   color: true,
   colorful: true,
@@ -102,24 +123,35 @@ export function effectCatalog(brightnessMax: number, speedMax: number): EffectCa
   };
 }
 
-/** ENDORFY's list: no "off", and other effects take a direction (their model file's `attribute`). */
+/**
+ * ENDORFY's list: no "off", and other effects take a direction (their model file's `attribute`).
+ * What the last three effects for typing and Rotating do was seen by an owner (issue #26). ENDORFY's
+ * program calls 13, 14 and 15 Explode, Launch and Ripples; the names here say what the keys do.
+ */
+const ENDORFY_EFFECTS: Record<number, Partial<EffectDescriptor> & { direction?: Direction[] }> = {
+  0x0a: { direction: ['down', 'up'] },
+  0x0c: { direction: [], runs: 'anticlockwise' },
+  0x0d: { name: 'Launch' },
+  0x0e: { name: 'Ripples' },
+  0x0f: { name: 'Explode' },
+  0x13: { direction: [] },
+};
 export function endorfyEffectCatalog(brightnessMax: number, speedMax: number): EffectCatalog {
   const { offEffect: _, ...rest } = effectCatalog(brightnessMax, speedMax);
-  const direction: Record<number, readonly Direction[]> = {
-    0x0a: ['up', 'down'],
-    0x0c: [],
-    0x13: [],
-  };
   return {
     ...rest,
-    effects: SONIX_FEATURE_EFFECTS.filter((e) => e.id !== 0x00).map((e) => ({
-      ...e,
-      controls: { ...e.controls, direction: [...(direction[e.id] ?? e.controls.direction)] },
-    })),
+    effects: SONIX_FEATURE_EFFECTS.filter((e) => e.id !== 0x00).map((e) => {
+      const { direction = e.controls.direction, ...own } = ENDORFY_EFFECTS[e.id] ?? {};
+      return { ...e, ...own, controls: { ...e.controls, direction } };
+    }),
   };
 }
 
-export function encodeLightingData(cfg: RgbConfig, catalog: EffectCatalog): Uint8Array {
+export function encodeLightingData(
+  cfg: RgbConfig,
+  catalog: EffectCatalog,
+  directions = DIRECTION_CODES,
+): Uint8Array {
   const p = new Uint8Array(PACKET_SIZE);
   p[LIGHT_OFFSETS.effect] = cfg.effect & 0xff;
   p[LIGHT_OFFSETS.r] = clamp(cfg.color.r, 0, 255);
@@ -132,7 +164,7 @@ export function encodeLightingData(cfg: RgbConfig, catalog: EffectCatalog): Uint
     catalog.brightness.max,
   );
   p[LIGHT_OFFSETS.speed] = clamp(cfg.speed, catalog.speed.min, catalog.speed.max);
-  p[LIGHT_OFFSETS.direction] = DIRECTION_CODES[planeDirection(cfg.direction)];
+  p[LIGHT_OFFSETS.direction] = directionByte(cfg, catalog, directions);
   return withTrailer(p, LIGHT_OFFSETS.trailer);
 }
 
@@ -140,7 +172,7 @@ export function decodeLightingData(p: Uint8Array): RgbConfig {
   const dir =
     (Object.entries(DIRECTION_CODES) as [Direction, number][]).find(
       ([, v]) => v === p[LIGHT_OFFSETS.direction],
-    )?.[0] ?? 'left';
+    )?.[0] ?? 'right';
   return {
     effect: p[LIGHT_OFFSETS.effect] ?? 0,
     color: { r: p[LIGHT_OFFSETS.r] ?? 0, g: p[LIGHT_OFFSETS.g] ?? 0, b: p[LIGHT_OFFSETS.b] ?? 0 },

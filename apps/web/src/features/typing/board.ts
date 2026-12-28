@@ -13,6 +13,8 @@ for (const code of [...TYPING_CODES, ...AROUND]) {
   const usage = domCodeToUsage(code);
   if (usage !== undefined) CODE_OF.set(usage, code);
 }
+// Beside a tall Enter; browsers give it the name of the key above a wide one.
+CODE_OF.set(0x32, 'Backslash');
 export const codeOf = (k: PhysicalKey): string | undefined => CODE_OF.get(k.usage);
 
 /** A letter as it is printed on a key. */

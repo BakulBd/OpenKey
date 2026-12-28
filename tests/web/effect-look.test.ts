@@ -120,6 +120,9 @@ describe('the look of an effect', () => {
     expect(
       sceneOf(config, catalog(effect('Vertical Wave', { brightness: false, speed: false }))),
     ).toMatchObject({ brightness: 1, speed: 0.5, direction: 'down' });
+    // What an owner saw on the keyboard comes before a guess from the name.
+    const rotating = { ...effect('Rotating'), runs: 'anticlockwise' as const };
+    expect(sceneOf(config, catalog(rotating))?.direction).toBe('anticlockwise');
     expect(sceneOf({ ...config, colorful: true }, catalog(effect('Wave')))?.rainbow).toBe(true);
     expect(sceneOf(config, catalog(effect('Gaming')))).toBeNull();
   });

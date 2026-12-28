@@ -2281,7 +2281,7 @@ export const MODEL_GUIDE: readonly GuideEntry[] = withRoyuanApp(
       group: 'gaming',
       level: 'adapter',
       adapters: ['sonix-feature'],
-      note: `Over the cable: 19 lighting effects, per-key colours, key map, macros, Win lock, N-key rollover, WASD and arrow swap, and polling rate up to 1000 Hz. The receiver and Bluetooth only type. ${ENDORFY_TESTED}`,
+      note: `Over the cable: 19 lighting effects, per-key colours, key map, macros, Win lock, N-key rollover, WASD and arrow swap, and polling rate up to 1000 Hz. The receiver and Bluetooth only type. An owner confirmed key changes and lighting effects on the Italian Thock 75% Wireless. The rest is built from ENDORFY’s own program and not yet tried on a keyboard, so it asks for experimental writes.`,
       revisions: THOCK_SHAPES.map(([shape, name]) => thockWireless(shape, name)),
     },
     {
@@ -2476,7 +2476,7 @@ export const MODEL_GUIDE: readonly GuideEntry[] = withRoyuanApp(
       group: 'enthusiast',
       level: 'adapter',
       adapters: ['drunkdeer'],
-      note: 'Switch point, Rapid Trigger and dead zones for each key, SOCD, tap-hold, toggle and several actions per key, key maps on every layer, macros, effects, per-key colours, polling rate and Win lock, for the profile the keyboard is on. Everything is read from the keyboard and read back after saving (maker’s web app facts, tested on a simulated keyboard).',
+      note: 'Switch point, Rapid Trigger and dead zones for each key, SOCD, tap-hold, toggle and several actions per key, key maps on every layer, macros, effects, per-key colours, polling rate and Win lock, for the profile the keyboard is on. Everything is read from the keyboard and read back after saving. An owner of an A75 Pro confirmed key changes and lighting; the rest is built from the maker’s web app and tested on a simulated keyboard.',
       revisions: [
         {
           name: '19F5 series',

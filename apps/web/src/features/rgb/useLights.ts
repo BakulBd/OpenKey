@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo } from 'react';
 import type { RefObject } from 'react';
-import { domCodeToUsage } from '@openkey/core';
+import { domCodeToUsageOn } from '@openkey/core';
 import type { KeyboardLayout } from '@openkey/core';
 import { boardOf, followsTyping, ownPresses, paint, stillAt } from './effect-look.js';
 import type { Press, Scene } from './effect-look.js';
@@ -78,7 +78,7 @@ export function useLights(
     seen.observe(root);
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      const usage = domCodeToUsage(e.code);
+      const usage = domCodeToUsageOn(e.code, layout.keys);
       const key = layout.keys.findIndex((k) => k.usage !== 0 && k.usage === usage);
       if (key >= 0) real.push({ key, at: seconds });
       if (real.length > 12) real.shift();

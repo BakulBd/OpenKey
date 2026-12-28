@@ -1239,6 +1239,7 @@ section(async () => {
         .join() !== was,
     first,
   );
+  await page.getByText('While Caps Lock is on, the keyboard turns that key white.').waitFor();
   await page.getByRole('radio', { name: 'Ripples' }).click();
   await page.getByText(/This effect follows your typing/).waitFor();
   await page.keyboard.down('g');
@@ -1252,13 +1253,25 @@ section(async () => {
   if (shots) await page.screenshot({ path: `${shots}/effect-preview.png` });
 
   await page.getByRole('button', { name: 'Discard' }).click();
+
+  // The key beside the tall Enter is the one a browser calls "Backslash" on this keyboard.
+  await page.goto(base + '#/tester');
+  await page.getByRole('button', { name: 'Start test' }).click();
+  await page.keyboard.press('Backslash');
+  await page.getByText('Backslash · 0x32').waitFor();
+  await page.getByText(/^1 of \d+ keys tested$/).waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/tester-iso.png` });
+  await page.getByRole('button', { name: 'Stop' }).click();
+
   await page.locator('nav a[href="#/macros"]').first().click();
   await page.getByRole('button', { name: /click/i }).click();
   await page.getByRole('button', { name: 'Show the timing' }).click();
   await page.locator('.events li.is-now').waitFor();
   await page.locator('.events li.is-now').waitFor({ state: 'detached' });
   await page.getByRole('button', { name: 'Show the timing' }).waitFor();
-  results.push('effects: drawn, typed, paused; macro timing shown');
+  results.push(
+    'effects: drawn, typed, paused; macro timing shown; key beside the tall Enter found',
+  );
   await ctx.close();
 });
 

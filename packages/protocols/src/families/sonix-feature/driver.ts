@@ -52,6 +52,7 @@ import {
 } from './constants.js';
 import { encodeKeymapTable } from './codecs/keymap.js';
 import {
+  ENDORFY_DIRECTION_CODES,
   customModePacket,
   customModePacketWithLevels,
   decodePerKeyTable,
@@ -172,7 +173,10 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
     this.layout = getLayout(variant.profile.layout);
     const rgb = variant.profile.rgb;
     const catalog = variant.limits?.endorfy ? endorfyEffectCatalog : effectCatalog;
-    this.catalog = catalog(rgb?.brightnessMax ?? 5, rgb?.speedMax ?? 5);
+    this.catalog = {
+      ...catalog(rgb?.brightnessMax ?? 5, rgb?.speedMax ?? 5),
+      ...(variant.limits?.whiteCapsLock ? { capsLockTurnsWhite: true } : {}),
+    };
   }
 
   /** The owner names the model of a keyboard that only reports a generic USB name. */
@@ -382,12 +386,13 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
       colorful: false,
       brightness: d?.brightnessMax ?? 5,
       speed: 3,
-      direction: 'left',
+      direction: 'right',
     };
   }
 
   override async setRgbConfig(config: RgbConfig): Promise<void> {
-    const data = encodeLightingData(config, this.catalog);
+    const directions = this.variant.limits?.endorfy ? ENDORFY_DIRECTION_CODES : undefined;
+    const data = encodeLightingData(config, this.catalog, directions);
     const s = this.s();
     await s.transaction(async () => {
       await s.command(Cmd.START);
@@ -717,7 +722,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
           colorful: true,
           brightness: d?.brightnessMax ?? 5,
           speed: 3,
-          direction: 'left',
+          direction: 'right',
         });
       }
     }

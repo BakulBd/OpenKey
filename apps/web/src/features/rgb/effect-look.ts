@@ -114,16 +114,16 @@ export function sceneOf(config: RgbConfig, catalog: EffectCatalog): Scene | null
     speed: controls.speed ? share(config.speed, catalog.speed) : 0.5,
     direction: controls.direction.includes(config.direction)
       ? config.direction
-      : words.includes('chevron')
-        ? 'chevron'
-        : /diagonal|tilt/.test(words)
-          ? 'diagonal'
-          : /vertical|up.?(and )?down|waterfall/.test(words) || look === 'rain'
-            ? 'down'
-            : /inwards|to the middle/.test(words)
-              ? 'inwards'
-              : 'right',
+      : (effect.runs ?? directionOf(words, look)),
   };
+}
+
+/** Way an effect without a direction setting most likely runs, by its name. */
+function directionOf(words: string, look: Look): Scene['direction'] {
+  if (words.includes('chevron')) return 'chevron';
+  if (/diagonal|tilt/.test(words)) return 'diagonal';
+  if (/vertical|up.?(and )?down|waterfall/.test(words) || look === 'rain') return 'down';
+  return /inwards|to the middle/.test(words) ? 'inwards' : 'right';
 }
 
 /** Key centres in key units, and the order in which a light runs along the rows. */
