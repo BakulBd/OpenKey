@@ -17,7 +17,7 @@ const browser = Object.fromEntries(
   ].map((g) => [g, 'readonly']),
 );
 const node = Object.fromEntries(
-  ['process', 'console', 'URL', 'setTimeout'].map((g) => [g, 'readonly']),
+  ['process', 'console', 'URL', 'setTimeout', 'clearTimeout'].map((g) => [g, 'readonly']),
 );
 
 export default tseslint.config(

@@ -267,6 +267,7 @@ const DEMO_INFO: Record<(typeof DEMO_KINDS)[number], [brand: string, ...tags: Ta
   'akko-5075b-plus': ['Akko', 'perKey', 'layers', 'knob'],
   'epomaker-rt100': ['Epomaker', 'perKey', 'layers', 'knob'],
   'aula-win60he': ['AULA', 'he', 'perKey'],
+  'aula-win60-se': ['AULA', 'he', 'perKey', 'layers'],
   'logitech-g810': ['Logitech', 'perKey'],
   'alienware-aw410k': ['Alienware', 'perKey'],
   'cherry-mx3s': ['Cherry', 'perKey'],

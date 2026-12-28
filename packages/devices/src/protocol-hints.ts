@@ -244,6 +244,23 @@ const RULES: readonly HintRule[] = [
     sources: ['OpenRGB AsusAuraKeyboardController (facts only)'],
   },
   {
+    id: 'photonlink',
+    title: 'AULA WIN 60 SE (PhotonLink, magnetic switches)',
+    channel: {
+      usagePage: 0xff00,
+      usage: 0x0001,
+      output: { reportId: 0, size: 64 },
+      input: { reportId: 0, size: 64 },
+    },
+    vendorIds: [0x38a6],
+    models: [{ vendorId: 0x38a6, productId: 0x291a, name: 'AULA WIN 60 SE' }],
+    facts: [
+      '64-byte reports without a report ID: session number, command, sub-command, data; the answer repeats the first three',
+      'AULA’s WIN60 V2 (291B) and WIN60 V2 SE (2920) speak it too, but their factory key table is not known, so OpenKey does not offer them',
+    ],
+    sources: ['AULA’s own web driver (A HUB, hub.aulacn.com; facts only)'],
+  },
+  {
     id: 'drunkdeer',
     title: 'DrunkDeer 19F5 series and NuPhy HE keyboards (magnetic switches)',
     channel: {

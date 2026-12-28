@@ -3384,6 +3384,23 @@ export const MODEL_GUIDE: readonly GuideEntry[] = withRoyuanApp(
     },
     {
       brand: 'AULA',
+      model: 'WIN 60 SE',
+      group: 'asia',
+      level: 'adapter',
+      adapters: ['photonlink'],
+      note: 'AULA’s A HUB protocol (38A6:291A), over the cable: key maps on the normal layer and the Fn layers, macros, dynamic keystroke, tap or hold, on/off keys, key pairs (SOCD), lighting with two colours, per-key colours, actuation, Rapid Trigger, dead zones, polling rate, sleep and Win lock. The keyboard cannot report single key colours. The WIN60 V2 and WIN60 V2 SE (291B, 2920) use the same protocol but are not offered yet, because their factory key table is not known.',
+      revisions: [
+        {
+          name: 'wired',
+          chip: 'PhotonLink (magnetic switches)',
+          adapter: 'photonlink',
+          ids: ['38A6:291A'],
+          status: 'community',
+        },
+      ],
+    },
+    {
+      brand: 'AULA',
       model: 'F87S 8K',
       group: 'bangladesh',
       level: 'adapter',

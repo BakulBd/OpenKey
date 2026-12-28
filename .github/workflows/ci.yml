@@ -48,8 +48,12 @@ jobs:
       # WebHID devices in the runner's preinstalled Chrome, with the production security headers.
       - name: Browser smoke test
         run: node tools/e2e/smoke.mjs
+        timeout-minutes: 15
+      # About 8 minutes. The script names a keyboard whose page stopped answering; this limit is for
+      # the case that it cannot.
       - name: Simulator editor and backup coverage
         if: matrix.os == 'ubuntu-latest'
+        timeout-minutes: 30
         run: pnpm e2e:devices
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest'

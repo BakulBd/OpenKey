@@ -113,6 +113,7 @@ const VENDOR_APP: Record<string, string> = {
   drunkdeer: 'the DrunkDeer or NuPhy web page',
   'drunkdeer-classic': 'the DrunkDeer web page',
   'nuphy-u1': 'the NuPhy web page',
+  photonlink: 'AULA’s A HUB web page',
   'ducky-rgb': 'DuckyHub',
   'cooler-master': 'Cooler Master MasterPlus',
   'cooler-master-v3': 'Cooler Master MasterPlus',

@@ -134,6 +134,7 @@ Added in December 2026, under the same rule:
   OpenRGB (GPL-2.0), facts only (USB IDs, report layouts, LED orders, refresh intervals).
 - **drunkdeer**, **drunkdeer-classic** and **nuphy-u1**: facts read from the makers' own web apps (drunkdeer-antler.com and
   drive.nuphy.io); none of their code is used or redistributed.
+- **photonlink**: facts read from AULA's own web driver (A HUB, hub.aulacn.com); none of its code is used or redistributed.
 - **cooler-master-v3**, **steelseries-apex3**, **steelseries-apex3-tkl**, **steelseries-apex-og**, **steelseries-m750**, **hyperx-elite-rgb**,
   **msi-gk30**, **corsair-k55-xt**, **aoc-gk500**, **cougar-700k**, **evga-z**, **das-keyboard-rgb**, **red-square-keyrox**,
   **lenovo-k500**, **lenovo-k510**, **skyloong-gk104**, **asus-sagaris** and **gaizhonggai**: OpenRGB (GPL-2.0), facts only (USB IDs,

@@ -83,7 +83,7 @@ const BRAND_CARDS: [
     'MAD60 HE, MAD68 HE, FIRE68 and FGG boards: actuation, Rapid Trigger, keys and lighting.',
     'mad68-he',
   ],
-  ['aula', 'AULA', 'F75, F87S, F99 and WIN60 HE, by cable or receiver.', 'aula-f99-usb'],
+  ['aula', 'AULA', 'F75, F87S, F99, WIN60 HE and WIN 60 SE.', 'aula-f99-usb'],
   ['dareu', 'Dareu', 'COOL 60, 68 and 71: actuation, Rapid Trigger, polling rate, keys.', 'cool68'],
   [
     'keychron',

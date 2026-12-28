@@ -311,6 +311,7 @@ export const en = {
   'demo.akko-5075b-plus': 'Akko 5075B Plus',
   'demo.epomaker-rt100': 'Epomaker RT100',
   'demo.aula-win60he': 'AULA WIN60 HE',
+  'demo.aula-win60-se': 'AULA WIN 60 SE',
   'demo.cherry-mx3s': 'Cherry MX Board 3.0S',
   'demo.roccat-vulcan': 'Roccat Vulcan II',
   'demo.fnatic-streak': 'Fnatic miniSTREAK',

@@ -92,7 +92,11 @@ const EDITORS: readonly Group[] = [
     count: brand('NuPhy'),
     marks: '●●◐●◐·',
   },
-  { keyboards: '**AULA** F75, F87, F99, F108, WIN60 HE …', count: brand('AULA'), marks: '◐●◐◐◐◐' },
+  {
+    keyboards: '**AULA** F75, F87, F99, F108, WIN60 HE, WIN 60 SE …',
+    count: brand('AULA'),
+    marks: '◐●◐◐◐◐',
+  },
   {
     keyboards: '**ENDORFY** Thock, Thock Wireless, Thock V2, Omnis, Celeris; SPC Gear GK630K',
     count: brand('ENDORFY', 'SPC Gear'),

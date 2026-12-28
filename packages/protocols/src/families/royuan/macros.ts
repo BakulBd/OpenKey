@@ -15,14 +15,16 @@ export const MACRO_BYTES = 256;
 const MACRO_FULL = 248;
 const END = 4;
 
+/** Wait after an event the macro gives none for: some programs miss keys sent faster. */
+const DEFAULT_DELAY_MS = 10;
+
 export const MACRO_LIMITS: MacroLimits = {
   slots: 50,
   storageBytes: 50 * MACRO_BYTES,
   minDelayMs: 0,
   maxDelayMs: 0xffff,
+  gapMs: DEFAULT_DELAY_MS,
 };
-/** Wait after an event the macro gives none for: some programs miss keys sent faster. */
-const DEFAULT_DELAY_MS = 10;
 const DOWN = 0x80;
 const MOVE = 0xf9;
 const BUTTONS = ['left', 'right', 'middle'] as const;

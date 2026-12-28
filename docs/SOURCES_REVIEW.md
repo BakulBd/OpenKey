@@ -32,6 +32,20 @@ The packets are described in [protocol/sonix-feature.md](protocol/sonix-feature.
 **Left out on purpose:** the key swaps of the Thock Compact Wireless, the polling rate of the V2 boards (the maker's two programs give the
 same number different rates), and the mouse wheel on keys of the wired boards.
 
+## AULA WIN 60 SE, December 2026
+
+Read on 2026-12-29 as text, never run. Facts only.
+
+| Source                                                             | Licence           | Used for                                                           |
+| ------------------------------------------------------------------ | ----------------- | ------------------------------------------------------------------ |
+| AULA's web driver A HUB ([hub.aulacn.com](https://hub.aulacn.com)) | proprietary       | packets, key codes, factory keys, effects, limits of the WIN 60 SE |
+| [Issue #27](https://github.com/BakulBd/OpenKey/issues/27)          | an owner's report | USB numbers, interfaces and report sizes                           |
+
+The packets are described in [protocol/photonlink.md](protocol/photonlink.md).
+
+**Left out on purpose:** the WIN60 V2 and WIN60 V2 SE, which use the same protocol: the app does not hold their factory keys. Animations of
+the lights, the second light area and the maker's other pair types are shown or kept, not edited.
+
 ## DrunkDeer, NuPhy and more lighting keyboards, December 2026
 
 Read on 2026-12-24 as text, never run. Facts only.

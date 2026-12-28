@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — AULA WIN 60 SE
+
+Everything new here is simulator-tested and has not run on real hardware. It stays behind the experimental switch.
+
+**New keyboard**
+
+- **AULA WIN 60 SE** (`38A6:291A`, [issue #27](https://github.com/BakulBd/OpenKey/issues/27)), on the cable: key maps on the normal and Fn
+  layers, macros, dynamic keystroke, tap or hold, on/off keys, key pairs (SOCD), 20 lighting effects with two colours, colours for single
+  keys, actuation, Rapid Trigger, dead zones, polling rate up to 8000 Hz, sleep and Win lock. OpenKey took it for another AULA family
+  before and stopped with a probe error. The protocol was read from AULA's own web driver: [docs/protocol/photonlink.md](docs/protocol/photonlink.md).
+
+The WIN60 V2 and WIN60 V2 SE speak the same protocol but are not offered yet: what their keys do from the factory is not known.
+
+**Fixed**
+
+- **Macros on DrunkDeer, NuPhy, Akko, MonsGeek and other ROYUAN keyboards**: a macro whose last key had no wait was saved correctly, but the
+  page said that the keyboard holds something else. The page now shows the short wait these keyboards keep after each key.
+- A keyboard OpenKey knows by its USB number is no longer offered to the generic AJAZZ and AULA family when its own adapter gets no answer.
+
 ## Unreleased — tested by owners
 
 Two owners tried OpenKey on keyboards that had only been tested with a simulator, and told us what they saw.

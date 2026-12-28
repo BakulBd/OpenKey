@@ -664,6 +664,9 @@ SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1b30", MODE="06
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1b78", MODE="0660", GROUP="plugdev", TAG+="uaccess"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1c5e", MODE="0660", GROUP="plugdev", TAG+="uaccess"
 
+# AULA WIN 60 SE (PhotonLink protocol, magnetic switches)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="38a6", ATTRS{idProduct}=="291a", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
 # DrunkDeer Hall-effect keyboards (A75, A75 Pro/Ultra/Master/Air, G75, G65, G60, X60 HE)
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="19f5", ATTRS{idProduct}=="fb3e", MODE="0660", GROUP="plugdev", TAG+="uaccess"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="19f5", ATTRS{idProduct}=="fb42", MODE="0660", GROUP="plugdev", TAG+="uaccess"

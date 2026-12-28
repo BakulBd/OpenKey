@@ -18,8 +18,10 @@ import { lookupCatalogAll } from '@openkey/devices';
 import { boardName, isListed, loadWebBoard, webIdentity } from './webboards.js';
 import type { WebIdentity } from './webboards.js';
 
+const SONIX_VENDOR = 0x0c45;
+const WORKING: ReadonlySet<string> = new Set(['verified', 'community', 'experimental']);
 /** Units of the AK820 Pro this adapter was built for keep the curated layout. */
-const CURATED = { vendorId: 0x0c45, productId: 0x8009, productName: 'AK820' };
+const CURATED = { vendorId: SONIX_VENDOR, productId: 0x8009, productName: 'AK820' };
 
 /**
  * The board a maker's driver has for a device (`vid-pid-productName`, e.g. `3141-32777-AK820`; the
@@ -38,10 +40,31 @@ function lookup(group: HidDeviceGroupInfo): { identity: WebIdentity | undefined;
   return { identity, listed: !older && isListed(identity, productName) };
 }
 
+/**
+ * The family of a keyboard that speaks another protocol and that no maker's driver lists for this
+ * one. It is never offered this one, even when its own adapter gets no answer. Sonix's own numbers
+ * (0C45) are shared by many keyboards.
+ */
+function otherFamily({ identity }: HidDeviceGroupInfo): string | undefined {
+  if (identity.vendorId === SONIX_VENDOR) return undefined;
+  const known = lookupCatalogAll(identity);
+  return known.every((e) => e.family !== SONIX_AA55_PROTOCOL_ID && WORKING.has(e.status))
+    ? known[0]?.family
+    : undefined;
+}
+
 function match(group: HidDeviceGroupInfo): CandidateMatch {
   const reasons: string[] = [];
   const rejections: string[] = [];
   const { identity, listed } = lookup(group);
+  const other = identity ? undefined : otherFamily(group);
+  if (other)
+    return {
+      applicable: false,
+      score: 0,
+      reasons,
+      rejections: [`this USB number belongs to a keyboard of the ${other} family`],
+    };
   const c = commandChannel(group, listed)?.collection;
   let score = 0;
   if (c) {
@@ -69,7 +92,7 @@ function match(group: HidDeviceGroupInfo): CandidateMatch {
     score += 20;
     reasons.push('FF67 TFT data pipe present');
   }
-  if (group.identity.vendorId === 0x0c45) score += 5;
+  if (group.identity.vendorId === SONIX_VENDOR) score += 5;
   return { applicable: !!c, score, reasons, rejections };
 }
 

@@ -1275,6 +1275,51 @@ section(async () => {
   await ctx.close();
 });
 
+// AULA WIN 60 SE demo: keys, a pair, a macro without a last wait, lighting and Rapid Trigger, each read
+// back from the simulated keyboard.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[win 60 se] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'AULA WIN 60 SE');
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/keymap');
+  await page.locator('.kb-key[aria-label^="Caps"]').first().click();
+  await page.getByLabel('When tapped').selectOption({ label: 'Esc' });
+  await page.getByLabel('When held').selectOption({ label: 'Left Ctrl' });
+  await page.getByRole('button', { name: /^Review 1 change/ }).click();
+  await expectVerifiedDemoWrite(page);
+
+  await page.goto(base + '#/macros');
+  await page.getByRole('button', { name: 'Add click' }).click();
+  await page.getByRole('button', { name: /^Upload 1 macro/ }).click();
+  await expectVerifiedDemoWrite(page);
+  if ((await page.locator('.events li').count()) !== 4)
+    failures.push('WIN 60 SE: the wait after the last key of a macro is not shown');
+
+  await page.goto(base + '#/rgb');
+  await page.getByRole('radio', { name: 'Tides' }).click();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expectVerifiedDemoWrite(page);
+  if (shots) await page.screenshot({ path: `${shots}/win60se-rgb.png`, fullPage: true });
+
+  await page.goto(base + '#/actuation');
+  await page.getByRole('button', { name: 'Select WASD' }).click();
+  await page.getByRole('button', { name: /^FPS/ }).click();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expectVerifiedDemoWrite(page);
+  // The pair is stored in the key map, so the keymap page must show it on both keys.
+  await page.getByRole('button', { name: 'Apply key pair' }).click();
+  await page.locator('.pair-list').getByText('A + D').waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/win60se-actuation.png`, fullPage: true });
+  await page.goto(base + '#/keymap');
+  await page.locator('.kb-key[aria-label*="SOCD"]').nth(1).waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/win60se-keymap.png`, fullPage: true });
+  results.push('win 60 se demo: key, pair, macro, effect and Rapid Trigger written and verified');
+  await ctx.close();
+});
+
 // AJAZZ AK980 V2 PRO demo: a tap-and-hold key, a pair of opposite keys and the factory's Fn functions.
 section(async () => {
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });

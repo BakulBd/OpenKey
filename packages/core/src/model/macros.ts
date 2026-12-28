@@ -17,6 +17,26 @@ export interface MacroLimits {
   storageBytes: number;
   minDelayMs: number;
   maxDelayMs: number;
+  /** Wait the keyboard keeps after a key the macro gives none for. */
+  gapMs?: number;
+}
+
+/**
+ * The macro as the keyboard will hold it: one wait after each key, `gapMs` where there is none. What
+ * is read back can then be compared with what was sent.
+ */
+export function withGaps(m: Macro, gapMs = 0): Macro {
+  if (!gapMs) return m;
+  const events: MacroEvent[] = [];
+  m.events.forEach((e, i) => {
+    const last = events.at(-1);
+    if (e.type !== 'delay') events.push(e);
+    else if (last?.type === 'delay') events[events.length - 1] = { ...e, ms: last.ms + e.ms };
+    else events.push(e);
+    if (e.type !== 'delay' && m.events[i + 1]?.type !== 'delay')
+      events.push({ type: 'delay', ms: gapMs });
+  });
+  return { ...m, events };
 }
 
 export function macroToText(m: Macro): string {

@@ -143,6 +143,7 @@ const DEMOS: Record<
   'dareu-cool60': (p) => ({ group: new p.dareuTg.DareuTgSimulator().device.group() }),
   'corsair-k100': (p) => ({ group: new p.corsair.CorsairBragiSimulator().device.group() }),
   'asus-azoth': (p) => ({ group: new p.asusRog.AsusRogSimulator().device.group() }),
+  'aula-win60-se': (p) => ({ group: new p.photonLink.PhotonLinkSimulator().device.group() }),
   'drunkdeer-a75': (p) => ({ group: new p.drunkDeer.DrunkDeerSimulator().device.group() }),
   'drunkdeer-g65': (p) => ({
     group: new p.drunkDeerClassic.DrunkDeerClassicSimulator([11, 2, 1], 36, {

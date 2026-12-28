@@ -2,7 +2,7 @@ import { useStorageError } from '../../state/useStorageError.js';
 import { useEditorRead } from '../shared/useEditorRead.js';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { deepEqual, domCodeToUsage, usageName, validateMacro } from '@openkey/core';
+import { deepEqual, domCodeToUsage, usageName, validateMacro, withGaps } from '@openkey/core';
 import type { Macro, MacroEvent, MacroLimits, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
@@ -123,12 +123,15 @@ export default function MacroStudio() {
   };
 
   const upload = async () => {
-    const next = macros.filter((m) => m.events.length);
+    // Shown as the keyboard keeps them: with a wait after each key, and none of 0 ms.
+    const next = macros.filter((m) => m.events.length).map((m) => withGaps(m, limits.gapMs));
     const tx: Transaction<Macro[]> = {
       label: t('macros.upload'),
       acknowledged: true,
       apply: (ms) => device.driver.setMacros(ms),
       validate: () => allProblems,
+      normalize: (ms) =>
+        ms.map((m) => ({ ...m, events: m.events.filter((e) => e.type !== 'delay' || e.ms > 0) })),
       ...(device.caps.macros.read === 'device'
         ? { readbackFromDevice: () => device.driver.getMacros() }
         : {}),
@@ -140,7 +143,10 @@ export default function MacroStudio() {
       next,
     );
     track.record(r);
-    if (r && (r.outcome === 'VERIFIED' || r.outcome === 'SENT_UNVERIFIED')) setApplied(macros);
+    if (r && (r.outcome === 'VERIFIED' || r.outcome === 'SENT_UNVERIFIED')) {
+      setApplied(next);
+      setMacros(next);
+    }
   };
 
   const saveProject = async () => {

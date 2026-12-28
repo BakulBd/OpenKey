@@ -17,6 +17,7 @@ import { mountainEverestProtocol } from './families/mountain/protocol.js';
 import { drunkDeerProtocol } from './families/drunkdeer/protocol.js';
 import { drunkDeerClassicProtocol } from './families/drunkdeer-classic/protocol.js';
 import { nuPhyU1Protocol } from './families/nuphy-u1/protocol.js';
+import { photonLinkProtocol } from './families/photonlink/protocol.js';
 import { royuanProtocol } from './families/royuan/protocol.js';
 import { rkClassicProtocol } from './families/rk-classic/protocol.js';
 import { sparkLinkProtocol } from './families/sparklink/protocol.js';
@@ -103,6 +104,7 @@ export * as mountain from './families/mountain/index.js';
 export * as drunkDeer from './families/drunkdeer/index.js';
 export * as drunkDeerClassic from './families/drunkdeer-classic/index.js';
 export * as nuPhyU1 from './families/nuphy-u1/index.js';
+export * as photonLink from './families/photonlink/index.js';
 export * as via from './families/via/index.js';
 export * as royuan from './families/royuan/index.js';
 export * as rkClassic from './families/rk-classic/index.js';
@@ -158,6 +160,7 @@ export function createDefaultRegistry(): ProtocolRegistry {
     .register(mountainEverestProtocol)
     .register(drunkDeerProtocol)
     .register(drunkDeerClassicProtocol)
+    .register(photonLinkProtocol)
     .register(nuPhyU1Protocol)
     .register(royuanProtocol)
     .register(rkClassicProtocol)

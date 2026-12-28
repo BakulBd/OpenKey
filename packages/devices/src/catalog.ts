@@ -1316,6 +1316,19 @@ const ENTRIES: readonly CatalogEntry[] = [
   {
     brand: 'AULA',
     vendorId: 0x38a6,
+    productId: 0x291a,
+    model: 'WIN 60 SE',
+    link: 'usb',
+    mcu: 'PhotonLink (magnetic switches)',
+    family: 'photonlink',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true, hallEffect: true },
+    evidence:
+      'AULA’s own web driver (A HUB, hub.aulacn.com): 64-byte reports on FF00:0001; USB numbers from an owner (issue #27)',
+  },
+  {
+    brand: 'AULA',
+    vendorId: 0x38a6,
     productId: 0x2908,
     model: 'F87S 8K',
     link: 'usb',

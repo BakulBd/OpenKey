@@ -28,6 +28,7 @@ export const MACRO_LIMITS: MacroLimits = {
   storageBytes: MACRO_BYTES,
   minDelayMs: 0,
   maxDelayMs: 0xffff,
+  gapMs: DEFAULT_DELAY_MS,
 };
 
 function encodeEvents(m: Macro): number[] {

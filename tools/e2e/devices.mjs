@@ -9,6 +9,44 @@ const desktop = { width: 1250, height: 860 };
 const phone = { width: 375, height: 812 };
 const problems = [];
 let pages = 0;
+
+/**
+ * A keyboard takes 10 to 20 seconds. A page that stopped answering never ends by itself, and most
+ * browser calls wait for it without a limit, so each keyboard and the whole run have their own.
+ */
+const DEMO_LIMIT_MS = 2 * 60_000;
+const RUN_LIMIT_MS = 25 * 60_000;
+const CLOSE_LIMIT_MS = 10_000;
+/** Keyboards being checked, with their page. */
+const open = new Map();
+
+/** Settles as `work` does, or fails with `reason` after `ms`. */
+async function within(ms, work, reason) {
+  let timer;
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(reason)), ms);
+  });
+  try {
+    return await Promise.race([work, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Closing waits for the page too: one that is stuck is left to the end of this process. */
+const close = (what) =>
+  within(CLOSE_LIMIT_MS, what.close(), 'did not close').catch(() => undefined);
+
+const runLimit = setTimeout(() => {
+  const stuck = [...open].map(([name, page]) => `${name} ${page.url()}`);
+  console.error(
+    [...problems, `Stopped after ${RUN_LIMIT_MS / 60_000} minutes. Still open:`, ...stuck].join(
+      '\n',
+    ),
+  );
+  process.exit(1);
+}, RUN_LIMIT_MS);
+
 async function fits(page, viewport) {
   await page.setViewportSize(viewport);
   const overflow = await page.evaluate(
@@ -19,13 +57,14 @@ async function fits(page, viewport) {
 
 async function checkDemo(name) {
   const page = await browser.newPage({ viewport: desktop, reducedMotion: 'reduce' });
+  open.set(name, page);
   page.setDefaultTimeout(7000);
   const report = (reason) => problems.push(`${name} ${page.url()}: ${reason}`);
   page.on('pageerror', (error) => report(error.message));
   page.on('console', (msg) => {
     if (msg.type() === 'error') report(msg.text());
   });
-  try {
+  const check = async () => {
     await page.goto(url);
     // The picker shows the first dozen; its search finds the rest.
     await page.getByRole('searchbox', { name: /Search demos/ }).fill(name);
@@ -87,10 +126,14 @@ async function checkDemo(name) {
     await fits(page, desktop);
     await fits(page, phone);
     pages++;
+  };
+  try {
+    await within(DEMO_LIMIT_MS, check(), `no end after ${DEMO_LIMIT_MS / 1000} seconds`);
   } catch (e) {
     report(e.message);
   } finally {
-    await page.close();
+    await close(page);
+    open.delete(name);
   }
 }
 
@@ -107,8 +150,12 @@ try {
   await fits(landing, phone);
   await landing.close();
   let next = 0;
+  let done = 0;
   const run = async () => {
-    while (next < names.length) await checkDemo(names[next++]);
+    while (next < names.length) {
+      await checkDemo(names[next++]);
+      if (++done % 25 === 0) console.log(`${done} of ${names.length} keyboards checked`);
+    }
   };
   // E2E_PAGES: how many keyboards are open at once; three suit a small CI runner.
   await Promise.all(Array.from({ length: Number(process.env.E2E_PAGES) || 3 }, run));
@@ -117,7 +164,13 @@ try {
     console.error(problems.join('\n'));
     process.exitCode = 1;
   }
+} catch (e) {
+  console.error(e);
+  process.exitCode = 1;
 } finally {
-  await browser.close();
+  clearTimeout(runLimit);
+  await close(browser);
   server.close();
 }
+// A page that never closed would keep this process alive.
+process.exit();

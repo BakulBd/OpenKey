@@ -26,6 +26,7 @@ export const DEMO_KINDS = [
   'akko-5075b-plus',
   'epomaker-rt100',
   'aula-win60he',
+  'aula-win60-se',
   'logitech-g810',
   'alienware-aw410k',
   'cherry-mx3s',
