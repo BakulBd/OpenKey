@@ -126,7 +126,7 @@ export class IdbStateStore implements StateStore {
 
   private async rawGet<T>(key: string): Promise<T | undefined> {
     const s = await store(MIRROR, 'readonly');
-    if (!s) return memory[MIRROR].get(key) as T | undefined;
+    if (!s) return structuredClone(memory[MIRROR].get(key)) as T | undefined;
     return (await wrap(s.get(key))) as T | undefined;
   }
 
@@ -136,7 +136,7 @@ export class IdbStateStore implements StateStore {
   }
   async set<T>(key: string, value: T): Promise<void> {
     const s = await store(MIRROR, 'readwrite');
-    if (!s) return void memory[MIRROR].set(key, value);
+    if (!s) return void memory[MIRROR].set(key, structuredClone(value));
     await wrap(s.put(value, key));
   }
   async delete(key: string): Promise<void> {
@@ -156,7 +156,9 @@ export async function listRecords<T>(kind: RecordKind): Promise<StoredRecord<T>[
   const s = await store(RECORDS, 'readonly');
   const all = s
     ? ((await wrap(s.index('kind').getAll(kind))) as StoredRecord<T>[])
-    : ([...memory[RECORDS].values()] as StoredRecord<T>[]).filter((r) => r.kind === kind);
+    : ([...memory[RECORDS].values()] as StoredRecord<T>[])
+        .filter((r) => r.kind === kind)
+        .map((r) => structuredClone(r));
   return all.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
@@ -166,7 +168,7 @@ export async function saveRecord<T>(
   const now = new Date().toISOString();
   const full: StoredRecord<T> = { ...r, createdAt: r.createdAt ?? now, updatedAt: now };
   const s = await store(RECORDS, 'readwrite');
-  if (!s) memory[RECORDS].set(full.id, full);
+  if (!s) memory[RECORDS].set(full.id, structuredClone(full));
   else await wrap(s.put(full));
   return full;
 }

@@ -15,3 +15,16 @@ export interface ScreenSize {
   height: number;
   maxFrames: number;
 }
+
+export function pictureRequests() {
+  let generation = 0;
+  return {
+    start() {
+      const id = ++generation;
+      return () => id === generation;
+    },
+    cancel() {
+      generation++;
+    },
+  };
+}

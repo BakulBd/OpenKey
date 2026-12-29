@@ -18,6 +18,9 @@ import { drunkDeerProtocol } from './families/drunkdeer/protocol.js';
 import { drunkDeerClassicProtocol } from './families/drunkdeer-classic/protocol.js';
 import { nuPhyU1Protocol } from './families/nuphy-u1/protocol.js';
 import { photonLinkProtocol } from './families/photonlink/protocol.js';
+import { wuqueProtocol } from './families/wuque/protocol.js';
+import { raven68Protocol } from './families/raven68/protocol.js';
+import { topreProtocol } from './families/topre/protocol.js';
 import { sinowealthPagesProtocol } from './families/sinowealth-pages/protocol.js';
 import { hhkbStudioProtocol } from './families/hhkb-studio/protocol.js';
 import { mchoseProtocol } from './families/mchose/protocol.js';
@@ -109,6 +112,9 @@ export * as drunkDeer from './families/drunkdeer/index.js';
 export * as drunkDeerClassic from './families/drunkdeer-classic/index.js';
 export * as nuPhyU1 from './families/nuphy-u1/index.js';
 export * as photonLink from './families/photonlink/index.js';
+export * as wuque from './families/wuque/index.js';
+export * as raven68 from './families/raven68/index.js';
+export * as topre from './families/topre/index.js';
 export * as sinowealthPages from './families/sinowealth-pages/index.js';
 export * as hhkbStudio from './families/hhkb-studio/index.js';
 export * as mchose from './families/mchose/index.js';
@@ -169,6 +175,9 @@ export function createDefaultRegistry(): ProtocolRegistry {
     .register(drunkDeerProtocol)
     .register(drunkDeerClassicProtocol)
     .register(photonLinkProtocol)
+    .register(wuqueProtocol)
+    .register(raven68Protocol)
+    .register(topreProtocol)
     .register(sinowealthPagesProtocol)
     .register(hhkbStudioProtocol)
     .register(mchoseProtocol)

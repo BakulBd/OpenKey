@@ -95,10 +95,7 @@ export const madlionsProtocol: ProtocolDefinition = {
     autoConsent: (g) => {
       const b = madlionsBoard(g.identity.vendorId, g.identity.productId);
       if (b) return { auto: true, reason: `listed MADLIONS board (${b.name})` };
-      if (g.identity.vendorId === MADLIONS_VID && findMadlionsChannel(g)) {
-        return { auto: true, reason: 'MADLIONS VID 373B with 32B 0xFF60/0x61 channel' };
-      }
-      return { auto: false, reason: 'not a MADLIONS 373B keyboard' };
+      return { auto: false, reason: 'not a listed MADLIONS keyboard' };
     },
     identifiedBy: 'handshake',
   },
@@ -116,13 +113,18 @@ export const madlionsProtocol: ProtocolDefinition = {
       };
     }
     const b = madlionsBoard(group.identity.vendorId, group.identity.productId);
+    // Many brands use this vendor ID, and a guessed matrix would write to the wrong keys.
+    if (!b)
+      return {
+        applicable: false,
+        score: 0,
+        reasons: [],
+        rejections: ['not a listed MADLIONS keyboard: its key matrix is not known'],
+      };
     return {
       applicable: true,
-      score: b ? 97 : 85,
-      reasons: [
-        b ? `MADLIONS ${b.name}` : 'MADLIONS VID 373B',
-        '32-byte 0xFF60/0x61 Hall-effect vendor channel',
-      ],
+      score: 97,
+      reasons: [`MADLIONS ${b.name}`, '32-byte 0xFF60/0x61 Hall-effect vendor channel'],
       rejections: [],
     };
   },
@@ -190,19 +192,14 @@ export const madlionsProtocol: ProtocolDefinition = {
   async createDriver(group, opts): Promise<MadlionsDriver> {
     const ch = findMadlionsChannel(group);
     if (!ch) throw new ProtocolError('No MADLIONS 0xFF60/0x61 channel found.');
-    const board = madlionsBoard(group.identity.vendorId, group.identity.productId) ?? {
-      productId: group.identity.productId,
-      name: group.identity.productName || 'MADLIONS HE',
-      rows: 5,
-      cols: 15,
-      layers: 4,
-      layout: '65' as const,
-    };
+    const board = madlionsBoard(group.identity.vendorId, group.identity.productId);
+    if (!board) throw new ProtocolError('The key matrix of this keyboard is not known.');
     return new MadlionsDriver(
       group,
       ch,
       board,
       async (iface) => new LoggingTransport(await group.openInterface(iface), opts.log),
+      opts.store,
     );
   },
 };

@@ -1,13 +1,14 @@
-import { useState } from 'react';
-import { pattern, redBlueAnimation, slideshow } from '@openkey/tft';
+import { useEffect, useState } from 'react';
+import { pattern, redBlueAnimation } from '@openkey/tft';
 import type { PatternName } from '@openkey/tft';
 import { Icon } from '../../components/Icon.js';
 import { useT } from '../../i18n/i18n.js';
 import type { MessageKey } from '../../i18n/i18n.js';
 import { useKeyboard } from '../../state/keyboard.js';
 import type { StoredRecord } from '../../state/db.js';
+import { pictureRequests } from './choice.js';
 import type { Pick, ScreenSize } from './choice.js';
-import { IMAGE_TYPES, MAX_FILE_BYTES, MAX_PHOTOS, decodeFile, fromKept } from './own-pictures.js';
+import { IMAGE_TYPES, MAX_FILE_BYTES, MAX_PHOTOS, fromKept, ownSelection } from './own-pictures.js';
 import type { KeptPicture } from './own-pictures.js';
 import type { Clip, LoadClip } from './thumbs.js';
 import { Tile } from './Tile.js';
@@ -73,34 +74,23 @@ export function OwnPictures({
   const t = useT();
   const { notify } = useKeyboard();
   const [dragging, setDragging] = useState(false);
-
-  const open = async (list: File[]) => {
-    const files = list.slice(0, MAX_PHOTOS);
-    if (!files.length) return;
-    if (files.some((f) => !IMAGE_TYPES.includes(f.type)))
-      return notify({ kind: 'error', title: t('tft.badType'), hint: t('tft.typesHint') });
-    if (files.some((f) => f.size > MAX_FILE_BYTES))
-      return notify({
-        kind: 'error',
-        title: t('tft.tooLarge', { mb: MAX_FILE_BYTES / 1024 / 1024 }),
-      });
-    try {
-      const all = await Promise.all(files.map(decodeFile));
-      const name = files[0]!.name.replace(/\.[^.]+$/, '');
-      if (all.length === 1) onPick({ id: `file:${name}`, name, own: true }, all[0]!);
-      else
-        onPick(
-          { id: `file:${name}`, name: t('tft.slideshow'), own: true },
-          slideshow(
-            all.map((f) => f[0]!.image),
-            size.width,
-            size.height,
-          ),
-        );
-    } catch {
-      notify({ kind: 'error', title: t('tft.decodeFailed'), hint: t('tft.typesHint') });
-    }
-  };
+  const [requests] = useState(pictureRequests);
+  const { open, pick, cancel } = ownSelection(
+    requests,
+    size,
+    onPick,
+    t('tft.slideshow'),
+    (reason) => {
+      if (reason === 'tooLarge')
+        return notify({
+          kind: 'error',
+          title: t('tft.tooLarge', { mb: MAX_FILE_BYTES / 1024 / 1024 }),
+        });
+      if (reason === 'gifLimit') return notify({ kind: 'error', title: t('tft.gifLimit') });
+      notify({ kind: 'error', title: t(`tft.${reason}`), hint: t('tft.typesHint') });
+    },
+  );
+  useEffect(() => cancel, [cancel]);
 
   return (
     <>
@@ -141,7 +131,7 @@ export function OwnPictures({
                 key={r.id}
                 r={r}
                 on={selected === r.id}
-                onPick={onPick}
+                onPick={pick}
                 onRemove={() => onRemove(r.id)}
               />
             ))}
@@ -159,7 +149,7 @@ export function OwnPictures({
               className={`chip ${selected === `pattern:${p}` ? 'on' : ''}`}
               aria-pressed={selected === `pattern:${p}`}
               onClick={() =>
-                onPick(
+                pick(
                   { id: `pattern:${p}`, name: t(`tft.pattern.${p}` as MessageKey) },
                   p === 'red-blue'
                     ? redBlueAnimation(size.width, size.height)

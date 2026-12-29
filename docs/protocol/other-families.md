@@ -148,6 +148,10 @@ is described in OpenRGB. ENDORFY's own programs do more with the same packets; O
 - V2 boards answer without a checksum and may set the error byte in an answer with good data. There OpenKey compares command and offset, and
   reads back what it wrote. The receiver has the product ID after the keyboard's and takes 24 bytes at a time instead of 56.
 
+**Kreo Hive 75** (`320F:5055`): commands `01`, `02`, `03`, `05`, `06`, `0A` and `0B` only, as myaumyauverse/kreoctl (MIT) uses them on a real one.
+Speed runs from 0 (fast) to 5, direction 1 is left or up, Space has six lights, and "off" is the effect Normal at brightness 0. The Zuoya GMK87 has the
+same USB number and the same report but another protocol, so OpenKey takes the keyboard for a Hive only when its USB name contains "Kreo".
+
 Never sent: factory reset (`0D`), firmware update (report 5, `EE EE 00`) and `14`, `17`, `1C`, `21`, `30`, `CC`, which nobody has
 explained.
 

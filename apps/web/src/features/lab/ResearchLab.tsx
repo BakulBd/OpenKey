@@ -98,7 +98,7 @@ export default function ResearchLab() {
       ) : tab === 'monitor' ? (
         <Monitor />
       ) : (
-        <ExportPanel />
+        <ExportPanel key={session?.id ?? 'offline'} />
       )}
       <p className="small muted">{t('lab.noRawWrites')}</p>
     </div>
@@ -478,7 +478,7 @@ function Monitor() {
  */
 function ProtocolChecks({ onRun }: { onRun: () => void }) {
   const t = useT();
-  const { device, session } = useKeyboard();
+  const { device, session, read } = useKeyboard();
   const key = session?.fingerprint.key ?? '';
   const [busy, setBusy] = useState<string | null>(null);
   const [results, setResults] = useState<ProtocolCheckResult[]>(() => protocolChecksFor(key));
@@ -489,7 +489,11 @@ function ProtocolChecks({ onRun }: { onRun: () => void }) {
   const run = async (ids: string[]) => {
     setBusy(ids.length > 1 ? 'all' : ids[0]!);
     try {
-      for (const id of ids) recordProtocolCheck(key, await driver.runProtocolCheck(id));
+      for (const id of ids) {
+        const result = await read(t('lab.checks.title'), () => driver.runProtocolCheck(id));
+        if (!result) break;
+        recordProtocolCheck(key, result);
+      }
       setResults(protocolChecksFor(key));
       onRun();
     } finally {

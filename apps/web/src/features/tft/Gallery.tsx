@@ -1,12 +1,14 @@
-import { useCallback, useMemo, useState } from 'react';
-import { GALLERY, GALLERY_CATEGORIES, decodeGif, renderGallery } from '@openkey/tft';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { GALLERY, GALLERY_CATEGORIES, decodeGif } from '@openkey/tft';
 import type { GalleryAnimation, GalleryCategory } from '@openkey/tft';
 import { Icon } from '../../components/Icon.js';
 import { useT } from '../../i18n/i18n.js';
 import type { MessageKey } from '../../i18n/i18n.js';
 import { readPref, writePref } from '../../state/prefs.js';
 import { useReducedMotion } from '../../state/useReducedMotion.js';
+import { pictureRequests } from './choice.js';
 import type { Pick, ScreenSize } from './choice.js';
+import { gallerySelection } from './gallery-selection.js';
 import { PUBLIC_GIFS, gifUrl } from './public-gifs.js';
 import type { PublicGif } from './public-gifs.js';
 import { requestClip, thumbSize } from './thumbs.js';
@@ -40,7 +42,6 @@ async function loadGif(g: PublicGif) {
   if (!r.ok) throw new Error(String(r.status));
   return decodeGif(new Uint8Array(await r.arrayBuffer()));
 }
-const ownChoice = (a: GalleryAnimation) => ({ id: a.id, name: a.name, about: a.description });
 
 function MadeTile({
   a,
@@ -151,27 +152,16 @@ export function Gallery({
     ] as const;
   }, [filter, query, favs]);
 
-  const pickMade = (a: GalleryAnimation) =>
-    onPick(ownChoice(a), renderGallery(a.id, size.width, size.height));
-  const pickGif = async (g: PublicGif) => {
-    setLoading(g.id);
-    setFailed(null);
-    try {
-      const frames = await loadGif(g);
-      onPick(
-        {
-          id: `gif:${g.id}`,
-          name: g.name,
-          credit: { text: `${g.author} · ${g.license}`, href: g.source },
-        },
-        frames,
-      );
-    } catch {
-      setFailed(g.id);
-    } finally {
-      setLoading(null);
-    }
-  };
+  const [requests] = useState(pictureRequests);
+  const { pickMade, pickGif, cancel } = gallerySelection(
+    requests,
+    size,
+    onPick,
+    loadGif,
+    setLoading,
+    setFailed,
+  );
+  useEffect(() => cancel, [cancel]);
   const surprise = () => {
     const pool = (made.length ? made : GALLERY).filter((a) => a.id !== selected);
     const a = pool[Math.floor(Math.random() * pool.length)];

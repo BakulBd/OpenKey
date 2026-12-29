@@ -23,6 +23,7 @@ import type { AnsiSize } from '@openkey/devices';
 import type { HidDeviceGroup, HidInterfaceInfo, HidTransport } from '@openkey/hid';
 import { toIso } from '../common/iso.js';
 import { ledSlots } from '../common/led-table.js';
+import { HIVE, HIVE_SLOTS } from './constants.js';
 import { CLASSIC, SURMOUNT, SURMOUNT_COLOUR, V2Session } from './v2-session.js';
 import type { V2Dialect } from './v2-session.js';
 
@@ -138,11 +139,15 @@ export const V2_BOARDS: readonly V2Board[] = [
   },
 ];
 
-export const v2Board = (vendorId: number, productId: number) =>
-  V2_BOARDS.find((b) => b.vendorId === vendorId && b.productId === productId);
+// The Hive shares its USB numbers with a keyboard using a different protocol.
+export function v2Board(vendorId: number, productId: number, productName = '') {
+  if (vendorId === HIVE.vendorId && productId === HIVE.productId)
+    return /kreo/i.test(productName) ? HIVE : undefined;
+  return V2_BOARDS.find((b) => b.vendorId === vendorId && b.productId === productId);
+}
 
 export function v2Layout(board: V2Board): KeyboardLayout {
-  const slots = ledSlots(board.leds, 126);
+  const slots = ledSlots(board.leds, board === HIVE ? HIVE_SLOTS : 126);
   const light = (id: string) => {
     const i = slots.indexOf(id);
     return i < 0 ? null : i;

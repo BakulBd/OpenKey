@@ -368,6 +368,8 @@ export interface RestorePlan {
   compatible: boolean;
   blocked: string[];
   warnings: string[];
+  /** Profile of the other model that the user allowed for the sections stored by key position. */
+  allowedTarget?: string;
   sections: BackupSection[];
 }
 
@@ -426,7 +428,13 @@ export function planRestore(
   }
   if (backup.tft)
     warnings.push('TFT images cannot be restored from a backup (the firmware cannot export them).');
-  return { compatible: blocked.length === 0, blocked, warnings, sections };
+  return {
+    compatible: blocked.length === 0,
+    blocked,
+    warnings,
+    sections,
+    ...(otherModel && opts.allowOtherModel ? { allowedTarget: device.profileId } : {}),
+  };
 }
 
 export interface BackupChange {

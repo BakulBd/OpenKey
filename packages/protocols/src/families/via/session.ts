@@ -94,6 +94,7 @@ export class ViaSession {
       await this.transport.sendOutputReport(0, report);
       const reply = await this.transport.readInputReport(this.timeoutMs);
       if (!reply) throw new TimeoutError('No reply to the Vial command');
+      if (reply.length < this.reportSize) throw new ProtocolError('Incomplete Vial reply.');
       return reply;
     };
     const p = this.queue.then(run, run);

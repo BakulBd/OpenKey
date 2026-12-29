@@ -11,6 +11,7 @@ import { Icon } from '../../components/Icon.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
 import { listRecords, newId, saveRecord } from '../../state/db.js';
+import { afterUpload } from './upload.js';
 
 const VISIBLE_SLOTS = 32;
 /** The playback marks a step at least this long, so that it can be seen. */
@@ -145,7 +146,7 @@ export default function MacroStudio() {
     track.record(r);
     if (r && (r.outcome === 'VERIFIED' || r.outcome === 'SENT_UNVERIFIED')) {
       setApplied(next);
-      setMacros(next);
+      setMacros((draft) => afterUpload(draft, macros, next));
     }
   };
 

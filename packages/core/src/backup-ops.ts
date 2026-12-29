@@ -165,8 +165,16 @@ export async function restoreBackup(
   current?: Partial<Backup>,
 ): Promise<{ section: BackupSection; result: TxResult<unknown> }[]> {
   const caps = driver.getCapabilities();
-  const p = plan ?? planRestore(backup, await driver.getDeviceInfo(), caps);
-  if (!p.compatible) throw new Error(`Backup is not compatible: ${p.blocked.join(' ')}`);
+  if (plan && !plan.compatible)
+    throw new Error(`Backup is not compatible: ${plan.blocked.join(' ')}`);
+  // The plan may be older than the connection: check it against the keyboard that is here now.
+  const info = await driver.getDeviceInfo();
+  const live = planRestore(backup, info, caps, {
+    allowOtherModel: plan?.allowedTarget === info.profileId,
+  });
+  const p = plan ?? live;
+  if (!live.compatible || p.sections.some((s) => !live.sections.includes(s)))
+    throw new Error(`Backup is not compatible: ${[...live.blocked, ...live.warnings].join(' ')}`);
   const extra = p.sections.includes('fnLayers') ? (backup.fnLayers?.additionalLayers ?? []) : [];
   for (const { layer } of extra) {
     if (!driver.getLayerIds().includes(layer))

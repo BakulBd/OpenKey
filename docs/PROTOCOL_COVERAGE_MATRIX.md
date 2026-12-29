@@ -26,7 +26,7 @@ including Royal Kludge's new web driver (`drive2.rkgaming.com`).
 | Linux `udev` Hardware Rules              | 506                  | **569** (0 drift)                                | **+63**                        |
 | Built-in Interactive Demo Keyboards      | 28                   | **32**                                           | **+4**                         |
 | Royal Kludge SparkLink KB2 HE Models     | 21                   | **27**                                           | **+6** (`drive2.rkgaming.com`) |
-| MADLIONS / FGG Hall-Effect Models        | 0 (depends)          | **26**                                           | **+26**                        |
+| MADLIONS / FGG Hall-Effect Models        | 0 (depends)          | **25**                                           | **+25**                        |
 | Zuoya GMK87 LCD Screen Keyboards         | 0                    | **2** (wired + 2.4 GHz)                          | **+2**                         |
 | Logitech G-Series Wired RGB Keyboards    | 0 (HID++ only)       | **12**                                           | **+12**                        |
 | Alienware RGB Mechanical Keyboards       | 0                    | **2**                                            | **+2**                         |
@@ -58,7 +58,7 @@ Live static analysis of `https://drive2.rkgaming.com` (`assets/index-Cq0ERv1u.js
 
 | Adapter ID      | Ecosystem / Source (License)                                | Hardware Covered                                                                                     | Capabilities                                                                                                   | Safety Protections                                                                                  |
 | --------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `madlions`      | `NasirA1991/madlions-control` (MIT)                         | 26 MADLIONS / FGG HE boards (`VID 0x373B`: MAD60/68 HE, MAD68R, FIRE68, MAG68, Z60/Z68)              | Actuation (`0.05–3.40 mm`), Rapid Trigger, RGB + save, Per-Key RGB, 4-layer keymaps, Win lock, Game mode       | Hard-blocks DFU/calibration/EEPROM wipe (`0x0B`, `0x10`); priority `92` scoped strictly to `0x373B` |
+| `madlions`      | `NasirA1991/madlions-control` (MIT)                         | 25 MADLIONS / FGG HE boards (`VID 0x373B`: MAD60/68 HE, MAD68R, FIRE68, MAG68, Z60/Z68)              | Actuation (`0.05–3.40 mm`), Rapid Trigger, RGB + save, Per-Key RGB, 4-layer keymaps, Win lock, Game mode       | Hard-blocks DFU/calibration/EEPROM wipe (`0x0B`, `0x10`); priority `92` scoped strictly to `0x373B` |
 | `gmk87`         | `misaid/gmk87-tauri-app` (MIT)                              | Zuoya GMK87 (`320F:5055` wired, `320F:5088` 2.4 GHz)                                                 | 240×135 RGB565BE LCD screen upload (up to 36 frames), BCD clock sync, 19 underglow RGB effects, Win lock       | Hard-blocks unsafe `PREP_READ` (`0x03`) & `READ_CFG` (`0x05`); u16 LE packet checksum               |
 | `logitech-gled` | `MatMoul/g810-led` (GPL-3.0, clean-room facts only)         | 12 wired Logitech G-series (`046D:C32B–C342`: G213, G410, G413, G512, G513, G610, G810, G910, G Pro) | Native RGB effects + Per-Key RGB Pattern Studio + commit packet; leaves `logitech-hidpp` (G915/G815) untouched | Scoped strictly to 12 wired PIDs; never touches firmware/DFU                                        |
 | `alienware-rgb` | `BusyBeaverSoftware/k-rgb` (GPL-2.0, clean-room facts only) | Alienware AW410K (`04F2:1968`) & AW510K (`04F2:1830`)                                                | Hardware RGB effects + Per-Key RGB Pattern Studio over 64B HID output/feature reports                          | Scoped strictly to `04F2:1968` & `04F2:1830`                                                        |
@@ -82,7 +82,7 @@ Live static analysis of `https://drive2.rkgaming.com` (`assets/index-Cq0ERv1u.js
 
 ### P0 — Hall Effect & Magnetic Keyboards
 
-- **MADLIONS Control** (`madlions`): **Implemented** (26 boards, `373B`).
+- **MADLIONS Control** (`madlions`): **Implemented** (25 boards, `373B`).
 - **libhmk** (`hmk`): **Implemented** (keymaps, per-key actuation, Rapid Trigger, dynamic layout).
 - **MonsGeek HE / HallForge / Aether HE** (`royuan` `0xE5`/`0x65`, `drunkdeer`, `sparklink`, `sonix-aa55`, `hub-aa55`, `by-tech-v3`): **Implemented** with read-back verification across MonsGeek, Akko, DrunkDeer, NuPhy HE, RK HE, AJAZZ HE, and Dareu COOL 68 HE.
 - **DrunkDeer and NuPhy** (`drunkdeer`, `drunkdeer-classic`, `nuphy-u1`): **Implemented** from the makers' web apps: actuation, Rapid Trigger, key maps, lighting; macros and advanced keys where the keyboard has them.

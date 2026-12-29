@@ -288,11 +288,14 @@ export class Gmk87Driver extends BaseKeyboardDriver {
     await this.writeConfigBlock(cfg, 100);
     await this.sendCmd(GmkCmd.UPLOAD_START, [], 0, false);
 
+    const stopIfCancelled = () => {
+      if (opts?.signal?.aborted) throw new ProtocolError('GMK87 upload cancelled.');
+    };
     let sentPackets = 0;
     let offset = 0;
     for (const buf of encoded) {
       for (let pos = 0; pos < buf.length; pos += GMK87_CHUNK_BYTES) {
-        if (opts?.signal?.aborted) throw new ProtocolError('GMK87 upload cancelled.');
+        stopIfCancelled();
         const chunk = buf.subarray(pos, Math.min(buf.length, pos + GMK87_CHUNK_BYTES));
         await this.sendCmd(GmkCmd.FRAME_DATA, chunk, offset, true);
         offset += chunk.length;
@@ -306,6 +309,7 @@ export class Gmk87Driver extends BaseKeyboardDriver {
         }
       }
     }
+    stopIfCancelled();
     await this.sendCmd(GmkCmd.COMMIT);
     onProgress?.({ phase: 'done', sent: totalBytes, total: totalBytes });
   }

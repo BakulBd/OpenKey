@@ -71,6 +71,28 @@ export class MchoseSession {
     return bytes;
   }
 
+  async saveKeys(
+    area: 'map' | 'colors' | 'travel',
+    index: number,
+    before: Uint8Array,
+    after: Uint8Array,
+    slots: ReadonlySet<number>,
+  ) {
+    check(area === 'map' || area === 'colors' || area === 'travel');
+    const [read, write, length, count] = regions[area];
+    check(before.length === length && after.length === length && !this.expired.has(read));
+    const base = length * integer(index, count - 1);
+    const stride = area === 'travel' ? 8 : 3;
+    for (const slot of slots) {
+      const start = stride * integer(slot, 127);
+      const data = after.slice(start, start + stride);
+      if (equal(data, before.subarray(start, start + stride))) continue;
+      await this.exchange(write, base + start, stride, data);
+      if (!equal(data, await this.exchange(read, base + start, stride)))
+        throw new ReadbackMismatchError('The keyboard did not retain the key setting.');
+    }
+  }
+
   async save(region: Region, index: number, before: Uint8Array, after: Uint8Array) {
     check(Object.hasOwn(regions, region));
     const [read, cmd, length, count] = regions[region];

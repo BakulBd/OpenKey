@@ -1,6 +1,8 @@
 import { capUsageName } from '@openkey/core';
 import type { KeyboardLayout } from '@openkey/core';
 import { check, source } from './constants.js';
+import { factoryLayout, glwBoards } from './glw.js';
+import type { GlwBoard } from './glw.js';
 import type { MchoseSession } from './session.js';
 
 export const boards = [
@@ -9,6 +11,7 @@ export const boards = [
   { vendorId: 0x3837, productId: 0x300d, model: 'Mix 87 III' },
 ];
 export type Board = (typeof boards)[number];
+export const allBoards: (Board | GlwBoard)[] = [...boards, ...glwBoards];
 
 const numbers = [30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 45, 46, 42];
 const upper = [43, 20, 26, 8, 21, 23, 28, 24, 12, 18, 19, 47, 48, 49];
@@ -72,6 +75,10 @@ export function drawing(board: Board) {
   });
 }
 
+/**
+ * Places the drawn keys with the keyboard's own factory table. Entries that are not a key of the drawing
+ * (unused places, a key that only a sister model has) are left out, never changed and no reason to refuse.
+ */
 export function layout(board: Board, factory: Uint8Array): KeyboardLayout {
   const slots = new Map<number, number>();
   const mix = board.productId === 0x300d;
@@ -82,17 +89,13 @@ export function layout(board: Board, factory: Uint8Array): KeyboardLayout {
     else if (kind === 16 && !b) usage = 224 + Math.log2(a!);
     else if (kind === 240 && mix && slot >= 92 && slot <= 94) usage = slot + 159;
     else if (kind === 240 && a === 255) usage = 255;
-    else check(!kind && !a && !b, 'Unexpected matrix entry.');
-    if (!usage) continue;
-    check(Number.isInteger(usage) && !slots.has(usage));
-    slots.set(usage, slot);
+    if (usage && Number.isInteger(usage) && !slots.has(usage)) slots.set(usage, slot);
   }
-  const keys = drawing(board).map((key, i) => {
+  const keys = drawing(board).map((key) => {
     const slot = slots.get(key.usage);
-    check(slot !== undefined && (mix || airSlots[i] === slot), 'Unrecognised key matrix.');
+    check(slot !== undefined, 'Unrecognised key matrix.');
     return { ...key, id: 'k' + slot, slot, light: slot };
   });
-  check(keys.length === slots.size);
   return {
     keys,
     source,
@@ -103,12 +106,14 @@ export function layout(board: Board, factory: Uint8Array): KeyboardLayout {
   };
 }
 
-export async function identify(s: MchoseSession, board: Board) {
+export async function identify(s: MchoseSession, board: Board | GlwBoard) {
   const info = await s.read('info');
   const version = info[0]! + 256 * info[1]!;
   check(version && version !== 65535 && (info.length === 22 || info.length === 31));
   const end = info.indexOf(0, 22);
   const controller = new TextDecoder().decode(info.subarray(22, end < 0 ? info.length : end));
   check(!controller || controller === 'GL8KH-PRO');
-  return { version: version.toString(16), shape: layout(board, await s.read('original')) };
+  const factory = await s.read('original');
+  const shape = 'picture' in board ? factoryLayout(board, factory) : layout(board, factory);
+  return { version: version.toString(16), shape, factory };
 }

@@ -4,6 +4,8 @@ export * from './xpg-summoner.js';
 export * from './hyte-keeb.js';
 export * from './simulator.js';
 export * from './steelseries.js';
+export * from './steelseries-analog.js';
+export * from './steelseries-constants.js';
 export * from './steelseries-zones.js';
 export * from './hyperx-elite-rgb.js';
 export * from './msi-gk30.js';

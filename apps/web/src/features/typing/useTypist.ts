@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { ComponentProps, KeyboardEvent } from 'react';
-import { BOUNCE_MS, erase, isFinished, newRun, summarise, type } from './engine.js';
+import { BOUNCE_MS, charsOf, erase, isFinished, newRun, summarise, type } from './engine.js';
 import type { Run, Summary } from './engine.js';
 import { TYPING_CODES, matchLayout, typingLayout } from './keys.js';
 import type { LayoutId } from './keys.js';
@@ -32,6 +32,20 @@ const CALM_MS = 800;
 const IDLE_MS = 1400;
 const LETTER = /^\p{L}$/u;
 const LATIN = /^\p{Script=Latin}$/u;
+const BASIC = /^[a-z]$/i;
+const SIGN = /^\p{M}$/u;
+
+/**
+ * Whether `c` may still turn into the expected character. While an input method composes, a dead
+ * key shows ´ before é and other scripts show Latin letters first; only a plain letter for a plain
+ * letter is surely wrong (phones compose every word). Outside of that, a vowel sign can be the
+ * first half of a longer one: ে before ো. A finished letter is never held back.
+ */
+export const mayBecome = (c: string, expected: string | undefined, composing: boolean): boolean =>
+  c !== expected &&
+  (composing
+    ? !(BASIC.test(c) && expected && BASIC.test(expected))
+    : SIGN.test(c) && !!expected?.normalize('NFD').startsWith(c));
 
 /**
  * Takes keys through a real text field, so every way of typing works: input methods, dead keys and
@@ -65,7 +79,7 @@ export function useTypist({
   const field = useRef<HTMLTextAreaElement>(null);
   const now = useRef({
     run,
-    value: '',
+    value: [] as readonly string[],
     wrong: undefined as string | undefined,
     ended: 0,
     /** Time spent away from the page does not count. */
@@ -78,8 +92,11 @@ export function useTypist({
 
   useEffect(() => {
     // On a phone the field would open the on-screen keyboard over a page nobody has read yet.
+    // Somebody writing their own text starts a new test with every letter: leave the focus there.
+    if (document.activeElement?.matches('.type-own')) return;
     if (matchMedia('(pointer: fine)').matches) field.current?.focus({ preventScroll: true });
-  }, []);
+    // The result can come with a field of its own, which has to take Enter.
+  }, [result]);
 
   const finish = (at?: number) => {
     const s = summarise(now.current.run, at);
@@ -110,11 +127,12 @@ export function useTypist({
     return () => clearTimeout(timer);
   }, [idle, result, run]);
 
-  const typed = (value: string, stamp: number, composing: boolean) => {
+  const typed = (input: string, stamp: number, composing: boolean) => {
     const s = now.current;
     if (s.ended) return;
     const at = stamp - s.away;
     if (at >= deadline()) return finish(deadline());
+    const value = charsOf(input);
     let same = 0;
     while (same < s.value.length && s.value[same] === value[same]) same++;
     const added = value.slice(same);
@@ -125,13 +143,15 @@ export function useTypist({
       next = erase(next, removed);
       miss = undefined;
     }
-    // A dead key shows ´ before it becomes é, and input methods show Latin letters first: wait.
-    if (composing && [...added].some((c, i) => c !== next.text[next.typed.length + i])) return;
+    let scored = same;
     for (const c of added) {
+      const last = scored === value.length - 1;
+      if ((composing || last) && mayBecome(c, next.text[next.typed.length], composing)) break;
+      scored++;
       miss = c === next.text[next.typed.length] ? undefined : c;
       next = type(next, c, at);
     }
-    s.value = value;
+    s.value = value.slice(0, scored);
     s.run = next;
     s.wrong = miss;
     setRun(next);
@@ -191,11 +211,12 @@ export function useTypist({
         if (el.selectionStart !== end && el.selectionEnd !== end) el.setSelectionRange(end, end);
       },
       onKeyDown: (e) => {
+        // Tab leaves the field, and an input method uses Escape to drop what it shows.
+        if (e.key === 'Tab' || e.nativeEvent.isComposing) return;
         if (e.key === 'Escape') {
           e.preventDefault();
           return onRestart();
         }
-        if (e.key === 'Tab' || e.nativeEvent.isComposing) return;
         const s = now.current;
         if (s.ended) {
           if (e.ctrlKey || e.altKey || e.metaKey) return;

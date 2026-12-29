@@ -56,6 +56,7 @@ import type {
   DeviceFingerprint,
 } from '@openkey/protocols';
 import { IdbStateStore } from './db.js';
+import { watchDisconnect } from './disconnect.js';
 import { summarize } from './status.js';
 import { demoDevice } from './demo-devices.js';
 import type { DemoKind } from './demo-kinds.js';
@@ -87,6 +88,7 @@ interface SessionBase {
   fingerprint: DeviceFingerprint;
   verdict: DetectionVerdict;
   group: HidDeviceGroup;
+  serialPort?: object;
   log: PacketLog;
 }
 
@@ -758,6 +760,7 @@ export function KeyboardProvider({
       usb: { vendorId: number; productId: number },
       demo: boolean,
       onLocked?: () => void,
+      serialPort?: object,
     ): Promise<boolean> => {
       const my = epoch.current.next();
       const stale = () => !epoch.current.isCurrent(my);
@@ -838,7 +841,7 @@ export function KeyboardProvider({
           experimentalEnabled: experimentalRef.current,
         }));
         dispatch({ type: 'DETECTED', mode: demo ? 'demo' : 'supported' });
-        setSession({
+        const connected: DeviceSession = {
           id: my,
           kind: 'device',
           driver: guarded,
@@ -851,7 +854,10 @@ export function KeyboardProvider({
           log: new PacketLog(),
           group,
           demo,
-        });
+          serialPort,
+        };
+        sessionRef.current = connected;
+        setSession(connected);
         confirmed.current.clear();
         dispatch({ type: 'READ_DONE' });
         return true;
@@ -878,7 +884,7 @@ export function KeyboardProvider({
       return;
     }
     dispatch({ type: 'PERMISSION_GRANTED' });
-    await attachSerial(opened.channel, opened.usb, false);
+    await attachSerial(opened.channel, opened.usb, false, undefined, opened.port);
   }, [attachSerial]);
 
   const startDemo = useCallback(
@@ -916,41 +922,31 @@ export function KeyboardProvider({
 
   // Unplug: drop the session. Re-plug: offer to reconnect; never reconnect or write on our own.
   useEffect(() => {
-    if (!support.available) return;
-    const backend = new WebHidBackend();
-    const offUnplug = backend.onDisconnect((d) => {
-      void refreshAuthorized();
-      const s = sessionRef.current;
-      if (
-        s &&
-        !(s.kind === 'device' && s.demo) &&
-        s.group.identity.vendorId === d.vendorId &&
-        s.group.identity.productId === d.productId
-      ) {
-        const running = lock.current;
-        endSession();
-        if (s.kind === 'device') void s.driver.disconnect().catch(() => undefined);
-        dispatch({ type: 'LOST', reason: 'unplugged' });
-        // Leaving Bluetooth for the cable looks like an unplug: carry on with the guide.
-        if (s.kind === 'unknown' && s.cable) {
-          const { productName: name } = s.group.identity;
-          setPickMiss(null);
-          setCableWait({ name, link: s.group.transportHint, reason: s.cable });
-          return;
-        }
-        notify(
-          running
-            ? {
-                kind: 'error',
-                title: messages.lostDuring(running.label),
-                reason: messages.lostDuringReason,
-                hint: messages.disconnectedHint,
-              }
-            : { kind: 'warn', title: messages.disconnected, hint: messages.disconnectedHint },
-        );
+    const backend = support.available ? new WebHidBackend() : null;
+    const offUnplug = watchDisconnect(backend, webSerial(), sessionRef, refreshAuthorized, (s) => {
+      const running = lock.current;
+      endSession();
+      if (s.kind === 'device') void s.driver.disconnect().catch(() => undefined);
+      dispatch({ type: 'LOST', reason: 'unplugged' });
+      // Leaving Bluetooth for the cable looks like an unplug: carry on with the guide.
+      if (s.kind === 'unknown' && s.cable) {
+        const { productName: name } = s.group.identity;
+        setPickMiss(null);
+        setCableWait({ name, link: s.group.transportHint, reason: s.cable });
+        return;
       }
+      notify(
+        running
+          ? {
+              kind: 'error',
+              title: messages.lostDuring(running.label),
+              reason: messages.lostDuringReason,
+              hint: messages.disconnectedHint,
+            }
+          : { kind: 'warn', title: messages.disconnected, hint: messages.disconnectedHint },
+      );
     });
-    const offPlug = backend.onConnect((d) => {
+    const offPlug = backend?.onConnect((d) => {
       void refreshAuthorized();
       // An open guide lists the keyboard itself, with a button to open it.
       if (sessionRef.current || cableWaitRef.current) return;
@@ -966,7 +962,7 @@ export function KeyboardProvider({
     });
     return () => {
       offUnplug();
-      offPlug();
+      offPlug?.();
     };
   }, [connect, endSession, lock, messages, notify, refreshAuthorized, support.available]);
 

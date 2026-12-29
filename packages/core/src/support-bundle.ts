@@ -587,9 +587,18 @@ export function compareDiagnostics(a: SupportDevice, b: SupportDevice): Diagnost
   const sa = a.interfaces.flatMap((i) => i.collections.map(sig));
   const sb = b.interfaces.flatMap((i) => i.collections.map(sig));
   const all = [...new Set([...sa, ...sb])].sort();
-  const collections: CollectionDiff[] = all.map((s) => ({
-    signature: s,
-    side: sa.includes(s) && sb.includes(s) ? 'both' : sa.includes(s) ? 'a' : 'b',
-  }));
+  const collections: CollectionDiff[] = [];
+  for (const signature of all) {
+    const left = sa.filter((s) => s === signature).length;
+    const right = sb.filter((s) => s === signature).length;
+    const shared = Math.min(left, right);
+    if (shared) collections.push({ signature, side: 'both' });
+    if (left !== right) {
+      collections.push({
+        signature: shared ? `${signature} (+${Math.abs(left - right)})` : signature,
+        side: left > right ? 'a' : 'b',
+      });
+    }
+  }
   return { identity, collections, sameDescriptors: collections.every((c) => c.side === 'both') };
 }

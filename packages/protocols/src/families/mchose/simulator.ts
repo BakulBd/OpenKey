@@ -2,6 +2,9 @@ import { MockHidDevice } from '@openkey/hid';
 import { regions } from './constants.js';
 import type { Region } from './constants.js';
 import { key } from './keys.js';
+import { matrixLimit, picture } from './glw.js';
+import type { GlwBoard } from './glw.js';
+import type { Board } from './models.js';
 import { airSlots, boards, drawing } from './models.js';
 import { sum } from './session.js';
 
@@ -13,7 +16,7 @@ export class MchoseSimulator {
   readonly traffic: Uint8Array[] = [];
   corrupt?: (b: Uint8Array) => Uint8Array;
 
-  constructor(board = boards[0]!) {
+  constructor(board: Board | GlwBoard = boards[0]!, rotation = 0, vendorPage = false) {
     for (const name of Object.keys(regions) as Region[]) {
       const [, , size, count] = regions[name];
       this.memory.set(name, new Uint8Array(size * count));
@@ -30,10 +33,22 @@ export class MchoseSimulator {
     bank[66] = 128;
     for (let i = 0; i < 16; i++) bank[2 * i] = 64;
     const factory = this.memory.get('original')!;
-    drawing(board).forEach(({ usage }, i) => {
+    const extended = 'picture' in board;
+    if (extended) factory.fill(240);
+    const keys = extended ? picture(board.picture) : drawing(board);
+    let fnSlot: number | undefined;
+    keys.forEach(({ usage }, i) => {
       // Only the three function slots are known for Mix. Give the fixture a dense matrix.
-      const slot = board.productId !== 0x300d ? airSlots[i]! : i < 3 ? 92 + i : i - 3;
-      const action = usage === 255 ? [240, 255, 1] : usage >= 251 ? [240, 0, 0] : key(usage);
+      const slot = extended
+        ? (i + rotation) % matrixLimit(board)
+        : board.productId !== 0x300d
+          ? airSlots[i]!
+          : i < 3
+            ? 92 + i
+            : i - 3;
+      const action =
+        !usage || usage === 255 ? [240, 255, 1] : usage >= 251 ? [240, 0, 0] : key(usage);
+      if (extended && usage === 0) fnSlot = slot;
       factory.set(action, 3 * slot);
       for (let p = 0; p < 4; p++)
         this.memory
@@ -41,7 +56,9 @@ export class MchoseSimulator {
           .set([160, 2, usage === 57 ? 249 : 149, 0, 9, 0, 9, 0], 1024 * p + 8 * slot);
     });
     for (let p = 0; p < 4; p++) {
-      this.memory.get('map')!.set(factory, 2048 * p);
+      const map = this.memory.get('map')!;
+      map.set(factory, 2048 * p);
+      if (fnSlot !== undefined) map[2048 * p + 3 * fnSlot + 2] = 4 * p + 1;
       this.memory.get('config')!.set([0, p * 4, 0, 0, 1, 0, 0, 0, 6, 50, 0, 0, 1], 64 * p);
     }
     const reports = [{ reportId: 0, size: 64 }];
@@ -51,8 +68,8 @@ export class MchoseSimulator {
           interfaceNumber: 1,
           collections: [
             {
-              usagePage: 1,
-              usage: 0,
+              usagePage: vendorPage ? 0xff00 : 1,
+              usage: vendorPage ? 1 : 0,
               inputReports: reports,
               outputReports: reports,
               featureReports: [],

@@ -86,7 +86,11 @@ export function ConnectPanel() {
       {status.mode === 'connecting' && (
         <ol className="connect-steps" aria-label={t('connect.progress')}>
           {STEPS.slice(0, 4).map((s, i) => (
-            <li key={s} className={i < stepIndex ? 'done' : i === stepIndex ? 'now' : ''}>
+            <li
+              key={s}
+              aria-current={i === stepIndex ? 'step' : undefined}
+              className={i < stepIndex ? 'done' : i === stepIndex ? 'now' : ''}
+            >
               {i === stepIndex ? (
                 <Spinner />
               ) : i < stepIndex ? (
@@ -268,6 +272,13 @@ const DEMO_INFO: Record<(typeof DEMO_KINDS)[number], [brand: string, ...tags: Ta
   'epomaker-rt100': ['Epomaker', 'perKey', 'layers', 'knob'],
   'aula-win60he': ['AULA', 'he', 'perKey'],
   'aula-win60-se': ['AULA', 'he', 'perKey', 'layers'],
+  'mchose-jet75': ['MCHOSE', 'he', 'perKey'],
+  'kreo-hive-75': ['Kreo', 'rgb', 'perKey'],
+  'everglide-ae64': ['Everglide', 'he', 'rgb', 'layers'],
+  'steelseries-apex-pro-mini': ['SteelSeries', 'he', 'perKey'],
+  'redragon-k686-receiver': ['Redragon', 'rgb', 'wireless'],
+  'gcome-raven68': ['G-COME', 'he', 'perKey', 'layers'],
+  'hhkb-hybrid-jis': ['HHKB', 'layers'],
   'redragon-k617': ['Redragon', 'rgb', 'perKey'],
   'machenike-k500': ['Machenike', 'perKey'],
   'hhkb-studio': ['HHKB', 'layers'],

@@ -154,3 +154,67 @@ export class SteelSeriesSimulator {
     );
   }
 }
+
+/** A wired Apex Pro Mini: lighting, and the profile image that holds the switch settings. */
+export class ApexMiniSimulator {
+  readonly device: MockHidDevice;
+  readonly frames: Uint8Array[] = [];
+  /** The profile of 11,500 bytes. Every key acts at 2.0 mm, without Rapid Trigger. */
+  readonly image = new Uint8Array(11500);
+
+  constructor() {
+    const { image } = this;
+    image.fill(113, 786, 854);
+    image.fill(106, 856, 924);
+    image.fill(2, 1136, 1204);
+    let crc = 0xffffffff;
+    for (let i = 2; i < 11298; i++) {
+      crc ^= image[i + 3 - 2 * ((i - 2) % 4)]! << 24;
+      for (let bit = 0; bit < 8; bit++) crc = (crc << 1) ^ ((crc >>> 31) * 0x04c11db7);
+    }
+    new DataView(image.buffer).setUint32(11298, crc, true);
+    let last = new Uint8Array(512);
+    this.device = new MockHidDevice(
+      { vendorId: 0x1038, productId: 0x161e, productName: 'SteelSeries Apex Pro Mini' },
+      [
+        {
+          info: {
+            collections: [
+              {
+                usagePage: 0xffc0,
+                usage: 0x01,
+                inputReports: [{ reportId: 0, size: 64 }],
+                outputReports: [{ reportId: 0, size: 64 }],
+                featureReports: [{ reportId: 0, size: 512 }],
+              },
+            ],
+          },
+          behavior: {
+            onOutput: (_id, d, ctx) => {
+              if (d[0] === 0x90) {
+                const r = new Uint8Array(64);
+                r[0] = 0x90;
+                r.set(new TextEncoder().encode('1.19.7'), 2);
+                ctx.emitInput(r);
+              } else if ([0x02, 0xb1, 0xb2, 0x34].includes(d[0]!)) {
+                if (d[0] === 0x02) image.fill(0xff);
+                ctx.emitInput(d.slice());
+              }
+            },
+            onFeatureSet: (_id, d) => {
+              last = d.slice();
+              if (d[0] === 0x03) image.set(d.subarray(7, 507), d[5]! + 256 * d[6]!);
+              else if (d[0] !== 0x83) this.frames.push(last);
+            },
+            onFeatureGet: () => {
+              const at = last[5]! + 256 * last[6]!;
+              const r = new Uint8Array(512);
+              r.set(image.subarray(at, at + 500));
+              return last[0] === 0x83 ? r : last;
+            },
+          },
+        },
+      ],
+    );
+  }
+}

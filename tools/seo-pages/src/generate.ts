@@ -365,6 +365,12 @@ function renderLayout(opts: PageOpts): string {
 `;
 }
 
+/** Keyboard pages that got another address when their entry was split or renamed. */
+const MOVED_KEYBOARDS = [
+  ['mchose-ace-60-pro-ace-68-jet-75-gx87', 'mchose-gx87', 'MCHOSE GX87'],
+  ['pfu-hhkb-professional-hybrid', 'hhkb-professional-hybrid', 'HHKB Professional Hybrid'],
+] as const;
+
 export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
   const base = siteUrl.replace(/\/+$/, '');
   const lastmod = new Date().toISOString().slice(0, 10);
@@ -527,7 +533,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
             <thead><tr><th>Brand / Lineup</th><th>Adapter</th><th>Capabilities</th></tr></thead>
             <tbody>
               <tr><td><a href="/brands/royal-kludge/">Royal Kludge SparkLink KB2 (27 PIDs incl. RK C87 HE)</a></td><td><a href="/protocols/sparklink/">sparklink</a></td><td>Exact micron actuation (0.05–3.50 mm, fixing RK's Linux 10× scaling bug), Rapid Trigger, SOCD, Mod Tap, Toggle Key, DKS, deadzones, 8000 Hz polling, 4 profiles</td></tr>
-              <tr><td><a href="/brands/madlions/">MADLIONS / FGG (26 models: MAD60/68 HE, FIRE68, MAG68)</a></td><td><a href="/protocols/madlions/">madlions</a></td><td>Per-key actuation (0.05–3.40 mm), Rapid Trigger, global &amp; per-key RGB, 4-layer keymaps, Win lock, Game mode</td></tr>
+              <tr><td><a href="/brands/madlions/">MADLIONS / FGG (25 models: MAD60/68 HE, FIRE68, MAG68)</a></td><td><a href="/protocols/madlions/">madlions</a></td><td>Per-key actuation (0.05–3.40 mm), Rapid Trigger, global &amp; per-key RGB, 4-layer keymaps, Win lock, Game mode</td></tr>
               <tr><td><a href="/brands/ajazz/">AJAZZ HE (AK680 MAX / PRO, AK820 MAX HE, ALUX, AK980 MAX)</a></td><td><a href="/protocols/sonix-aa55/">sonix-aa55</a></td><td>Per-key actuation, Rapid Trigger, Continuous RT, 1000–8000 Hz polling, macros, RGB</td></tr>
               <tr><td><a href="/brands/monsgeek/">Akko &amp; MonsGeek HE / TMR (FUN60, M1 V5 TMR)</a></td><td><a href="/protocols/royuan/">royuan</a></td><td>ROYUAN gen2 / RY5088 magnetism commands (0xE5/0x65), RGB, keymaps</td></tr>
               <tr><td><a href="/brands/dareu/">Dareu COOL 68 HE</a></td><td><a href="/protocols/by-tech-v3/">by-tech-v3</a></td><td>Actuation, Rapid Trigger, 1000–8000 Hz polling, 19 RGB effects, Per-Key RGB, 3 layers, 16 macros</td></tr>
@@ -535,6 +541,12 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
               <tr><td><a href="/brands/redragon/">Redragon K721WRB, Wraith W75</a></td><td><a href="/protocols/m484/">m484</a></td><td>Per-key actuation, Rapid Trigger, lighting effects, key maps, polling rate</td></tr>
               <tr><td><a href="/brands/hhkb/">HHKB Studio</a></td><td><a href="/protocols/hhkb-studio/">hhkb-studio</a></td><td>Key maps on four layers and four profiles</td></tr>
               <tr><td><a href="/brands/redragon/">Redragon K617, K614, K618, K530 Pro, K633, K641, K652 Pro, KS82-B</a></td><td><a href="/protocols/sinowealth-pages/">sinowealth-pages</a></td><td>21 lighting effects, exact colours, per-key colours</td></tr>
+              <tr><td><a href="/brands/g-come/">G-COME Raven68 HE, Raven61 HE</a></td><td><a href="/protocols/raven68/">raven68</a></td><td>Key maps, macros, advanced keys, lighting, actuation, Rapid Trigger</td></tr>
+              <tr><td><a href="/brands/hhkb/">HHKB Professional Hybrid</a></td><td><a href="/protocols/topre/">topre</a></td><td>Key maps of the Japanese layout; model and DIP switches of the others</td></tr>
+              <tr><td><a href="/brands/everglide/">Everglide AE64 Max, AE64 Pro; Wuque Studio BABAO60 HE</a></td><td><a href="/protocols/wuque/">wuque</a></td><td>Key maps, actuation, Rapid Trigger, lighting</td></tr>
+              <tr><td><a href="/brands/steelseries/">SteelSeries Apex Pro Mini</a></td><td><a href="/protocols/steelseries-apex/">steelseries-apex</a></td><td>Per-key colours, actuation, Rapid Trigger</td></tr>
+              <tr><td><a href="/brands/mchose/">MCHOSE Ace 60, Ace 68, Ace 75, Jet 75, Mix 87, G75 V2, G87 V2, K87S, K99 V3, ZERO 75X</a></td><td><a href="/protocols/mchose/">mchose</a></td><td>Key maps, actuation, Rapid Trigger, per-key colours</td></tr>
+              <tr><td><a href="/brands/kreo/">Kreo Hive 75, Swarm, Hive 65</a></td><td><a href="/protocols/evision-v2/">evision-v2</a></td><td>Lighting effects, per-key colours</td></tr>
               <tr><td><a href="/brands/aula/">AULA WIN 60 SE</a></td><td><a href="/protocols/photonlink/">photonlink</a></td><td>Per-key actuation, Rapid Trigger, dead zones, SOCD, DKS, tap-hold, key maps, macros, per-key lighting, 125–8000 Hz polling</td></tr>
               <tr><td><a href="/brands/drunkdeer/">DrunkDeer A75, A75 Pro, X60</a> &amp; <a href="/brands/nuphy/">NuPhy HE</a></td><td><a href="/protocols/drunkdeer/">drunkdeer</a></td><td>Per-key actuation, Rapid Trigger, dead zones, SOCD, tap-hold, key maps, macros, per-key lighting</td></tr>
               <tr><td><a href="/brands/drunkdeer/">DrunkDeer first series (A75, G75, G65, G60)</a></td><td><a href="/protocols/drunkdeer-classic/">drunkdeer-classic</a></td><td>Per-key actuation, Rapid Trigger, key maps, per-key lighting</td></tr>
@@ -1067,6 +1079,28 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
         `,
       }),
       { priority: '0.7', freq: 'monthly' },
+    );
+  }
+
+  // Renamed keyboard pages: the old address leads on, on any static host.
+  for (const [from, to, name] of MOVED_KEYBOARDS) {
+    const target = `/keyboards/${to}/`;
+    emitHtml(
+      `/keyboards/${from}/`,
+      `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>${name}: this page has moved · OpenKey</title>
+  <meta name="description" content="The page about the ${name} has a new address." />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="canonical" href="${base}${target}" />
+  <meta http-equiv="refresh" content="0; url=${target}" />
+</head>
+<body><p><a href="${target}">Open the page about the ${name}</a></p></body>
+</html>
+`,
+      { inSitemap: false },
     );
   }
 

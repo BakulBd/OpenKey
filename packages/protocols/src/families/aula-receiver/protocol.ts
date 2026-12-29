@@ -58,6 +58,8 @@ import {
   patchPage,
   readSlot,
 } from '../by-tech/page.js';
+import { K686_ALLOWED, K686_CODE, K686_SAVE } from './constants.js';
+import { K686Driver } from './k686.js';
 
 /**
  * Full wireless protocol for AULA BY Tech keyboards (F99, F99 Pro, F75, F87, F87 PRO, H108):
@@ -1101,6 +1103,106 @@ export class AulaReceiverDriver extends BaseKeyboardDriver {
   }
 }
 
+function k686Channel(group: HidDeviceGroup, ch: HidInterfaceInfo): boolean {
+  return (
+    group.identity.vendorId === AULA_VID &&
+    group.identity.productId === AULA_PID_24G &&
+    !isBluetoothLink(group) &&
+    ch.collections.some(isChannel)
+  );
+}
+
+function k686Reply(p: Uint8Array): boolean {
+  return (
+    isReply(p, Cmd.IDENTITY) &&
+    p[1] === 1 &&
+    p[2] === 0 &&
+    p[3] === 10 &&
+    identityHex(p.slice(4, 10)) === K686_CODE
+  );
+}
+
+class K686Session {
+  constructor(readonly transport: HidTransport) {}
+
+  private async send(packet: Uint8Array): Promise<void> {
+    if (!K686_ALLOWED.has(packet[0]!)) throw new ProtocolError('Blocked K686 command.');
+    this.transport.drainInput();
+    await this.transport.sendOutputReport(REPORT_ID, finalizePacket(packet));
+  }
+
+  private async receive(cmd: number, deadline: number): Promise<Uint8Array | null> {
+    while (Date.now() < deadline) {
+      const p = await this.transport.readInputReport(Math.max(1, deadline - Date.now()));
+      if (!p) break;
+      if (p[0] !== cmd || p.length !== REPORT_BYTES) continue;
+      if (!isReply(p, cmd)) throw new ProtocolError('Invalid K686 reply.');
+      return p;
+    }
+    return null;
+  }
+
+  async identify(): Promise<Uint8Array | null> {
+    // The K686 query has a zero count, unlike the usual AULA request.
+    const query = new Uint8Array(REPORT_BYTES);
+    query[0] = Cmd.IDENTITY;
+    await this.send(query);
+    const p = await this.receive(Cmd.IDENTITY, Date.now() + 800);
+    return p && k686Reply(p) ? p.slice(4, 10) : null;
+  }
+
+  async read(): Promise<Uint8Array[]> {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      // Every try starts empty, so parts of two different answers never make one page.
+      const frames = new Map<number, Uint8Array>();
+      await this.send(request(Cmd.LED_PAGE));
+      const deadline = Date.now() + 500;
+      while (frames.size < 10) {
+        const p = await this.receive(Cmd.LED_PAGE, deadline);
+        if (!p) break;
+        const i = p[2]!;
+        if (p[1] !== 10 || i >= 10 || p[3] !== (i === 9 ? 2 : 14))
+          throw new ProtocolError('Unexpected K686 settings format.');
+        if (i === 9 && (p[4] !== 0x5a || p[5] !== 0xa5))
+          throw new ProtocolError('Invalid K686 settings trailer.');
+        frames.set(i, p);
+      }
+      if (frames.size === 10) return Array.from({ length: 10 }, (_, i) => frames.get(i)!);
+    }
+    throw new ProtocolError('The keyboard did not answer. Press a key to wake it, then try again.');
+  }
+
+  async commit(frames: Uint8Array[]): Promise<void> {
+    for (const frame of frames) {
+      // Keep the complete response, including padding after the trailer.
+      const packet = frame.slice();
+      packet[0] = Cmd.SET_LED;
+      for (let retry = 0; ; retry++) {
+        await this.send(packet);
+        const deadline = Date.now() + 500;
+        let echo: Uint8Array | null;
+        do {
+          echo = await this.receive(Cmd.SET_LED, deadline);
+        } while (echo && echo[2] !== packet[2]);
+        if (echo) {
+          if (!echo.every((b, i) => b === packet[i]))
+            throw new ProtocolError('K686 returned a different lighting fragment.');
+          break;
+        }
+        if (retry === 3) throw new ProtocolError('Missing K686 lighting echo.');
+      }
+    }
+    const save = new Uint8Array(REPORT_BYTES);
+    save.set([K686_SAVE, 1, 0, 4, 7]);
+    await this.send(save);
+    // Status may be absent. Only a complete new settings read proves persistence.
+    await this.receive(K686_SAVE, Date.now() + 500).catch(() => null);
+    const back = await this.read();
+    if (frames.some((p, i) => p.subarray(4, 4 + p[3]!).some((b, j) => b !== back[i]![4 + j])))
+      throw new ReadbackMismatchError('K686 settings changed during save.');
+  }
+}
+
 export const aulaReceiverProtocol: ProtocolDefinition = {
   apiVersion: ADAPTER_API_VERSION,
   id: AULA_RECEIVER_ID,
@@ -1270,7 +1372,28 @@ export const aulaReceiverProtocol: ProtocolDefinition = {
     const steps: ProbeStep[] = [];
 
     const tryIdentity = async (): Promise<ProbeResult | null> => {
-      const id = await session.identity().catch(() => null);
+      const [packet] = await session
+        .read(Cmd.IDENTITY, Cmd.IDENTITY, { retries: 1 })
+        .catch(() => []);
+      const parsed = parseReply(packet ?? null, Cmd.IDENTITY);
+      let id: Uint8Array | null =
+        parsed && parsed.data.length >= 6 ? parsed.data.slice(0, 6) : null;
+      if (!packet && k686Channel(ctx.group, ch))
+        id = await new K686Session(session.transport).identify().catch(() => null);
+      if (
+        id &&
+        identityHex(id) === K686_CODE &&
+        (!k686Channel(ctx.group, ch) || (packet && !k686Reply(packet)))
+      ) {
+        return {
+          status: 'fail',
+          confidence: Evidence.HYPOTHESIS,
+          summary: 'Invalid K686 receiver identity.',
+          steps,
+          facts: {},
+          identified: false,
+        };
+      }
       const ok = !!id && id.some((b) => b !== 0);
       const model = ok ? modelFor(id!, 0x010c) : undefined;
       steps.push({
@@ -1345,6 +1468,15 @@ export const aulaReceiverProtocol: ProtocolDefinition = {
   async createDriver(group, opts) {
     const ch = findChannel(group);
     if (!ch) throw new Error('AULA wireless channel missing');
+    if (opts.probe?.facts.identity === K686_CODE) {
+      if (!k686Channel(group, ch) || !opts.probe.identified)
+        throw new ProtocolError('K686 requires an identified 2.4 GHz receiver.');
+      return new K686Driver(
+        AULA_RECEIVER_ID,
+        group,
+        async () => new K686Session(new LoggingTransport(await group.openInterface(ch), opts.log)),
+      );
+    }
     const identity = Uint8Array.from(
       String(opts.probe?.facts.identity ?? '')
         .split(' ')

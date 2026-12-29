@@ -64,7 +64,7 @@ function wordOf(stages: DynamicKey['stages']): number {
   );
 }
 
-function decodeDynamic(r: Uint8Array): Dynamic | null {
+export function decodeDynamic(r: Uint8Array): Dynamic | null {
   const keys: DynamicKey[] = [];
   for (let k = 0; k < 4; k++) {
     const t = triple(r, 4 + k * 5);
@@ -79,7 +79,7 @@ function decodeDynamic(r: Uint8Array): Dynamic | null {
   return { kind: 'dynamic', depths: [r[0]! / 10, r[1]! / 10, r[2]! / 10, r[3]! / 10], keys };
 }
 
-function encodeDynamic(a: Dynamic, maxMm: number): Uint8Array {
+export function encodeDynamic(a: Dynamic, maxMm: number): Uint8Array {
   const refuse = (why: string) => {
     throw new ProtocolError(`Dynamic keystroke: ${why}`);
   };

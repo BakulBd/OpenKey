@@ -37,7 +37,7 @@ import type { Rule } from './pairs.js';
 import { sensor, travelMm } from './travel.js';
 import type { Point } from './travel.js';
 
-function profiles(b: Uint8Array) {
+export function profiles(b: Uint8Array) {
   const order = [...b.slice(2, 6)];
   check(order.slice().sort().join('') === '0123');
   const enabled = order.slice(0, integer(b[1]!, 4, 1));
@@ -46,8 +46,9 @@ function profiles(b: Uint8Array) {
   return { active, enabled };
 }
 
-function mode(b: Uint8Array, p: number) {
-  check([4 * p, 4 * p + 2].includes(b[1]! & 15) && !(b[7]! & 8), 'Unsupported keyboard mode.');
+export function mode(b: Uint8Array, p: number) {
+  // Bit 0 stays set when the Fn key was held during a save; it is no other layer.
+  check([4 * p, 4 * p + 2].includes(b[1]! & 14) && !(b[7]! & 8), 'Unsupported keyboard mode.');
 }
 
 export class MchoseDriver extends BaseKeyboardDriver {

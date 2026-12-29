@@ -143,10 +143,13 @@ try {
   await landing.locator('.demo-options .demo').first().waitFor();
   await landing.getByRole('button', { name: 'Play', exact: true }).waitFor();
   await landing.locator('.demo-picker .more-button').click();
-  const names = await landing
+  const all = await landing
     .locator('.demo-options .demo')
     .evaluateAll((options) => options.map((n) => n.getAttribute('aria-label')));
-  assert(names.length >= 76 && new Set(names).size === names.length, 'Missing or duplicate demos');
+  assert(all.length >= 76 && new Set(all).size === all.length, 'Missing or duplicate demos');
+  // E2E_ONLY: check just the demos whose name contains this text.
+  const names = all.filter((n) => n.includes(process.env.E2E_ONLY ?? ''));
+  assert(names.length, 'No demo has that name');
   await fits(landing, phone);
   await landing.close();
   let next = 0;

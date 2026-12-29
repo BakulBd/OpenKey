@@ -12,7 +12,8 @@ export interface Stroke {
   ok: boolean;
 }
 export interface Run {
-  text: string;
+  /** One entry per character, in the composed spelling: ö is one, however it was typed. */
+  text: readonly string[];
   /** What was typed for each position so far. In a lesson the position waits for the right key. */
   typed: readonly string[];
   strokes: readonly Stroke[];
@@ -20,8 +21,11 @@ export interface Run {
   strict: boolean;
 }
 
+/** Code points of the composed spelling, so a rare character is one position and not two halves. */
+export const charsOf = (text: string): string[] => [...text.normalize('NFC')];
+
 export const newRun = (text: string, strict = false): Run => ({
-  text,
+  text: charsOf(text),
   typed: [],
   strokes: [],
   strict,

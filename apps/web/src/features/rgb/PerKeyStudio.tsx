@@ -8,7 +8,7 @@ import {
   deepEqual,
   generatePerKeyPattern,
   hexToRgb,
-  markApplied,
+  isAvailable,
   pushHistory,
   redo,
   rgbToHex,
@@ -23,6 +23,7 @@ import { KeyboardView } from '../../components/KeyboardView.js';
 import { Icon } from '../../components/Icon.js';
 import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
+import { afterRead, afterWrite } from './per-key-history.js';
 
 /** Minimum time between per-key writes: each one rewrites a table in the keyboard's flash. */
 const WRITE_COOLDOWN_MS = 3000;
@@ -63,7 +64,9 @@ export function PerKeyStudio() {
   const caps = device.caps.perKeyRgb;
   const g = gate('perKeyRgb');
 
-  const shared = !!device.driver.getRgbEffects().keysShareColor;
+  // Some keyboards have key colours but no effects that OpenKey can set.
+  const catalog = isAvailable(device.caps.rgb) ? device.driver.getRgbEffects() : null;
+  const shared = !!catalog?.keysShareColor;
 
   const paint = (light: number | null, click = false) => {
     if (light === null) return;
@@ -96,7 +99,8 @@ export function PerKeyStudio() {
     };
     const r = await apply('perKeyRgb', tx, h.applied, h.present);
     track.record(r);
-    if (r && (r.outcome === 'VERIFIED' || r.outcome === 'SENT_UNVERIFIED')) setH(markApplied(h));
+    if (r && (r.outcome === 'VERIFIED' || r.outcome === 'SENT_UNVERIFIED'))
+      setH((current) => afterWrite(current, h));
     if (r && caps.safety !== 'SAFE_VOLATILE') {
       setCooling(true);
       timer.current = setTimeout(() => setCooling(false), WRITE_COOLDOWN_MS);
@@ -174,7 +178,7 @@ export function PerKeyStudio() {
               title={changed > 0 ? t('perkey.readDisabled') : undefined}
               onClick={() =>
                 void read(t('perkey.read'), (d) => d.getPerKeyRgb()).then(
-                  (c) => c && setH(markApplied(pushHistory(h, c), c)),
+                  (c) => c && setH((current) => afterRead(current, h, c)),
                 )
               }
             >
@@ -206,9 +210,7 @@ export function PerKeyStudio() {
         )}
         <p className="small muted">{t('perkey.help')}</p>
         {caps.note && <p className="small muted">{caps.note}</p>}
-        {device.driver.getRgbEffects().capsLockTurnsWhite && (
-          <p className="small muted">{t('rgb.capsLock')}</p>
-        )}
+        {catalog?.capsLockTurnsWhite && <p className="small muted">{t('rgb.capsLock')}</p>}
         <KeyboardView
           scrollHint={t('kb.scrollHint')}
           layout={layout}

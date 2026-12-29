@@ -242,7 +242,7 @@ function Lesson({
         <>
           <Hint hint={typist.hint} onLayout={onLayout} />
           <Guide
-            next={text[typist.run.typed.length]}
+            next={typist.run.text[typist.run.typed.length]}
             layout={layout}
             colour={colour}
             learned={learned}

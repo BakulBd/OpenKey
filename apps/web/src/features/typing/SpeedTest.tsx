@@ -252,7 +252,12 @@ function Test({
           )}
         </div>
         {/* Keeps the keys that are still coming, and takes Enter. */}
-        <textarea {...typist.field} className="visually-hidden" aria-label={t('typing.field')} />
+        <textarea
+          {...typist.field}
+          tabIndex={-1}
+          className="visually-hidden"
+          aria-label={t('typing.field')}
+        />
       </section>
     );
   }

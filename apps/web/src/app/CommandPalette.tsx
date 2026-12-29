@@ -52,7 +52,7 @@ export function CommandPalette({
     const caps = kb.device?.caps ?? null;
     const list: Command[] = [];
     // A keyboard nothing can be changed on is easily swapped for its wired connection.
-    if (!kb.session || kb.session.kind === 'unknown')
+    if (kb.support.available && (!kb.session || kb.session.kind === 'unknown'))
       list.push({
         id: 'connect',
         label: t(kb.session ? 'connect.another' : 'action.connect'),
@@ -68,13 +68,14 @@ export function CommandPalette({
         keywords: 'demo try simulate',
         run: done(() => void kb.connectDemo()),
       });
-      list.push({
-        id: 'inspect',
-        label: t('action.inspect'),
-        icon: 'lab',
-        keywords: 'inspect unknown device diagnostics',
-        run: done(() => void kb.inspect()),
-      });
+      if (kb.support.available)
+        list.push({
+          id: 'inspect',
+          label: t('action.inspect'),
+          icon: 'lab',
+          keywords: 'inspect unknown device diagnostics',
+          run: done(() => void kb.inspect()),
+        });
     } else {
       list.push({
         id: 'disconnect',
@@ -182,6 +183,7 @@ export function CommandPalette({
             aria-controls="palette-list"
             aria-activedescendant={selected ? `pc-${selected.id}` : undefined}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 setSel((s) => Math.max(0, Math.min(results.length - 1, s + 1)));

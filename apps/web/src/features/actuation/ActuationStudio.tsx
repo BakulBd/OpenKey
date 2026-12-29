@@ -1,5 +1,5 @@
 import { useEditorRead } from '../shared/useEditorRead.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { travelScale } from '@openkey/core';
 import type { KeyTravel, KeyboardLayout, Transaction } from '@openkey/core';
 import type { hmk, via } from '@openkey/protocols';
@@ -12,14 +12,16 @@ import { ChangeBar, useChangeTracking } from '../../components/ChangeBar.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
 import { KeyPairs, hasKeyPairs } from '../shared/KeyPairs.js';
 import { PressDemo } from './PressDemo.js';
+import {
+  checkProfile,
+  deadzonesChanged,
+  deadzoneTransaction,
+  profileTarget,
+  readLatest,
+} from './profile.js';
+import type { GlobalDeadzoneConfig } from './profile.js';
 
 type Actuation = hmk.HmkActuation & { locked?: boolean };
-
-interface GlobalDeadzoneConfig {
-  globalTouchTravelMm: number;
-  pressDeadMm: number;
-  releaseDeadMm: number;
-}
 
 interface ActuationHost {
   readonly analogProfile?: number;
@@ -63,6 +65,7 @@ function distanceScale(host: ActuationHost | undefined, switchMm: number) {
     return {
       min: he.min,
       max: he.max,
+      rtMin: 1,
       rtMax: 39,
       /** The keyboard names its own distances, so there is no switch type to choose. */
       exact: true,
@@ -79,6 +82,7 @@ function distanceScale(host: ActuationHost | undefined, switchMm: number) {
   return {
     min: 1,
     max: 255,
+    rtMin: 1,
     rtMax: 128,
     exact: false,
     toStep: plain,
@@ -150,6 +154,9 @@ export default function ActuationStudio() {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [switchProfileId, setSwitchProfileId] = useState('standard');
   const [globalDb, setGlobalDb] = useState<GlobalDeadzoneConfig | null>(null);
+  const [savedDb, setSavedDb] = useState<GlobalDeadzoneConfig | null>(null);
+  const [dbFailed, setDbFailed] = useState(false);
+  const importId = useRef(0);
   const [testerActive, setTesterActive] = useState(false);
   const [lastTap, setLastTap] = useState<{ key: string; holdMs: number; downAt: number } | null>(
     null,
@@ -160,8 +167,9 @@ export default function ActuationStudio() {
   const scale = distanceScale(host, profile.maxMm);
   const { toStep, fromStep, mm } = scale;
   const snap = (v: number) => fromStep(Math.max(scale.min, Math.min(scale.max, toStep(v))));
-  /** A Rapid Trigger distance may be a single step; 0 means off. */
-  const rtSnap = (v: number) => v && fromStep(Math.max(1, Math.min(scale.rtMax, toStep(v))));
+  /** 0 means Rapid Trigger is off. */
+  const rtSnap = (v: number) =>
+    v && fromStep(Math.max(scale.rtMin, Math.min(scale.rtMax, toStep(v))));
 
   const pending = useEditorRead(
     t('act.read'),
@@ -173,13 +181,25 @@ export default function ActuationStudio() {
     !host?.getActuations || !!applied,
   );
   useEffect(() => {
-    if (!host) return;
-    if (host.getGlobalDb) {
-      void host
-        .getGlobalDb()
-        .then((db) => setGlobalDb(db))
-        .catch(() => undefined);
-    }
+    setSavedDb(null);
+    setGlobalDb(null);
+    setDbFailed(false);
+    // Some keyboards of a family have no deadzone setting; their range says so.
+    if (!host?.getGlobalDb || ('deadZoneRangeMm' in host && !host.deadZoneRangeMm)) return;
+    let active = true;
+    void host
+      .getGlobalDb()
+      .then((db) => {
+        if (!active) return;
+        setSavedDb(db);
+        setGlobalDb(db);
+      })
+      .catch(() => {
+        if (active) setDbFailed(true);
+      });
+    return () => {
+      active = false;
+    };
   }, [host]);
 
   // Live sensitivity / tap-duration tester (100% local, zero network).
@@ -210,7 +230,9 @@ export default function ActuationStudio() {
 
   const deadZone = host?.deadZoneRangeMm ?? { min: 0.05, max: 1 };
   const changed = values && applied ? values.filter((v, i) => !same(v, applied[i])).length : 0;
-  const track = useChangeTracking('actuation', ['actuation', 'rapidTrigger'], changed);
+  const dbChanged = !!globalDb && !!savedDb && deadzonesChanged(globalDb, savedDb);
+  const count = changed + Number(dbChanged);
+  const track = useChangeTracking('actuation', ['actuation', 'rapidTrigger'], count);
   if (!device || !host?.getActuations) return null;
   if (!values || !applied || !layout) return pending;
   const picked = [...selected];
@@ -248,7 +270,31 @@ export default function ActuationStudio() {
     };
     const r = await apply('actuation', tx, applied, values);
     track.record(r);
-    if (r && (r.outcome === 'VERIFIED' || r.outcome === 'SENT_UNVERIFIED')) setApplied(values);
+    const done = r?.outcome === 'VERIFIED' || r?.outcome === 'SENT_UNVERIFIED';
+    if (done) setApplied(values);
+    return done;
+  };
+
+  const policy = gate('actuation').decision;
+  const writeDb = async () => {
+    if (!globalDb || !host.getGlobalDb || !host.setGlobalDb) return;
+    const result = await apply(
+      'actuation',
+      deadzoneTransaction(
+        t('act.dead.apply'),
+        () => host.getGlobalDb!(),
+        (next) => host.setGlobalDb!(next),
+      ),
+      undefined,
+      { ...globalDb },
+    );
+    track.record(result);
+    if (result?.outcome === 'VERIFIED') setSavedDb(globalDb);
+  };
+
+  const writeAll = async () => {
+    if (changed && !(await write())) return;
+    if (dbChanged) await writeDb();
   };
 
   /** A pair gives its second key the first one's distances: read them again, and keep other edits. */
@@ -259,11 +305,11 @@ export default function ActuationStudio() {
     setValues((v) => fresh.map((f, i) => (v?.[i] && !same(v[i], applied[i]) ? v[i] : f)));
   };
 
+  const target = profileTarget(device.info, host.analogProfile);
   const exportProfile = () => {
     const payload = JSON.stringify(
       {
-        schema: 'openkey-actuation-v1',
-        ...(he ? { model: device.info.profileId, analogProfile: host.analogProfile } : {}),
+        ...target,
         switchProfile: profile.id,
         globalDeadzone: globalDb,
         actuations: values,
@@ -281,11 +327,14 @@ export default function ActuationStudio() {
   };
 
   const importProfile = (file: File) => {
-    void file.text().then((txt) => {
-      try {
+    void readLatest(
+      file,
+      importId,
+      (txt) => {
         const parsed = JSON.parse(txt) as {
           schema?: string;
           model?: string;
+          keyboard?: string;
           analogProfile?: number;
           actuations?: Actuation[];
           globalDeadzone?: GlobalDeadzoneConfig | null;
@@ -298,23 +347,31 @@ export default function ActuationStudio() {
           });
           return;
         }
-        if (he || parsed.analogProfile !== undefined) {
-          if (
-            parsed.schema !== 'openkey-actuation-v1' ||
-            !he ||
-            parsed.model !== device.info.profileId ||
-            parsed.analogProfile !== host.analogProfile
-          )
-            throw new Error('Profile mismatch');
-        }
+        // Both protocols store deadzones below the slider minimum.
+        const { protocolId } = device.driver;
+        const bounds =
+          host.deadZoneRangeMm ??
+          (protocolId === 'sparklink'
+            ? { min: 0, max: 1 }
+            : protocolId === 'wuque'
+              ? { min: 0, max: host.travelMm?.full ?? 1 }
+              : deadZone);
+        checkProfile(parsed, target, bounds);
         const deadzone = parsed.globalDeadzone;
-        if (deadzone && ![deadzone.pressDeadMm, deadzone.releaseDeadMm].every(Number.isFinite))
-          throw new Error('Invalid deadzones');
+        if (deadzone && (!globalDb || !savedDb || !host.setGlobalDb)) {
+          const waiting = !dbFailed && host.getGlobalDb && host.setGlobalDb;
+          notify({
+            kind: 'error',
+            title: t(waiting ? 'act.dead.pending' : 'act.dead.failed'),
+          });
+          return;
+        }
+        const slots = new Set(layout.keys.map((k) => k.slot));
         // Built on the keyboard's own entries, so a file with another key order is not a change.
         setValues(
           parsed.actuations.map((a, i) => {
             const now = applied[i]!;
-            if (now.locked) return now;
+            if (!slots.has(i) || now.locked) return now;
             if (!isActuation(a) || (he && !he.valid(a))) throw new Error('Invalid settings');
             const own = scale.exact && !he;
             return {
@@ -327,15 +384,19 @@ export default function ActuationStudio() {
           }),
         );
         if (!scale.exact && parsed.switchProfile) setSwitchProfileId(parsed.switchProfile);
-        if (deadzone && globalDb) setGlobalDb(deadzone);
+        if (deadzone && globalDb)
+          setGlobalDb({
+            ...globalDb,
+            pressDeadMm: deadzone.pressDeadMm,
+            releaseDeadMm: deadzone.releaseDeadMm,
+          });
         notify({
           kind: 'ok',
           title: t('act.import.done'),
         });
-      } catch {
-        notify({ kind: 'error', title: t('act.import.failed') });
-      }
-    });
+      },
+      () => notify({ kind: 'error', title: t('act.import.failed') }),
+    );
   };
 
   return (
@@ -345,6 +406,7 @@ export default function ActuationStudio() {
         <SourceNote source="device" />
         <WriteGateNote gate={gate('actuation')} />
       </div>
+      {dbFailed && <p role="alert">{t('act.dead.failed')}</p>}
       <Card
         title={t('act.keys')}
         actions={
@@ -515,7 +577,7 @@ export default function ActuationStudio() {
               >
                 <input
                   type="range"
-                  min={scale.exact ? 1 : 0}
+                  min={scale.exact ? scale.rtMin : 0}
                   max={scale.rtMax}
                   value={toStep(first.rtUp)}
                   onChange={(e) => update({ rtUp: fromStep(Number(e.target.value)) })}
@@ -560,25 +622,6 @@ export default function ActuationStudio() {
               />
             </Field>
           </div>
-          <button
-            type="button"
-            className="btn small"
-            onClick={() =>
-              void apply(
-                'actuation',
-                {
-                  label: t('act.dead.apply'),
-                  acknowledged: true,
-                  apply: (next: GlobalDeadzoneConfig) => host.setGlobalDb!(next),
-                  readbackFromDevice: () => host.getGlobalDb!(),
-                },
-                undefined,
-                globalDb,
-              )
-            }
-          >
-            {t('act.dead.apply')}
-          </button>
         </Card>
       )}
       {hasKeyPairs(device.driver) && (
@@ -612,15 +655,17 @@ export default function ActuationStudio() {
       )}
       <ChangeBar
         status={track.status}
-        count={changed}
+        count={count}
         verifies
-        canApply={gate('actuation').decision.kind !== 'blocked'}
+        canApply={policy.kind !== 'blocked'}
+        blockedReason={policy.kind === 'blocked' ? policy.reason : undefined}
         busy={track.busy}
         onDiscard={() => {
           setValues(applied);
+          setGlobalDb(savedDb);
           track.discarded();
         }}
-        onApply={() => void write()}
+        onApply={() => void writeAll()}
         applyLabel={t('common.apply')}
       />
     </div>

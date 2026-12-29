@@ -328,6 +328,7 @@ export function groupHidDevices(devices: HIDDevice[]): HidDeviceGroup[] {
       },
       interfaces,
       backend: 'webhid' as const,
+      hasDevice: (device: HIDDevice) => list.includes(device),
       transportHint: transportHintFromIdentity(
         first.vendorId,
         first.productId,

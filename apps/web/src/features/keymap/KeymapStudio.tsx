@@ -40,6 +40,7 @@ import { WriteGateNote } from '../shared/WriteGateNote.js';
 import { KeyPairs, hasKeyPairs } from '../shared/KeyPairs.js';
 import { KEYCODE_EVENT } from '../../app/CommandPalette.js';
 import { href } from '../../app/router.js';
+import { afterWrite, layerRevision } from './layer.js';
 
 type Slots = Record<number, KeyAction>;
 const DEFAULT: KeyAction = { kind: 'default' };
@@ -66,6 +67,7 @@ export default function KeymapStudio() {
   const t = useT();
   const { device, apply, gate, read } = useKeyboard();
   const [layer, setLayer] = useState<LayerId>(() => device?.driver.initialLayer ?? 'base');
+  const [shape, setShape] = useState(device?.driver.keyShape);
   const [histories, setHistories] = useState<Partial<Record<LayerId, History<Slots>>>>({});
   /** What untouched keys do, where the keyboard says so (its Fn functions). */
   const [factory, setFactory] = useState<Partial<Record<LayerId, Slots>>>({});
@@ -97,7 +99,7 @@ export default function KeymapStudio() {
       setHistories((x) => ({ ...x, [layer]: createHistory<Slots>({ ...s.slots }) }));
     },
     !!h || waiting,
-    layer,
+    layerRevision(layer, shape),
   );
 
   // A keycode picked in the command palette fills the search box.
@@ -237,7 +239,8 @@ export default function KeymapStudio() {
     };
     const r = await apply(feature(layer), tx, h.applied, h.present);
     track.record(r);
-    if (r && (r.outcome === 'VERIFIED' || r.outcome === 'SENT_UNVERIFIED')) setH(markApplied(h));
+    if (r && (r.outcome === 'VERIFIED' || r.outcome === 'SENT_UNVERIFIED'))
+      setHistories((all) => (all[layer] ? { ...all, [layer]: afterWrite(all[layer], h) } : all));
   };
 
   /** A key pair is stored in the key map: read it again, and keep edits made in the meantime. */
@@ -271,6 +274,7 @@ export default function KeymapStudio() {
   /** Nothing is sent: OpenKey remembers the shape and reads the keys again. */
   const changeShape = async (id: string) => {
     await device.driver.setKeyShape?.(id);
+    setShape(id);
     setSelected(null);
     setFactory({});
     setHistories({});
@@ -342,7 +346,7 @@ export default function KeymapStudio() {
               <select
                 value={device.driver.keyShape}
                 // The other shape numbers some keys differently: apply or undo edits first.
-                disabled={totalPending > 0}
+                disabled={totalPending > 0 || track.busy}
                 onChange={(e) => void changeShape(e.target.value)}
               >
                 {shapes.map((s) => (

@@ -98,7 +98,7 @@ const EDITORS: readonly Group[] = [
     marks: '◐●◐◐◐◐',
   },
   {
-    keyboards: '**MCHOSE** Ace 68 Air III, Ace 68 V2 III, Mix 87 III',
+    keyboards: '**MCHOSE** Ace 60, Ace 68, Ace 75, Jet 75, Mix 87, G75 V2, K99 V3 and more',
     count: brand('MCHOSE'),
     marks: '●●●●●·',
   },
@@ -108,8 +108,8 @@ const EDITORS: readonly Group[] = [
     marks: '●●·●●·',
   },
   {
-    keyboards: '**HHKB** Studio',
-    count: brand('HHKB'),
+    keyboards: '**HHKB** Studio, Professional Hybrid; Realforce RC1',
+    count: brand('HHKB', 'Realforce'),
     marks: '●·····',
   },
   {
@@ -117,6 +117,17 @@ const EDITORS: readonly Group[] = [
       '**Redragon K617**, K614, K618, K530 Pro, K633, K641, K652 Pro, KS82-B; Machenike K500',
     count: '1',
     marks: '·●●···',
+  },
+  {
+    keyboards: '**G-COME** Raven68 HE, Raven61 HE, ABT68',
+    count: (e) => e.family === 'raven68',
+    marks: '●●●●●·',
+  },
+  {
+    keyboards:
+      '**Everglide** AE64 Max, AE64 Pro; **Wuque Studio** BABAO60 HE, BABAO80 HE, ZOOM TIGA HE',
+    count: (e) => e.family === 'wuque',
+    marks: '●●··●·',
   },
   {
     keyboards: '**ENDORFY** Thock, Thock Wireless, Thock V2, Omnis, Celeris; SPC Gear GK630K',
@@ -162,6 +173,7 @@ const LIGHTING: readonly [string, ...string[]][] = [
     'BYGG',
   ],
   ['HyperX'],
+  ['Kreo'],
   ['Fnatic'],
   ['Mountain'],
   ['Ducky'],

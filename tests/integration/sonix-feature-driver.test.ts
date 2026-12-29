@@ -118,6 +118,24 @@ describe('sonix-feature driver against the firmware simulator', () => {
     expect((await driver.getTftStatus()).lastUpload?.frames).toBe(1);
   });
 
+  it.each([
+    ['AK820 MAX', undefined],
+    ['AK820 Pro still', { vendorId: 0x0c45, productId: 0x8009, productName: 'AK820' }],
+  ])('saves nothing when Cancel is pressed during the last part (%s)', async (_name, identity) => {
+    const { driver, sim } = await setup(identity);
+    const frame = prepareFrame(pattern('blue', 128, 128), await driver.getTftInfo());
+    const stop = new AbortController();
+    const saves = sim.state.saves;
+    await expect(
+      driver.uploadTftImage(frame, (p) => p.sent === p.total && stop.abort(), {
+        signal: stop.signal,
+      }),
+    ).rejects.toThrow(/cancelled/);
+    expect(sim.state.saves).toBe(saves);
+    expect(featureSets(sim).at(-1)).toEqual([0x04, 0x72]);
+    expect((await driver.getTftStatus()).lastUpload).toBeUndefined();
+  });
+
   it('frames AK820 Pro uploads as Pro firmware takes them (stills raw, animations sub 03)', async () => {
     const pro = { vendorId: 0x0c45, productId: 0x8009, productName: 'AK820' };
     const still = await setup(pro);

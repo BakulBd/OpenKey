@@ -57,6 +57,7 @@ export function validateMacro(m: Macro, limits: MacroLimits): string[] {
   if (m.index < 0 || m.index >= limits.slots)
     problems.push(`slot ${m.index} outside 0..${limits.slots - 1}`);
   const held = new Map<string, number>();
+  const unmatched = new Set<string>();
   for (const e of m.events) {
     if (e.type === 'delay') {
       if (e.ms < limits.minDelayMs || e.ms > limits.maxDelayMs) {
@@ -65,8 +66,11 @@ export function validateMacro(m: Macro, limits: MacroLimits): string[] {
       continue;
     }
     const k = e.type === 'key' ? `k${e.usage}` : `m${e.button}`;
-    held.set(k, (held.get(k) ?? 0) + (e.down ? 1 : -1));
+    const count = held.get(k) ?? 0;
+    if (!e.down && count === 0) unmatched.add(k);
+    else held.set(k, count + (e.down ? 1 : -1));
   }
-  for (const [k, n] of held) if (n !== 0) problems.push(`unbalanced press/release for ${k}`);
+  for (const [k, n] of held) if (n !== 0) unmatched.add(k);
+  for (const k of unmatched) problems.push(`unbalanced press/release for ${k}`);
   return problems;
 }

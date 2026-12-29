@@ -119,6 +119,13 @@ describe('SEO, Open Graph & Programmatic Static Pages', () => {
       expect(desc, page.fileName).toBeTruthy();
       expect(canonical, page.fileName).toMatch(new RegExp(`^${SITE}/`));
       expect(titles.has(title!), `duplicate title: ${title}`).toBe(false);
+      // A renamed page names the page it leads to, which must exist.
+      const target = page.source.match(/http-equiv="refresh" content="0; url=\/([^"]+)"/)?.[1];
+      if (target) {
+        expect(canonical).toBe(`${SITE}/${target}`);
+        expect(byName.has(`${target}index.html`), target).toBe(true);
+        continue;
+      }
       expect(canonicals.has(canonical!), `duplicate canonical: ${canonical}`).toBe(false);
       titles.add(title!);
       canonicals.add(canonical!);

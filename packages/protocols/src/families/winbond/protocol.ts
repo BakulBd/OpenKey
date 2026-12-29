@@ -93,6 +93,8 @@ export const USAGE_PAGE = 0xff1b;
 export const USAGE = 0x91;
 export const REPORT_ID = 0x01;
 export const REPORT_BYTES = 63;
+/** The status is the longest one read, up to byte 22. */
+const SHORTEST_REPLY = 23;
 export const LIGHTING_HEADER = [0x07, 0x00, 0x00, 0x00, 0x0e] as const;
 export const DEVICE_INFO_CMD = 0x0d;
 /** How the AK820 MAX by NACODEX names itself in the answer to 0D. */
@@ -913,7 +915,7 @@ export class WinbondDriver extends BaseKeyboardDriver implements DiagnosticsDriv
   private query(command: number, sub: number, what: string): Promise<Uint8Array> {
     const p = new Uint8Array(REPORT_BYTES);
     p.set([command, sub]);
-    return this.ask(p, (r) => r[0] === command, what);
+    return this.ask(p, (r) => r[0] === command && r.length >= SHORTEST_REPLY, what);
   }
 
   private async readStatus(): Promise<NacodexStatus> {

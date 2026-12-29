@@ -46,6 +46,7 @@ export function CableSteps({
           <button
             type="button"
             className="btn primary"
+            aria-label={t('connect.openNamed', { name: d.productName || t('dev.unnamed') })}
             disabled={busy}
             onClick={() => void openAuthorized(d.key)}
           >

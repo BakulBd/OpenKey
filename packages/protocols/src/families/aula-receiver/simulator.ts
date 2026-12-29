@@ -179,14 +179,14 @@ export class AulaReceiverSimulator {
     );
   }
 
-  private emitPages(ctx: MockContext, cmd: number, data: Uint8Array, sub = 0): void {
+  protected emitPages(ctx: MockContext, cmd: number, data: Uint8Array, sub = 0): void {
     const total = Math.ceil(data.length / 14);
     for (let i = 0; i < total; i++) {
       ctx.emitInput(buildReplyFrame(cmd, total, i, data.subarray(i * 14, i * 14 + 14), sub));
     }
   }
 
-  private on(d: Uint8Array, ctx: MockContext): void {
+  protected on(d: Uint8Array, ctx: MockContext): void {
     const cmd = d[0]!;
     this.sent.push(cmd);
     if (this.noise) ctx.emitInput(Uint8Array.of(0xe9, 0x00));
@@ -210,6 +210,58 @@ export class AulaReceiverSimulator {
     else if (cmd === Cmd.KEYMAP_PAGE) {
       const sub = (d[3]! >> 4) & 0x0f;
       this.emitPages(ctx, Cmd.KEYMAP_PAGE, this.state.keymaps[sub === 1 ? 1 : 0], sub);
+    }
+  }
+}
+
+/** Simulated settings are staged until the K686 save request arrives. */
+export class K686Simulator extends AulaReceiverSimulator {
+  readonly packets: Uint8Array[] = [];
+  silent = false;
+  badIdentity = false;
+  missingEchoes = 0;
+  corruptSave = false;
+  /** The next settings answer loses its first part. Then this runs. */
+  afterLoss: (() => void) | null = null;
+  private pending = new Uint8Array(128);
+
+  constructor() {
+    const page = new Uint8Array(128);
+    page[10] = 2;
+    page.set([3, 0x25], 60);
+    page.set([0x5a, 0xa5], 126);
+    super(Uint8Array.of(3, 0, 0, 0, 1, 0x20), page, false);
+  }
+
+  protected override on(d: Uint8Array, ctx: MockContext): void {
+    this.packets.push(d.slice());
+    const cmd = d[0]!;
+    this.sent.push(cmd);
+    if (this.silent) return;
+    if (cmd === Cmd.IDENTITY) {
+      const data = new Uint8Array(this.badIdentity ? 6 : 10);
+      data.set(this.modelCode);
+      ctx.emitInput(buildReplyFrame(cmd, 1, 0, data));
+    } else if (cmd === Cmd.LED_PAGE && this.afterLoss) {
+      const lossy: MockContext = {
+        ...ctx,
+        emitInput: (p) => {
+          if (p[2] !== 0) ctx.emitInput(p);
+        },
+      };
+      this.emitPages(lossy, cmd, this.state.page);
+      this.afterLoss();
+      this.afterLoss = null;
+    } else if (cmd === Cmd.LED_PAGE) {
+      this.emitPages(ctx, cmd, this.state.page);
+    } else if (cmd === Cmd.SET_LED) {
+      this.pending.set(d.subarray(4, 4 + d[3]!), d[2]! * 14);
+      if (this.missingEchoes > 0) this.missingEchoes--;
+      else ctx.emitInput(d.slice());
+    } else if (cmd === 0x0a && d[3] === 4 && d[4] === 7) {
+      this.state.page = this.pending.slice();
+      if (this.corruptSave) this.state.page[0] = this.state.page[0]! ^ 1;
+      ctx.emitInput(buildReplyFrame(cmd, 1, 0, Uint8Array.of(0)));
     }
   }
 }

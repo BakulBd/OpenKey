@@ -2072,7 +2072,7 @@ section(async () => {
   await page.getByText('AK820 MAX is plugged in and ready.').waitFor();
   const early = await page.evaluate(() => window.__hidSends.length);
   if (early) failures.push(`cable guide sent ${early} report(s) before the keyboard was opened`);
-  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await page.getByRole('button', { name: 'Open AK820 MAX', exact: true }).click();
   await page.locator('.statusbar').getByText('Connected · verified on this model').waitFor();
   results.push('Bluetooth to cable: guide, same entry, on its way, plugged in, opened: ok');
   await ctx.close();

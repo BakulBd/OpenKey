@@ -74,6 +74,8 @@ export interface HidTransport {
 
 /** A device group that can open transports for its interfaces. */
 export interface HidDeviceGroup extends HidDeviceGroupInfo {
+  /** WebHID disconnect events refer to individual browser device handles. */
+  hasDevice?(device: HIDDevice): boolean;
   openInterface(iface: HidInterfaceInfo): Promise<HidTransport>;
 }
 

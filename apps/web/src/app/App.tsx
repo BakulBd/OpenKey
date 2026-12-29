@@ -144,6 +144,8 @@ function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // The key tester takes every key, and an input method takes Escape and Enter for itself.
+      if (e.defaultPrevented || e.isComposing) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPaletteOpen((o) => !o);

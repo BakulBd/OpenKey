@@ -68,14 +68,20 @@ function LinuxSteps({ device, onRetry }: { device?: SetupDevice; onRetry?: () =>
             <a className="btn small" href={INSTALLER_URL} download="install-openkey-udev.sh">
               <Icon name="backup" /> {t('setup.linux.installer')}
             </a>
-            <a className="btn small ghost" href={RULE_URL} download="70-openkey.rules">
-              {t('setup.linux.rule')}
-            </a>
+            {listed && (
+              <a className="btn small ghost" href={RULE_URL} download="70-openkey.rules">
+                {t('setup.linux.rule')}
+              </a>
+            )}
           </div>
           <p>{t('setup.linux.step1Note')}</p>
           <CopyLine text={`sudo sh ~/Downloads/install-openkey-udev.sh${extra}`} />
-          <p>{t('setup.linux.byHand')}</p>
-          <CopyLine text={MANUAL_CMD} />
+          {listed && (
+            <>
+              <p>{t('setup.linux.byHand')}</p>
+              <CopyLine text={MANUAL_CMD} />
+            </>
+          )}
         </details>
       </li>
       <li>

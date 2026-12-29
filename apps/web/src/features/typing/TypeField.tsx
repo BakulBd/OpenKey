@@ -39,7 +39,7 @@ export function TypeField({ typist, lines }: { typist: Typist; lines?: number })
   return (
     <div className={`type-field ${focused ? 'is-focused' : ''}`}>
       <p className="visually-hidden" id={id}>
-        {run.text}
+        {run.text.join('')}
       </p>
       <p
         className="type-text"
@@ -56,7 +56,7 @@ export function TypeField({ typist, lines }: { typist: Typist; lines?: number })
         <span ref={cursor} className={`type-next ${run.strict && wrong ? 'is-missed' : ''}`}>
           {run.text[at]}
         </span>
-        {run.text.slice(at + 1)}
+        {run.text.slice(at + 1).join('')}
       </p>
       <textarea
         {...typist.field}

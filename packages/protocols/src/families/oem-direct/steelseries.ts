@@ -16,7 +16,11 @@ import type {
   ProtocolDefinition,
 } from '../../registry.js';
 import { ADAPTER_API_VERSION } from '../../registry.js';
+import { Mutex } from '../common/mutex.js';
 import { DirectLightingDriver } from '../common/direct-lighting.js';
+import { ApexAnalog, ANALOG_SOURCE, apexTravel } from './steelseries-analog.js';
+import type { ApexActuation } from './steelseries-analog.js';
+import type { DriverOptions } from '../../registry.js';
 import type { DirectSpec } from '../common/direct-lighting.js';
 
 /**
@@ -48,6 +52,8 @@ const MODELS: readonly Model[] = [
   { pid: 0x1618, name: 'Apex 7 TKL', gen: 1 },
   { pid: 0x1634, name: 'Apex 9 TKL', gen: 2, byFirmware: true, frame: 512 },
   { pid: 0x1620, name: 'Apex 9 Mini', gen: 2, byFirmware: true, frame: 512 },
+  { pid: 0x161e, name: 'Apex Pro Mini (wired)', gen: 2 },
+  { pid: 0x1626, name: 'Apex Pro Mini', gen: 2 },
   { pid: 0x1610, name: 'Apex Pro', gen: 1 },
   { pid: 0x1614, name: 'Apex Pro TKL', gen: 1, byFirmware: true },
   { pid: 0x1628, name: 'Apex Pro TKL (2023)', gen: 2 },
@@ -96,7 +102,39 @@ export function parseFirmware(r: Uint8Array): string | null {
   return m ? `${m[1]}.${m[2]}.${m[3]}` : null;
 }
 
+const MINI_SOURCE = 'OpenKeyboard and SignalRGB Apex Pro Mini';
+const mini = (pid: number) => pid === 0x161e || pid === 0x1626;
+const tkl = (pid: number) => pid === 0x1628 || pid === 0x1642;
+
+// SignalRGB includes two ISO positions ahead of the ANSI keys.
+const compact = ansiKeys('60', 'fn');
+const miniKeys = [0x64, 0x32, ...compact.slice(0, -3).map((k) => k.usage), 0xe7, 0xf0, 0xe4];
+const miniLeds = ['', '', ...compact.slice(0, -3).map((k) => k.name), 'Fn', 'Menu', 'RCtrl'];
+const tklKeys = [
+  ...KEYS.filter((u) => u <= 0x52 && ![0x28, 0x31, 0x46, 0x47, 0x48].includes(u)),
+  0x64,
+  0xe0,
+  0xe1,
+  0xe2,
+  0xe3,
+  0xe4,
+  0xe5,
+  0xe7,
+  0xf0,
+  0x28,
+  0x31,
+  0xe6,
+];
+
+function version(m: Model, r: Uint8Array): string | null {
+  if (!mini(m.pid) && m.frame !== 644) return parseFirmware(r);
+  if (r.length !== 64 || r[0] !== Cmd.FIRMWARE || (m.frame === 644 && r[1] !== 0)) return null;
+  const start = r[1] === 0 ? 2 : 1;
+  return /^(\d+\.\d+\.\d+)\b/.exec(String.fromCharCode(...r.subarray(start)))?.[1] ?? null;
+}
+
 async function command(t: HidTransport, cmd: number, reply: boolean): Promise<Uint8Array | null> {
+  if (!Object.values<number>(Cmd).includes(cmd)) throw new Error('Unknown Apex command.');
   t.drainInput();
   const p = new Uint8Array(64);
   p[0] = cmd;
@@ -110,6 +148,50 @@ async function command(t: HidTransport, cmd: number, reply: boolean): Promise<Ui
 export class SteelSeriesApexDriver extends DirectLightingDriver {
   firmware: string | null = null;
   gen: 1 | 2 | 3 = 1;
+  private readonly io = new Mutex();
+  private epoch = 0;
+  private opening = false;
+  private session: ApexAnalog | undefined;
+
+  get analog() {
+    return this.session?.available ? this.session : undefined;
+  }
+
+  override getLayout() {
+    const layout = super.getLayout();
+    if (!this.analog) return layout;
+    // The editor indexes switches by slot. Keep light in its separate wire order.
+    return { ...layout, keys: layout.keys.map((key, slot) => ({ ...key, slot })) };
+  }
+
+  private switchUsages() {
+    return this.getLayout().keys.map(({ usage }) => {
+      if (usage === 0) return 0xf0;
+      if (this.model.pid === 0x161e) {
+        if (usage === 0x31) return 0x32;
+        if (usage === 0x65) return 0xe7;
+      }
+      return usage;
+    });
+  }
+
+  get travelMm() {
+    return this.analog ? apexTravel : undefined;
+  }
+
+  get getActuations() {
+    const session = this.analog;
+    if (session) return () => session.readPoints(this.switchUsages());
+    return undefined;
+  }
+
+  get setActuations() {
+    const session = this.analog;
+    if (session)
+      return (changes: Record<number, ApexActuation>) =>
+        session.writePoints(this.switchUsages(), changes);
+    return undefined;
+  }
 
   constructor(
     group: HidDeviceGroup,
@@ -117,34 +199,83 @@ export class SteelSeriesApexDriver extends DirectLightingDriver {
     readonly model: Model,
     spec: DirectSpec,
     opts: ConstructorParameters<typeof DirectLightingDriver>[3],
+    private readonly settings?: DriverOptions,
   ) {
     super(group, iface, spec, opts);
   }
 
   override async connect(): Promise<void> {
-    await super.connect();
-    this.firmware = parseFirmware((await command(this.tr(), Cmd.FIRMWARE, true))!);
-    this.gen = generation(this.model, this.firmware);
+    const epoch = ++this.epoch;
+    this.session?.close();
+    this.session = undefined;
+    await this.io.run(async () => {
+      if (epoch !== this.epoch) return;
+      // Base connect calls this.disconnect() synchronously while we own io.
+      this.opening = true;
+      const pending = super.connect();
+      this.opening = false;
+      await pending;
+      if (epoch !== this.epoch) return;
+      const link = this.tr();
+      const reply = await command(link, Cmd.FIRMWARE, true);
+      if (epoch !== this.epoch) return;
+      this.firmware = version(this.model, reply!);
+      if (!this.firmware && (mini(this.model.pid) || this.model.frame === 644))
+        throw new Error('Invalid Apex firmware reply.');
+      this.gen = generation(this.model, this.firmware);
+      const { frame, pid } = this.model;
+      if (!this.settings || !(frame === 644 || (pid === 0x161e && frame === 512))) return;
+      const analog = await ApexAnalog.open(link, pid, this.settings, this.io).catch(
+        () => undefined,
+      );
+      if (epoch === this.epoch) this.session = analog;
+      else analog?.close();
+    });
+  }
+
+  override async disconnect(): Promise<void> {
+    if (this.opening) return super.disconnect();
+    this.epoch++;
+    this.session?.close();
+    this.session = undefined;
+    await this.io.run(() => super.disconnect());
+  }
+
+  override setPerKeyRgb(colors: Parameters<DirectLightingDriver['setPerKeyRgb']>[0]) {
+    return this.io.run(() => super.setPerKeyRgb(colors));
+  }
+
+  override setRgbConfig(config: Parameters<DirectLightingDriver['setRgbConfig']>[0]) {
+    return this.io.run(() => super.setRgbConfig(config));
+  }
+
+  override getCapabilities() {
+    const caps = super.getCapabilities();
+    this.analog?.describe(caps);
+    return caps;
   }
 
   protected async takeControl(): Promise<void> {
-    if (this.gen >= 3) await command(this.tr(), Cmd.INIT_GEN3, false);
+    if (this.gen >= 3 && this.model.frame !== 644) await command(this.tr(), Cmd.INIT_GEN3, false);
   }
 
   protected override async releaseControl(): Promise<void> {
-    await command(this.tr(), this.gen >= 3 ? Cmd.ONBOARD_NEW : Cmd.ONBOARD_GEN1, false);
+    const newer = this.gen >= 3 || this.model.frame === 644;
+    await command(this.tr(), newer ? Cmd.ONBOARD_NEW : Cmd.ONBOARD_GEN1, false);
   }
 
   protected async sendFrame(frame: Rgb[]): Promise<void> {
     const size = this.model.frame ?? 642;
-    const n = Math.min(KEYS.length, Math.floor((size - 2) / 4));
-    const id = this.gen === 1 ? 0x3a : this.model.wireless ? 0x61 : 0x40;
+    const keys = mini(this.model.pid) ? miniKeys : size === 644 ? tklKeys : KEYS;
+    const n = Math.min(keys.length, Math.floor((size - 2) / 4));
+    const id =
+      this.model.pid === 0x1626 ? 0x21 : this.gen === 1 ? 0x3a : this.model.wireless ? 0x61 : 0x40;
     const p = new Uint8Array(size);
     p[0] = id;
     p[1] = n;
     for (let i = 0; i < n; i++) {
       const c = frame[i] ?? { r: 0, g: 0, b: 0 };
-      p.set([KEYS[i]!, c.r, c.g, c.b], 2 + i * 4);
+      p.set([keys[i]!, c.r, c.g, c.b], 2 + i * 4);
     }
     await this.tr().sendFeatureReport(0, p);
   }
@@ -153,7 +284,24 @@ export class SteelSeriesApexDriver extends DirectLightingDriver {
 const isChannel = (c: HidCollection) =>
   c.featureReports.some((r) => r.reportId === 0 && (r.size === 642 || r.size === 512)) &&
   c.outputReports.some((r) => r.reportId === 0 && r.size === 64);
-const channel = (g: HidDeviceGroupInfo) => g.interfaces.find((i) => i.collections.some(isChannel));
+function frameSize(c: HidCollection, pid: number) {
+  if (
+    c.usagePage !== 0xffc0 ||
+    c.usage !== 1 ||
+    !c.outputReports.some((r) => r.reportId === 0 && r.size === 64)
+  )
+    return;
+  const sizes = c.featureReports.filter((r) => r.reportId === 0).map((r) => r.size);
+  if (tkl(pid) && sizes.includes(644)) return 644;
+  if (pid === 0x161e && sizes.includes(512)) return 512;
+  if (mini(pid) && sizes.includes(642)) return 642;
+}
+
+function channel(g: HidDeviceGroupInfo) {
+  const pid = g.identity.productId;
+  const exact = g.interfaces.find((i) => i.collections.some((c) => frameSize(c, pid)));
+  return exact ?? (mini(pid) ? undefined : g.interfaces.find((i) => i.collections.some(isChannel)));
+}
 const REF = 'OpenRGB Controllers/SteelSeriesController (GPL-2.0; facts only)';
 
 export const steelSeriesProtocol: ProtocolDefinition = {
@@ -166,13 +314,15 @@ export const steelSeriesProtocol: ProtocolDefinition = {
     verification:
       'Implemented from OpenRGB, whose users run it on these keyboards; tested against a simulator, not yet run by OpenKey.',
     safety:
-      'Reads the firmware version first (as SteelSeries GG does), then sends only direct-lighting frames and the command that gives the lighting back to the keyboard. Actuation and profiles are never touched.',
+      'Wired Mini switch changes rewrite and verify profile 1. Lighting and TKL changes are temporary.',
     provenance: [
       { source: 'public-reverse-engineering', reference: REF, status: Evidence.INFERRED },
+      { source: 'public-reverse-engineering', reference: MINI_SOURCE, status: Evidence.INFERRED },
+      { source: 'public-reverse-engineering', reference: ANALOG_SOURCE, status: Evidence.INFERRED },
     ],
     license: 'MIT',
     limitations: [
-      'Lighting only (direct mode); actuation, Rapid Trigger, OLED and profiles stay in SteelSeries GG.',
+      'Switch controls need a valid first profile. TKL support is untested on hardware.',
       'Colours are not stored and cannot be read back; OpenKey shows what it last sent.',
     ],
     fixtures: [],
@@ -184,8 +334,8 @@ export const steelSeriesProtocol: ProtocolDefinition = {
   supportedDevices: MODELS.map((m) => `SteelSeries ${m.name}`).join(', '),
   supportedFirmware: 'Apex firmware generations 1–3',
   requiredUsagePages: [],
-  requiredReports: ['output id 0 64B + feature id 0 642/512B'],
-  evidence: [REF],
+  requiredReports: ['output id 0 64B + feature id 0 644/642/512B'],
+  evidence: [REF, MINI_SOURCE, ANALOG_SOURCE],
   probePlan: {
     operations: [
       {
@@ -231,7 +381,7 @@ export const steelSeriesProtocol: ProtocolDefinition = {
         applicable: false,
         score: 0,
         reasons: [m.name],
-        rejections: ['no lighting channel (64-byte output + 642/512-byte feature report)'],
+        rejections: ['no lighting channel (64-byte output + 644/642/512-byte feature report)'],
       };
     return {
       applicable: true,
@@ -252,7 +402,8 @@ export const steelSeriesProtocol: ProtocolDefinition = {
         facts: {},
       };
     const r = await command(await ctx.open(ch), Cmd.FIRMWARE, true).catch(() => null);
-    const fw = r ? parseFirmware(r) : null;
+    const size = ch.collections.map((c) => frameSize(c, m.pid)).find(Boolean);
+    const fw = r ? version(size ? { ...m, frame: size } : m, r) : null;
     const ok = !!fw;
     return {
       status: ok ? 'pass' : 'fail',
@@ -267,25 +418,29 @@ export const steelSeriesProtocol: ProtocolDefinition = {
     const m = steelSeriesModel(group.identity.vendorId, group.identity.productId);
     const ch = channel(group);
     if (!m || !ch) throw new Error('Not a listed SteelSeries Apex');
+    const size = ch.collections.map((c) => frameSize(c, m.pid)).find(Boolean);
+    const small = mini(m.pid);
     return new SteelSeriesApexDriver(
       group,
       ch,
-      m,
+      size ? { ...m, frame: size } : m,
       {
         protocolId: STEELSERIES_PROTOCOL_ID,
         protocolName: 'SteelSeries Apex direct lighting',
         model: `SteelSeries ${m.name}`,
-        leds: LEDS,
-        size: /TKL|Mini/.test(m.name) ? 'tkl' : 'full',
+        leds: small ? miniLeds : size === 644 ? tklKeys.map((u) => BY_USAGE.get(u) ?? '') : LEDS,
+        size: small ? '60' : /TKL|Mini/.test(m.name) ? 'tkl' : 'full',
         rightMods: 'fn',
-        source: REF,
+        source: small ? MINI_SOURCE : size === 644 ? ANALOG_SOURCE : REF,
         evidence: Evidence.INFERRED,
-        canRelease: true,
+        canRelease: !small,
+        ...(small ? { solidExtras: [0, 1] } : {}),
       },
       {
         store: opts.store,
         open: async (i) => new LoggingTransport(await group.openInterface(i), opts.log),
       },
+      opts,
     );
   },
 };

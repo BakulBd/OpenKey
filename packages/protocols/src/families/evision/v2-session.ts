@@ -46,6 +46,10 @@ export interface V2Dialect {
   lenient: boolean;
   /** Value of the effect that shows the colour of each key. */
   custom: number;
+  /** Where the public notes cover only some commands, nothing else may be sent. */
+  commands?: ReadonlySet<number>;
+  /** Read all lighting settings and key colours back, not only the effect. */
+  exact?: boolean;
 }
 export const CLASSIC: V2Dialect = { chunk: 56, lenient: false, custom: 0x14 };
 
@@ -82,7 +86,9 @@ export class V2Session {
     size: number,
     data: ArrayLike<number> = [],
   ): Promise<Uint8Array> {
-    const { lenient } = this.dialect;
+    const { lenient, commands } = this.dialect;
+    if (commands && !commands.has(cmd))
+      throw new ProtocolError(`Command ${cmd} is not known for this keyboard.`);
     const request = frame(cmd, size, offset, data);
     const same = lenient ? [2] : [0, 1, 2, 4, 5];
     for (let busy = 0; ; busy++) {
@@ -271,8 +277,9 @@ export class V2Session {
         const profile = await this.profile(true);
         const at = profile * PROFILE_BYTES + 1;
         const { values: mode, set, save } = await this.open(profile, MODE_BYTES);
+        let colours: Uint8Array | null = null;
         if (paint) {
-          const colours = await this.readColours(set);
+          colours = await this.readColours(set);
           paint(colours);
           await this.writeAll(V2Cmd.WRITE_COLOURS, SET_BYTES * set, colours);
         }
@@ -280,11 +287,21 @@ export class V2Session {
         await save();
         if (mode[0] === this.dialect.custom && !this.dialect.lenient)
           await this.writeAll(V2Cmd.WRITE_CONFIG, at + COLOUR_SET, Uint8Array.of(set));
-        return { at, effect: mode[0]! };
+        return { at, mode, set, colours };
       });
-      const [stored] = await this.readAll(V2Cmd.READ_CONFIG, written.at, 1);
-      if (stored !== written.effect)
+      const { mode, colours } = written;
+      // Effect, brightness, speed, direction, any colour, R, G and B; the rest is not explained.
+      const wanted = mode.subarray(0, this.dialect.exact ? 8 : 1);
+      const stored = await this.readAll(V2Cmd.READ_CONFIG, written.at, wanted.length);
+      if (stored[0] !== wanted[0])
         throw new ProtocolError('The keyboard accepted the change but kept another effect.');
+      if (wanted.some((v, i) => v !== stored[i]))
+        throw new ProtocolError('The keyboard did not keep every lighting setting.');
+      if (this.dialect.exact && colours) {
+        const painted = await this.readColours(written.set);
+        if (colours.some((v, i) => v !== painted[i]))
+          throw new ProtocolError('The keyboard did not keep every key colour.');
+      }
     });
   }
 

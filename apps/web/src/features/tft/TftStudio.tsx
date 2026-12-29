@@ -6,6 +6,7 @@ import type { MessageKey } from '../../i18n/i18n.js';
 import { useKeyboard } from '../../state/keyboard.js';
 import { WriteGateNote } from '../shared/WriteGateNote.js';
 import { ScreenStudio } from './ScreenStudio.js';
+import { canCancel, clockTransaction } from './transfer.js';
 
 /**
  * The screen of the connected keyboard. All processing is local; only the upload writes. Uploads
@@ -93,7 +94,7 @@ export default function TftStudio() {
                 >
                   {t('tft.upload')}
                 </button>
-                {uploading && progress && (
+                {uploading && progress && canCancel(progress) && (
                   <button type="button" className="btn" onClick={() => abort.current?.abort()}>
                     {t('common.cancel')}
                   </button>
@@ -133,11 +134,7 @@ export default function TftStudio() {
             onClick={() =>
               void apply(
                 'tftClock',
-                {
-                  label: t('tft.syncClock'),
-                  acknowledged: true,
-                  apply: (d: Date) => device.driver.syncClock(d),
-                },
+                clockTransaction(t('tft.syncClock'), device.driver),
                 undefined,
                 new Date(),
               ).then((r) => r && setClockOutcome(r.outcome))

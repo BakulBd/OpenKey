@@ -10,6 +10,13 @@ export interface AnimationFrame {
 export const DEFAULT_GIF_DELAY_MS = 100;
 
 /**
+ * Every frame is unpacked twice: what it draws, and the whole picture after it. Together this many
+ * pixels at four bytes each (512 MB) is where a browser tab gets into trouble.
+ */
+const MAX_PIXELS = 128 * 1024 * 1024;
+export class GifTooLargeError extends RangeError {}
+
+/**
  * Decodes an animated GIF into fully composited RGBA frames, honouring frame disposal so each
  * output frame is what a browser would show at that moment.
  */
@@ -17,9 +24,15 @@ export function decodeGif(bytes: Uint8Array): AnimationFrame[] {
   const gif = parseGIF(
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
   );
-  const frames = decompressFrames(gif, true);
   const width = gif.lsd.width;
   const height = gif.lsd.height;
+  let pixels = 0;
+  for (const f of gif.frames)
+    if ('image' in f)
+      pixels += width * height + f.image.descriptor.width * f.image.descriptor.height;
+  if (!pixels) throw new Error('This GIF has no picture in it.');
+  if (pixels > MAX_PIXELS) throw new GifTooLargeError('This GIF is too large to unpack.');
+  const frames = decompressFrames(gif, true);
   const canvas = new Uint8ClampedArray(width * height * 4);
   const out: AnimationFrame[] = [];
   let previous: Uint8ClampedArray | null = null;
@@ -41,8 +54,10 @@ export function decodeGif(bytes: Uint8Array): AnimationFrame[] {
       delayMs: f.delay || DEFAULT_GIF_DELAY_MS,
     });
     if (f.disposalType === 2) {
-      for (let y = 0; y < fh; y++)
-        canvas.fill(0, ((top + y) * width + left) * 4, ((top + y) * width + left + fw) * 4);
+      // A frame may reach past the picture; clearing must not run on into the next row.
+      const end = Math.min(left + fw, width);
+      for (let y = top; y < top + fh; y++)
+        if (left < end) canvas.fill(0, (y * width + left) * 4, (y * width + end) * 4);
     } else if (f.disposalType === 3 && previous) {
       canvas.set(previous);
     }

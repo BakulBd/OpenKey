@@ -81,9 +81,35 @@ describe('MCHOSE USB', () => {
     sim.memory.get('original')!.fill(0);
     await expect(open(sim)).rejects.toThrow();
     const bad = new MchoseSimulator();
+    // Bit 0 only means that Fn was held during a save (seen on a real Jet 75 II); 8 is another profile.
     bad.memory.get('config')![1] = 1;
+    await (await open(bad)).disconnect();
+    bad.memory.get('config')![1] = 8;
     await expect(open(bad)).rejects.toThrow();
   });
+
+  it.each(boards)(
+    'opens the $model when its factory table has more than its keys',
+    async (board) => {
+      const sim = new MchoseSimulator(board);
+      const factory = sim.memory.get('original')!;
+      const free = Array.from({ length: 128 }, (_, slot) => slot).filter((slot) =>
+        factory.subarray(slot * 3, slot * 3 + 3).every((v) => !v),
+      );
+      // A second Esc behind the real one, a key only a sister model has, an empty place and a filler as on other boards of this kind.
+      const extra = [
+        [16, 0, 135],
+        [16, 0, 41],
+        [255, 255, 255],
+        [16, 0, 0],
+      ];
+      extra.forEach((entry, i) => factory.set(entry, free.at(-1 - i)! * 3));
+      const d = await open(sim);
+      const slots = d.getLayout().keys.map((k) => k.slot);
+      expect(slots).toHaveLength(board.productId === 0x300d ? 90 : 68);
+      expect(slots.some((slot) => free.includes(slot))).toBe(false);
+    },
+  );
 
   it('blocks unlisted commands and never reuses a timed-out request', async () => {
     const sim = new MchoseSimulator();

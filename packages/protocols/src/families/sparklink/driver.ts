@@ -597,9 +597,9 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
     }
     const vals = await this.transferKeyFields(0, queries);
     const maxSlot = Math.max(255, ...activeIds) + 1;
-    const globalScale = sparkLinkMmToScale255(db.globalTouchTravelMm || 1.5);
+    // Numbers without a key always say the same: they must not look changed with the global travel.
     const out: SparkLinkActuation[] = Array.from({ length: maxSlot }, () => ({
-      actuationPoint: globalScale,
+      actuationPoint: sparkLinkMmToScale255(1.5),
       rtDown: 0,
       rtUp: 0,
       continuous: false,
@@ -627,8 +627,8 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
 
   /**
    * Duck-typed Hall-effect actuation writer with full micron precision and read-back verification.
-   * When all layout keys are updated to the same actuation point with RT off, also writes `KB2_CMD_DB`
-   * (global actuation in exact microns = `mm * 1000`) so global and per-key stay 100% in sync!
+   * Once every key has the same distance it is also written as the keyboard-wide one (`KB2_CMD_DB`,
+   * in microns), which keys without a distance of their own follow.
    */
   async setActuations(changes: Record<number, SparkLinkActuation>): Promise<void> {
     const entries = Object.entries(changes)
@@ -664,14 +664,21 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
     }
     await this.transferKeyFields(1, writes);
 
-    // If the user applied a uniform actuation distance across most/all keys, also sync KB2_CMD_DB
-    // in exact microns (fixing RK's web-driver bug cleanly!).
-    const layoutSlots = this.layout.keys.filter((k) => k.slot > 0).length;
-    const uniquePoints = new Set(entries.map((e) => e.v.actuationPoint));
-    if (entries.length >= Math.max(10, Math.floor(layoutSlots * 0.8)) && uniquePoints.size === 1) {
-      const curDb = await this.getGlobalDb();
-      const targetMm = clampMm(scale255ToSparkLinkMm(entries[0]!.v.actuationPoint));
-      await this.setGlobalDb({ ...curDb, globalTouchTravelMm: targetMm });
+    // The keyboard-wide distance follows only when no key would move with it: a key left out of
+    // this edit may have no distance of its own.
+    const slots = this.layout.keys.filter((k) => k.slot > 0).map((k) => k.slot);
+    const point = entries[0]!.v.actuationPoint;
+    if (
+      entries.length >= Math.max(10, Math.floor(slots.length * 0.8)) &&
+      entries.every((e) => e.v.actuationPoint === point)
+    ) {
+      const now = await this.getActuations();
+      const target = sparkLinkMmToScale255(clampMm(scale255ToSparkLinkMm(point)));
+      if (slots.every((slot) => now[slot]?.actuationPoint === target))
+        await this.setGlobalDb({
+          ...(await this.getGlobalDb()),
+          globalTouchTravelMm: clampMm(scale255ToSparkLinkMm(point)),
+        });
     }
 
     // Read-back verification of every written per-key field.

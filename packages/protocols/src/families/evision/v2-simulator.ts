@@ -1,9 +1,10 @@
 import type { PhysicalKey } from '@openkey/core';
 import { endorfyBoard, getLayout } from '@openkey/devices';
 import { MockHidDevice } from '@openkey/hid';
+import { HIVE, HIVE_SLOTS } from './constants.js';
 import { factoryCode, sameCode } from './endorfy-codes.js';
 import { REPORT_BYTES, REPORT_ID, USAGE_PAGE, frame } from './protocol.js';
-import { V2Cmd, V2_BOARDS } from './v2.js';
+import { V2Cmd, V2_BOARDS, v2Board } from './v2.js';
 
 const PROFILE = 0x40;
 const VOLUME = [
@@ -52,7 +53,8 @@ export class EVisionV2Simulator {
   ) {
     const found = endorfyBoard(board.vendorId, board.productId);
     this.v2 = found?.board.generation === 'v2';
-    this.slots = slots ?? (this.v2 ? 128 : 126);
+    const hive = v2Board(board.vendorId, board.productId, board.model) === HIVE;
+    this.slots = slots ?? (hive ? HIVE_SLOTS : this.v2 ? 128 : 126);
     this.factory = new Uint8Array(this.slots * 3);
     this.leds = new Uint8Array(this.slots).fill(0xff);
     if (found) {

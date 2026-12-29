@@ -144,6 +144,30 @@ const DEMOS: Record<
   'corsair-k100': (p) => ({ group: new p.corsair.CorsairBragiSimulator().device.group() }),
   'asus-azoth': (p) => ({ group: new p.asusRog.AsusRogSimulator().device.group() }),
   'aula-win60-se': (p) => ({ group: new p.photonLink.PhotonLinkSimulator().device.group() }),
+  'mchose-jet75': (p) => ({
+    group: new p.mchose.MchoseSimulator(
+      p.mchose.glwBoards.find((b) => b.productId === 0x2118),
+    ).device.group(),
+  }),
+  'kreo-hive-75': (p) => ({
+    group: new p.evision.EVisionV2Simulator({
+      vendorId: 0x320f,
+      productId: 0x5055,
+      model: 'Kreo Hive RGB',
+    }).device.group(),
+  }),
+  'everglide-ae64': (p) => ({
+    group: new p.wuque.WuqueSimulator(p.wuque.WUQUE_MODELS.find((m) => m.ae64)).device.group(),
+  }),
+  'steelseries-apex-pro-mini': (p) => ({
+    group: new p.oemDirect.ApexMiniSimulator().device.group(),
+  }),
+  'redragon-k686-receiver': (p) => ({
+    group: new p.aulaReceiver.K686Simulator().device.group(),
+    consent: ['aula-receiver'],
+  }),
+  'gcome-raven68': (p) => ({ group: new p.raven68.Raven68Simulator().device.group() }),
+  'hhkb-hybrid-jis': (p) => ({ group: new p.topre.TopreSimulator().device.group() }),
   'redragon-k617': (p) => ({
     group: new p.sinowealthPages.SinowealthPagesSimulator().device.group(),
     consent: ['sinowealth-pages'],

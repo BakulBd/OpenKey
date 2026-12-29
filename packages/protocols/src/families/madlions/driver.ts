@@ -10,18 +10,22 @@ import {
   configurable,
   emptyCapabilities,
   feature,
+  travelScale,
 } from '@openkey/core';
 import type {
   Capabilities,
   DeviceInfo,
   EffectCatalog,
   KeyAction,
+  KeyActionKind,
+  KeyTravel,
   KeyboardLayout,
   KeymapState,
   LayerId,
   PerKeyRgb,
   Rgb,
   RgbConfig,
+  StateStore,
   SystemSettings,
   TransportMode,
 } from '@openkey/core';
@@ -35,13 +39,15 @@ import {
   MADLIONS_MIN_TRAVEL_MM,
   MADLIONS_PROTOCOL_ID,
   MADLIONS_REPORT_SIZE,
-  MADLIONS_SPEED_MAX,
+  MADLIONS_PER_KEY_EFFECT,
+  MADLIONS_SPEED,
   MAD_VENDOR_PREFIX,
   MadCmd,
   MadLightSub,
   MadSub,
 } from './constants.js';
 import type { MadlionsBoard } from './constants.js';
+import { decodeKeycode, encodeKeycode } from '../via/keycodes.js';
 
 const SRC =
   'MADLIONS / FGG 32-byte vendor HID protocol (madlions-control, MIT; hardware-verified on MAD60 HE & MAD68 HE RGB)';
@@ -53,32 +59,48 @@ export interface MadlionsActuation {
   continuous: boolean;
 }
 
-export function madMmToScale255(mm: number): number {
-  if (mm <= 0) return 0;
-  const bounded = Math.max(0, Math.min(4.0, mm));
-  return clamp(Math.round((bounded * 255) / 4.0), 1, 255);
-}
+const MAD_TRAVEL: KeyTravel = {
+  full: 4,
+  min: MADLIONS_MIN_TRAVEL_MM,
+  max: MADLIONS_MAX_TRAVEL_MM,
+  rtMin: MADLIONS_MIN_TRAVEL_MM,
+  step: 0.02,
+};
+const travel = travelScale(MAD_TRAVEL);
+/** 0–255 to hundredths of a millimetre, and back. */
+const toRaw = (v: number) =>
+  clamp(
+    Math.round(travel.mm(travel.toStep(v)) * 100),
+    MADLIONS_MIN_TRAVEL_MM * 100,
+    MADLIONS_MAX_TRAVEL_MM * 100,
+  );
+const fromRaw = (raw: number) => travel.fromStep(raw / 100 / MAD_TRAVEL.step);
+/** What QMK calls MO(1), in the numbering this firmware uses. */
+const FN_KEYCODE = 0x5221;
 
-export function scale255ToMadMm(v: number): number {
-  if (v <= 0) return 0;
-  const bounded = Math.max(0, Math.min(255, v));
-  return Math.round(((bounded * 4.0) / 255) * 100) / 100;
-}
-
-const MAD_EFFECTS: readonly { id: number; name: string; color: boolean; speed: boolean }[] = [
-  { id: 0, name: 'Off', color: false, speed: false },
-  { id: 1, name: 'Solid Colour', color: true, speed: false },
-  { id: 2, name: 'Breathing', color: true, speed: true },
-  { id: 3, name: 'Rainbow Wave', color: false, speed: true },
-  { id: 4, name: 'Spectrum Cycle', color: false, speed: true },
-  { id: 5, name: 'Reactive Ripple', color: true, speed: true },
-  { id: 6, name: 'Reactive Trail', color: true, speed: true },
-  { id: 7, name: 'Raindrops', color: true, speed: true },
-  { id: 8, name: 'Neon Stream', color: false, speed: true },
-  { id: 9, name: 'Diagonal Wave', color: false, speed: true },
-  { id: 10, name: 'Pulse', color: true, speed: true },
-  { id: 11, name: 'Aurora', color: false, speed: true },
-  { id: 12, name: 'Custom (Per-Key RGB)', color: false, speed: false },
+/** Number, name, takes a colour, moves. The numbers are the firmware's own; it skips some. */
+const MAD_EFFECTS: readonly (readonly [number, string, boolean, boolean])[] = [
+  [0, 'Off', false, false],
+  [MADLIONS_PER_KEY_EFFECT, 'Colours per key', false, false],
+  [2, 'Solid colour', true, false],
+  [3, 'Focus', true, false],
+  [4, 'Rainbow, vertical', true, false],
+  [5, 'Rainbow, horizontal', true, false],
+  [6, 'Breathing', true, true],
+  [7, 'Ribbon 1', true, true],
+  [8, 'Ribbon 2', true, true],
+  [9, 'Rotating belt 1', true, true],
+  [11, 'Rotating belt 2', true, true],
+  [13, 'Spectrum cycle', false, true],
+  [19, 'Colour swirl 1', false, true],
+  [23, 'Colour swirl 2', false, true],
+  [25, 'Christmas', false, false],
+  [26, 'Spectrum breathing', true, true],
+  [28, 'Spectrum floating', true, true],
+  [30, 'Digital rain', false, false],
+  [31, 'Lighting up', true, true],
+  [36, 'Crucifix', true, true],
+  [39, 'Fingertip rainbow', false, true],
 ];
 
 export function buildMadPacket(bytes: ArrayLike<number>): Uint8Array {
@@ -90,100 +112,82 @@ export function buildMadPacket(bytes: ArrayLike<number>): Uint8Array {
   return out;
 }
 
-/** Builds a 60% or 65% matrix layout for MADLIONS boards with linear slot = row * cols + col. */
+type Row = readonly [name: string, column: number, width?: number][];
+const run = (names: string, from: number): Row => [...names].map((n, i) => [n, from + i]);
+/**
+ * Which column of the matrix each key sits on. The columns under wide keys are empty: Enter is on 13,
+ * Z on 2 and Space on 6. Read back key by key from a MAD68 HE RGB by madlions-control.
+ */
+const ROWS: Record<MadlionsBoard['layout'], readonly Row[]> = {
+  '65': [
+    [['Esc', 0], ...run('1234567890-=', 1), ['Backspace', 13, 2], ['Ins', 14]],
+    [['Tab', 0, 1.5], ...run('QWERTYUIOP[]', 1), ['\\', 13, 1.5], ['Del', 14]],
+    [['Caps', 0, 1.75], ...run("ASDFGHJKL;'", 1), ['Enter', 13, 2.25], ['PgUp', 14]],
+    [['LShift', 0, 2.25], ...run('ZXCVBNM,./', 2), ['RShift', 12, 1.75], ['Up', 13], ['PgDn', 14]],
+    [
+      ['LCtrl', 0, 1.25],
+      ['LWin', 1, 1.25],
+      ['LAlt', 2, 1.25],
+      ['Space', 6, 6.25],
+      ['RAlt', 9],
+      ['Fn', 10],
+      ['RCtrl', 11],
+      ['Left', 12],
+      ['Down', 13],
+      ['Right', 14],
+    ],
+  ],
+  '60': [
+    [['Esc', 0], ...run('1234567890-=', 1), ['Backspace', 13, 2]],
+    [['Tab', 0, 1.5], ...run('QWERTYUIOP[]', 1), ['\\', 13, 1.5]],
+    [['Caps', 0, 1.75], ...run("ASDFGHJKL;'", 1), ['Enter', 13, 2.25]],
+    [['LShift', 0, 2.25], ...run('ZXCVBNM,./', 2), ['RShift', 13, 2.75]],
+    [
+      ['LCtrl', 0, 1.25],
+      ['LWin', 1, 1.25],
+      ['LAlt', 2, 1.25],
+      ['Space', 6, 6.25],
+      ['Fn', 10, 1.25],
+      ['Menu', 11, 1.25],
+      ['RCtrl', 12, 1.25],
+      ['Fn2', 13, 1.25],
+    ],
+  ],
+};
+
+/** Slots count through the whole matrix: row × columns + column. */
 function madlionsLayout(board: MadlionsBoard): KeyboardLayout {
-  const is65 = board.layout === '65';
-  const rows65: [string, number][][] = [
-    [
-      ...['Esc', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='].map(
-        (n): [string, number] => [n, 1],
-      ),
-      ['Backspace', 2],
-      ...(is65 ? [['Ins', 1] as [string, number]] : []),
-    ],
-    [
-      ['Tab', 1.5],
-      ...['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '[', ']'].map((n): [string, number] => [
-        n,
-        1,
-      ]),
-      ['\\', 1.5],
-      ...(is65 ? [['Del', 1] as [string, number]] : []),
-    ],
-    [
-      ['Caps', 1.75],
-      ...['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ';', "'"].map((n): [string, number] => [
-        n,
-        1,
-      ]),
-      ['Enter', 2.25],
-      ...(is65 ? [['PgUp', 1] as [string, number]] : []),
-    ],
-    [
-      ['LShift', 2.25],
-      ...['Z', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '/'].map((n): [string, number] => [n, 1]),
-      ['RShift', is65 ? 1.75 : 2.75],
-      ...(is65
-        ? ([
-            ['Up', 1],
-            ['PgDn', 1],
-          ] as [string, number][])
-        : []),
-    ],
-    is65
-      ? [
-          ['LCtrl', 1.25],
-          ['LWin', 1.25],
-          ['LAlt', 1.25],
-          ['Space', 6.25],
-          ['RAlt', 1],
-          ['Fn', 1],
-          ['RCtrl', 1],
-          ['Left', 1],
-          ['Down', 1],
-          ['Right', 1],
-        ]
-      : [
-          ['LCtrl', 1.25],
-          ['LWin', 1.25],
-          ['LAlt', 1.25],
-          ['Space', 6.25],
-          ['RAlt', 1.25],
-          ['Fn', 1.25],
-          ['Menu', 1.25],
-          ['RCtrl', 1.25],
-        ],
-  ];
-  const usageMap = new Map(ansiKeys('tkl', 'fn').map((k) => [k.name, k]));
-  const keys: KeyboardLayout['keys'] = [];
-  rows65.forEach((row, r) => {
+  const known = new Map(ansiKeys('tkl', 'fn').map((k) => [k.name, k]));
+  const keys: KeyboardLayout['keys'] = ROWS[board.layout].flatMap((row, y) => {
     let x = 0;
-    row.forEach(([name, w], c) => {
-      const a = usageMap.get(name);
-      const slot = r * board.cols + c;
-      keys.push({
-        id: name,
-        label: a?.label ?? name,
-        slot,
-        light: slot,
-        usage: a?.usage ?? 0,
-        x,
-        y: r,
-        w,
-        h: 1,
-      });
+    return row.map(([name, column, w = 1]) => {
+      const slot = y * board.cols + column;
+      const label = name === 'Fn2' ? 'Fn' : (known.get(name)?.label ?? name);
+      const key = { id: name, label, slot, light: slot, usage: known.get(name)?.usage ?? 0 };
       x += w;
+      return { ...key, x: x - w, y, w, h: 1 };
     });
   });
   return {
     id: `madlions-${board.productId.toString(16)}`,
     name: `MADLIONS ${board.name}`,
-    width: is65 ? 16 : 15,
+    width: board.layout === '65' ? 16 : 15,
     height: 5,
     keys,
     source: SRC,
   };
 }
+
+/** How many leading bytes of a reply repeat the request, so an old answer is not taken for it. */
+const echoed = (p: Uint8Array): readonly number[] => {
+  if (p[0] === MadCmd.GET_KEYCODE) return [0, 1, 2, 3];
+  if (p[0] === MadCmd.CUSTOM_GET && p[1] === MadLightSub.PER_KEY_GET) return [0, 1, 2, 3, 4];
+  if (p[0] === MadCmd.CUSTOM_GET || p[0] === MadCmd.CUSTOM_SET) return [0, 1];
+  if (p[0] === MadCmd.GET_KEYBOARD_VALUE && BULK.includes(p[2]!)) return [0, 1, 2, 5, 6, 7];
+  if (p[0] === MadCmd.GET_KEYBOARD_VALUE || p[0] === MadCmd.SET_KEYBOARD_VALUE) return [0, 1, 2];
+  return [0];
+};
+const BULK: readonly number[] = [MadSub.BULK_ACTUATION, MadSub.BULK_RT];
 
 export class MadlionsSession {
   private queue: Promise<unknown> = Promise.resolve();
@@ -197,9 +201,12 @@ export class MadlionsSession {
       const pkt = buildMadPacket(bytes);
       this.transport.drainInput();
       await this.transport.sendOutputReport(0, pkt);
-      const reply = await this.transport.readInputReport(timeoutMs);
-      if (!reply) throw new TimeoutError('MADLIONS keyboard did not answer.');
-      return reply;
+      const deadline = Date.now() + timeoutMs;
+      for (;;) {
+        const reply = await this.transport.readInputReport(Math.max(1, deadline - Date.now()));
+        if (!reply) throw new TimeoutError('MADLIONS keyboard did not answer.');
+        if (echoed(pkt).every((i) => reply[i] === pkt[i])) return reply;
+      }
     };
     const p = this.queue.then(run, run);
     this.queue = p.catch(() => undefined);
@@ -214,18 +221,24 @@ export class MadlionsDriver extends BaseKeyboardDriver {
   protocolVersion = 0;
   layerCount = 4;
   private readonly layout: KeyboardLayout;
-  private cachedWinLock = false;
-  private cachedGameMode = false;
+  /** Finer than what the 0–255 scale can hold is rounded to 0.02 mm. */
+  readonly travelMm: KeyTravel = MAD_TRAVEL;
+  readonly deadZoneRangeMm = { min: 0, max: 0.5 };
 
   constructor(
     private readonly group: HidDeviceGroup,
     private readonly iface: HidInterfaceInfo,
     readonly board: MadlionsBoard,
     private readonly open: (i: HidInterfaceInfo) => Promise<HidTransport>,
+    private readonly store: StateStore,
   ) {
     super();
     this.transport = group.transportHint;
     this.layout = madlionsLayout(board);
+  }
+
+  private get key(): string {
+    return `madlions/${this.board.productId.toString(16)}`;
   }
 
   private s(): MadlionsSession {
@@ -253,7 +266,11 @@ export class MadlionsDriver extends BaseKeyboardDriver {
 
   getCapabilities(): Capabilities {
     const c = emptyCapabilities();
-    const ev = this.board.verified ? Evidence.OBSERVED : Evidence.INFERRED;
+    // The packets were checked on one firmware protocol; another number is a reason for care.
+    const ev =
+      this.board.verified && this.protocolVersion === MADLIONS_KNOWN_VERSION
+        ? Evidence.OBSERVED
+        : Evidence.INFERRED;
     c.deviceInfo = feature(FeatureStatus.READ_ONLY, {
       read: 'device',
       confidence: Evidence.VERIFIED,
@@ -272,12 +289,13 @@ export class MadlionsDriver extends BaseKeyboardDriver {
     c.rgb = configurable('device', true, ev, {
       safety: SafetyLevel.SAFE_PERSISTENT,
       source: `${SRC}; 0x08/0x07 sub 0x41 + save 0x03 0x96 0x12`,
-      value: '13 modes, RGB, speed 0–4, brightness 0–210',
+      value: `${MAD_EFFECTS.length} effects`,
     });
-    c.perKeyRgb = configurable('device', true, ev, {
+    // Colours read back corrected for the LEDs, so they never prove what was written.
+    c.perKeyRgb = configurable('mirror', true, ev, {
       safety: SafetyLevel.SAFE_PERSISTENT,
       source: `${SRC}; 0x08 0x45 / 0x07 0x42 (9 keys/packet)`,
-      value: `${this.layout.keys.length} keys (Pattern Studio ready)`,
+      value: `${this.layout.keys.length} keys`,
     });
     c.keymap = configurable('device', true, ev, {
       safety: SafetyLevel.CAUTION,
@@ -318,304 +336,328 @@ export class MadlionsDriver extends BaseKeyboardDriver {
     };
   }
 
-  // ---- Hall-effect Actuation & Rapid Trigger (bulk 0x0D & 0x0E) ----
+  // ---- Magnetic switches: a table of travels (2 bytes a key) and one of Rapid Trigger (5 bytes) ----
+
+  private get total(): number {
+    return this.board.rows * this.board.cols;
+  }
+
+  /** A whole table, `size` bytes for each place in the matrix. */
+  private async readTable(sub: number, size: number): Promise<Uint8Array> {
+    const out = new Uint8Array(this.total * size);
+    const per = Math.floor(23 / size);
+    for (let at = 0; at < this.total; at += per) {
+      const count = Math.min(per, this.total - at);
+      const head = [MadCmd.GET_KEYBOARD_VALUE, MAD_VENDOR_PREFIX, sub, 0, 0, at >> 8, at & 0xff];
+      const r = await this.s().exchange([...head, count]);
+      if (r.length < 8 + count * size) throw new ProtocolError('Incomplete switch settings.');
+      out.set(r.subarray(8, 8 + count * size), at * size);
+    }
+    return out;
+  }
+
+  /** Stores a whole table, the way the source's app saves: every part with the flash flag. */
+  private async writeTable(sub: number, size: number, table: Uint8Array): Promise<void> {
+    const per = Math.floor(23 / size);
+    for (let at = 0; at < this.total; at += per) {
+      const count = Math.min(per, this.total - at);
+      const head = [MadCmd.SET_KEYBOARD_VALUE, MAD_VENDOR_PREFIX, sub, 0, 0, at >> 8, at & 0xff];
+      const part = table.subarray(at * size, (at + count) * size);
+      await this.s().exchange([...head, count, FLASH, ...part]);
+    }
+    const back = await this.readTable(sub, size);
+    const real = new Set(this.layout.keys.map((k) => k.slot));
+    if (back.some((b, i) => b !== table[i] && real.has(Math.floor(i / size))))
+      throw new ReadbackMismatchError('The keyboard did not keep the switch settings.');
+  }
 
   async getActuations(): Promise<MadlionsActuation[]> {
-    const total = this.board.rows * this.board.cols;
-    const actMm = new Array<number>(total).fill(1.5);
-    const rtEn = new Array<boolean>(total).fill(false);
-    const rtRel = new Array<number>(total).fill(0.2);
-    const rtPre = new Array<number>(total).fill(0.2);
-
-    // Bulk actuation read: up to 11 keys (22 bytes) per 32-byte reply (data starts at offset 8).
-    for (let off = 0; off < total; off += 11) {
-      const count = Math.min(11, total - off);
-      const r = await this.s().exchange([
-        MadCmd.GET_KEYBOARD_VALUE,
-        MAD_VENDOR_PREFIX,
-        MadSub.BULK_ACTUATION,
-        0,
-        0,
-        (off >> 8) & 0xff,
-        off & 0xff,
-        count,
-      ]);
-      for (let i = 0; i < count; i++) {
-        const raw = ((r[8 + i * 2] ?? 0) << 8) | (r[8 + i * 2 + 1] ?? 0);
-        if (raw > 0 && raw <= 450) actMm[off + i] = raw / 100;
-      }
-    }
-
-    // Bulk RT read: 5 bytes per key (up to 4 keys per 32-byte reply, data starts at offset 8).
-    for (let off = 0; off < total; off += 4) {
-      const count = Math.min(4, total - off);
-      const r = await this.s().exchange([
-        MadCmd.GET_KEYBOARD_VALUE,
-        MAD_VENDOR_PREFIX,
-        MadSub.BULK_RT,
-        0,
-        0,
-        (off >> 8) & 0xff,
-        off & 0xff,
-        count,
-      ]);
-      for (let i = 0; i < count; i++) {
-        const b = 8 + i * 5;
-        rtEn[off + i] = (r[b] ?? 0) !== 0;
-        const rel = ((r[b + 1] ?? 0) << 8) | (r[b + 2] ?? 0);
-        const pre = ((r[b + 3] ?? 0) << 8) | (r[b + 4] ?? 0);
-        if (rel > 0) rtRel[off + i] = rel / 100;
-        if (pre > 0) rtPre[off + i] = pre / 100;
-      }
-    }
-
-    return Array.from({ length: total }, (_, i) => ({
-      actuationPoint: madMmToScale255(actMm[i]!),
-      rtDown: rtEn[i] ? madMmToScale255(rtPre[i]!) : 0,
-      rtUp: rtEn[i] ? madMmToScale255(rtRel[i]!) : 0,
-      continuous: false,
-    }));
+    const point = await this.readTable(MadSub.BULK_ACTUATION, 2);
+    const rapid = await this.readTable(MadSub.BULK_RT, 5);
+    const real = new Set(this.layout.keys.map((k) => k.slot));
+    return Array.from({ length: this.total }, (_, i) => {
+      const on = real.has(i) && rapid[i * 5] !== 0;
+      return {
+        actuationPoint: real.has(i) ? fromRaw(word(point, i * 2)) : 0,
+        rtDown: on ? fromRaw(word(rapid, i * 5 + 3)) : 0,
+        rtUp: on ? fromRaw(word(rapid, i * 5 + 1)) : 0,
+        continuous: false,
+      };
+    });
   }
 
   async setActuations(changes: Record<number, MadlionsActuation>): Promise<void> {
-    const total = this.board.rows * this.board.cols;
-    const entries = Object.entries(changes)
-      .map(([k, v]) => ({ idx: Number(k), v }))
-      .filter((e) => e.idx >= 0 && e.idx < total);
+    const entries = Object.entries(changes).map(([k, v]) => [Number(k), v] as const);
+    for (const [slot, v] of entries) {
+      this.checkSlot(slot);
+      if ([v.actuationPoint, v.rtDown, v.rtUp].some((n) => !(n >= 0 && n <= 255)))
+        throw new ProtocolError('A switch distance is out of range.');
+    }
     if (!entries.length) return;
-
-    const clampMm = (mm: number) =>
-      Math.max(MADLIONS_MIN_TRAVEL_MM, Math.min(MADLIONS_MAX_TRAVEL_MM, mm));
-
-    for (let i = 0; i < entries.length; i++) {
-      const { idx, v } = entries[i]!;
-      const flash = i === entries.length - 1 ? 0x03 : 0x00;
-      const actRaw = Math.round(clampMm(scale255ToMadMm(v.actuationPoint)) * 100);
-      await this.s().exchange([
-        MadCmd.SET_KEYBOARD_VALUE,
-        MAD_VENDOR_PREFIX,
-        MadSub.BULK_ACTUATION,
-        0,
-        0,
-        (idx >> 8) & 0xff,
-        idx & 0xff,
-        1,
-        flash,
-        (actRaw >> 8) & 0xff,
-        actRaw & 0xff,
-      ]);
-
-      const rtOn = v.rtDown > 0 || v.rtUp > 0;
-      const preRaw = rtOn ? Math.max(5, Math.round(scale255ToMadMm(v.rtDown) * 100)) : 20;
-      const relRaw = rtOn
-        ? Math.max(5, Math.round(scale255ToMadMm(v.rtUp > 0 ? v.rtUp : v.rtDown) * 100))
-        : 20;
-      await this.s().exchange([
-        MadCmd.SET_KEYBOARD_VALUE,
-        MAD_VENDOR_PREFIX,
-        MadSub.BULK_RT,
-        0,
-        0,
-        (idx >> 8) & 0xff,
-        idx & 0xff,
-        1,
-        flash,
-        rtOn ? 1 : 0,
-        (relRaw >> 8) & 0xff,
-        relRaw & 0xff,
-        (preRaw >> 8) & 0xff,
-        preRaw & 0xff,
-      ]);
+    const point = await this.readTable(MadSub.BULK_ACTUATION, 2);
+    const rapid = await this.readTable(MadSub.BULK_RT, 5);
+    for (const [slot, v] of entries) {
+      setWord(point, slot * 2, toRaw(v.actuationPoint));
+      const on = v.rtDown > 0 || v.rtUp > 0;
+      rapid[slot * 5] = on ? 1 : 0;
+      if (!on) continue; // the distances stay for when it is switched on again
+      setWord(rapid, slot * 5 + 1, toRaw(v.rtUp || v.rtDown));
+      setWord(rapid, slot * 5 + 3, toRaw(v.rtDown || v.rtUp));
     }
-
-    // Read-back verification on the first changed key.
-    const back = await this.getActuations();
-    const first = entries[0]!;
-    const expectedAct = madMmToScale255(clampMm(scale255ToMadMm(first.v.actuationPoint)));
-    if (Math.abs((back[first.idx]?.actuationPoint ?? 0) - expectedAct) > 2) {
-      throw new ReadbackMismatchError(
-        `MADLIONS keyboard did not keep actuation for slot ${first.idx}.`,
-      );
-    }
+    await this.writeTable(MadSub.BULK_ACTUATION, 2, point);
+    await this.writeTable(MadSub.BULK_RT, 5, rapid);
   }
 
-  // ---- Global RGB (0x08/0x07 sub 0x41) & Per-Key RGB (0x45/0x42) ----
+  /** Duck-typed: the dead zones at the top and bottom of the travel, for the whole keyboard. */
+  async getGlobalDb(): Promise<{
+    globalTouchTravelMm: number;
+    pressDeadMm: number;
+    releaseDeadMm: number;
+  }> {
+    const r = await this.get(MadSub.DEAD_BAND);
+    return {
+      globalTouchTravelMm: 0,
+      pressDeadMm: word(r, 3) / 100,
+      releaseDeadMm: word(r, 5) / 100,
+    };
+  }
+
+  async setGlobalDb(db: { pressDeadMm: number; releaseDeadMm: number }): Promise<void> {
+    const { min, max } = this.deadZoneRangeMm;
+    const raw = [db.pressDeadMm, db.releaseDeadMm].map((mm) =>
+      Math.round(Math.min(max, Math.max(min, mm)) * 100),
+    );
+    const bytes = raw.flatMap((v) => [v >> 8, v & 0xff]);
+    await this.set(MadSub.DEAD_BAND, bytes);
+  }
+
+  // ---- Settings under 0x96 ----
+
+  private get(sub: number): Promise<Uint8Array> {
+    return this.s().exchange([MadCmd.GET_KEYBOARD_VALUE, MAD_VENDOR_PREFIX, sub]);
+  }
+
+  private async set(sub: number, bytes: readonly number[]): Promise<void> {
+    await this.s().exchange([MadCmd.SET_KEYBOARD_VALUE, MAD_VENDOR_PREFIX, sub, ...bytes]);
+    const back = await this.get(sub);
+    if (bytes.some((b, i) => back[3 + i] !== b))
+      throw new ReadbackMismatchError('The keyboard did not keep the setting.');
+  }
+
+  private checkSlot(slot: number): void {
+    if (!this.layout.keys.some((k) => k.slot === slot))
+      throw new ProtocolError(`This keyboard has no key at place ${slot}.`);
+  }
+
+  // ---- Lighting ----
 
   override getRgbEffects(): EffectCatalog {
     return {
-      effects: MAD_EFFECTS.map((e) => ({
-        id: e.id,
-        name: e.name,
-        controls: {
-          color: e.color,
-          colorful: !e.color && e.id !== 0 && e.id !== 12,
-          brightness: e.id !== 0,
-          speed: e.speed,
-          direction: [],
-        },
+      effects: MAD_EFFECTS.map(([id, name, color, speed]) => ({
+        id,
+        name,
+        controls: { color, colorful: false, brightness: id !== 0, speed, direction: [] },
       })),
       brightness: { min: 0, max: MADLIONS_BRIGHTNESS_MAX },
-      speed: { min: 0, max: MADLIONS_SPEED_MAX },
-      customEffect: 12,
+      speed: MADLIONS_SPEED,
+      customEffect: MADLIONS_PER_KEY_EFFECT,
     };
+  }
+
+  /**
+   * Colours come back corrected for the LEDs, not as they were sent. While the keyboard still
+   * answers what it answered right after the last write, the colour sent is the one it has.
+   */
+  private async asSent(slot: string, read: Rgb): Promise<Rgb> {
+    const last = await this.store.get<Sent>(`${this.key}/${slot}`);
+    return last && sameColour(last.read, read) ? last.sent : read;
   }
 
   override async getRgbConfig(): Promise<RgbConfig> {
     const r = await this.s().exchange([MadCmd.CUSTOM_GET, MadLightSub.GLOBAL]);
     return {
-      effect: r[2] ?? 0,
-      speed: clamp(r[4] ?? 2, 0, MADLIONS_SPEED_MAX),
-      color: { r: r[5] ?? 255, g: r[6] ?? 255, b: r[7] ?? 255 },
+      effect: r[2]!,
+      speed: clamp(r[4]!, MADLIONS_SPEED.min, MADLIONS_SPEED.max),
+      color: await this.asSent('colour', colourAt(r, 5)),
       colorful: false,
-      brightness: clamp(r[8] ?? MADLIONS_BRIGHTNESS_MAX, 0, MADLIONS_BRIGHTNESS_MAX),
+      brightness: clamp(r[8]!, 0, MADLIONS_BRIGHTNESS_MAX),
       direction: 'right',
     };
   }
 
   override async setRgbConfig(c: RgbConfig): Promise<void> {
-    const bri = clamp(c.brightness, 0, MADLIONS_BRIGHTNESS_MAX);
-    const spd = clamp(c.speed, 0, MADLIONS_SPEED_MAX);
-    await this.s().exchange([
-      MadCmd.CUSTOM_SET,
-      MadLightSub.GLOBAL,
-      c.effect & 0xff,
+    if (!MAD_EFFECTS.some(([id]) => id === c.effect))
+      throw new ProtocolError(`Effect ${c.effect} is not offered on this keyboard.`);
+    const rest = [
       0,
-      spd,
-      clamp(c.color.r, 0, 255),
-      clamp(c.color.g, 0, 255),
-      clamp(c.color.b, 0, 255),
-      bri,
-    ]);
+      clamp(c.speed, MADLIONS_SPEED.min, MADLIONS_SPEED.max),
+      ...bytesOf(c.color),
+      // A brighter value is ignored without a word.
+      clamp(c.brightness, 0, MADLIONS_BRIGHTNESS_MAX),
+    ];
+    // Colour and brightness are ignored while the lighting is off: set them first, then switch off.
+    for (const effect of c.effect === 0 ? [2, 0] : [c.effect])
+      await this.s().exchange([MadCmd.CUSTOM_SET, MadLightSub.GLOBAL, effect, ...rest]);
+    await this.saveLight();
+    const back = await this.s().exchange([MadCmd.CUSTOM_GET, MadLightSub.GLOBAL]);
+    await this.store.set(`${this.key}/colour`, { sent: c.color, read: colourAt(back, 5) });
+  }
+
+  private async saveLight(): Promise<void> {
     await this.s().exchange([MadCmd.SET_KEYBOARD_VALUE, MAD_VENDOR_PREFIX, MadSub.SAVE_LIGHT]);
+  }
+
+  /** The parts of the colour table: up to nine keys of one row. */
+  private *parts(): Generator<{ row: number; column: number; count: number; first: number }> {
+    for (let row = 0; row < this.board.rows; row++)
+      for (let column = 0; column < this.board.cols; column += 9) {
+        const count = Math.min(9, this.board.cols - column);
+        yield { row, column, count, first: row * this.board.cols + column };
+      }
+  }
+
+  private async readColours(): Promise<Rgb[]> {
+    const out: Rgb[] = [];
+    for (const { row, column, count } of this.parts()) {
+      const r = await this.s().exchange([
+        MadCmd.CUSTOM_GET,
+        MadLightSub.PER_KEY_GET,
+        row,
+        column,
+        count,
+      ]);
+      for (let i = 0; i < count; i++) out.push(colourAt(r, 5 + i * 3));
+    }
+    return out;
   }
 
   override async getPerKeyRgb(): Promise<PerKeyRgb> {
-    const leds: PerKeyRgb = {};
-    for (let row = 0; row < this.board.rows; row++) {
-      for (let col = 0; col < this.board.cols; col += 9) {
-        const count = Math.min(9, this.board.cols - col);
-        const r = await this.s().exchange([
-          MadCmd.CUSTOM_GET,
-          MadLightSub.PER_KEY_GET,
-          row,
-          col,
-          count,
-        ]);
-        for (let i = 0; i < count; i++) {
-          const base = 5 + i * 3;
-          const idx = row * this.board.cols + (col + i);
-          leds[idx] = { r: r[base] ?? 0, g: r[base + 1] ?? 0, b: r[base + 2] ?? 0 };
-        }
-      }
-    }
-    return leds;
+    const read = await this.readColours();
+    const last = (await this.store.get<Record<number, Sent>>(`${this.key}/keys`)) ?? {};
+    return Object.fromEntries(
+      read.map((c, i) => [i, last[i] && sameColour(last[i].read, c) ? last[i].sent : c]),
+    );
   }
 
   override async setPerKeyRgb(map: PerKeyRgb): Promise<void> {
-    // Write row by row, up to 9 RGB triplets per packet (starting at byte 5).
-    const entries = new Map<number, Rgb>();
-    for (const [k, v] of Object.entries(map)) entries.set(Number(k), v);
-    for (let row = 0; row < this.board.rows; row++) {
-      for (let col = 0; col < this.board.cols; col += 9) {
-        const count = Math.min(9, this.board.cols - col);
-        const pkt = new Array<number>(5 + count * 3).fill(0);
-        pkt[0] = MadCmd.CUSTOM_SET;
-        pkt[1] = MadLightSub.PER_KEY_SET;
-        pkt[2] = row;
-        pkt[3] = col;
-        pkt[4] = count;
-        let hasAny = false;
-        for (let i = 0; i < count; i++) {
-          const idx = row * this.board.cols + (col + i);
-          const rgb = entries.get(idx);
-          if (rgb) {
-            hasAny = true;
-            pkt[5 + i * 3] = clamp(rgb.r, 0, 255);
-            pkt[5 + i * 3 + 1] = clamp(rgb.g, 0, 255);
-            pkt[5 + i * 3 + 2] = clamp(rgb.b, 0, 255);
-          }
-        }
-        if (hasAny) await this.s().exchange(pkt);
-      }
+    const changes = new Map(Object.entries(map).map(([k, v]) => [Number(k), v]));
+    if ([...changes.keys()].some((i) => !Number.isInteger(i) || i < 0 || i >= this.total))
+      throw new ProtocolError('A colour is for a key this keyboard does not have.');
+    if (!changes.size) return;
+    const wanted = { ...(await this.getPerKeyRgb()), ...map };
+    for (const { row, column, count, first } of this.parts()) {
+      const slots = Array.from({ length: count }, (_, i) => first + i);
+      if (!slots.some((i) => changes.has(i))) continue;
+      await this.s().exchange([
+        MadCmd.CUSTOM_SET,
+        MadLightSub.PER_KEY_SET,
+        row,
+        column,
+        count,
+        ...slots.flatMap((i) => bytesOf(wanted[i]!)),
+      ]);
     }
-    await this.s().exchange([MadCmd.SET_KEYBOARD_VALUE, MAD_VENDOR_PREFIX, MadSub.SAVE_LIGHT]);
+    const light = await this.getRgbConfig();
+    if (light.effect === MADLIONS_PER_KEY_EFFECT) await this.saveLight();
+    else await this.setRgbConfig({ ...light, effect: MADLIONS_PER_KEY_EFFECT });
+    const read = await this.readColours();
+    await this.store.set(
+      `${this.key}/keys`,
+      Object.fromEntries(read.map((c, i) => [i, { sent: wanted[i]!, read: c }])),
+    );
   }
 
-  // ---- Keymap (VIA 0x04 / 0x05) ----
+  // ---- Keys (VIA 0x04 / 0x05, QMK key codes) ----
+
+  /** What a key does from the factory is known for the first layer only. */
+  override getKeyActionKinds(layer: LayerId = 'base'): readonly KeyActionKind[] {
+    const kinds: KeyActionKind[] = [
+      'keyboard',
+      'consumer',
+      'system',
+      'layer',
+      'special',
+      'disabled',
+    ];
+    return layer === 'base' ? ['default', ...kinds] : kinds;
+  }
+
+  private factoryCode(slot: number): number {
+    const k = this.layout.keys.find((x) => x.slot === slot)!;
+    return k.usage || FN_KEYCODE;
+  }
+
+  private async readKeycode(layer: number, slot: number): Promise<number> {
+    const place = [Math.floor(slot / this.board.cols), slot % this.board.cols];
+    return word(await this.s().exchange([MadCmd.GET_KEYCODE, layer, ...place]), 4);
+  }
 
   override async getKeymap(layer: LayerId): Promise<KeymapState> {
-    const layerIdx = layer === 'fn' ? 1 : 0;
     const slots: Record<number, KeyAction> = {};
-    for (const k of this.layout.keys) {
-      const row = Math.floor(k.slot / this.board.cols);
-      const col = k.slot % this.board.cols;
-      const r = await this.s().exchange([MadCmd.GET_KEYCODE, layerIdx, row, col]);
-      const code = ((r[4] ?? 0) << 8) | (r[5] ?? 0);
-      slots[k.slot] =
-        code === 0
-          ? { kind: 'disabled' }
-          : code === k.usage
-            ? { kind: 'default' }
-            : { kind: 'keyboard', usage: code & 0xff, modifiers: 0 };
+    for (const { slot } of this.layout.keys) {
+      const code = await this.readKeycode(layer === 'fn' ? 1 : 0, slot);
+      slots[slot] =
+        layer === 'base' && code === this.factoryCode(slot)
+          ? { kind: 'default' }
+          : decodeKeycode(code, 2);
     }
     return { layer, slots, provenance: 'device' };
   }
 
   override async setKeymap(state: KeymapState): Promise<void> {
-    const layerIdx = state.layer === 'fn' ? 1 : 0;
-    const defaultUsage = new Map(this.layout.keys.map((k) => [k.slot, k.usage]));
-    for (const [slotStr, action] of Object.entries(state.slots)) {
-      const slot = Number(slotStr);
-      const row = Math.floor(slot / this.board.cols);
-      const col = slot % this.board.cols;
-      let code = defaultUsage.get(slot) ?? 0;
-      if (action.kind === 'disabled') code = 0;
-      else if (action.kind === 'keyboard') code = action.usage & 0xff;
-      else if (action.kind !== 'default') continue;
+    const layer = state.layer === 'fn' ? 1 : 0;
+    // Everything is checked before the first key is written.
+    const writes = Object.entries(state.slots).map(([k, action]) => {
+      const slot = Number(k);
+      this.checkSlot(slot);
+      if (action.kind !== 'default') return [slot, encodeKeycode(action, 2)] as const;
+      if (layer) throw new ProtocolError('What this key does from the factory is not known.');
+      return [slot, this.factoryCode(slot)] as const;
+    });
+    for (const [slot, code] of writes) {
       await this.s().exchange([
         MadCmd.SET_KEYCODE,
-        layerIdx,
-        row,
-        col,
-        (code >> 8) & 0xff,
+        layer,
+        Math.floor(slot / this.board.cols),
+        slot % this.board.cols,
+        code >> 8,
         code & 0xff,
       ]);
-      const back = await this.s().exchange([MadCmd.GET_KEYCODE, layerIdx, row, col]);
-      const got = ((back[4] ?? 0) << 8) | (back[5] ?? 0);
-      if (got !== code) {
-        throw new ReadbackMismatchError(`MADLIONS keyboard did not keep keycode for slot ${slot}.`);
-      }
+      if ((await this.readKeycode(layer, slot)) !== code)
+        throw new ReadbackMismatchError(`The keyboard did not keep the key at place ${slot}.`);
     }
   }
 
-  // ---- Win Lock & Game Mode ----
+  // ---- Win lock and game mode ----
 
   override async getSystemSettings(): Promise<SystemSettings> {
-    return { disableWinKey: this.cachedWinLock, gameMode: this.cachedGameMode };
+    return {
+      disableWinKey: (await this.get(MadSub.FEATURES))[WIN_LOCK] !== 0,
+      gameMode: (await this.get(MadSub.GAME_MODE))[3] !== 0,
+    };
   }
 
   override async setSystemSettings(s: SystemSettings): Promise<void> {
     if (s.disableWinKey !== undefined) {
-      this.cachedWinLock = s.disableWinKey;
-      await this.s().exchange([
-        MadCmd.SET_KEYBOARD_VALUE,
-        MAD_VENDOR_PREFIX,
-        MadSub.FEATURES,
-        0,
-        0,
-        0,
-        s.disableWinKey ? 1 : 0,
-        1,
-      ]);
+      // One packet for five switches: light area, WASD swap, Mac mode, Win lock, all keys at once.
+      const five = [...(await this.get(MadSub.FEATURES)).subarray(3, 8)];
+      five[WIN_LOCK - 3] = s.disableWinKey ? 1 : 0;
+      await this.set(MadSub.FEATURES, five);
     }
-    if (s.gameMode !== undefined) {
-      this.cachedGameMode = s.gameMode;
-      await this.s().exchange([
-        MadCmd.SET_KEYBOARD_VALUE,
-        MAD_VENDOR_PREFIX,
-        MadSub.GAME_MODE,
-        s.gameMode ? 1 : 0,
-      ]);
-    }
+    if (s.gameMode !== undefined) await this.set(MadSub.GAME_MODE, [s.gameMode ? 1 : 0]);
   }
 }
+
+/** Writes and keeps; without it a table is lost when the keyboard loses power. */
+const FLASH = 0x03;
+const WIN_LOCK = 6;
+
+interface Sent {
+  sent: Rgb;
+  read: Rgb;
+}
+const word = (b: Uint8Array, at: number) => (b[at]! << 8) | b[at + 1]!;
+const setWord = (b: Uint8Array, at: number, v: number) => b.set([v >> 8, v & 0xff], at);
+const colourAt = (b: Uint8Array, at: number): Rgb => ({ r: b[at]!, g: b[at + 1]!, b: b[at + 2]! });
+const bytesOf = (c: Rgb) => [c.r, c.g, c.b].map((v) => clamp(v, 0, 255));
+const sameColour = (a: Rgb, b: Rgb) => a.r === b.r && a.g === b.g && a.b === b.b;

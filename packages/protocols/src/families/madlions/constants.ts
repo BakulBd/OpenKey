@@ -49,7 +49,9 @@ export const MadLightSub = {
 export const MADLIONS_FORBIDDEN_CMDS: readonly number[] = [0x0b, 0x10];
 
 export const MADLIONS_BRIGHTNESS_MAX = 210;
-export const MADLIONS_SPEED_MAX = 4;
+export const MADLIONS_SPEED = { min: 1, max: 255 } as const;
+/** The effect that shows the colour of every key. */
+export const MADLIONS_PER_KEY_EFFECT = 1;
 export const MADLIONS_MIN_TRAVEL_MM = 0.05;
 export const MADLIONS_MAX_TRAVEL_MM = 3.4;
 
@@ -63,7 +65,10 @@ export interface MadlionsBoard {
   verified?: boolean;
 }
 
-/** 26 MADLIONS / FGG magnetic Hall-effect keyboards sharing the 0x373B protocol. */
+/**
+ * 25 MADLIONS / FGG magnetic keyboards sharing the 0x373B protocol. The MAD Smart (`373B:107D`, a
+ * 5 × 6 macro pad) speaks it too, but nobody has published what its keys are: it is left out.
+ */
 export const MADLIONS_BOARDS: readonly MadlionsBoard[] = [
   // 60% family (5 × 14)
   {
@@ -115,7 +120,6 @@ export const MADLIONS_BOARDS: readonly MadlionsBoard[] = [
     layers: 4,
     layout: '65',
   },
-  { productId: 0x107d, name: 'MAD Smart', rows: 5, cols: 6, layers: 4, layout: '60' },
 ];
 
 export function madlionsBoard(vendorId: number, productId: number): MadlionsBoard | undefined {

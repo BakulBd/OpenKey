@@ -33,6 +33,19 @@ OpenKey draws the keyboard from the factory keys it reads and stops if they do n
 profile shortcuts) are shown by name and never changed. The factory reset, calibration and update commands are not in the list of
 commands the adapter can send.
 
+### Ace 60, Ace 68, Ace 75, Jet 75, Mix 87 and other models
+
+Twenty-two more keyboards of MCHOSE's own model list speak the same protocol on `0001:0000` or `FF00:0001`. The facts come from
+open-he-mchose (CC BY-SA 4.0, facts only), which tried them on a real Jet 75 II; nobody has tried the other models yet.
+
+- The place of each key comes from the factory keys (`07`): `10 00 xx` is the key with that HID usage, `10 mm 00` a modifier, `F0 FF 01` Fn. Other
+  entries are left out, and so is a key that appears at two places. If fewer than nine of ten keys of the picture are found, OpenKey only shows information.
+- Changes are written one key at a time (3 bytes of the key map or colours, 8 bytes of the switch settings) and read back.
+- Switch settings: `A0`–`AF` with the switch type, Rapid Trigger off (0), on (1) or continuous (2), then actuation, press and release distance,
+  each stored minus one in steps of 0.01 mm (0.02 mm on the Ace 60). `A0 01 95 00 1D 00 1D 00` is 1.50 mm with Rapid Trigger at 0.30 mm.
+- Byte 1 of a profile's settings is its base layer: 4 × profile, plus 2 in Mac mode. Bit 0 may stay set after Fn was held during a save.
+- Lighting effects, macros and the polling rate are not offered on these models. The receivers (`19F5:FC30`, `19F5:FC31`, `3837:3033`) are not opened.
+
 ## `m484`: Redragon K721WRB and Wraith W75 V1
 
 Both are `0416:7372`, the number of the AJAZZ × NACODEX AK820 MAX. Command `0D` returns a product text, and that text decides which
@@ -63,7 +76,7 @@ last byte of the model code tells them apart: `BE` Kreo Swarm, `A3` LEOBOG Hi75C
 - For a model without its own key table, OpenKey reads the keys the keyboard holds and compares them with every table it knows. It offers
   key maps, macros and key colours only when exactly one table fits.
 - The Kreo Hive 65 is recognised by its complete key pattern and shown, not changed.
-- The K686 is never written to: over the cable, a real one did not take a change of its lighting and then answered with
+- On the cable the K686 is never written to (its receiver takes changes, see below): a real one did not take a change of its lighting and then answered with
   errors until it was unplugged (reported by [wfoyt/Redragon-Control](https://github.com/wfoyt/Redragon-Control)).
 
 ## `semico-lighting`: AULA F2067
@@ -93,3 +106,82 @@ These boards cannot say which model they are. Effects work the same on all of th
 
 **Machenike K500-B94** (feature report 8, 381 bytes): `0A 7A 01` and 126 colours. The picture is live: the keyboard stores nothing, so
 OpenKey repeats it every second while it is connected.
+
+## `raven68`: G-COME Raven68 HE, Raven61 HE and ABT68
+
+`19F5:FE20`, `19F5:FED0` and `19F5:FEB1`, over the cable. The facts come from [italobeckman/openraven](https://github.com/italobeckman/openraven)
+(MIT), whose author captured the maker's "Raven Driver" and read changes back on a real Raven68 HE. The driver handles the other two with the
+same code, but nobody has tried them.
+
+64-byte reports without a report ID on `0001:0000`: `55`, command, 0, checksum, size, offset (2 bytes), 0 and up to 56 bytes of data. The
+answer starts with `AA`. The packets are close to those of the `mchose` family, but this keyboard has one profile with four layers.
+
+| What                                     | Read             | Write            |
+| ---------------------------------------- | ---------------- | ---------------- |
+| firmware name                            | `03`             |                  |
+| lighting, polling rate                   | `05`             | `06`             |
+| factory keys                             | `07`             |                  |
+| key map                                  | `08`             | `09`             |
+| colours of single keys                   | `0A`             | `0B`             |
+| macros                                   | `0C`             | `0D`             |
+| actuation and Rapid Trigger              | `A0`             | `A1`             |
+| dynamic keystroke, key pairs, on/off key | `A2`, `A4`, `A6` | `A3`, `A5`, `A7` |
+
+`55 01` opens a session and `55 02` closes it. The factory key table says where in the matrix each key is. A real Raven68 HE has one more
+entry there than it has keys; OpenKey ignores it and never changes it. The reset, calibration and update commands are not in the list of
+commands the adapter can send. The HE30 keyboards on the same vendor number keep three profiles at other addresses, so OpenKey refuses them here.
+
+## `topre`: HHKB Professional Hybrid and REALFORCE RC1
+
+HHKB `04FE:0022` (Japanese layout), `04FE:0020` and `04FE:0021`; REALFORCE RC1 `0853:031A` and `0853:031B`. The facts come from
+[team-mirae/openhhkb](https://github.com/team-mirae/openhhkb) (CC0), whose author read and wrote both layers of a real Japanese HHKB.
+
+64-byte reports without a report ID on `FF00:0001`: `AA AA`, command, part, size, data. The answer starts with `55 55`. `02` returns the model
+and firmware, `05` the DIP switches, `06` the active profile, `09` the sleep setting, `87` a key map of 128 places in three parts.
+
+- **Japanese HHKB**: a change writes all four maps (normal, Fn and the two shortcut maps) with `86`, then `08`, `04` and `07`, in the order of
+  PFU's own tool. OpenKey reads everything back and compares it. The left Fn key and the shortcuts are kept as they are.
+- **Other HHKB numbers and the RC1**: the key grid is not known, so OpenKey shows the model, firmware and DIP switches and changes nothing.
+- `E0` to `E3` belong to the firmware updater. The adapter cannot send them.
+
+## `wuque`: Wuque Studio BABAO60 HE and Everglide AE64
+
+`1CA6:1B10` BABAO60 HE, `36B5:75D4` BABAO80 HE, `1CA6:1B09` ZOOM TIGA HE, `1CA6:300D` AE64 Max and `1CA6:300A` AE64 Pro, over the cable. The
+facts come from OpenMouse's notes, which hold the answers of a real BABAO60 HE, and from
+[Fried-toofuu/AEcontrol](https://github.com/Fried-toofuu/AEcontrol) (MIT), whose author uses it on a real AE64 Max and Pro.
+
+64-byte reports without a report ID on `FFB0:0001`: group, command, parameters. The answer repeats the first two bytes; `FF` as second byte
+means that the keyboard does not know the command.
+
+| What                              | Read             | Write      |
+| --------------------------------- | ---------------- | ---------- |
+| protocol, board number, functions | `01 01`–`01 03`  |            |
+| save a group (AE64)               |                  | `02 02`    |
+| polling rate                      | `02 05 01`       | `02 05 02` |
+| key map                           | `03 01`, `03 03` | `03 04`    |
+| distances of a key                | `04 01`          | `04 02`    |
+| lighting                          | `05 01`          | `05 02`    |
+
+- OpenKey writes only when the board number of `01 02` is the one of the model. The numbers of the BABAO80 HE and ZOOM TIGA HE are not known,
+  so these two are read only.
+- **The AE64 stores the press point as release point too**, whatever it is sent. OpenKey accepts that when it reads a change back.
+- Only effects whose look was recorded on a real AE64 Max have a name. The effects of the BABAO60 HE have none, so OpenKey changes the
+  brightness and speed of the current one.
+- `02 01` (factory settings), `02 06` (calibration) and group `08` (firmware) are not in the list of commands the adapter can send.
+
+## `aula-receiver`: Redragon K686 through its receiver
+
+The receiver `3554:FA09` of the AULA boards, with the model code `03 00 00 00 01 20`. The facts come from a tool that proved every effect on a
+real K686. `44` reads 128 bytes of settings in ten parts, `04` writes them back, `0A` saves. OpenKey changes three bytes (effect, brightness,
+speed and colour number) and sends the rest as it was read, then reads everything again.
+
+## `steelseries-apex`: Apex Pro Mini and the switches of the Apex Pro TKL
+
+`1038:161E` (wired Mini) and `1038:1626` (wireless Mini on its cable). The facts come from OpenKeyboard, which captured a real wired Mini, and
+from SignalRGB's public plug-ins.
+
+- **Wired Mini**: the switch settings are part of a profile of 11,500 bytes with a checksum. `83` reads it, 500 bytes at a time. A change means:
+  `02` empties the profile, `03` writes it, `B1`, `B2`, `34` and `90` finish, then everything is read and compared. If a step fails, OpenKey
+  writes the old profile back and says so. This needs your confirmation first.
+- **Wired Apex Pro TKL (2023, Gen 3)**: `38 61`, `38 62` and `38 65` set the switches until the keyboard is unplugged. They cannot be read back,
+  and nobody has tried them on a real TKL.

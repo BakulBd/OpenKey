@@ -57,6 +57,15 @@ const STAND_INS: Partial<Record<DemoKind, () => KeyboardLayout>> = {
   vial: () => sixty,
   // Its driver lists the key slots it read; the board itself is a 60 %.
   'monsgeek-fun60': () => sixty,
+  // Its receiver names no keys; the K686 Eisa Pro is a compact full-size board.
+  'redragon-k686-receiver': () =>
+    ansiLayout({
+      id: 'k686',
+      name: 'K686',
+      size: 'compact99',
+      light: () => null,
+      source: 'Standard ANSI geometry',
+    }),
   'redragon-k617': () => sinowealthPages.picture('pages', 'k617'),
   'machenike-k500': () => sinowealthPages.picture('stream', 'k500'),
 };

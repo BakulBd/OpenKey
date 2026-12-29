@@ -31,8 +31,10 @@ export function findGmk87Channel(
   );
 }
 
-const isGmk87Id = (vid: number, pid: number) =>
-  vid === GMK87_VID && (pid === GMK87_PID_WIRED || pid === GMK87_PID_WIRELESS);
+const isGmk87Id = ({ vendorId, productId, productName }: HidDeviceGroup['identity']) =>
+  vendorId === GMK87_VID &&
+  (productId === GMK87_PID_WIRED || productId === GMK87_PID_WIRELESS) &&
+  !/kreo/i.test(productName);
 
 export const gmk87Protocol: ProtocolDefinition = {
   apiVersion: ADAPTER_API_VERSION,
@@ -71,7 +73,7 @@ export const gmk87Protocol: ProtocolDefinition = {
   probePlan: {
     operations: [],
     autoConsent: (g) =>
-      isGmk87Id(g.identity.vendorId, g.identity.productId)
+      isGmk87Id(g.identity)
         ? {
             auto: true,
             reason: 'no packet is sent: matched Zuoya GMK87 USB ID and 0xFF1C report 4',
@@ -81,12 +83,12 @@ export const gmk87Protocol: ProtocolDefinition = {
   },
 
   match(group): CandidateMatch {
-    if (!isGmk87Id(group.identity.vendorId, group.identity.productId)) {
+    if (!isGmk87Id(group.identity)) {
       return {
         applicable: false,
         score: 0,
         reasons: [],
-        rejections: ['not 320F:5055 or 320F:5088'],
+        rejections: ['not a GMK87 USB identity'],
       };
     }
     if (!findGmk87Channel(group)) {
@@ -106,9 +108,7 @@ export const gmk87Protocol: ProtocolDefinition = {
   },
 
   async probe(ctx: ProbeContext): Promise<ProbeResult> {
-    const ok =
-      isGmk87Id(ctx.group.identity.vendorId, ctx.group.identity.productId) &&
-      !!findGmk87Channel(ctx.group);
+    const ok = isGmk87Id(ctx.group.identity) && !!findGmk87Channel(ctx.group);
     return {
       status: ok ? 'pass' : 'fail',
       confidence: ok ? Evidence.OBSERVED : Evidence.HYPOTHESIS,
@@ -126,6 +126,7 @@ export const gmk87Protocol: ProtocolDefinition = {
   },
 
   async createDriver(group, opts): Promise<Gmk87Driver> {
+    if (!isGmk87Id(group.identity)) throw new ProtocolError('Not a GMK87 device.');
     const ch = findGmk87Channel(group);
     if (!ch) throw new ProtocolError('No GMK87 0xFF1C report 4 channel on this device.');
     return new Gmk87Driver(

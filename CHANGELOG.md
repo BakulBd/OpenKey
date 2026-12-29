@@ -1,5 +1,50 @@
 # Changelog
 
+## Unreleased — MCHOSE Ace, Jet and Mix, Raven68 HE, HHKB Hybrid, AE64 and Apex Pro Mini
+
+Simulator-tested by OpenKey and behind the experimental switch. Packets: [docs/protocol/more-families.md](docs/protocol/more-families.md).
+
+**New keyboards**
+
+- **MCHOSE Ace 60, Ace 68, Ace 75, Jet 75, Mix 87, G75 V2, G87 V2, K87S, K99 V3, ZERO 75X** and their variants, 22 models in all: key maps,
+  actuation, Rapid Trigger and per-key colours. OpenKey finds the keys in the factory key list of the keyboard itself.
+- **Kreo Hive 75**: 19 lighting effects and per-key colours. It was taken for a Zuoya GMK87, which has the same USB number.
+- **G-COME Raven68 HE, Raven61 HE and ABT68**: key maps on four layers, macros, dynamic keystroke, tap or hold, on/off keys, key pairs (SOCD),
+  lighting, per-key colours, actuation, Rapid Trigger and polling rate.
+- **HHKB Professional Hybrid**, Japanese layout: key maps of the normal and Fn layers. The other layouts and the **REALFORCE RC1** show their
+  model, firmware and DIP switches; their key grids are not known yet.
+- **Everglide AE64 Max and AE64 Pro**: key maps on four layers, actuation, Rapid Trigger distances, dead zones and lighting effects.
+- **Wuque Studio BABAO60 HE**: the same, with the polling rate and without a choice of effects. The **BABAO80 HE** and **ZOOM TIGA HE** are shown,
+  not changed, until their board numbers are known.
+- **SteelSeries Apex Pro Mini**: per-key colours, and on the wired Mini actuation and Rapid Trigger for each key. The wired **Apex Pro TKL** of 2023
+  and Gen 3 get the same switch settings until they are unplugged.
+- **Redragon K686 Eisa Pro** through its 2.4 GHz receiver: 17 effects, a steady colour, brightness and speed. On the cable it stays read only.
+
+**Fixed**
+
+- **MCHOSE** keyboards whose factory key table has more entries than the keyboard has keys were refused. They open now, also after a save with Fn held.
+- Unplugging another keyboard with the same USB number closed the open keyboard. A keyboard connected over USB serial stayed on the screen after
+  it was unplugged.
+- A backup is checked against the keyboard that is connected at the moment of restoring.
+- A macro that releases a key before it presses it could leave the key held down. It is refused now.
+- With browser storage blocked, unsaved edits changed the saved copies.
+- Comparing two diagnostics files could say "identical" when one part was missing.
+- **MADLIONS MAD60 HE and MAD68 HE**: every key now sits at the position that the keyboard itself uses. Enter, Space and the lower rows were
+  read and written one to seven places off. The effects carry their real names, the speed goes up to 255, dead zones and Rapid Trigger distances
+  use the keyboard's own steps, and the Windows key lock no longer resets the other switches. The facts come from the
+  [madlions-control](https://github.com/NasirA1991/madlions-control) project, which measured a MAD68 HE.
+- **MAD Smart** (`373B:107D`) was opened as a MAD68, though its key grid is not known. It is listed as not supported for now.
+- **Switch settings**: the dead zones have a place in the bar with unsaved changes, and one Apply writes the keys and then the dead zones.
+  Changes made while Apply is running are kept.
+- **SparkLink** keyboards: the distance for the whole keyboard is written only when every key has that distance.
+- Key maps and macros: changes made during a save are kept. A key map is read again after you choose another shape for the keys.
+- **Screen pictures**: Cancel is obeyed up to the moment of saving, the last picture you chose wins, and a GIF too large for the memory of the
+  browser is refused with a message that says so.
+- **Typing**: accents and Bangla vowel signs count as one letter, input methods and phone keyboards work, and Enter starts the next test.
+- Ctrl+K no longer opens the command list while an input method is composing.
+- The Linux setup page offers the ready-made rule only for a keyboard that it covers. For any other it gives the command with that keyboard's number.
+- An answer that arrives cut short (AK820 MAX HE, ROYUAN and Vial keyboards) is refused. Its missing bytes were taken as zeroes before.
+
 ## Unreleased — more keyboards
 
 Everything new here is simulator-tested by OpenKey and stays behind the experimental switch. Where another project tried the same commands

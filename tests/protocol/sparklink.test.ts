@@ -103,8 +103,19 @@ describe('SparkLink KB2 protocol (Royal Kludge C87 HE & C/M/X HE series)', () =>
         };
       }
     }
+    // A key left out has no distance of its own here: the keyboard-wide one must stay.
+    const keys = driver.getLayout().keys.filter((k) => k.slot > 0);
+    const { [keys[1]!.slot]: _left, ...allButOne } = allUpdates;
+    const before = await driver.getActuations();
+    await driver.setActuations(allButOne);
+    expect(sim.db.globalTouchTravelMm).toBe(1.4);
+    expect(await driver.getActuations()).toEqual(
+      before.map((v, slot) => (allButOne as typeof allUpdates)[slot] ?? v),
+    );
     await driver.setActuations(allUpdates);
     expect(sim.db.globalTouchTravelMm).toBeCloseTo(1.6, 1);
+    // Entries without a key do not change with it, or the editor would report a mismatch.
+    expect(await driver.getActuations()).toEqual(before.map((v, slot) => allUpdates[slot] ?? v));
 
     // Polling rate (125–8000 Hz)
     for (const hz of [4000, 1000, 8000]) {

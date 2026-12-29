@@ -9,6 +9,8 @@ import type {
   ProbeResult,
   ProtocolDefinition,
 } from '../../registry.js';
+import { HIVE, HIVE_LINK, KREO_SOURCE } from './constants.js';
+import { HiveDriver, hiveLayout } from './v2-kreo.js';
 import { EndorfyDriver, ENDORFY_SOURCE, endorfyDialect } from './endorfy.js';
 import { REPORT_ID, USAGE_PAGE, channel } from './protocol.js';
 import { EVISION_V2_PROTOCOL_ID, EVisionV2Driver, SOURCE, v2Board, v2Layout } from './v2-driver.js';
@@ -31,7 +33,9 @@ interface Listed {
 const opener = (group: HidDeviceGroup, opts: DriverOptions) => async (i: HidInterfaceInfo) =>
   new LoggingTransport(await group.openInterface(i), opts.log);
 
-function listed({ identity: { vendorId, productId } }: Identified): Listed | undefined {
+function listed({
+  identity: { vendorId, productId, productName },
+}: Identified): Listed | undefined {
   const found = endorfyBoard(vendorId, productId);
   if (found) {
     const { board, receiver } = found;
@@ -43,7 +47,23 @@ function listed({ identity: { vendorId, productId } }: Identified): Listed | und
         new EndorfyDriver(group, iface, board, receiver, opener(group, opts), opts.store),
     };
   }
-  const board = v2Board(vendorId, productId);
+  const board = v2Board(vendorId, productId, productName);
+  if (board === HIVE) {
+    return {
+      model: HIVE.model,
+      dialect: HIVE_LINK,
+      receiver: false,
+      create: (group, iface, opts) =>
+        new HiveDriver(
+          group,
+          iface,
+          HIVE.model,
+          hiveLayout(v2Layout(HIVE)),
+          opener(group, opts),
+          HIVE_LINK,
+        ),
+    };
+  }
   return (
     board && {
       model: board.model,
@@ -68,6 +88,7 @@ export const evisionV2Protocol: ProtocolDefinition = {
       'Every packet must be acknowledged, and what the keyboard can report is read back after each change. Factory reset, firmware update and unexplained commands are never sent.',
     provenance: [
       { source: 'public-reverse-engineering', reference: SOURCE, status: Evidence.INFERRED },
+      { source: 'public-reverse-engineering', reference: KREO_SOURCE, status: Evidence.INFERRED },
       { source: 'official-driver', reference: ENDORFY_SOURCE, status: Evidence.OBSERVED },
     ],
     license: 'MIT',
@@ -86,11 +107,12 @@ export const evisionV2Protocol: ProtocolDefinition = {
     ...new Set(ENDORFY_BOARDS.map((b) => `${b.brand} ${b.model.replace(/ \(.*/, '')}`)),
     'KeebMonkey WK870',
     'BYGG CSB-ICL01',
+    HIVE.model,
   ].join(', '),
   supportedFirmware: 'EVision second-generation keyboard firmware (usage page FF1C)',
   requiredUsagePages: [USAGE_PAGE],
   requiredReports: ['FF1C output and input id 4 63B'],
-  evidence: [SOURCE, ENDORFY_SOURCE],
+  evidence: [SOURCE, ENDORFY_SOURCE, KREO_SOURCE],
   probePlan: {
     operations: [
       {

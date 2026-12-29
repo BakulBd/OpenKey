@@ -135,6 +135,12 @@ Added in December 2026, under the same rule:
 - **drunkdeer**, **drunkdeer-classic** and **nuphy-u1**: facts read from the makers' own web apps (drunkdeer-antler.com and
   drive.nuphy.io); none of their code is used or redistributed.
 - **photonlink**: facts read from AULA's own web driver (A HUB, hub.aulacn.com); none of its code is used or redistributed.
+- **mchose**, more models: open-he-mchose (CC BY-SA 4.0), facts only (packets, factory key list and trigger entry of a real Jet 75 II, model list).
+- **evision-v2**, Kreo Hive 75: myaumyauverse/kreoctl (MIT), facts only (effects, order of the lights).
+- **wuque**: OpenMouse keyboard-protocol (AGPL-3.0) and Fried-toofuu/AEcontrol (MIT), facts only (packets, recorded replies, key places, effect names).
+- **steelseries-apex**, Apex Pro Mini: bobcodeemail/OpenKeyboard and the public SignalRGB plug-ins, facts only (profile layout, order of the lights).
+- **raven68**: italobeckman/openraven (MIT), facts only (packets, key places, key picture).
+- **topre**: team-mirae/openhhkb (CC0), facts only (packets, key order of the Japanese HHKB).
 - **sinowealth-pages**: Syozik/Redragon-keyboard-linux-app, AkumaRyujin/K500LEDCONTROLLER and EvanSunde/Sinodragon-cpp (no licence), facts only (report layout, effect order, LED numbers).
 - **hhkb-studio**: yuja/hhkb-studio-tools (MIT) and team-mirae/openhhkb, facts only (packets, key grid, profile numbers).
 - **by-tech**, Kreo, LEOBOG and Redragon K686 rebrands: OpenRGB (GPL-2.0), wfoyt/Redragon-Control (MIT), yashsinghcodes/kreo-backlight and PushkarDesai-06/Kreo-Hive65-Rgb-Linux, facts only (model codes, LED positions, what a real keyboard accepted).

@@ -105,7 +105,10 @@ export class RoyuanSession {
   async page(bytes: readonly number[]): Promise<Uint8Array> {
     await this.transport.sendFeatureReport(0, packet(bytes));
     await this.sleep(this.delayMs);
-    return this.transport.receiveFeatureReport(0, REPORT_BYTES);
+    const page = await this.transport.receiveFeatureReport(0, REPORT_BYTES);
+    // Pages are written back whole: a missing end would be stored as zeroes.
+    if (page.length < REPORT_BYTES) throw new ProtocolError('Incomplete answer from the keyboard.');
+    return page;
   }
 }
 

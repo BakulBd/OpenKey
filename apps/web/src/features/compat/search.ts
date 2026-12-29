@@ -10,7 +10,12 @@ const squash = (s: string) => s.replace(/[^\p{L}\p{N}]/gu, '');
 
 /** Every word must occur, with or without the punctuation people leave out: "k8he", "ak-820". */
 export function searcher(query: string): (text: string) => boolean {
-  const words = query.trim().toLowerCase().replaceAll('0x', '').split(/\s+/).filter(Boolean);
+  const words = query
+    .trim()
+    .toLowerCase()
+    .replace(/\b0x(?=[a-f0-9]{4})/g, '')
+    .split(/\s+/)
+    .filter(Boolean);
   return (text) => {
     const full = text.toLowerCase();
     const tight = squash(full);

@@ -616,6 +616,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
         await s.sendDataChunk(chunk);
         onProgress?.({ phase: 'transfer', sent: ++i, total: plan.chunks });
       }
+      aborted();
       onProgress?.({ phase: 'commit', sent: plan.chunks, total: plan.chunks });
       await s.command(Cmd.SAVE);
     });
@@ -649,6 +650,7 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
         await s.sendDataChunk(chunk);
         onProgress?.({ phase: 'transfer', sent: ++i, total: chunks.length });
       }
+      aborted();
       onProgress?.({ phase: 'commit', sent: chunks.length, total: chunks.length });
       await s.command(Cmd.FINISH, { arg8: 1 });
     });
