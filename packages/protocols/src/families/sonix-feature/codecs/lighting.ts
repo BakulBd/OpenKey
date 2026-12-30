@@ -136,13 +136,24 @@ const ENDORFY_EFFECTS: Record<number, Partial<EffectDescriptor> & { direction?: 
   0x0f: { name: 'Explode' },
   0x13: { direction: [] },
 };
-export function endorfyEffectCatalog(brightnessMax: number, speedMax: number): EffectCatalog {
+export function endorfyEffectCatalog(
+  brightnessMax: number,
+  speedMax: number,
+  variantId?: string,
+): EffectCatalog {
   const { offEffect: _, ...rest } = effectCatalog(brightnessMax, speedMax);
   return {
     ...rest,
     effects: SONIX_FEATURE_EFFECTS.filter((e) => e.id !== 0x00).map((e) => {
       const { direction = e.controls.direction, ...own } = ENDORFY_EFFECTS[e.id] ?? {};
-      return { ...e, ...own, controls: { ...e.controls, direction } };
+      // Launch stays in one row on the Italian Thock 75%, as its owner saw (issue #26).
+      const rowOnly = e.id === 0x0d && variantId === 'endorfy-thock-75-wireless-it';
+      return {
+        ...e,
+        ...own,
+        ...(rowOnly ? { rowOnly } : {}),
+        controls: { ...e.controls, direction },
+      };
     }),
   };
 }

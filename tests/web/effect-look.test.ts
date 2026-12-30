@@ -127,6 +127,31 @@ describe('the look of an effect', () => {
     expect(sceneOf(config, catalog(effect('Gaming')))).toBeNull();
   });
 
+  it('draws Launch along the pressed row when the keyboard only lights that row', () => {
+    const colours = (e: EffectDescriptor) => {
+      const all = frame(sceneOf(config, catalog(e))!, 0.3, [{ key: keyAt('G'), at: 0 }]);
+      return (labels: string[]) => labels.map((l) => all[keyAt(l)]);
+    };
+    const cross = colours(effect('Launch'));
+    const row = colours({ ...effect('Launch'), rowOnly: true });
+    const beside = ['D', 'F', 'G', 'H', 'J'];
+    expect(cross([...beside, 'T', 'B'])).not.toContain(UNLIT);
+    expect(row(beside)).toEqual(cross(beside));
+    expect(row(['T', 'B'])).toEqual([UNLIT, UNLIT]);
+  });
+
+  it('includes the Italian Thock’s tall Enter in the home row for Launch', () => {
+    const { keys } = getLayout('endorfy-thock-75-it');
+    const layout = boardOf(keys);
+    const index = (label: string) => keys.findIndex((key) => key.label === label);
+    const launch = scene('cross', { rowOnly: true });
+    const press = (label: string) => paint(launch, layout, 0.3, [{ key: index(label), at: 0 }]);
+    expect(press('Enter')[index('Ù')]).not.toBe(UNLIT);
+    expect(press('Enter')[index('È')]).toBe(UNLIT);
+    expect(press('Ù')[index('Enter')]).not.toBe(UNLIT);
+    expect(press('È')[index('Enter')]).toBe(UNLIT);
+  });
+
   it('draws an effect without a colour of its own as a rainbow, except on boards with one colour', () => {
     const plain = effect('Wave', { color: false, colorful: false });
     const other = { ...effect('Static'), id: 2 };

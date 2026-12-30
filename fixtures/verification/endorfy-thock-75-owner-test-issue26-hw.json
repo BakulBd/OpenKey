@@ -49,6 +49,8 @@
     "Rolling and Tilt: code 0 (sent for 'left' by that version of OpenKey) runs to the right, code 1 to the left.",
     "Rotating runs anticlockwise.",
     "Effect 13 (Explode in ENDORFY's program) looks like Launch, effect 14 (Launch) like Ripples and effect 15 (Ripples) like Explode, as it appears to the owner.",
-    "The key beside the tall Enter (ù, HID usage 0x32) reaches the browser as 'Backslash'."
+    "The key beside the tall Enter (ù, HID usage 0x32) reaches the browser as 'Backslash'.",
+    "Follow-up of 2026-12-29 (issuecomment-8194491147). Flowing (16) always runs to the right, even with left selected, and Launch (13) spreads only horizontally. Rolling, Tilt, Scrolling, Ripples and Explode are now correct.",
+    "Follow-up of 2026-12-30 (issuecomment-8220099347). The owner still saw the Launch preview issue and reported that Flowing worked, without saying whether left was tested."
   ]
 }
