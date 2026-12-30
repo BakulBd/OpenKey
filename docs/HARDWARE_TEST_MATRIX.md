@@ -74,18 +74,23 @@ Every other catalogue entry is community, research or unsupported — see the Co
 1. RK R75 RGB: install the Linux rule (`sudo sh udev/install-openkey-udev.sh`), replug, connect in the
    browser, allow identification, then Lighting → Teach OpenKey (reads only).
 2. AK820: live per-key preview; 2.4 GHz receiver detection and battery.
-3. AULA F75/F99 owners: identification and lighting writes with read-back.
+3. AULA F75/F99 owners: lighting writes with read-back (F99 identification and key maps: see AULA_F99.md §8).
 4. Latency lab: vendor input reports and key-event cadence.
 
 ## Adapters added in December 2026
 
-Implemented from the sources in [SOURCES_REVIEW.md](SOURCES_REVIEW.md) and tested against simulators only. Two exceptions, both
-reported on 2026-12-28:
+Implemented from the sources in [SOURCES_REVIEW.md](SOURCES_REVIEW.md) and tested against simulators only. Three exceptions,
+reported on 2026-12-28 and 2026-12-30:
 
 - **ENDORFY Thock 75% Wireless** (`3299:009E`): an owner confirmed key changes and lighting effects
   ([`endorfy-thock-75-owner-test-issue26-hw.json`](../fixtures/verification/endorfy-thock-75-owner-test-issue26-hw.json)).
 - **DrunkDeer A75 Pro** (`19F5:FB5C`): an owner confirmed key changes and lighting, also after unplugging
   ([`drunkdeer-a75-pro-owner-test-issue25-hw.json`](../fixtures/verification/drunkdeer-a75-pro-owner-test-issue25-hw.json)).
+- **AULA F99** (`258A:010C`, by cable, macOS): an owner confirmed identification and key changes in the Windows
+  table; further key and Fn-layer writes were read back but not yet tried by typing. The Mac table on this F99
+  stayed unchanged after both parameter 4 writes
+  ([`aula-f99-owner-test-hw.json`](../fixtures/verification/aula-f99-owner-test-hw.json),
+  [AULA_F99.md §8](AULA_F99.md#8-owner-test-on-an-f99-2026-12-30)).
 
 | Adapter                                                                                                            | Keyboards                                                                                                                                                                      | Implemented                                                                                                                                                                       | Read-back                               | An owner can confirm                                                                                                              |
 | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
