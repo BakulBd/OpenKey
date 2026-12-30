@@ -149,7 +149,7 @@ in Windows mode and E in Mac mode. That table could be read, but the writes trie
   bytes of the Mac base layer. The next one returns the Mac Fn layer from 16 bytes before it, then 24. The
   keyboard sends 512 bytes per read but moves on by 504, so reads walk through the Mac layers in turn,
   whatever the parameter. Any Windows read starts the walk again.
-- **Writes are ignored.** Two writes of one key (E → F) to parameter 4 left every table byte-for-byte as it
+- **Both writes tried were ignored.** Two writes of one key (E → F) to parameter 4 left every table byte-for-byte as it
   was, and Mac mode still typed E: one with the 512 bytes exactly as read, and one in the Windows block shape
   (504 bytes of keys, zeros, `5A A5` at 510). The Windows tables were unchanged after both.
 - None of the five open-source AULA drivers in §3 sends parameter 4; Roserrosie's rejects layers other than 0–3.
