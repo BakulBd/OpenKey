@@ -77,8 +77,15 @@ export function RgbStudio() {
   const { device, apply, gate, revision } = useKeyboard();
   const [applied, setApplied] = useState<RgbConfig | null>(null);
   const [draft, setDraft] = useState<RgbConfig | null>(null);
-  const changed =
-    draft && applied ? FIELDS.filter((f) => !deepEqual(draft[f], applied[f])).length : 0;
+  const cat = device?.driver.getRgbEffects();
+  let changed = 0;
+  if (draft && applied && cat) {
+    // Switching effects can leave an unused setting, such as direction, in the draft.
+    const sameEffect = draft.effect === applied.effect;
+    const before = sameEffect ? usedRgbFields(applied, cat) : applied;
+    const after = sameEffect ? usedRgbFields(draft, cat) : draft;
+    changed = FIELDS.filter((field) => !deepEqual(before[field], after[field])).length;
+  }
   const track = useChangeTracking('rgb', ['rgb'], changed);
 
   // Read on open, and again after another editor wrote (per-key colours switch the effect), unless
@@ -95,9 +102,8 @@ export function RgbStudio() {
   );
 
   if (!device) return null;
-  if (!draft || !applied) return pending;
+  if (!draft || !applied || !cat) return pending;
   const caps = device.caps.rgb;
-  const cat = device.driver.getRgbEffects();
   const effect = cat.effects.find((e) => e.id === draft.effect);
   const ctl = effect?.controls;
   const set = (p: Partial<RgbConfig>) => setDraft({ ...draft, ...p });
