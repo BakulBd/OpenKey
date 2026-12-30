@@ -1,0 +1,59 @@
+{
+  "description": "Owner hardware test of the AULA F99 by cable from a local build of OpenKey (experimental writes)",
+  "date": "2026-12-30",
+  "device": "AULA F99, USB cable (258A:010C 'Gaming Keyboard'), model code 03 00 00 00 00 A4",
+  "transport": "usb",
+  "interface": "FF00:0001, feature report 6 (519 B)",
+  "reportId": 6,
+  "host": "macOS, Chrome",
+  "confidence": "VERIFIED",
+  "source": "hardware",
+  "method": "The keyboard's owner connected it to OpenKey, which identified it and changed keys; every write was read back from the keyboard. The owner typed on it in Windows mode and in Mac mode. Some writes were sent as raw 0x03 frames from the browser console because the Keymap page has no picker for the codes involved; they used the same frame as the Keymap page.",
+  "verified": [
+    {
+      "feature": "identity",
+      "commands": ["GET_INFO 82 01"],
+      "result": "answered at once; OpenKey named the board AULA F99"
+    },
+    {
+      "feature": "keymap",
+      "commands": ["GET_KEY_MATRIX 83/0", "SET_KEY_MATRIX 03/0"],
+      "result": "17 keys changed to Colemak in the Windows table; read back identical; the owner typed Colemak in Windows mode"
+    }
+  ],
+  "readBackOnly": [
+    {
+      "feature": "keymap",
+      "commands": ["SET_KEY_MATRIX 03/0"],
+      "result": "F1-F12, left Win/Alt and right Alt set to the Mac table's codes, then Esc and Caps Lock swapped; read back identical; not yet confirmed by typing"
+    },
+    {
+      "feature": "fnLayer",
+      "commands": ["SET_KEY_MATRIX 03/1"],
+      "result": "Fn+F1-F12 set to plain F1-F12; read back identical; not yet confirmed by typing"
+    }
+  ],
+  "failed": [
+    {
+      "feature": "keymap (Mac table)",
+      "commands": ["SET_KEY_MATRIX 03/4"],
+      "result": "two one-key writes (E to F) were ignored: the 512 bytes as read, and the Windows block shape with 5A A5 at 510. Every table read back unchanged; Mac mode still typed E."
+    }
+  ],
+  "notTested": [
+    { "feature": "rgb", "reason": "not run" },
+    { "feature": "perKeyRgb", "reason": "not run" },
+    { "feature": "macros", "reason": "not run" },
+    { "feature": "sleep", "reason": "not run" },
+    { "feature": "persistence", "reason": "the keyboard was not unplugged and reconnected" },
+    { "feature": "profiles apply", "reason": "profiles were saved but none was applied" }
+  ],
+  "observations": [
+    "On macOS the reply to a GET comes back without the report ID: the first byte is the command.",
+    "Reads of the Windows table (parameters 0-3) gave the same bytes in Windows mode and in Mac mode (Fn+E on this F99).",
+    "Parameters 4 and 5 do not select a layer: right after a Windows read both return 00 00 00 00 00 00 5A A5 followed by the first 504 bytes of the Mac base layer.",
+    "Each further read of parameter 4 or 5 starts 8 bytes earlier than the one before (marker at byte 6, then 14, then 22) and returns the next Mac layer; any read of parameters 0-3 starts the walk again.",
+    "The Mac base layer differs from the Windows one only at F1-F12 (media and Mac functions), left Win/Alt (swapped) and right Alt (right Cmd); the codes are in docs/AULA_F99.md section 8.",
+    "Fn+E switched this F99 to Mac mode. Roserrosie/f87pro-web-driver documents Mac mode as key function 07 00 00 1A (Fn+E) and Windows mode as 07 00 00 18 (Fn+W) on the F87 PRO; the F99 Windows-mode key was not recorded."
+  ]
+}

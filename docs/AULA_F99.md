@@ -1,7 +1,8 @@
 # AULA F99 family: research and integration
 
-Status on 2026-12-23. Every claim below names its source. Nothing in this document was run on an
-F99 by OpenKey; the F99 has no hardware-verified identity yet.
+Status on 2026-12-30. Every claim below names its source. Sections 1–7 were written before any F99 was
+tested. Section 8 records the first owner test of an F99 by cable on 2026-12-30: identity and key-map writes
+in the Windows table worked on the keyboard, and the Mac-mode key table could not be changed.
 
 ## 1. Model-by-model compatibility
 
@@ -118,3 +119,73 @@ THIRD_PARTY.md and in each adapter's manifest.
 5. Receiver with F99 and F99 Pro: identity, battery, settings page match the cable read.
 6. F99 by cable: one key changed and changed back; then one macro and one painted key.
 7. F99 Max: a diagnostic package (descriptors only) to learn its platform.
+
+## 8. Owner test on an F99, 2026-12-30
+
+An owner's AULA F99 by cable (`258A:010C`, product name "Gaming Keyboard"), on macOS in Chrome, run from a
+local build of OpenKey with experimental writes on. The fixture is
+[`aula-f99-owner-test-hw.json`](../fixtures/verification/aula-f99-owner-test-hw.json).
+
+### What worked
+
+| Step                                   | Result                                                                                                                                                                                              |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Descriptors                            | Four collections in one device: consumer `000C:0001` (input 2); vendor `FF00:0001` with input 3; feature 5 (5 B); feature 6 (519 B) with input 6. Matches §2.                                       |
+| Identity `82 01`                       | Answered at once; OpenKey named the board **AULA F99**. On macOS the reply comes back without the report ID (first byte is the command).                                                            |
+| Key map, Windows table, base (`03`, 0) | **Verified.** 17 keys changed to Colemak from the Keymap page; read back identical, and the owner typed Colemak in Windows mode.                                                                    |
+| Key map, Windows table, base and Fn    | Read back identical; not yet confirmed by typing. F1–F12, Win/Alt and right Alt set to the Mac table's codes (below), Fn+F1–F12 set to plain F1–F12, then Esc and Caps Lock swapped.                |
+| Profiles                               | Saved from the keyboard after each step. Not yet tested: whether **Apply** restores the special codes (`08 03 02 00` keyboard light, `00 08 00 2B` Cmd+Tab) that the Keymap page has no picker for. |
+| Mode                                   | Reads of the Windows table gave the same bytes in Windows mode and in Mac mode (Fn+E on this F99). Roserrosie's notes say the F87 PRO answers only in Windows mode; the F99 answered reads in both. |
+
+### The Mac-mode key table cannot be changed
+
+In Mac mode the F99 types from a different table than the Windows one: after the Colemak write, E typed F
+in Windows mode and E in Mac mode. That table could be read but not written.
+
+- **Parameter `4` and `5` (`layer | 1 << 2`, from RK's web driver) do not select a layer.** Right after any
+  read of the Windows table (parameter 0–3), parameter 4 and parameter 5 return the same bytes.
+- **Each further read starts 8 bytes earlier than it should.** The first read after a Windows read returns 8
+  bytes before the table (`00 00 00 00 00 00 5A A5`, the end of the previous block) and then the first 504
+  bytes of the Mac base layer. The next one returns the Mac Fn layer from 16 bytes before it, then 24. The
+  keyboard sends 512 bytes per read but moves on by 504, so reads walk through the Mac layers in turn,
+  whatever the parameter. Any Windows read starts the walk again.
+- **Writes are ignored.** Two writes of one key (E → F) to parameter 4 left every table byte-for-byte as it
+  was, and Mac mode still typed E: one with the 512 bytes exactly as read, and one in the Windows block shape
+  (504 bytes of keys, zeros, `5A A5` at 510). The Windows tables were unchanged after both.
+- None of the five open-source AULA drivers in §3 sends parameter 4; Roserrosie's rejects layers other than 0–3.
+  [vndarkblue/aula-keybind](https://github.com/vndarkblue/aula-keybind) also reports reads of report 6 that
+  return "flash / status data from an unrelated endpoint". The Mac table is most likely fixed in the firmware,
+  and Mac mode (key function `07 00 00 1A`, Fn+E) switches to it. A USB capture of AULA's own software
+  changing a key in Mac mode would settle it.
+
+OpenKey therefore does not offer Mac layers for the F99. To use the F99 on a Mac with its own key map, use
+Windows mode and give the Windows table the Mac table's codes:
+
+| Slot | Key         | Windows table | Mac table (factory) | Meaning in Mac mode               |
+| ---: | ----------- | ------------- | ------------------- | --------------------------------- |
+|    6 | F1          | `0000003A`    | `02000070`          | brightness down (consumer `0070`) |
+|   12 | F2          | `0000003B`    | `0200006F`          | brightness up (consumer `006F`)   |
+|   18 | F3          | `0000003C`    | `0008002B`          | Cmd+Tab                           |
+|   24 | F4          | `0000003D`    | `0008000B`          | Cmd+H                             |
+|   30 | F5          | `0000003E`    | `08030200`          | keyboard light down               |
+|   36 | F6          | `0000003F`    | `08030100`          | keyboard light up                 |
+|   42 | F7          | `00000040`    | `020000B6`          | previous track                    |
+|   48 | F8          | `00000041`    | `020000CD`          | play/pause                        |
+|   54 | F9          | `00000042`    | `020000B5`          | next track                        |
+|   60 | F10         | `00000043`    | `020000E2`          | mute                              |
+|   66 | F11         | `00000044`    | `020000EA`          | volume down                       |
+|   72 | F12         | `00000045`    | `020000E9`          | volume up                         |
+|   11 | Win (left)  | `00080000`    | `00040000`          | Option                            |
+|   17 | Alt (left)  | `00040000`    | `00080000`          | Cmd                               |
+|   53 | Alt (right) | `00400000`    | `00800000`          | right Cmd                         |
+
+Every other key of the Mac base layer equals the Windows one. In the Windows Fn layer, Fn+F1–F12 hold the
+media codes above (F3 and F4: `0004002B` Alt+Tab, `00040029` Alt+Esc); the Mac Fn layer was read but not
+compared.
+
+### Still to do
+
+- Confirm by typing: the Mac-style F-row and modifiers, plain F1–F12 on Fn, and the Esc/Caps Lock swap.
+- Unplug and reconnect, then check the key map is kept.
+- Lighting, sleep, macros and per-key colours (§7, steps 2, 3 and 6) were not run.
+- A capture of AULA's software writing a Mac-mode key, to know whether the Mac table can be written at all.
