@@ -2,7 +2,7 @@
 
 Status on 2026-12-30. Every claim below names its source. Sections 1–7 were written before any F99 was
 tested. Section 8 records the first owner test of an F99 by cable on 2026-12-30: identity and key-map writes
-in the Windows table worked on the keyboard, and the Mac-mode key table could not be changed.
+in the Windows table worked on the keyboard, and the Mac-mode key table stayed unchanged after both parameter 4 writes.
 
 ## 1. Model-by-model compatibility
 
@@ -137,10 +137,10 @@ local build of OpenKey with experimental writes on. The fixture is
 | Profiles                               | Saved from the keyboard after each step. Not yet tested: whether **Apply** restores the special codes (`08 03 02 00` keyboard light, `00 08 00 2B` Cmd+Tab) that the Keymap page has no picker for. |
 | Mode                                   | Reads of the Windows table gave the same bytes in Windows mode and in Mac mode (Fn+E on this F99). Roserrosie's notes say the F87 PRO answers only in Windows mode; the F99 answered reads in both. |
 
-### The Mac-mode key table cannot be changed
+### The Mac table stayed unchanged after both parameter 4 writes
 
 In Mac mode the F99 types from a different table than the Windows one: after the Colemak write, E typed F
-in Windows mode and E in Mac mode. That table could be read but not written.
+in Windows mode and E in Mac mode. That table could be read, but the writes tried here left it unchanged.
 
 - **Parameter `4` and `5` (`layer | 1 << 2`, from RK's web driver) do not select a layer.** Right after any
   read of the Windows table (parameter 0–3), parameter 4 and parameter 5 return the same bytes.

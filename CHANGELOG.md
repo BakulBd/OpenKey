@@ -22,9 +22,9 @@ Simulator-tested by OpenKey and behind the experimental switch. Packets: [docs/p
 
 **Tested on a keyboard**
 
-- **AULA F99** by cable on macOS: an owner confirmed identification and key changes in the Windows key table. The key table of its Mac
-  mode can be read but ignores writes, so it cannot be remapped; [docs/AULA_F99.md](docs/AULA_F99.md) §8 lists its codes so that Windows
-  mode can be set up to act like Mac mode.
+- **AULA F99** by cable on macOS: an owner confirmed identification and key changes in the Windows key table. The Mac table on this F99
+  stayed unchanged after both parameter 4 writes; another write sequence may still exist. [docs/AULA_F99.md](docs/AULA_F99.md) §8 lists
+  its codes so that Windows mode can be set up to act like Mac mode.
 
 **Fixed**
 

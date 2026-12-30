@@ -87,8 +87,8 @@ reported on 2026-12-28 and 2026-12-30:
 - **DrunkDeer A75 Pro** (`19F5:FB5C`): an owner confirmed key changes and lighting, also after unplugging
   ([`drunkdeer-a75-pro-owner-test-issue25-hw.json`](../fixtures/verification/drunkdeer-a75-pro-owner-test-issue25-hw.json)).
 - **AULA F99** (`258A:010C`, by cable, macOS): an owner confirmed identification and key changes in the Windows
-  table; further key and Fn-layer writes were read back but not yet tried by typing. The Mac-mode key table
-  reads oddly and ignored writes, so it cannot be changed
+  table; further key and Fn-layer writes were read back but not yet tried by typing. The Mac table on this F99
+  stayed unchanged after both parameter 4 writes
   ([`aula-f99-owner-test-hw.json`](../fixtures/verification/aula-f99-owner-test-hw.json),
   [AULA_F99.md §8](AULA_F99.md#8-owner-test-on-an-f99-2026-12-30)).
 
