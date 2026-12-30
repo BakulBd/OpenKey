@@ -20,6 +20,12 @@ Simulator-tested by OpenKey and behind the experimental switch. Packets: [docs/p
   and Gen 3 get the same switch settings until they are unplugged.
 - **Redragon K686 Eisa Pro** through its 2.4 GHz receiver: 17 effects, a steady colour, brightness and speed. On the cable it stays read only.
 
+**Tested on a keyboard**
+
+- **AULA F99** by cable on macOS: an owner confirmed identification and key changes in the Windows key table. The key table of its Mac
+  mode can be read but ignores writes, so it cannot be remapped; [docs/AULA_F99.md](docs/AULA_F99.md) §8 lists its codes so that Windows
+  mode can be set up to act like Mac mode.
+
 **Fixed**
 
 - **MCHOSE** keyboards whose factory key table has more entries than the keyboard has keys were refused. They open now, also after a save with Fn held.
