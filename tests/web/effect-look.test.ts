@@ -127,6 +127,24 @@ describe('the look of an effect', () => {
     expect(sceneOf(config, catalog(effect('Gaming')))).toBeNull();
   });
 
+  it('uses the fixed direction of Flowing even if a saved setting says left', () => {
+    const flowing = { ...effect('Flowing'), runs: 'right' as const };
+    expect(sceneOf(config, catalog(flowing))?.direction).toBe('right');
+  });
+
+  it('draws Launch along the pressed row when the keyboard only lights that row', () => {
+    const colours = (e: EffectDescriptor) => {
+      const all = frame(sceneOf(config, catalog(e))!, 0.3, [{ key: keyAt('G'), at: 0 }]);
+      return (labels: string[]) => labels.map((l) => all[keyAt(l)]);
+    };
+    const cross = colours(effect('Launch'));
+    const row = colours({ ...effect('Launch'), rowOnly: true });
+    const beside = ['D', 'F', 'G', 'H', 'J'];
+    expect(cross([...beside, 'T', 'B'])).not.toContain(UNLIT);
+    expect(row(beside)).toEqual(cross(beside));
+    expect(row(['T', 'B'])).toEqual([UNLIT, UNLIT]);
+  });
+
   it('draws an effect without a colour of its own as a rainbow, except on boards with one colour', () => {
     const plain = effect('Wave', { color: false, colorful: false });
     const other = { ...effect('Static'), id: 2 };

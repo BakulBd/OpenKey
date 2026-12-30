@@ -360,6 +360,21 @@ describe('ENDORFY Thock Wireless', () => {
     expect(capsLockTurnsWhite).toBe(true);
   });
 
+  it('limits Flowing and Launch to the behaviour seen on the Italian Thock 75% (issue #26)', async () => {
+    const { sim, driver } = await thock();
+    const effect = (d: Driver, id: number) => d.getRgbEffects().effects.find((e) => e.id === id)!;
+    expect(effect(driver, 16)).toMatchObject({ controls: { direction: [] }, runs: 'right' });
+    expect(effect(driver, 13)).toMatchObject({ name: 'Launch', rowOnly: true });
+
+    // A saved configuration may still request left.
+    await driver.setRgbConfig({ ...(await driver.getRgbConfig()), effect: 16, direction: 'left' });
+    expect(sim.state.lighting![11]).toBe(0);
+
+    const { driver: german } = await thock(undefined, 0x0081);
+    expect(effect(german, 16).controls.direction).toEqual(['right', 'left']);
+    expect(effect(german, 13).rowOnly).toBeUndefined();
+  });
+
   it('counts the owner’s test for the keyboard it was made on, and for nothing else', async () => {
     const level = async (...board: Parameters<typeof thock>) => {
       const caps = (await thock(...board)).driver.getCapabilities();

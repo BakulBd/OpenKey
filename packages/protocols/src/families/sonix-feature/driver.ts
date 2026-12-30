@@ -172,9 +172,11 @@ export class SonixFeatureDriver extends BaseKeyboardDriver {
       : this.identity;
     this.layout = getLayout(variant.profile.layout);
     const rgb = variant.profile.rgb;
-    const catalog = variant.limits?.endorfy ? endorfyEffectCatalog : effectCatalog;
+    const levels = [rgb?.brightnessMax ?? 5, rgb?.speedMax ?? 5] as const;
     this.catalog = {
-      ...catalog(rgb?.brightnessMax ?? 5, rgb?.speedMax ?? 5),
+      ...(variant.limits?.endorfy
+        ? endorfyEffectCatalog(...levels, variant.id)
+        : effectCatalog(...levels)),
       ...(variant.limits?.whiteCapsLock ? { capsLockTurnsWhite: true } : {}),
     };
   }

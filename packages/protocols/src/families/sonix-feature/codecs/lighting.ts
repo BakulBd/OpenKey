@@ -123,12 +123,14 @@ export function effectCatalog(brightnessMax: number, speedMax: number): EffectCa
   };
 }
 
+type EffectChanges = Record<number, Partial<EffectDescriptor> & { direction?: Direction[] }>;
+
 /**
  * ENDORFY's list: no "off", and other effects take a direction (their model file's `attribute`).
  * What the last three effects for typing and Rotating do was seen by an owner (issue #26). ENDORFY's
  * program calls 13, 14 and 15 Explode, Launch and Ripples; the names here say what the keys do.
  */
-const ENDORFY_EFFECTS: Record<number, Partial<EffectDescriptor> & { direction?: Direction[] }> = {
+const ENDORFY_EFFECTS: EffectChanges = {
   0x0a: { direction: ['down', 'up'] },
   0x0c: { direction: [], runs: 'anticlockwise' },
   0x0d: { name: 'Launch' },
@@ -136,12 +138,26 @@ const ENDORFY_EFFECTS: Record<number, Partial<EffectDescriptor> & { direction?: 
   0x0f: { name: 'Explode' },
   0x13: { direction: [] },
 };
-export function endorfyEffectCatalog(brightnessMax: number, speedMax: number): EffectCatalog {
+
+// The Italian Thock 75% owner confirmed these two effects on 2026-12-29 (issue #26).
+const THOCK_75_IT_EFFECTS: EffectChanges = {
+  ...ENDORFY_EFFECTS,
+  0x0d: { ...ENDORFY_EFFECTS[0x0d], rowOnly: true },
+  0x10: { direction: [], runs: 'right' },
+};
+
+export function endorfyEffectCatalog(
+  brightnessMax: number,
+  speedMax: number,
+  variantId?: string,
+): EffectCatalog {
+  const effects =
+    variantId === 'endorfy-thock-75-wireless-it' ? THOCK_75_IT_EFFECTS : ENDORFY_EFFECTS;
   const { offEffect: _, ...rest } = effectCatalog(brightnessMax, speedMax);
   return {
     ...rest,
     effects: SONIX_FEATURE_EFFECTS.filter((e) => e.id !== 0x00).map((e) => {
-      const { direction = e.controls.direction, ...own } = ENDORFY_EFFECTS[e.id] ?? {};
+      const { direction = e.controls.direction, ...own } = effects[e.id] ?? {};
       return { ...e, ...own, controls: { ...e.controls, direction } };
     }),
   };

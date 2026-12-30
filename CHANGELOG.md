@@ -44,6 +44,8 @@ Simulator-tested by OpenKey and behind the experimental switch. Packets: [docs/p
 - Ctrl+K no longer opens the command list while an input method is composing.
 - The Linux setup page offers the ready-made rule only for a keyboard that it covers. For any other it gives the command with that keyboard's number.
 - An answer that arrives cut short (AK820 MAX HE, ROYUAN and Vial keyboards) is refused. Its missing bytes were taken as zeroes before.
+- On the Italian **ENDORFY Thock 75% Wireless** (`3299:009E`, [issue #26](https://github.com/BakulBd/OpenKey/issues/26)) "Flowing" always runs
+  to the right, so OpenKey no longer offers a direction for it. The drawing of "Launch" now stays in the row of the key.
 
 ## Unreleased — more keyboards
 

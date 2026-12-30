@@ -46,6 +46,8 @@ export interface EffectDescriptor {
   };
   /** Way an effect without a direction setting runs, where an owner has seen it. For drawings. */
   runs?: Direction;
+  /** The preview spreads light only along the row of the pressed key. */
+  rowOnly?: boolean;
 }
 
 export interface EffectCatalog {

@@ -87,6 +87,7 @@ export interface Scene {
   brightness: number;
   speed: number;
   direction: Direction | 'diagonal' | 'chevron';
+  rowOnly?: boolean | undefined;
 }
 
 const WHITE: Rgb = { r: 235, g: 240, b: 255 };
@@ -115,6 +116,7 @@ export function sceneOf(config: RgbConfig, catalog: EffectCatalog): Scene | null
     direction: controls.direction.includes(config.direction)
       ? config.direction
       : (effect.runs ?? directionOf(words, look)),
+    rowOnly: effect.rowOnly,
   };
 }
 
@@ -376,7 +378,7 @@ function painter(s: Scene, b: Board, t: number, presses: readonly Press[]): (i: 
       return (i) =>
         pressed(i, (p, age) => {
           const { dx, dy } = away(i, p);
-          const far = dy < 0.4 ? dx : dx < 0.6 ? dy : Infinity;
+          const far = dy < 0.4 ? dx : !s.rowOnly && dx < 0.6 ? dy : Infinity;
           return far <= age * (14 + s.speed * 20) ? 1.1 - age / fade - far * 0.03 : 0;
         });
   }
