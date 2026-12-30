@@ -139,11 +139,14 @@ export interface Board {
   letters: readonly number[];
 }
 
+/** Use the key centre to put the tall ISO Enter on the home row. */
+const rowOf = ({ y }: { y: number }) => Math.round(y - 0.5);
+
 export function boardOf(all: readonly PhysicalKey[]): Board {
   const left = Math.min(...all.map((k) => k.x));
   const top = Math.min(...all.map((k) => k.y));
   const keys = all.map((k) => ({ x: k.x + k.w / 2 - left, y: k.y + k.h / 2 - top }));
-  const row = (i: number) => Math.round(keys[i]!.y - 0.5);
+  const row = (i: number) => rowOf(keys[i]!);
   const order = keys
     .map((_, i) => i)
     .sort((a, b) => row(a) - row(b) || (keys[a]!.x - keys[b]!.x) * (row(a) % 2 ? -1 : 1));
@@ -378,7 +381,8 @@ function painter(s: Scene, b: Board, t: number, presses: readonly Press[]): (i: 
       return (i) =>
         pressed(i, (p, age) => {
           const { dx, dy } = away(i, p);
-          const far = dy < 0.4 ? dx : !s.rowOnly && dx < 0.6 ? dy : Infinity;
+          const sameRow = s.rowOnly ? rowOf(b.keys[i]!) === rowOf(b.keys[p.key]!) : dy < 0.4;
+          const far = sameRow ? dx : !s.rowOnly && dx < 0.6 ? dy : Infinity;
           return far <= age * (14 + s.speed * 20) ? 1.1 - age / fade - far * 0.03 : 0;
         });
   }

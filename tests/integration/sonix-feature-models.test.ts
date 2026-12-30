@@ -360,20 +360,26 @@ describe('ENDORFY Thock Wireless', () => {
     expect(capsLockTurnsWhite).toBe(true);
   });
 
-  it('limits Flowing and Launch to the behaviour seen on the Italian Thock 75% (issue #26)', async () => {
-    const { sim, driver } = await thock();
-    const effect = (d: Driver, id: number) => d.getRgbEffects().effects.find((e) => e.id === id)!;
-    expect(effect(driver, 16)).toMatchObject({ controls: { direction: [] }, runs: 'right' });
-    expect(effect(driver, 13)).toMatchObject({ name: 'Launch', rowOnly: true });
+  it.each([
+    ['Italian', 0x009e, true],
+    ['German', 0x0081, undefined],
+  ])(
+    'preserves Flowing direction and the Launch preview for the %s Thock 75%',
+    async (_, pid, rowOnly) => {
+      const { sim, driver } = await thock(undefined, pid);
+      const effect = (id: number) => driver.getRgbEffects().effects.find((e) => e.id === id)!;
+      expect(effect(16).controls.direction).toEqual(['right', 'left']);
+      expect(effect(16).runs).toBeUndefined();
+      expect(effect(13).name).toBe('Launch');
+      expect(effect(13).rowOnly).toBe(rowOnly);
 
-    // A saved configuration may still request left.
-    await driver.setRgbConfig({ ...(await driver.getRgbConfig()), effect: 16, direction: 'left' });
-    expect(sim.state.lighting![11]).toBe(0);
-
-    const { driver: german } = await thock(undefined, 0x0081);
-    expect(effect(german, 16).controls.direction).toEqual(['right', 'left']);
-    expect(effect(german, 13).rowOnly).toBeUndefined();
-  });
+      const saved = { ...(await driver.getRgbConfig()), effect: 16, direction: 'left' as const };
+      await driver.setRgbConfig(saved);
+      expect(sim.state.lighting![11]).toBe(1);
+      await driver.setRgbConfig({ ...saved, direction: 'right' });
+      expect(sim.state.lighting![11]).toBe(0);
+    },
+  );
 
   it('counts the owner’s test for the keyboard it was made on, and for nothing else', async () => {
     const level = async (...board: Parameters<typeof thock>) => {

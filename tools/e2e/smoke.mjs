@@ -1254,17 +1254,17 @@ section(async () => {
 
   await page.getByRole('button', { name: 'Discard' }).click();
 
-  // Scrolling selects a direction that Flowing ignores on the Italian Thock (issue #26).
+  // Scrolling selects a direction that Launch does not use.
   const effect = (name) => page.getByRole('radio', { name, exact: true });
   const apply = page.getByRole('button', { name: 'Apply', exact: true });
   const modified = page.locator('.changebar.cb-modified');
-  await effect('Flowing').click();
+  await effect('Launch').click();
   await apply.click();
   await page.locator('.changebar.cb-saved-unverified').waitFor();
   await effect('Scrolling').click();
   await modified.waitFor();
-  await effect('Flowing').click();
-  await page.getByRole('radio', { name: 'Flowing', checked: true }).waitFor();
+  await effect('Launch').click();
+  await page.getByRole('radio', { name: 'Launch', checked: true }).waitFor();
   if (await apply.isEnabled()) failures.push('Thock counts an unused direction as a change');
   await page.getByLabel('Rainbow colours').check();
   await modified.getByText('1 change not yet written').waitFor();

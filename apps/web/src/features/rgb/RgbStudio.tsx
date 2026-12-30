@@ -77,7 +77,7 @@ export function RgbStudio() {
   const { device, apply, gate, revision } = useKeyboard();
   const [applied, setApplied] = useState<RgbConfig | null>(null);
   const [draft, setDraft] = useState<RgbConfig | null>(null);
-  const cat = device?.driver.getRgbEffects();
+  const cat = draft && applied ? device?.driver.getRgbEffects() : undefined;
   let changed = 0;
   if (draft && applied && cat) {
     // Switching effects can leave an unused setting, such as direction, in the draft.
