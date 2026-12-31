@@ -3,6 +3,7 @@ import {
   Evidence,
   FeatureStatus,
   ProtocolError,
+  encodes,
   ReadbackMismatchError,
   SafetyLevel,
   TimeoutError,
@@ -16,7 +17,9 @@ import type {
   DeviceInfo,
   EffectCatalog,
   KeyAction,
+  KeyActionKind,
   KeyboardLayout,
+  KeyTravel,
   KeymapState,
   LayerId,
   PerKeyRgb,
@@ -156,6 +159,19 @@ export interface KeyBatchItem {
  * scaling bug), RGB effects, Per-Key RGB (Pattern Studio), Base + Fn keymaps, 125–8000 Hz polling rate,
  * and 4 onboard profiles — all with read-back verification.
  */
+/** A key sends one plain key; codes with another meaning are kept as they were read. */
+function encodeKey(action: KeyAction): number {
+  if (action.kind === 'disabled') return 0;
+  if (action.kind === 'raw' && action.bytes.length === 2)
+    return action.bytes[0]! | (action.bytes[1]! << 8);
+  if (action.kind === 'keyboard') {
+    if (action.modifiers)
+      throw new ProtocolError('A key of this keyboard sends one key, without Ctrl, Shift or Alt.');
+    if (action.usage >= 4 && action.usage <= 0xe7) return action.usage;
+  }
+  throw new ProtocolError('A key of this keyboard cannot do this.');
+}
+
 export class SparkLinkDriver extends BaseKeyboardDriver {
   readonly protocolId = SPARKLINK_PROTOCOL_ID;
   readonly transport: TransportMode;
@@ -165,6 +181,8 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
   minTravelMm = 0.05;
   maxTravelMm = 3.5;
   precisionMm = 0.01;
+  /** What the sliders offer, on the scale of 0 to 255 for 4 mm. */
+  travelMm: KeyTravel = { full: 4, min: 0.1, max: 4, step: 0.02, rtMax: 2 };
   private keyIds: number[] = [];
   protected layout: KeyboardLayout;
   /** Highest brightness and speed. */
@@ -234,6 +252,11 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
       if (minMm > 0 && minMm < 4) this.minTravelMm = minMm;
       if (maxMm >= 1 && maxMm <= 4.5) this.maxTravelMm = maxMm;
     }
+    this.travelMm = {
+      ...this.travelMm,
+      min: this.minTravelMm,
+      max: Math.min(4, this.maxTravelMm),
+    };
     await this.readMatrix();
   }
 
@@ -399,8 +422,8 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
         name: e.name,
         controls: {
           color: e.color,
-          colorful:
-            !e.color && e.id !== SPARKLINK_CUSTOM_LIGHT_MODE && e.id !== SPARKLINK_OFF_LIGHT_MODE,
+          // An effect without a colour of its own always runs through all of them.
+          colorful: false,
           brightness: e.id !== SPARKLINK_OFF_LIGHT_MODE,
           speed: e.speed,
           direction: e.speed ? ['left', 'right'] : [],
@@ -536,6 +559,13 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
 
   // ---- Keymap & Fn Layer (`KB2_CMD_KEY`, cmd 35, FN0 & FN1) ----
 
+  override getKeyActionKinds(): readonly KeyActionKind[] {
+    return ['default', 'disabled', 'keyboard'];
+  }
+  override canAssign(action: KeyAction): boolean {
+    return encodes(action, encodeKey);
+  }
+
   override async getKeymap(layer: LayerId): Promise<KeymapState> {
     const field = layer === 'fn' ? Kb2KeyField.FN1 : Kb2KeyField.FN0;
     const items = this.layout.keys
@@ -551,7 +581,9 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
           ? { kind: 'disabled' }
           : code === k.usage
             ? { kind: 'default' }
-            : { kind: 'keyboard', usage: code & 0xff, modifiers: 0 };
+            : code >= 4 && code <= 0xe7
+              ? { kind: 'keyboard', usage: code, modifiers: 0 }
+              : { kind: 'raw', bytes: [code & 0xff, code >> 8] };
     }
     return { layer, slots, provenance: 'device' };
   }
@@ -563,10 +595,8 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
     for (const [slotStr, action] of Object.entries(state.slots)) {
       const keyId = Number(slotStr);
       if (keyId <= 0 || keyId >= 0xff) continue;
-      let val = defaultUsage.get(keyId) ?? keyId;
-      if (action.kind === 'disabled') val = 0;
-      else if (action.kind === 'keyboard') val = action.usage & 0xff;
-      else if (action.kind !== 'default') continue;
+      const val =
+        action.kind === 'default' ? (defaultUsage.get(keyId) ?? keyId) : encodeKey(action);
       writes.push({ keyId, field, value: val });
     }
     if (!writes.length) return;

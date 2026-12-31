@@ -10,6 +10,7 @@ import {
   emptyCapabilities,
   feature,
   travelScale,
+  encodes,
 } from '@openkey/core';
 import type {
   DeviceIdentity,
@@ -204,6 +205,9 @@ export class GlwDriver extends BaseKeyboardDriver {
     });
   }
 
+  override canAssign(action: KeyAction): boolean {
+    return encodes(action, encode);
+  }
   override getKeyActionKinds() {
     return ['default', 'keyboard'] as const;
   }

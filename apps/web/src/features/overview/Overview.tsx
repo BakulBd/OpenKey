@@ -184,8 +184,14 @@ function DeviceOverview({ s }: { s: DeviceSession }) {
         <section className="card receiver-profile" aria-labelledby="receiver-profile-title">
           <Icon name="keymap" size={28} />
           <div>
-            <h2 id="receiver-profile-title">{t('overview.sharedReceiver')}</h2>
-            <p>{t('overview.confirmHelp', { model: choice.model })}</p>
+            <h2 id="receiver-profile-title">
+              {t(choice.asks ? 'overview.keyShapes' : 'overview.sharedReceiver')}
+            </h2>
+            <p>
+              {choice.asks
+                ? t('overview.keyShapesHelp', { model: choice.model })
+                : t('overview.confirmHelp', { model: choice.model })}
+            </p>
           </div>
           <button
             type="button"
@@ -193,14 +199,16 @@ function DeviceOverview({ s }: { s: DeviceSession }) {
             disabled={!!operation}
             onClick={() => void confirmProfile()}
           >
-            {t('overview.confirmProfile', { model: choice.model })}
+            {t(choice.asks ? 'overview.confirmShapes' : 'overview.confirmProfile', {
+              model: choice.model,
+            })}
           </button>
         </section>
       )}
       {s.info.modelChoices && <ModelChoice s={s} />}
       <ConnectionLimits />
 
-      {!choice && (
+      {(!choice || choice.asks) && (
         <section aria-labelledby="tasks-h" className="tasks-section">
           <h2 id="tasks-h">{t('overview.canDo')}</h2>
           <ul className="tasks">
@@ -210,7 +218,13 @@ function DeviceOverview({ s }: { s: DeviceSession }) {
                   <Icon name={r.icon} size={22} />
                   <span className="task-body">
                     <strong>{t(r.label)}</strong>
-                    <span className="small muted">{t(`task.${r.id}` as MessageKey)}</span>
+                    <span className="small muted">
+                      {t(
+                        r.id === 'rgb' && !s.caps.perKeyRgb.write
+                          ? 'task.rgbEffects'
+                          : (`task.${r.id}` as MessageKey),
+                      )}
+                    </span>
                   </span>
                   <UiBadge state={state} />
                 </a>

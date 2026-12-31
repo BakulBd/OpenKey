@@ -7,6 +7,12 @@ export class EVisionSimulator {
   readonly device: MockHidDevice;
   readonly packets: Uint8Array[] = [];
   params = new Uint8Array(8);
+  readonly maps = Array.from({ length: 3 }, () => new Uint8Array(357));
+  readonly settings = new Uint8Array(140);
+  active = 0;
+  silent: number | undefined;
+  corrupt: number | undefined;
+  ignoreRate = false;
   readonly colors = new Uint8Array(0x36 * 7);
 
   constructor(
@@ -51,9 +57,17 @@ export class EVisionSimulator {
             if ((sum & 0xff) !== d[0] || ((sum >> 8) & 0xff) !== d[1]) return;
             const size = d[3]!;
             const off = d[4]! | (d[5]! << 8);
-            if (d[2] === 0x06) this.params.set(d.subarray(7, 7 + size), d[4]!);
-            if (d[2] === 0x11) this.colors.set(d.subarray(7, 7 + size), off);
-            ctx.emitInput(d.slice());
+            const cmd = d[2]!;
+            const data = d.subarray(7, 7 + size);
+            if (cmd === 8) this.maps[off >>> 9]!.set(data, off % 512);
+            if (cmd === 6 && size === 1 && !this.ignoreRate) this.settings[off] = data[0]!;
+            if (cmd === 6 && size === 8) this.params.set(data);
+            if (cmd === 0x11) this.colors.set(data, off);
+            if (cmd === this.silent) return;
+            const reply = new Uint8Array(REPORT_BYTES);
+            if (cmd === 3) reply[17] = this.active;
+            if (cmd === 5) reply.set(this.settings.subarray(off, off + size), 7);
+            ctx.emitInput(cmd === this.corrupt ? reply.slice(1) : reply);
           },
         },
       },

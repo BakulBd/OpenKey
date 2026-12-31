@@ -4,6 +4,7 @@ import {
   ReadbackMismatchError,
   capUsageName,
   travelScale,
+  encodes,
 } from '@openkey/core';
 import type {
   Capabilities,
@@ -183,7 +184,7 @@ export function slicePicture(rows: readonly (readonly number[])[]): KeyboardLayo
  */
 export class Slice75Driver extends SparkLinkDriver {
   protected override readonly topLevel = 4;
-  travelMm: KeyTravel = { full: 4, min: 0.1, max: 4, step: 0.02 };
+  override travelMm: KeyTravel = { full: 4, min: 0.1, max: 4, step: 0.02 };
 
   constructor(
     group: HidDeviceGroup,
@@ -260,6 +261,9 @@ export class Slice75Driver extends SparkLinkDriver {
     return [...LAYERS];
   }
 
+  override canAssign(action: KeyAction, layer: LayerId = 'base'): boolean {
+    return encodes(action, (a) => encode(a, 0, layer));
+  }
   override getKeyActionKinds(layer: LayerId = 'base'): KeyActionKind[] {
     const all: KeyActionKind[] = ['disabled', 'keyboard', 'consumer', 'mouse', 'layer', 'special'];
     return layer === 'base' ? ['default', ...all, 'tap-hold', 'key-toggle'] : all;

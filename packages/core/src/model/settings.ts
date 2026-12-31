@@ -30,4 +30,11 @@ export interface SettingsSchema {
   sleepTime?: SettingOption[];
   keyResponseTime?: SettingOption[];
   pollingRateHz?: SettingOption[];
+  /** Where the keyboard itself has a Windows and a Mac mode; values as in `fnSwitch`. */
+  fnSwitch?: SettingOption[];
 }
+
+export const WIN_MAC: SettingOption[] = [
+  { value: 0, label: 'Windows' },
+  { value: 1, label: 'Mac' },
+];

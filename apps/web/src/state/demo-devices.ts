@@ -144,6 +144,90 @@ const DEMOS: Record<
   'corsair-k100': (p) => ({ group: new p.corsair.CorsairBragiSimulator().device.group() }),
   'asus-azoth': (p) => ({ group: new p.asusRog.AsusRogSimulator().device.group() }),
   'aula-win60-se': (p) => ({ group: new p.photonLink.PhotonLinkSimulator().device.group() }),
+  'gmmk-pro': (p) => ({
+    group: new p.glorious.GloriousSimulator(
+      p.glorious.gloriousModel(0x320f, 0x5044),
+    ).device.group(),
+  }),
+  'gmmk2-65': (p) => ({
+    group: new p.glorious.GloriousSimulator(
+      p.glorious.gloriousModel(0x320f, 0x5045),
+    ).device.group(),
+  }),
+  'gmmk2-96': (p) => ({
+    group: new p.glorious.GloriousSimulator(
+      p.glorious.gloriousModel(0x320f, 0x504b),
+    ).device.group(),
+  }),
+  'gmmk-numpad': (p) => ({
+    group: new p.glorious.GloriousSimulator(
+      p.glorious.gloriousModel(0x320f, 0x5088),
+    ).device.group(),
+  }),
+  'gmmk3-100': (p) => ({
+    group: new p.glorious.GloriousSimulator(
+      p.glorious.gloriousModel(0x342d, 0xe3c8),
+    ).device.group(),
+  }),
+  'gmmk3-75': (p) => ({
+    group: new p.glorious.GloriousSimulator(
+      p.glorious.gloriousModel(0x342d, 0xe3c9),
+    ).device.group(),
+  }),
+  'gmmk3-pro-65': (p) => ({
+    group: new p.glorious.GloriousSimulator(
+      p.glorious.gloriousModel(0x342d, 0xe3c7),
+    ).device.group(),
+  }),
+  'gmmk3-pro-wireless-75': (p) => ({
+    group: new p.glorious.GloriousSimulator(
+      p.glorious.gloriousModel(0x342d, 0xe3cc),
+    ).device.group(),
+  }),
+  'gmbk-75': (p) => ({
+    group: new p.glorious.GloriousSimulator(
+      p.glorious.gloriousModel(0x3794, 0xb000),
+    ).device.group(),
+  }),
+  'gmmk-eternal-96': (p) => ({
+    group: new p.glorious.GloriousSimulator(
+      p.glorious.gloriousModel(0x3794, 0xb010),
+    ).device.group(),
+  }),
+  'sdcx-hcy-k006': (p) => ({
+    group: p.sdcxKeypad.SdcxKeypadSimulator.fresh(p.sdcxKeypad.HCY_K006).device.group(),
+  }),
+  'sdcx-k009': (p) => ({
+    group: p.sdcxKeypad.SdcxKeypadSimulator.fresh(p.sdcxKeypad.K009).device.group(),
+  }),
+  'sdcx-sd014-k007': (p) => ({
+    group: p.sdcxKeypad.SdcxKeypadSimulator.fresh(p.sdcxKeypad.SD014_K007).device.group(),
+  }),
+  'sdcx-sd-k4': (p) => ({
+    group: p.sdcxKeypad.SdcxKeypadSimulator.fresh(p.sdcxKeypad.SD_K4).device.group(),
+  }),
+  'glra-k6-n1': (p) => ({
+    group: p.sdcxKeypad.SdcxKeypadSimulator.fresh(p.sdcxKeypad.GLRA_K6_N1).device.group(),
+  }),
+  'bequiet-light-mount': (p) => ({ group: new p.beQuiet.BeQuietSimulator().device.group() }),
+  'aula-hero68': (p) => ({
+    group: new p.byTechV3.ByTechV3Simulator(p.byTechV3.HERO_68).device.group(),
+  }),
+  'lofree-flow-lite': (p) => ({
+    group: new p.flowLite.FlowLiteSimulator().device.group(),
+    consent: ['lofree-flow-lite'],
+  }),
+  'arbiter-polar-65': (p) => ({ group: new p.arbiter.ArbiterSimulator().device.group() }),
+  'niz-atom66': (p) => ({ group: new p.niz.NizSimulator().device.group() }),
+  'nzxt-function': (p) => ({ group: new p.nzxtFunction.NzxtFunctionSimulator().device.group() }),
+  'anne-pro-2': (p) => ({ group: new p.annePro2.AnnePro2Simulator().device.group() }),
+  'redragon-k552': (p) => ({
+    group: new p.evision.EVisionSimulator({
+      vendorId: 0x0c45,
+      productId: 0x5104,
+      productName: 'Redragon K552',
+    }).device.group(),
+  }),
   'ajazz-ak680-v3': (p) => ({ group: new p.xsyd.XsydSimulator().device.group() }),
   'chilkey-slice75': (p) => ({ group: new p.sparkLink.Slice75Simulator().device.group() }),
   'razer-huntsman-v3': (p) => ({

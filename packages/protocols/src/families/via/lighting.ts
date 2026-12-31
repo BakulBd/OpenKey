@@ -135,7 +135,22 @@ export function viaEffectCatalog(
     brightness: { min: 0, max: 255 },
     speed: { min: 0, max: 255 },
     ...(channel !== Channel.BACKLIGHT ? { offEffect: 0 } : {}),
+    ...(hasColor(channel) ? { storedColor } : {}),
   };
+}
+
+/**
+ * QMK keeps hue and saturation in a byte each and the brightness apart. Pale colours shift a little
+ * with every conversion, so what is chosen and what is read back meet where they stop moving.
+ */
+export function storedColor(color: Rgb): Rgb {
+  let now = color;
+  for (let i = 0; i < 64; i++) {
+    const next = hsToRgb(...rgbToHs(now));
+    if (next.r === now.r && next.g === now.g && next.b === now.b) break;
+    now = next;
+  }
+  return now;
 }
 
 /** QMK hue/saturation (0–255) at full value → RGB. */

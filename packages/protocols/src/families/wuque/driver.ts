@@ -9,6 +9,7 @@ import {
   emptyCapabilities,
   feature,
   layerIdAt,
+  encodes,
 } from '@openkey/core';
 import type {
   DeviceInfo,
@@ -19,6 +20,7 @@ import type {
   RgbConfig,
   SystemSettings,
   TransportMode,
+  KeyAction,
 } from '@openkey/core';
 import type { HidDeviceGroup, HidInterfaceInfo } from '@openkey/hid';
 import { LoggingTransport } from '@openkey/hid';
@@ -30,7 +32,7 @@ import { action, basic, distances, encode, pair, specials, word } from './codec.
 import type { Distances } from './codec.js';
 import { check, WuqueSession } from './session.js';
 import { adjust, editTravel, limit, point, scaleFor } from './travel.js';
-import type { Point } from './travel.js';
+import type { Ae64, Point } from './travel.js';
 
 async function optional<T>(read: () => Promise<T>) {
   try {
@@ -50,6 +52,7 @@ export class WuqueDriver extends BaseKeyboardDriver {
   private effect?: number;
   private switches = false;
   travelMm?: KeyTravel;
+  private ae64: Ae64 | null = null;
   private minimum: number | undefined;
   private advanced = false;
   private capacity = 0;
@@ -117,9 +120,14 @@ export class WuqueDriver extends BaseKeyboardDriver {
     const sample = first && (await optional(() => s.ask(4, 1, ...this.place(first.slot))));
     this.switches = !!sample;
     const range = sample && limit(sample, this.model.ae64);
-    if (range) this.travelMm = scaleFor(range);
-    else delete this.travelMm;
     this.minimum = this.switches ? (await optional(() => s.ask(2, 12, 0)))?.[3] : undefined;
+    if (range) this.travelMm = scaleFor(range, this.minimum);
+    else delete this.travelMm;
+    if (this.model.ae64) {
+      const version = await optional(() => s.ask(1, 1));
+      const [major = 0, minor = 0] = version?.slice(2, 4) ?? [];
+      this.ae64 = { choosesEnd: major > 1 || (major === 1 && minor >= 3) };
+    }
     this.advanced = !!first && !!(await optional(() => s.ask(6, 1, ...this.place(first.slot), 0)));
     const list = this.model.ae64 ? undefined : await optional(() => s.ask(2, 5, 0));
     this.rates =
@@ -197,7 +205,11 @@ export class WuqueDriver extends BaseKeyboardDriver {
     if (this.layout.keys.length) c.keymap = c.fnLayer = edit('Four layers in matrix order.');
     if (this.travelMm && this.minimum !== undefined) {
       c.actuation = edit('Per-key distances and dead zones in millimetres.');
-      c.rapidTrigger = edit('Sensitivity only. Trigger mode stays unchanged.');
+      c.rapidTrigger = edit(
+        this.model.ae64
+          ? 'On or off and both distances for each key.'
+          : 'Sensitivity only. Trigger mode stays unchanged.',
+      );
     }
     if (this.rates.length) c.pollingRate = edit('Only rates reported by this keyboard.');
     if (this.effect !== undefined)
@@ -227,6 +239,9 @@ export class WuqueDriver extends BaseKeyboardDriver {
 
   override getLayerIds() {
     return Array.from({ length: 4 }, (_, i) => layerIdAt(i));
+  }
+  override canAssign(action: KeyAction): boolean {
+    return encodes(action, encode);
   }
   override getKeyActionKinds() {
     return ['keyboard', 'mouse', 'consumer', 'special'] as const;
@@ -319,26 +334,38 @@ export class WuqueDriver extends BaseKeyboardDriver {
     return { mode: b[4]!, mm: distances(b) };
   }
 
-  private changeTravel(slots: number[], patch: (b: Uint8Array, i: number) => Partial<Distances>) {
+  private changeTravel(
+    slots: number[],
+    patch: (b: Uint8Array, i: number) => { changes: Partial<Distances>; mode?: number },
+  ) {
     return this.write(async () => {
       if (!this.switches) throw new ProtocolError('Switch settings unavailable.');
       const records = [];
       for (const slot of slots) {
         const b = await this.s.ask(4, 1, ...this.place(slot));
-        if (editTravel(b, patch(b, slot), this.minimum, this.model.ae64)) records.push(b);
+        const { changes, mode } = patch(b, slot);
+        if (editTravel(b, changes, this.minimum, this.model.ae64, mode)) records.push(b);
       }
       await this.s.replace(records);
     });
   }
 
   setTravel(slot: number, mm: Partial<Distances>) {
-    return this.changeTravel([slot], () => mm);
+    return this.changeTravel([slot], () => ({ changes: mm }));
   }
 
   private scale() {
     if (!this.travelMm || this.minimum === undefined)
       throw new ProtocolError('Switch scale unavailable.');
     return this.travelMm;
+  }
+
+  get continuousRt(): boolean {
+    return !!this.ae64?.choosesEnd;
+  }
+  /** What the mode byte of the other keyboards means is not known, so Rapid Trigger stays as it is. */
+  get rtFixed(): boolean {
+    return !this.model.ae64;
   }
 
   async getActuations() {
@@ -352,7 +379,7 @@ export class WuqueDriver extends BaseKeyboardDriver {
     }));
     for (const { slot } of this.layout.keys) {
       const b = await this.s.ask(4, 1, ...this.place(slot));
-      points[slot] = point(b, scale, this.model.ae64);
+      points[slot] = point(b, scale, this.ae64);
     }
     return points;
   }
@@ -362,7 +389,7 @@ export class WuqueDriver extends BaseKeyboardDriver {
     const slots = Object.keys(changes)
       .map(Number)
       .filter((i) => !changes[i]?.locked || this.layout.keys.some((k) => k.slot === i));
-    return this.changeTravel(slots, (b, i) => adjust(b, scale, this.model.ae64, changes[i]!));
+    return this.changeTravel(slots, (b, i) => adjust(b, scale, this.ae64, changes[i]!));
   }
 
   async getGlobalDb() {
@@ -384,7 +411,7 @@ export class WuqueDriver extends BaseKeyboardDriver {
   setGlobalDb(db: { pressDeadMm: number; releaseDeadMm: number; globalTouchTravelMm?: number }) {
     return this.changeTravel(
       this.layout.keys.map((k) => k.slot),
-      () => ({ pressDead: db.pressDeadMm, releaseDead: db.releaseDeadMm }),
+      () => ({ changes: { pressDead: db.pressDeadMm, releaseDead: db.releaseDeadMm } }),
     );
   }
 

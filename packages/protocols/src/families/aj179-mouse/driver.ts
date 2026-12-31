@@ -8,6 +8,7 @@ import {
   TimeoutError,
   configurable,
   emptyCapabilities,
+  encodes,
   feature,
   mouseProblems,
 } from '@openkey/core';
@@ -15,6 +16,7 @@ import type {
   Capabilities,
   DeviceInfo,
   EffectCatalog,
+  KeyAction,
   KeyActionKind,
   KeyboardLayout,
   KeymapState,
@@ -329,6 +331,10 @@ export class Aj179MouseDriver extends BaseKeyboardDriver implements MouseDriver 
 
   override getKeyActionKinds(): readonly KeyActionKind[] {
     return ['default', 'mouse', 'keyboard', 'consumer', 'special', 'macro'];
+  }
+
+  override canAssign(action: KeyAction): boolean {
+    return encodes(action, (a) => buttonEntry(0, a));
   }
 
   override getSpecialActions(): readonly { code: number; label: string }[] {

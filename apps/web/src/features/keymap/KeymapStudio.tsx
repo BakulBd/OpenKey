@@ -17,7 +17,7 @@ import {
   slotsToSend,
   undo,
   usageName,
-  withoutDefaults,
+  comparableKeys,
 } from '@openkey/core';
 import type {
   FeatureId,
@@ -146,13 +146,16 @@ export default function KeymapStudio() {
   const layout = device.driver.getLayout();
   const caps = device.caps;
   const via = device.driver.protocolId === 'qmk-via';
+  const kinds = device.driver.getKeyActionKinds(layer);
+  const canAssign = (action: KeyAction) =>
+    device.driver.canAssign(action, layer, selected ?? undefined);
+  /** Keyboards that name an action for every key: one that does what its cap says needs no second line. */
   const matchesLegend = (usage: number, action?: KeyAction) =>
-    via &&
+    (via || !kinds.includes('default')) &&
     usage !== 0 &&
     action?.kind === 'keyboard' &&
     action.usage === usage &&
     action.modifiers === 0;
-  const kinds = device.driver.getKeyActionKinds(layer);
   const layers = device.driver.getLayerIds();
   const layerName = (l: LayerId) =>
     device.driver.getLayerLabel(l) ??
@@ -233,7 +236,7 @@ export default function KeymapStudio() {
           slots: slotsToSend(h.applied, slots),
           provenance: 'mirror',
         }),
-      normalize: withoutDefaults,
+      normalize: comparableKeys,
       // Only a firmware read counts as verification; a remembered mirror would fake it.
       ...(support.read === 'device'
         ? { readbackFromDevice: async () => (await device.driver.getKeymap(layer)).slots }
@@ -473,7 +476,7 @@ export default function KeymapStudio() {
                   >
                     {t('keymap.revertKey')}
                   </button>
-                  {!via && (
+                  {!via && kinds.includes('default') && canAssign(DEFAULT) && (
                     <button
                       type="button"
                       className="btn small ghost"
@@ -488,6 +491,7 @@ export default function KeymapStudio() {
                   value={current}
                   onChange={setAction}
                   kinds={kinds}
+                  canAssign={canAssign}
                   macroSlots={macroSlots}
                   playModes={device.driver.getMacroPlayModes()}
                   query={query}

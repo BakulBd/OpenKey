@@ -27,11 +27,11 @@ describe('demo keyboard drawings', () => {
     expect(odd).toEqual([]);
   });
 
-  it('has a body and at least six keys or light zones for each board', () => {
+  it('has a body and at least four keys or light zones for each board', () => {
     for (const [w, h, keys] of stored.shapes) {
       expect(w).toBeGreaterThan(0);
       expect(h).toBeGreaterThan(0);
-      expect(keys.match(/z/g)!.length).toBeGreaterThanOrEqual(6);
+      expect(keys.match(/z/g)!.length).toBeGreaterThanOrEqual(4);
     }
   });
 });

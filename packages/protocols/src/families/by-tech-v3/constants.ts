@@ -82,6 +82,9 @@ export const BRIGHTNESS_MAX = 20;
 export const SPEED_MIN = 0;
 export const SPEED_MAX = 4;
 
+/** The light strip beside the keys has its own effects and a shorter brightness scale. */
+export const SIDE_LIGHT = { id: 'side', off: 0, neon: 2, steady: 3, brightest: 4 } as const;
+
 export const OFF_EFFECT = 0;
 export const CUSTOM_EFFECT = 19;
 export const MIX_COLOR_FLAG = 7;
@@ -93,19 +96,25 @@ export const LAYERS = { base: 0, fn: 1, layer2: 2 } as const;
 
 /**
  * Polling rate register values for BY Tech v3 wired boards (from `KBFeatureV3` in
- * driver.dareu.com/magnetic): 0 = 1000 Hz, 6 = 2000 Hz, 5 = 4000 Hz, 4 = 8000 Hz.
+ * driver.dareu.com/magnetic): 0 = 1000 Hz, 6 = 2000 Hz, 5 = 4000 Hz, 4 = 8000 Hz. The three slower
+ * ones are only offered by some models.
  */
-export const POLLING_RATES: readonly { level: number; hz: number }[] = [
+export const POLLING_RATES: readonly { level: number; hz: number; slow?: true }[] = [
+  { level: 3, hz: 125, slow: true },
+  { level: 2, hz: 250, slow: true },
+  { level: 1, hz: 500, slow: true },
   { level: 0, hz: 1000 },
   { level: 6, hz: 2000 },
   { level: 5, hz: 4000 },
   { level: 4, hz: 8000 },
 ];
 
-export const POLLING_RATE_OPTIONS: SettingOption[] = POLLING_RATES.map((p) => ({
-  value: p.hz,
-  label: `${p.hz} Hz`,
-}));
+export function pollingRateOptions(slow = false): SettingOption[] {
+  return POLLING_RATES.filter((p) => slow || !p.slow).map((p) => ({
+    value: p.hz,
+    label: `${p.hz} Hz`,
+  }));
+}
 
 export function pollingLevelToHz(level: number): number {
   return POLLING_RATES.find((p) => p.level === level)?.hz ?? 1000;

@@ -26,7 +26,7 @@ const MOUSE = { left: 1, right: 2, middle: 4, back: 8, forward: 16 } as const;
 /** The program sends this for every unchanged key: the firmware then uses what it has for it. */
 const UNCHANGED = 0xffffffff;
 
-function encode(action: KeyAction): number {
+export function encodeAction(action: KeyAction): number {
   switch (action.kind) {
     case 'default':
       return UNCHANGED;
@@ -57,7 +57,7 @@ export function keyBytes(
   for (const [id, action] of Object.entries(slots)) {
     const slot = Number(id);
     check(slot >= 0 && layout.keys.some((k) => k.slot === slot));
-    view(data).setUint32(slot * 4, encode(action), true);
+    view(data).setUint32(slot * 4, encodeAction(action), true);
   }
   return data;
 }

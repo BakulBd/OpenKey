@@ -2,7 +2,7 @@ import { useStorageError } from '../../state/useStorageError.js';
 import { useEditorRead } from '../shared/useEditorRead.js';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { deepEqual, domCodeToUsage, usageName, validateMacro, withGaps } from '@openkey/core';
+import { deepEqual, domCodeToUsage, usageName, fitMacro, validateMacro } from '@openkey/core';
 import type { Macro, MacroEvent, MacroLimits, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
@@ -126,7 +126,7 @@ export default function MacroStudio() {
 
   const upload = async () => {
     // Shown as the keyboard keeps them: with a wait after each key, and none of 0 ms.
-    const next = macros.filter((m) => m.events.length).map((m) => withGaps(m, limits.gapMs));
+    const next = macros.filter((m) => m.events.length).map((m) => fitMacro(m, limits));
     const tx: Transaction<Macro[]> = {
       label: t('macros.upload'),
       acknowledged: true,
@@ -166,6 +166,7 @@ export default function MacroStudio() {
     else notify({ kind: 'info', title: t('macros.noProject') });
   };
 
+  const slotName = (i: number) => limits.slotNames?.[i] ?? t('macros.slot', { n: i + 1 });
   return (
     <div className="page">
       <PageHeader
@@ -202,36 +203,39 @@ export default function MacroStudio() {
       <div className="grid-side">
         <Card title={t('macros.slots')}>
           <ul className="slot-list">
-            {Array.from({ length: Math.min(limits.slots, VISIBLE_SLOTS) }, (_, i) => {
-              const m = macros.find((x) => x.index === i);
-              const n = m?.events.filter((e) => e.type !== 'delay').length ?? 0;
-              return (
-                <li key={i}>
-                  <button
-                    type="button"
-                    className={sel === i ? 'on' : ''}
-                    aria-current={sel === i}
-                    onClick={() => {
-                      setSel(i);
-                      setStep(null);
-                    }}
-                  >
-                    {t('macros.slot', { n: i + 1 })}{' '}
-                    <span className="muted small">
-                      {limits.unreadableSlots?.includes(i)
-                        ? t('macros.unreadable')
-                        : n
-                          ? t('macros.events', { n })
-                          : t('macros.empty')}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+            {Array.from(
+              { length: limits.slotNames?.length ?? Math.min(limits.slots, VISIBLE_SLOTS) },
+              (_, i) => {
+                const m = macros.find((x) => x.index === i);
+                const n = m?.events.filter((e) => e.type !== 'delay').length ?? 0;
+                return (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      className={sel === i ? 'on' : ''}
+                      aria-current={sel === i}
+                      onClick={() => {
+                        setSel(i);
+                        setStep(null);
+                      }}
+                    >
+                      {slotName(i)}{' '}
+                      <span className="muted small">
+                        {limits.unreadableSlots?.includes(i)
+                          ? t('macros.unreadable')
+                          : n
+                            ? t('macros.events', { n })
+                            : t('macros.empty')}
+                      </span>
+                    </button>
+                  </li>
+                );
+              },
+            )}
           </ul>
         </Card>
         <Card
-          title={t('macros.slot', { n: sel + 1 })}
+          title={slotName(sel)}
           actions={
             <>
               <button
@@ -261,21 +265,23 @@ export default function MacroStudio() {
               >
                 {t('macros.addDelay')}
               </button>
-              <button
-                type="button"
-                className="btn ghost"
-                disabled={kept}
-                onClick={() =>
-                  setEvents([
-                    ...current.events,
-                    { type: 'mouse', button: 'left', down: true },
-                    { type: 'delay', ms: Math.max(limits.minDelayMs, 20) },
-                    { type: 'mouse', button: 'left', down: false },
-                  ])
-                }
-              >
-                {t('macros.addClick')}
-              </button>
+              {!limits.keysOnly && (
+                <button
+                  type="button"
+                  className="btn ghost"
+                  disabled={kept}
+                  onClick={() =>
+                    setEvents([
+                      ...current.events,
+                      { type: 'mouse', button: 'left', down: true },
+                      { type: 'delay', ms: Math.max(limits.minDelayMs, 20) },
+                      { type: 'mouse', button: 'left', down: false },
+                    ])
+                  }
+                >
+                  {t('macros.addClick')}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn ghost"
@@ -393,7 +399,10 @@ export default function MacroStudio() {
             </ol>
           )}
           {problems.length > 0 && <p className="error-text">{problems.join('; ')}</p>}
-          <p className="small muted">{t('macros.bindHelp')}</p>
+          <p className="small muted">
+            {limits.tapsOnly && <>{t('macros.tapsOnly')} </>}
+            {limits.slotNames ? t('macros.ownKey', { key: slotName(sel) }) : t('macros.bindHelp')}
+          </p>
         </Card>
       </div>
       <ChangeBar

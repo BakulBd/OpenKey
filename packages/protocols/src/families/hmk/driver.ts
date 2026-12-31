@@ -89,6 +89,12 @@ export class HmkDriver extends BaseKeyboardDriver {
     return ['disabled', 'keyboard', 'consumer', 'system', 'mouse', 'layer', 'special', 'raw'];
   }
 
+  override canAssign(action: KeyAction): boolean {
+    if (action.kind === 'default' || action.kind === 'raw') return true;
+    const code = actionToHmk(action);
+    return code !== null && code !== HMK_BOOT_KEY;
+  }
+
   override getSpecialActions(): readonly { code: number; label: string }[] {
     return hmkSpecials(this.meta?.numProfiles ?? 1);
   }

@@ -66,7 +66,9 @@ export class WuqueSession {
       frame.set(q);
       if (ae64 && op === 0x0402) {
         const old = this.sensors.get(q[2]! * COLS + q[3]!);
-        if (!old || old[4] !== q[4] || old.slice(19, 27).some((v, i) => q[19 + i] !== v))
+        // The trigger mode may change between the three known ones, what describes the switch never.
+        const modes = old && (old[4] === q[4] || (old[4]! <= 2 && q[4]! <= 2));
+        if (!modes || old.slice(19, 27).some((v, i) => q[19 + i] !== v))
           throw new ProtocolError('Sensor settings changed.');
       }
       io.drainInput();

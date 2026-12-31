@@ -8,11 +8,12 @@ import {
   configurable,
   emptyCapabilities,
   feature,
+  encodes,
 } from '@openkey/core';
-import type { DeviceInfo, LayerId, KeymapState } from '@openkey/core';
+import type { DeviceInfo, LayerId, KeymapState, KeyAction } from '@openkey/core';
 import type { HidDeviceGroup, HidTransport } from '@openkey/hid';
 import { Read, TOPRE_PROTOCOL_ID } from './constants.js';
-import { decodeLayer, topreLayout } from './codec.js';
+import { decodeLayer, encodeAction, topreLayout } from './codec.js';
 import { hasChart, isRc } from './models.js';
 import type { TopreModel } from './models.js';
 import { ShortcutUnavailable, TopreSession } from './session.js';
@@ -34,6 +35,8 @@ export class TopreDriver extends BaseKeyboardDriver {
   private maps = false;
   private writable = false;
   private snapshot?: Uint8Array[];
+  /** Fn keys that hold a shortcut, which OpenKey keeps as it is. */
+  private shortcuts: ReadonlySet<number> = new Set();
 
   constructor(
     private readonly group: HidDeviceGroup,
@@ -88,7 +91,9 @@ export class TopreDriver extends BaseKeyboardDriver {
   private async checkLayers(s: TopreSession, mode: number, hasDip: boolean) {
     const visible = [await s.request(Read.layer, mode, 0), await s.request(Read.layer, mode, 1)];
     try {
-      for (const fn of [0, 1]) await s.request(Read.layer, mode | 16, fn);
+      await s.request(Read.layer, mode | 16, 0);
+      const fn = await s.request(Read.layer, mode | 16, 1);
+      this.shortcuts = new Set([...fn.keys()].filter((slot) => fn[slot]));
     } catch (error) {
       if (!(error instanceof TimeoutError || error instanceof ShortcutUnavailable)) throw error;
       // A late shortcut reply is indistinguishable from a visible layer.
@@ -105,6 +110,7 @@ export class TopreDriver extends BaseKeyboardDriver {
     this.info = undefined;
     this.maps = false;
     this.snapshot = undefined;
+    this.shortcuts = new Set();
     this.writable = false;
     await s?.transport.close();
   }
@@ -115,7 +121,13 @@ export class TopreDriver extends BaseKeyboardDriver {
   }
 
   getLayout() {
-    return topreLayout(this.model);
+    const layout = topreLayout(this.model);
+    if (!this.shortcuts.size) return layout;
+    const locked = (slot: number) => this.shortcuts.has(slot);
+    return {
+      ...layout,
+      keys: layout.keys.map((k) => (locked(k.slot) ? { ...k, fnLocked: true } : k)),
+    };
   }
 
   getCapabilities() {
@@ -142,6 +154,9 @@ export class TopreDriver extends BaseKeyboardDriver {
     return c;
   }
 
+  override canAssign(action: KeyAction): boolean {
+    return encodes(action, encodeAction);
+  }
   override getKeyActionKinds(layer: LayerId = 'base') {
     return this.writable && (layer === 'base' || layer === 'fn') ? (['keyboard'] as const) : [];
   }

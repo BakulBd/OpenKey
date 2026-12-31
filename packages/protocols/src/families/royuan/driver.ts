@@ -16,6 +16,7 @@ import {
   travelScale,
   usageName,
   validateMacro,
+  encodes,
 } from '@openkey/core';
 import type {
   Capabilities,
@@ -32,6 +33,7 @@ import type {
   MacroLimits,
   MacroPlayMode,
   PerKeyRgb,
+  Rgb,
   PhysicalKey,
   RgbConfig,
   SettingsSchema,
@@ -186,6 +188,12 @@ const SETTLE_MS = 200;
 const sameBytes = (a: ArrayLike<number>, b: ArrayLike<number>, n = b.length): boolean => {
   for (let i = 0; i < n; i++) if (a[i] !== b[i]) return false;
   return true;
+};
+
+/** Full brightness of a colour is sent as FA, as the vendor software does for white. */
+const storedColor = ({ r, g, b }: Rgb): Rgb => {
+  const c = (v: number) => clamp(v, 0, 0xfa);
+  return { r: c(r), g: c(g), b: c(b) };
 };
 
 /**
@@ -393,6 +401,9 @@ export class RoyuanDriver extends BaseKeyboardDriver {
    * An empty entry switches a key off on the normal layer and falls through on the Fn layer. Only a
    * listed board's normal layer has a default: the keyboard itself does not say what it was.
    */
+  override canAssign(action: KeyAction, layer: LayerId = 'base'): boolean {
+    return encodes(action, (a) => this.encode(a, layer, 0));
+  }
   override getKeyActionKinds(layer: LayerId = 'base'): readonly KeyActionKind[] {
     const kinds: KeyActionKind[] = layer === 'base' ? ['disabled'] : ['default'];
     if (layer === 'base' && this.board) kinds.unshift('default');
@@ -609,6 +620,11 @@ export class RoyuanDriver extends BaseKeyboardDriver {
   private async setMacroRuns(index: number, runs: number): Promise<void> {
     const raw = await this.readMacro(index);
     const now = decodeMacro(raw, index);
+    // The count is part of the macro, so an empty one has no place for it.
+    if (!now && runs > 1)
+      throw new ProtocolError(
+        `Macro ${index + 1} is empty. Record it first, then choose how often it plays.`,
+      );
     if (!now || now.runs === runs) return;
     let end = 2;
     while (!sameBytes(raw.subarray(end, end + 4), [0, 0, 0, 0]) && end + 4 < raw.length) end++;
@@ -871,6 +887,7 @@ export class RoyuanDriver extends BaseKeyboardDriver {
       brightness: { min: 0, max: Math.max(...b.effects.map((e) => e[2])) },
       speed: { min: 0, max: Math.max(...b.effects.map((e) => e[3])) },
       offEffect: 0,
+      storedColor,
       ...(this.hasPicture ? { customEffect: PICTURE_MODE } : {}),
     };
   }
@@ -909,15 +926,14 @@ export class RoyuanDriver extends BaseKeyboardDriver {
     if (picture) option = 0;
     const [fixed, rainbow] = this.flags;
     const flag = picture ? 0 : !config.colorful ? fixed : rainbow;
-    // Pure white is sent as FA FA FA, as the vendor software does.
-    const c = (v: number) => clamp(v, 0, 0xfa);
+    const kept = storedColor(config.color);
     const body = [
       Cmd.SET_LEDPARAM,
       config.effect,
       this.speedFrom - clamp(config.speed, catalog.speed.min, catalog.speed.max),
       clamp(config.brightness, catalog.brightness.min, catalog.brightness.max),
       (option << 4) | flag,
-      ...(picture ? PICTURE_COLOR : [c(config.color.r), c(config.color.g), c(config.color.b)]),
+      ...(picture ? PICTURE_COLOR : [kept.r, kept.g, kept.b]),
     ];
     await this.s().write(body, 'bit8');
     const after = await this.readLed();
@@ -1106,8 +1122,8 @@ export class RoyuanDriver extends BaseKeyboardDriver {
   /** Duck-typed: what the switches accept, for the actuation editor. */
   get travelMm(): KeyTravel | undefined {
     if (!this.magnetic) return undefined;
-    const [max, step, , rtMax] = this.board?.travel ?? UNLISTED_TRAVEL;
-    return { full: FULL_TRAVEL, min: 0.1, max, step: Math.max(step, FINEST_STEP), rtMax };
+    const [max, step, rtMin, rtMax] = this.board?.travel ?? UNLISTED_TRAVEL;
+    return { full: FULL_TRAVEL, min: 0.1, max, step: Math.max(step, FINEST_STEP), rtMin, rtMax };
   }
 
   private get rtMin(): number {

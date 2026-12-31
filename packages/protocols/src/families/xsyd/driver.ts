@@ -17,6 +17,7 @@ import {
   usageName,
   usedRgbFields,
   validateMacro,
+  encodes,
 } from '@openkey/core';
 import type {
   Capabilities,
@@ -347,6 +348,9 @@ export class XsydDriver extends BaseKeyboardDriver {
   override getLayerLabel(layer: LayerId): string | undefined {
     const n = layerIndex(layer);
     return n ? `Fn ${n}` : undefined;
+  }
+  override canAssign(action: KeyAction, layer: LayerId = 'base'): boolean {
+    return encodes(action, (a) => encodeAction(a, layerIndex(layer), { macros: 0, dynamicMm: 0 }));
   }
   override getKeyActionKinds(layer: LayerId = 'base'): readonly KeyActionKind[] {
     const all: KeyActionKind[] = ['disabled', 'keyboard', 'consumer', 'mouse', 'special'];

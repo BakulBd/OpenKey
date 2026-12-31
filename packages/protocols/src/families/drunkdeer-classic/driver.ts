@@ -12,6 +12,7 @@ import {
   layerIndex,
   travelScale,
   usageName,
+  encodes,
 } from '@openkey/core';
 import type {
   Capabilities,
@@ -111,12 +112,14 @@ export class DrunkDeerClassicDriver extends BaseKeyboardDriver {
     this.precision =
       hundredthsFrom === undefined ? 'fine' : firmware >= hundredthsFrom ? 'hundredths' : 'tenths';
     this.readable = readableFrom !== undefined && firmware >= readableFrom;
+    const step = this.precision === 'fine' || identity.smallSteps ? 0.02 : 0.1;
     this.travelMm = {
       full: POINT_MAX.tenths,
       min: POINT_MIN,
       max: POINT_MAX[this.precision],
-      rtMax: RAPID_MAX[this.precision],
-      step: this.precision === 'fine' || identity.smallSteps ? 0.02 : 0.1,
+      // The longest distance of all means that Rapid Trigger is off for the key.
+      rtMax: RAPID_MAX[this.precision] - step,
+      step,
     };
     this.socdPairs = this.precision === 'fine';
   }
@@ -230,6 +233,9 @@ export class DrunkDeerClassicDriver extends BaseKeyboardDriver {
   }
   override getLayerLabel(layer: LayerId): string | undefined {
     return layer === 'layer2' ? 'Fn2' : undefined;
+  }
+  override canAssign(action: KeyAction): boolean {
+    return encodes(action, (a) => encodeKey(a, this.precision));
   }
   override getKeyActionKinds(): readonly KeyActionKind[] {
     return ['default', 'disabled', 'keyboard', 'consumer', 'mouse', 'layer', 'special'];

@@ -44,6 +44,8 @@ export interface EffectDescriptor {
     speed: boolean;
     direction: Direction[];
   };
+  /** The only colours of this effect, where the others take any. */
+  palette?: readonly Rgb[];
   /** Way an effect without a direction setting runs, where an owner has seen it. For drawings. */
   runs?: Direction;
   /** The preview spreads light only along the row of the pressed key. */
@@ -54,6 +56,8 @@ export interface EffectCatalog {
   effects: EffectDescriptor[];
   /** Hardware with indexed colours can offer its exact palette instead of a free-form picker. */
   palette?: readonly Rgb[];
+  /** A colour as the keyboard keeps it, where that is not exactly the one chosen. For comparing. */
+  storedColor?: (color: Rgb) => Rgb;
   brightness: { min: number; max: number };
   speed: { min: number; max: number };
   /** Effect id that turns the backlight off, if any. */
@@ -73,11 +77,13 @@ export interface EffectCatalog {
 export function usedRgbFields(c: RgbConfig, catalog: EffectCatalog): Partial<RgbConfig> {
   const use = catalog.effects.find((e) => e.id === c.effect)?.controls;
   if (!use) return c;
+  const stored = catalog.storedColor ?? ((color: Rgb) => color);
   return {
     effect: c.effect,
-    ...(use.color ? { color: c.color } : {}),
+    // While an effect runs through all colours, the one chosen before is not in use.
+    ...(use.color && !(use.colorful && c.colorful) ? { color: stored(c.color) } : {}),
     ...(use.colorful ? { colorful: c.colorful } : {}),
-    ...(use.color2 && c.color2 ? { color2: c.color2 } : {}),
+    ...(use.color2 && c.color2 ? { color2: stored(c.color2) } : {}),
     ...(use.brightness ? { brightness: c.brightness } : {}),
     ...(use.speed ? { speed: c.speed } : {}),
     ...(use.direction.length ? { direction: c.direction } : {}),

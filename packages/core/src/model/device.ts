@@ -30,8 +30,11 @@ export interface BatteryStatus {
 }
 
 export interface DeviceInfo {
-  /** A shared receiver needs the user to identify the paired model for this session. */
-  profileChoice?: { id: string; model: string };
+  /**
+   * Something only the user can say, for this session: which model is paired with a shared receiver,
+   * or (`layout`) which key shapes a keyboard has whose key places depend on them.
+   */
+  profileChoice?: { id: string; model: string; asks?: 'layout' };
   /**
    * Models the owner may name when the keyboard only reports a generic USB name. Choosing one is
    * optional: without it the generic, protocol-level support stays.

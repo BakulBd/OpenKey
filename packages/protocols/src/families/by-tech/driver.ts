@@ -12,6 +12,7 @@ import {
   sleep as realSleep,
   toHex,
   validateMacro,
+  encodes,
 } from '@openkey/core';
 import type {
   Capabilities,
@@ -329,6 +330,13 @@ export class ByTechDriver extends BaseKeyboardDriver {
     return layer === 'fn' ? 'FN1 layer' : layer === 'layer2' ? 'FN2 layer' : undefined;
   }
 
+  override canAssign(action: KeyAction, layer: LayerId = 'base', slot?: number): boolean {
+    if (action.kind === 'default' && slot !== undefined) {
+      const n = this.layerIndex(layer);
+      return (this.factory(n).get(slot) ?? this.emptyDefault(n)) !== undefined;
+    }
+    return encodes(action, (a) => this.encode(a, 0, this.layerIndex(layer)));
+  }
   override getKeyActionKinds(layer: LayerId = 'base'): readonly KeyActionKind[] {
     if (!this.matrix) return super.getKeyActionKinds();
     const kinds: KeyActionKind[] = ['default', 'keyboard', 'consumer', 'mouse', 'special'];

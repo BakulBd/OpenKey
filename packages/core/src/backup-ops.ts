@@ -1,6 +1,6 @@
 import { BACKUP_FORMAT, BACKUP_VERSION, planRestore, sectionFeature } from './backup.js';
 import type { Backup, BackupSection, RestorePlan } from './backup.js';
-import { withoutDefaults } from './model/keymap.js';
+import { comparableKeys } from './model/keymap.js';
 import type { KeymapState, LayerId } from './model/keymap.js';
 import { usedRgbFields } from './model/lighting.js';
 import type { RgbConfig } from './model/lighting.js';
@@ -133,7 +133,7 @@ function sectionTransaction(
   return {
     label: `Restore ${section === 'fnLayers' ? layer : section}`,
     ...(section === 'keymap' || section === 'fnLayers'
-      ? { normalize: (v: unknown) => withoutDefaults((v as KeymapState).slots) }
+      ? { normalize: (v: unknown) => comparableKeys((v as KeymapState).slots) }
       : section === 'rgb'
         ? { normalize: (v: unknown) => usedRgbFields(v as RgbConfig, driver.getRgbEffects()) }
         : {}),

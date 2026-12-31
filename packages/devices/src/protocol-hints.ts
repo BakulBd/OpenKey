@@ -72,7 +72,8 @@ const RULES: readonly HintRule[] = [
   },
   {
     id: 'by-tech-v3',
-    title: 'BY Tech v3 Hall-effect protocol (Dareu COOL 68, RK C60 HE and siblings)',
+    title:
+      'BY Tech v3 Hall-effect protocol (Dareu COOL 68, RK C60 HE, AULA HERO 68 HE and siblings)',
     channel: {
       usagePage: 0xff00,
       output: { reportId: 9, size: 63 },
@@ -85,6 +86,7 @@ const RULES: readonly HintRule[] = [
       { vendorId: 0x372e, productId: 0x1058, name: 'RK C60 / C61 HE' },
       { vendorId: 0x372e, productId: 0x1042, name: 'RK C60 / C61 HE (rev 2)' },
       { vendorId: 0x093a, productId: 0x522c, name: 'RK C60 / C61 HE (PixArt)' },
+      { vendorId: 0x372e, productId: 0x103e, name: 'AULA HERO 68 HE' },
     ],
     facts: [
       '63-byte Interrupt OUT/IN reports on report ID 9 with a 1-byte checksum at byte 62',

@@ -25,8 +25,10 @@ export default function Lighting() {
         navigationMode(device.caps.lightZones) === 'show' ? 'zones' : null,
       ].filter(Boolean) as Tab[])
     : [];
-  // Some keyboards light up in wide zones: then the drawing shows zones and no keys.
-  const zonesOnly = device?.driver.getLayout()?.keys.every((k) => !k.usage);
+  // Some keyboards light up in wide zones: then the drawing shows zones and no keys. Macro pads have
+  // keys without a printed function, which can be changed.
+  const zonesOnly =
+    !device?.caps.keymap.write && device?.driver.getLayout()?.keys.every((k) => !k.usage);
   const [tab, setTab] = useState<Tab>(() =>
     readRoute() === 'perkey' && tabs.includes('perkey') ? 'perkey' : (tabs[0] ?? 'effects'),
   );

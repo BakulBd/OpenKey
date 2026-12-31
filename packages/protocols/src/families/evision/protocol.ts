@@ -2,11 +2,14 @@ import {
   BaseKeyboardDriver,
   Evidence,
   FeatureStatus,
+  MemoryStateStore,
   ProtocolError,
   SafetyLevel,
+  ScopedStateStore,
   configurable,
   emptyCapabilities,
   feature,
+  encodes,
 } from '@openkey/core';
 import type {
   Capabilities,
@@ -17,6 +20,7 @@ import type {
   RgbConfig,
   StateStore,
   TransportMode,
+  KeyAction,
 } from '@openkey/core';
 import { ansiLayout, getLayout } from '@openkey/devices';
 import { LoggingTransport } from '@openkey/hid';
@@ -34,6 +38,10 @@ import type {
   ProtocolDefinition,
 } from '../../registry.js';
 import { ADAPTER_API_VERSION } from '../../registry.js';
+import type { KeyActionKind, KeymapState, LayerId, SystemSettings } from '@openkey/core';
+import { Mutex } from '../common/mutex.js';
+import { ansiSlot, encodeAnsi, profiles } from './ansi.js';
+import { AnsiSession, rates } from './session.js';
 
 /**
  * EVision keyboard firmware (Sonix-based boards sold as Redragon, Glorious, AJAZZ, Endorfy …).
@@ -294,12 +302,18 @@ export class EVisionDriver extends BaseKeyboardDriver {
   private t: HidTransport | null = null;
   private readonly layout: KeyboardLayout;
   private readonly model: EVisionModel | undefined;
+  private readonly queue = new Mutex();
+  private ansi: AnsiSession | undefined;
+  private confirmed = false;
+  private keymaps: StateStore = new MemoryStateStore();
+  private readonly tested: boolean;
 
   constructor(
     private readonly group: HidDeviceGroup,
     private readonly iface: HidInterfaceInfo,
     private readonly opts: {
       store: StateStore;
+      experimental?: () => boolean;
       open: (i: HidInterfaceInfo) => Promise<HidTransport>;
     },
   ) {
@@ -317,6 +331,20 @@ export class EVisionDriver extends BaseKeyboardDriver {
           source:
             'LED indices from OpenRGB’s EVision matrix map (facts only); standard ANSI geometry.',
         });
+    const { vendorId, productId, productName } = group.identity;
+    this.tested =
+      this.transport === 'usb' &&
+      vendorId === 0x0c45 &&
+      [0x5004, 0x5104, 0x5204, 0x652f].includes(productId) &&
+      !/\bISO\b/i.test(productName ?? '') &&
+      iface.collections.some(
+        (c) =>
+          isChannel(c) &&
+          c.inputReports.some((r) => r.reportId === REPORT_ID && r.size === REPORT_BYTES),
+      );
+    if (this.tested) {
+      for (const key of this.layout.keys) key.slot = ansiSlot(key.usage);
+    }
   }
 
   private get key(): string {
@@ -325,13 +353,30 @@ export class EVisionDriver extends BaseKeyboardDriver {
   }
 
   async connect(): Promise<void> {
+    if (this.t) throw new ProtocolError('Already connected.');
+    this.confirmed = false;
     this.t = await this.opts.open(this.iface);
+    if (this.tested) {
+      const transport = this.t;
+      const serial = this.group.identity.serialNumber;
+      this.keymaps = serial?.trim()
+        ? new ScopedStateStore(this.opts.store, `${this.key}/keys/${encodeURIComponent(serial)}`)
+        : new MemoryStateStore();
+      this.ansi = new AnsiSession(
+        transport,
+        new Set(this.layout.keys.map((k) => k.slot)),
+        () => this.tested && this.t === transport && this.opts.experimental?.() === true,
+      );
+    }
   }
 
   async disconnect(): Promise<void> {
-    const t = this.t;
-    this.t = null;
-    await t?.close().catch(() => undefined);
+    await this.queue.run(async () => {
+      const t = this.t;
+      this.t = null;
+      this.ansi = undefined;
+      await t?.close().catch(() => undefined);
+    });
   }
 
   getLayout(): KeyboardLayout {
@@ -340,10 +385,113 @@ export class EVisionDriver extends BaseKeyboardDriver {
 
   /** One packet; the keyboard answers each with an input report, which is read to pace the next. */
   private async send(p: Uint8Array): Promise<void> {
-    if (!this.t) throw new ProtocolError('Not connected');
-    this.t.drainInput();
-    await this.t.sendOutputReport(REPORT_ID, p);
-    await this.t.readInputReport(200);
+    await this.queue.run(async () => {
+      if (!this.t) throw new ProtocolError('Not connected');
+      try {
+        this.t.drainInput();
+        await this.t.sendOutputReport(REPORT_ID, p);
+        const reply = await this.t.readInputReport(200);
+        if (reply?.length !== REPORT_BYTES) this.ansi?.invalidate();
+      } catch (error) {
+        this.ansi?.invalidate();
+        throw error;
+      }
+    });
+  }
+
+  private requireAnsi(write = false) {
+    if (!this.ansi) throw new ProtocolError('This feature needs a tested ANSI keyboard.');
+    if (write && !this.opts.experimental?.())
+      throw new ProtocolError('Enable experimental writes.');
+    return this.ansi;
+  }
+
+  private get ansiChoice() {
+    return {
+      id: `${this.key}-ansi`,
+      model: 'an ANSI layout: a flat, one-row Enter key and a long left Shift',
+      asks: 'layout' as const,
+    };
+  }
+
+  confirmProfile(id: string): void {
+    if (!this.ansi || id !== this.ansiChoice.id) throw new ProtocolError('Unknown ANSI profile.');
+    this.confirmed = true;
+  }
+
+  private get keysEnabled() {
+    return this.ansi && this.confirmed;
+  }
+
+  private requireKeys(write = false) {
+    if (!this.keysEnabled) throw new ProtocolError('Confirm the ANSI layout first.');
+    return this.requireAnsi(write);
+  }
+
+  override getLayerIds(): readonly LayerId[] {
+    return this.keysEnabled ? profiles : super.getLayerIds();
+  }
+
+  override getLayerLabel(layer: LayerId) {
+    const index = profiles.indexOf(layer);
+    return this.keysEnabled && index >= 0 ? `Profile ${index + 1}` : undefined;
+  }
+
+  override canAssign(action: KeyAction): boolean {
+    return !this.keysEnabled || encodes(action, encodeAnsi);
+  }
+  override getKeyActionKinds(layer: LayerId = 'base'): readonly KeyActionKind[] {
+    if (!this.keysEnabled) return super.getKeyActionKinds(layer);
+    return profiles.includes(layer) ? ['default', 'keyboard', 'consumer'] : [];
+  }
+
+  override async getKeymap(layer: LayerId = 'base'): Promise<KeymapState> {
+    this.requireKeys();
+    if (!profiles.includes(layer)) throw new ProtocolError('Unknown profile.');
+    const slots = await this.keymaps.get<KeymapState['slots']>(layer);
+    return { layer, slots: slots ?? {}, provenance: slots ? 'mirror' : 'assumed-default' };
+  }
+
+  override async setKeymap(state: KeymapState): Promise<void> {
+    this.requireKeys(true);
+    const { layer, slots } = structuredClone(state);
+    await this.queue.run(async () => {
+      // A write that stops halfway leaves an unknown map: the remembered one must not outlive it.
+      await this.requireKeys(true).keymap(profiles.indexOf(layer), slots, () =>
+        this.keymaps.delete(layer),
+      );
+      await this.keymaps.set(layer, slots);
+    });
+  }
+
+  override async restoreDefaults(scope: 'keymap' | 'fnLayer' | 'macros' | 'lighting') {
+    if (scope !== 'keymap' || !this.keysEnabled) return super.restoreDefaults(scope);
+    await this.setKeymap({ layer: 'base', slots: {}, provenance: 'assumed-default' });
+  }
+
+  override getSettingsSchema() {
+    if (!this.ansi) return super.getSettingsSchema();
+    return { pollingRateHz: rates.map((value) => ({ value, label: `${value} Hz` })) };
+  }
+
+  override async getPollingRate() {
+    return this.queue.run(() => this.requireAnsi().rate());
+  }
+
+  override async setPollingRate(hz: number) {
+    await this.queue.run(() => this.requireAnsi(true).rate(hz));
+  }
+
+  override async getSystemSettings(): Promise<SystemSettings> {
+    if (!this.ansi) return super.getSystemSettings();
+    return { pollingRateHz: await this.getPollingRate() };
+  }
+
+  override async setSystemSettings(settings: SystemSettings) {
+    if (!this.ansi) return super.setSystemSettings(settings);
+    if (settings.pollingRateHz === undefined || Object.keys(settings).length !== 1)
+      throw new ProtocolError('Only report rate is supported.');
+    await this.setPollingRate(settings.pollingRateHz);
   }
 
   getCapabilities(): Capabilities {
@@ -376,13 +524,36 @@ export class EVisionDriver extends BaseKeyboardDriver {
       });
     c.keymap = feature(FeatureStatus.NOT_YET_REVERSE_ENGINEERED, {
       confidence: Evidence.UNKNOWN,
-      note: 'The EVision key-map commands are not documented by any open project.',
+      note: this.ansi
+        ? 'Confirm ANSI before saving keys. On ISO keyboards, keys may shift.'
+        : 'No tested key map for this keyboard.',
     });
+    if (this.ansi) {
+      const info = {
+        safety: SafetyLevel.SAFE_PERSISTENT,
+        source: 'dokutan/rgb_keyboard (GPL-3, protocol facts only)',
+      };
+      if (this.keysEnabled) {
+        c.keymap = configurable('mirror', true, Evidence.INFERRED, {
+          ...info,
+          note: 'ANSI only. ISO keys may shift. Saving replaces the whole profile. Keys cannot be read. Without a device serial, each connection starts with factory keys.',
+        });
+        c.factoryDefaults = configurable('mirror', true, Evidence.INFERRED, {
+          ...info,
+          note: 'Factory keys for profile 1 only. For other profiles, clear all assignments and save.',
+        });
+      }
+      c.pollingRate = configurable('device', true, Evidence.INFERRED, {
+        ...info,
+        note: 'Report rate for the active profile.',
+      });
+    }
     return c;
   }
 
   async getDeviceInfo(): Promise<DeviceInfo> {
     return {
+      ...(this.ansi && !this.confirmed ? { profileChoice: this.ansiChoice } : {}),
       model: this.model?.name ?? (this.group.identity.productName || 'EVision keyboard'),
       profileId: this.key.replace('/', '-'),
       identity: this.group.identity,
@@ -491,8 +662,14 @@ export const evisionProtocol: ProtocolDefinition = {
     verification:
       'Implemented from OpenRGB’s EVision controller, which its users run on these boards; tested against a simulator, not yet run by OpenKey.',
     safety:
-      'Write-only protocol with no identity read: the board is identified from OpenRGB’s USB list plus the exact report layout, and nothing is sent while detecting. Only the lighting parameter and custom-colour commands are sent.',
+      'Detection sends nothing. Tested models also offer experimental ANSI key maps and report rate.',
     provenance: [
+      {
+        source: 'public-reverse-engineering',
+        reference:
+          'dokutan/rgb_keyboard (GPL-3, facts only): ANSI tables, profiles and report rate',
+        status: Evidence.INFERRED,
+      },
       {
         source: 'public-reverse-engineering',
         reference:
@@ -508,8 +685,8 @@ export const evisionProtocol: ProtocolDefinition = {
     ],
     license: 'MIT',
     limitations: [
-      'Lighting only; key maps and macros are not documented.',
-      'The keyboard cannot report its settings; OpenKey shows what it last wrote.',
+      'ANSI key maps only on tested models. Profile tabs edit stored keys without switching profiles.',
+      'Space can only be restored with factory keys. Lighting shows the last save.',
       'Boards without their own map use the full-size one; only the keys present light up.',
     ],
     fixtures: [],
@@ -582,6 +759,7 @@ export const evisionProtocol: ProtocolDefinition = {
     if (!ch || !listed(group)) throw new Error('Not an EVision keyboard');
     return new EVisionDriver(group, ch, {
       store: opts.store,
+      experimental: () => opts.allowExperimental === true,
       open: async (i) => new LoggingTransport(await group.openInterface(i), opts.log),
     });
   },

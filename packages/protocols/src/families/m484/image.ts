@@ -31,7 +31,10 @@ function sequence(m: Macro) {
       delay = 0;
     }
   }
-  check(!held.size && !delay && bytes.length >= 8 && bytes.length <= 248, 'Invalid macro.');
+  // Nothing comes after the last key that could wait.
+  bytes.fill(0, -2);
+  check(!held.size && bytes.length >= 8, 'Invalid macro.');
+  check(bytes.length <= 248, 'A macro of this keyboard holds 62 presses and releases.');
   const block = new Uint8Array(256);
   block.set([m.index, 0, 0, bytes.length, 0, 1, 0, 0, ...bytes]);
   return block;
@@ -69,6 +72,29 @@ function advanced(a: Advanced, min: number) {
   return block;
 }
 
+/** An assignment that fits into the key's own record. */
+export function plainRecord(a: KeyAction): number[] {
+  switch (a.kind) {
+    case 'disabled':
+      return [0, 0, 0, 0];
+    case 'keyboard': {
+      if (a.modifiers === 0) return [0, usage(a.usage), 0, 0];
+      const bit = integer(Math.log2(integer(a.modifiers, 1, 128)), 0, 7);
+      return [19, 224 + bit, integer(a.usage, 4, 164), 0];
+    }
+    case 'special':
+      return [7, integer(a.code, 16, 22), 0, 0];
+    case 'mouse': {
+      if (a.action === 'wheel-up' || a.action === 'wheel-down')
+        return [18, 1, a.action === 'wheel-up' ? 1 : 255, 0];
+      const i = ['left', 'right', 'middle', 'back', 'forward'].indexOf(a.action);
+      return [18, 0, 1 << integer(i, 0, 4), 0];
+    }
+    default:
+      throw new RangeError('Unsupported M484 assignment.');
+  }
+}
+
 export function compile(board: Board, image: HostImage, mask: Uint8Array, min: number) {
   const frames: number[][] = [];
   const split = (op: number, bank: number, block: Uint8Array, width: number) => {
@@ -91,19 +117,6 @@ export function compile(board: Board, image: HostImage, mask: Uint8Array, min: n
       case 'disabled':
         check(original);
         return [0, 0, 0, 0];
-      case 'keyboard': {
-        if (a.modifiers === 0) return [0, usage(a.usage), 0, 0];
-        const bit = integer(Math.log2(integer(a.modifiers, 1, 128)), 0, 7);
-        return [19, 224 + bit, integer(a.usage, 4, 164), 0];
-      }
-      case 'special':
-        return [7, integer(a.code, 16, 22), 0, 0];
-      case 'mouse': {
-        if (a.action === 'wheel-up' || a.action === 'wheel-down')
-          return [18, 1, a.action === 'wheel-up' ? 1 : 255, 0];
-        const i = ['left', 'right', 'middle', 'back', 'forward'].indexOf(a.action);
-        return [18, 0, 1 << integer(i, 0, 4), 0];
-      }
       case 'macro':
         check(
           original && a.mode === 'once' && staged.has(a.index) && !used.has(a.index),
@@ -119,7 +132,7 @@ export function compile(board: Board, image: HostImage, mask: Uint8Array, min: n
         return [23, index, index, 0];
       }
       default:
-        throw new RangeError('Unsupported M484 assignment.');
+        return plainRecord(a);
     }
   }
 

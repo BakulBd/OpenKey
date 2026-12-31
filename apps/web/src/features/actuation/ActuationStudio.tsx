@@ -33,6 +33,10 @@ interface ActuationHost {
   readonly travelMm?: KeyTravel;
   /** Rapid Trigger can stay on until the key is fully released. */
   readonly continuousRt?: boolean;
+  /** Rapid Trigger cannot be switched on or off here, only its distances change. */
+  readonly rtFixed?: boolean;
+  /** Rapid Trigger has one distance for both directions. */
+  readonly sameRt?: boolean;
   readonly deadZoneRangeMm?: { min: number; max: number };
   getGlobalDb?: () => Promise<GlobalDeadzoneConfig>;
   setGlobalDb?: (db: GlobalDeadzoneConfig) => Promise<void>;
@@ -259,6 +263,9 @@ export default function ActuationStudio() {
       values.map((v, i) => {
         if (!selected.has(i) || v.locked) return v;
         const next = { ...v, ...patch };
+        if (host.rtFixed && !patch.rtDown && !patch.rtUp)
+          Object.assign(next, { rtDown: v.rtDown, rtUp: v.rtUp });
+        if (host.sameRt) next.rtUp = next.rtDown;
         if (!host.continuousRt) next.continuous = false;
         if (!scale.exact) return next;
         // Only what the keyboard can store: whole steps, and both Rapid Trigger distances or none.
@@ -575,18 +582,20 @@ export default function ActuationStudio() {
               />
             </Field>
           </div>
-          <Toggle
-            label={t('act.rt')}
-            hint={t('act.rtHint')}
-            checked={first.rtDown > 0}
-            onChange={(on) =>
-              update(
-                on
-                  ? { rtDown: first.rtDown || 13, rtUp: first.rtUp || 13 }
-                  : { rtDown: 0, rtUp: 0 },
-              )
-            }
-          />
+          {!host.rtFixed && (
+            <Toggle
+              label={t('act.rt')}
+              hint={t('act.rtHint')}
+              checked={first.rtDown > 0}
+              onChange={(on) =>
+                update(
+                  on
+                    ? { rtDown: first.rtDown || 13, rtUp: first.rtUp || 13 }
+                    : { rtDown: 0, rtUp: 0 },
+                )
+              }
+            />
+          )}
           {rtRemembered && pointCaps.read === 'device' && (
             <p className="small muted">{t('act.rtRemembered')}</p>
           )}
@@ -597,25 +606,27 @@ export default function ActuationStudio() {
               >
                 <input
                   type="range"
-                  min={1}
+                  min={scale.rtMin}
                   max={scale.rtMax}
                   value={toStep(first.rtDown)}
                   onChange={(e) => update({ rtDown: fromStep(Number(e.target.value)) })}
                 />
               </Field>
-              <Field
-                label={t('act.rtUp', {
-                  v: first.rtUp ? `${pct(first.rtUp)}% (${mm(first.rtUp)} mm)` : t('act.same'),
-                })}
-              >
-                <input
-                  type="range"
-                  min={scale.exact ? scale.rtMin : 0}
-                  max={scale.rtMax}
-                  value={toStep(first.rtUp)}
-                  onChange={(e) => update({ rtUp: fromStep(Number(e.target.value)) })}
-                />
-              </Field>
+              {!host.sameRt && (
+                <Field
+                  label={t('act.rtUp', {
+                    v: first.rtUp ? `${pct(first.rtUp)}% (${mm(first.rtUp)} mm)` : t('act.same'),
+                  })}
+                >
+                  <input
+                    type="range"
+                    min={scale.exact ? scale.rtMin : 0}
+                    max={scale.rtMax}
+                    value={toStep(first.rtUp)}
+                    onChange={(e) => update({ rtUp: fromStep(Number(e.target.value)) })}
+                  />
+                </Field>
+              )}
               {host.continuousRt && (
                 <Toggle
                   label={t('act.continuous')}

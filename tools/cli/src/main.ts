@@ -18,6 +18,7 @@ import {
   parseSupportBundle,
   validateBackup,
   validMacros,
+  fitMacro,
   validateMacro,
   withoutDefaults,
 } from '@openkey/core';
@@ -272,7 +273,9 @@ async function cmdInfo(flags: GlobalFlags, p: Parsed): Promise<void> {
           ...(info.battery ? [`Battery: ${info.battery.level}%`] : []),
           ...(info.profileChoice
             ? [
-                `For lighting, confirm ${info.profileChoice.model} with --profile ${info.profileChoice.id}.`,
+                info.profileChoice.asks
+                  ? `Key maps need ${info.profileChoice.model}. If yours is like that, add --profile ${info.profileChoice.id}.`
+                  : `For lighting, confirm ${info.profileChoice.model} with --profile ${info.profileChoice.id}.`,
               ]
             : []),
           ...(info.modelChoices?.length
@@ -374,8 +377,8 @@ async function cmdKeymap(
         if (!keyName || !spec) throw new Error(`Expected <key>=<action>, got "${a}"`);
         const key = findKey(layout, keyName);
         const action = parseActionSpec(spec);
-        if (!d.getKeyActionKinds(layer).includes(action.kind))
-          throw new Error(`Unsupported key action: ${action.kind}`);
+        if (!d.getKeyActionKinds(layer).includes(action.kind) || !d.canAssign(action, layer))
+          throw new Error(`This keyboard cannot store ${formatAction(action)} on a key.`);
         if (action.kind === 'default') delete next.slots[key.slot];
         else next.slots[key.slot] = action;
         console.log(`  ${key.label} (#${key.slot}) → ${formatAction(action)}`);
@@ -545,7 +548,7 @@ async function cmdMacro(
       if (!validMacros([macro])) throw new Error('Invalid macro index, delay or input.');
       const problems = validateMacro(macro, d.getMacroLimits());
       if (problems.length) throw new Error(problems.join(', '));
-      next = [...macros.filter((m) => m.index !== slot), { index: slot, events }];
+      next = [...macros.filter((m) => m.index !== slot), fitMacro(macro, d.getMacroLimits())];
     } else throw new Error(`Unknown macro subcommand ${sub}`);
     if (!(await confirm(flags, `Write ${next.length} macro(s) (replaces all on-device macros)?`)))
       return;

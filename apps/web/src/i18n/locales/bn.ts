@@ -7,6 +7,10 @@ const m: Partial<Messages> = {
   'overview.confirmHelp':
     'একাধিক কিবোর্ড এই রিসিভার ব্যবহার করে। আপনারটি ৮২ কীর {model} হলে নিশ্চিত করুন। এই সেশনে আলোর সেটিংস খুলবে। অন্য কিবোর্ড হলেও ব্যাটারির মাত্রা দেখতে পারবেন।',
   'overview.confirmProfile': 'আমার কিবোর্ড {model}',
+  'overview.keyShapes': 'কী বদলাতে চান?',
+  'overview.keyShapesHelp':
+    'আগে আপনার কিবোর্ডটি দেখুন। কী বদলানো যায় {model} হলে। অন্য আকারে ভুল কী বদলে যাবে। আলোর সেটিংস দুভাবেই চলে।',
+  'overview.confirmShapes': 'আমারটি এমনই',
   'overview.modelChoice': 'এটি কোন মডেল?',
   'overview.modelChoiceHelp':
     'কিবোর্ডটি নিজেকে শুধু “{name}” বলে, যা একাধিক মডেলের নাম। তালিকায় আপনারটি থাকলে বেছে নিন; তাহলে সঠিক লেআউট ও সীমা পাবেন। পছন্দটি শুধু এই ব্রাউজারে থাকে, কিবোর্ডে কিছু পাঠানো হয় না।',
@@ -560,6 +564,7 @@ const m: Partial<Messages> = {
   'task.vial': 'চেপে ধরলে অন্য কাজ, বা এক কী-তে কয়েকটি কাজ',
   'task.keymap': 'বেস ও Fn লেয়ারে কী রিম্যাপ করুন',
   'task.rgb': 'হার্ডওয়্যার ইফেক্ট ও প্রতি-কী রং',
+  'task.rgbEffects': 'হার্ডওয়্যার ইফেক্ট',
   'task.macros': 'সিকোয়েন্স রেকর্ড করে কী-তে বসান',
   'task.screen': 'ডিসপ্লেতে ছবি, অ্যানিমেশন ও ঘড়ি',
   'task.settings-device': 'কীবোর্ডে যা সেট করা যায়: কী লক, পোলিং রেট, স্লিপ',
@@ -1227,6 +1232,8 @@ const m: Partial<Messages> = {
   'device.apply': 'সেটিংস লেখা',
   'device.sleep': 'কতক্ষণ পরে ঘুমাবে',
   'device.keyResponse': 'কী রেসপন্স',
+  'device.system': 'কীবোর্ড মোড',
+  'device.systemHint': 'যে কম্পিউটারে এই কীবোর্ড ব্যবহার করেন।',
   'device.keyResponseHint': 'কম হলে দ্রুত; এক চাপে দুবার এলে বাড়ান।',
   'device.winLock': 'Windows কী বন্ধ',
   'device.altTab': 'Alt+Tab বন্ধ',
@@ -1463,6 +1470,8 @@ const m: Partial<Messages> = {
   'macros.mouse.left': 'বাম ক্লিক',
   'macros.mouse.right': 'ডান ক্লিক',
   'macros.mouse.middle': 'মাঝের ক্লিক',
+  'macros.tapsOnly':
+    'এই কীবোর্ড একটার পর একটা কী চাপে। কীর মাঝের বিরতি থাকে, কতক্ষণ চেপে রেখেছেন তা থাকে না।',
   'macros.bindHelp': 'কিম্যাপ পেজে একটি কীতে ম্যাক্রো বসান। নামগুলো এই ব্রাউজারেই থাকে।',
   'compat.yes': 'হ্যাঁ',
   'compat.no': 'না',

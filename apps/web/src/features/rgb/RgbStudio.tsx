@@ -1,7 +1,7 @@
 import { useEditorRead } from '../shared/useEditorRead.js';
 import { useState } from 'react';
 import { deepEqual, hexToRgb, rgbToHex, usedRgbFields } from '@openkey/core';
-import type { Direction, Rgb, RgbConfig, Transaction } from '@openkey/core';
+import type { Direction, EffectDescriptor, Rgb, RgbConfig, Transaction } from '@openkey/core';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useT } from '../../i18n/i18n.js';
 import { Card, Field, SourceNote } from '../../components/ui.js';
@@ -72,6 +72,10 @@ function EffectColor({
  * draft only; nothing is written until Apply, because lighting settings live in flash. The drawing
  * next to them is an example of the effect, not the firmware's own pattern.
  */
+/** Whether the effect has anything to choose; the keyboard's own lighting, for example, has not. */
+const hasOptions = (c: EffectDescriptor['controls']) =>
+  c.color || !!c.color2 || c.colorful || c.brightness || c.speed || c.direction.length > 0;
+
 export function RgbStudio() {
   const t = useT();
   const { device, apply, gate, revision } = useKeyboard();
@@ -84,7 +88,11 @@ export function RgbStudio() {
     const sameEffect = draft.effect === applied.effect;
     const before = sameEffect ? usedRgbFields(applied, cat) : applied;
     const after = sameEffect ? usedRgbFields(draft, cat) : draft;
-    changed = FIELDS.filter((field) => !deepEqual(before[field], after[field])).length;
+    // Rainbow on or off is one change: the colour it hides or shows again is not a second one.
+    const hidden = !before.color || !after.color;
+    changed = FIELDS.filter(
+      (field) => !(field === 'color' && hidden) && !deepEqual(before[field], after[field]),
+    ).length;
   }
   const track = useChangeTracking('rgb', ['rgb'], changed);
 
@@ -152,6 +160,9 @@ export function RgbStudio() {
                       !e.controls.direction.includes(draft.direction)
                         ? { direction: e.controls.direction[0]! }
                         : {}),
+                      ...(e.palette && !e.palette.some((c) => deepEqual(c, draft.color))
+                        ? { color: e.palette[0]! }
+                        : {}),
                     })
                   }
                 >
@@ -168,7 +179,7 @@ export function RgbStudio() {
           </Card>
           {custom ? (
             <p className="callout info">{t('rgb.chooseEffect')}</p>
-          ) : (
+          ) : ctl && !cat.capsLockTurnsWhite && !hasOptions(ctl) ? null : (
             <Card title={t('rgb.parameters')}>
               {cat.capsLockTurnsWhite && <p className="small muted">{t('rgb.capsLock')}</p>}
               <div className="form-grid">
@@ -176,7 +187,7 @@ export function RgbStudio() {
                   <EffectColor
                     label={t('rgb.color')}
                     value={draft.color}
-                    palette={cat.palette}
+                    palette={effect?.palette ?? cat.palette}
                     onChange={(color) =>
                       set({ color, ...(ctl?.colorful ? { colorful: false } : {}) })
                     }

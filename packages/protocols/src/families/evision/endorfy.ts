@@ -9,6 +9,7 @@ import {
   feature,
   validateMacro,
   withoutDefaults,
+  encodes,
 } from '@openkey/core';
 import type {
   BatteryStatus,
@@ -342,6 +343,9 @@ export class EndorfyDriver extends EVisionV2Driver {
 
   // ── Keys ────────────────────────────────────────────────────────────────────────────────────────
 
+  override canAssign(action: KeyAction): boolean {
+    return encodes(action, (a) => encodeCode(a, this.v2));
+  }
   override getKeyActionKinds(): readonly KeyActionKind[] {
     return ['default', 'disabled', 'keyboard', 'consumer', 'mouse', 'macro'];
   }

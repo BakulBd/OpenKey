@@ -161,4 +161,24 @@ describe('SparkLink KB2 protocol (Royal Kludge C87 HE & C/M/X HE series)', () =>
 
     await driver.disconnect();
   });
+
+  it('refuses a key with Ctrl, and keeps a code it does not know when another key changes', async () => {
+    const { sim, driver } = await connect();
+    const shortcut = { kind: 'keyboard', usage: 6, modifiers: 1 } as const;
+    expect(driver.canAssign(shortcut)).toBe(false);
+    await expect(
+      driver.setKeymap({ layer: 'base', slots: { 4: shortcut }, provenance: 'mirror' }),
+    ).rejects.toThrow('without Ctrl');
+
+    sim.keyFields.set('5:0', 0xf001);
+    const map = await driver.getKeymap('base');
+    expect(map.slots[5]).toEqual({ kind: 'raw', bytes: [0x01, 0xf0] });
+    await driver.setKeymap({
+      ...map,
+      slots: { ...map.slots, 4: { kind: 'keyboard', usage: 9, modifiers: 0 } },
+    });
+    expect(sim.keyFields.get('4:0')).toBe(9);
+    expect(sim.keyFields.get('5:0')).toBe(0xf001);
+    await driver.disconnect();
+  });
 });

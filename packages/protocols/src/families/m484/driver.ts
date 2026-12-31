@@ -8,6 +8,7 @@ import {
   configurable,
   emptyCapabilities,
   feature,
+  encodes,
 } from '@openkey/core';
 import type {
   DeviceInfo,
@@ -19,12 +20,13 @@ import type {
   Macro,
   RgbConfig,
   SystemSettings,
+  KeyAction,
 } from '@openkey/core';
 import { LoggingTransport } from '@openkey/hid';
 import type { HidDeviceGroup, HidInterfaceInfo } from '@openkey/hid';
 import type { DriverOptions } from '../../registry.js';
 import { check, integer, M484_PROTOCOL_ID, rates } from './constants.js';
-import { compile } from './image.js';
+import { compile, plainRecord } from './image.js';
 import type { HostImage } from './image.js';
 import { catalog, changeLight, lightRequest, rgb } from './lighting.js';
 import { layout } from './models.js';
@@ -349,6 +351,9 @@ export class M484Driver extends BaseKeyboardDriver {
     });
   }
 
+  override canAssign(action: KeyAction): boolean {
+    return encodes(action, plainRecord);
+  }
   override getKeyActionKinds(layer: LayerId = 'base'): KeyActionKind[] {
     if (!this.caps.keymap.write || (layer !== 'base' && layer !== 'fn')) return [];
     const kinds: KeyActionKind[] = [
@@ -377,7 +382,7 @@ export class M484Driver extends BaseKeyboardDriver {
     return ['once'] as const;
   }
   override getMacroLimits() {
-    return { slots: 10, storageBytes: 2560, minDelayMs: 0, maxDelayMs: 65535 };
+    return { slots: 10, storageBytes: 2560, minDelayMs: 0, maxDelayMs: 65535, keysOnly: true };
   }
 
   override getKeymap(layer: LayerId = 'base'): Promise<KeymapState> {

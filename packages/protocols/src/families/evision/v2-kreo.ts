@@ -42,6 +42,8 @@ function colorBytes({ r, g, b }: Rgb): [number, number, number] {
 
 export class HiveDriver extends EVisionV2Driver {
   protected override readonly effects = HIVE_EFFECTS;
+  /** Normal at brightness 0, which the keyboard stores just like Off, was chosen as such. */
+  private dimmed = false;
 
   override getCapabilities() {
     const c = super.getCapabilities();
@@ -53,7 +55,10 @@ export class HiveDriver extends EVisionV2Driver {
     const catalog = super.getRgbEffects();
     catalog.offEffect = OFF;
     for (const e of catalog.effects) {
-      if (e.id === SURMOUNT) e.controls.colorful = false;
+      if (e.id === SURMOUNT) {
+        e.controls.colorful = false;
+        e.palette = palette;
+      }
       if (e.id === OFF) e.controls.brightness = false;
     }
     return catalog;
@@ -64,7 +69,7 @@ export class HiveDriver extends EVisionV2Driver {
     const [id, brightness, speed, direction, random, r, g, b] = mode;
     const color = id === SURMOUNT ? palette[mode[SURMOUNT_COLOUR]!] : null;
     return {
-      effect: id === NORMAL && !brightness ? OFF : id!,
+      effect: id === NORMAL && !brightness && !this.dimmed ? OFF : id!,
       brightness: Math.min(4, brightness!),
       speed: 5 - Math.min(5, speed!),
       direction: id === 12 ? (direction ? 'up' : 'down') : direction ? 'left' : 'right',
@@ -89,6 +94,7 @@ export class HiveDriver extends EVisionV2Driver {
     )
       throw new ProtocolError('Invalid brightness or speed.');
     const off = effect === OFF;
+    this.dimmed = effect === NORMAL && brightness === 0;
     const [r, g, b] = colorBytes(color);
     const index = palette.findIndex((p) => p.r === r && p.g === g && p.b === b);
     if (effect === SURMOUNT && index < 0)

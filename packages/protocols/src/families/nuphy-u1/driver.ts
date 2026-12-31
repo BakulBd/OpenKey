@@ -14,6 +14,7 @@ import {
   layerIndex,
   usageName,
   validateMacro,
+  encodes,
 } from '@openkey/core';
 import type {
   Capabilities,
@@ -262,6 +263,9 @@ export class NuPhyU1Driver extends BaseKeyboardDriver {
   override getLayerLabel(layer: LayerId): string | undefined {
     const n = layerIndex(layer);
     return n ? `Fn ${n}` : undefined;
+  }
+  override canAssign(action: KeyAction): boolean {
+    return encodes(action, (a) => encodePlain(a, MACROS, this.layers));
   }
   override getKeyActionKinds(): readonly KeyActionKind[] {
     return [

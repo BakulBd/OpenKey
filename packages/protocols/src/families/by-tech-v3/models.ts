@@ -13,6 +13,12 @@ export interface ByTechV3Model {
   uuids: readonly string[];
   layoutId: string;
   source: string;
+  /** Also offers 125, 250 and 500 Hz. */
+  slowRates?: boolean;
+  /** Leaves USB for a moment after every change of the polling rate, without answering it. */
+  rateRestarts?: boolean;
+  /** Has a light strip of its own beside the keys. */
+  sideLight?: boolean;
 }
 
 const SOURCE = 'Official Dareu magnetic web driver (driver.dareu.com/magnetic, ARM32_HID_68)';
@@ -62,6 +68,18 @@ export const BY_TECH_V3_MODELS: readonly ByTechV3Model[] = [
     uuids: ['11 00 00 00 00 01'],
     layoutId: 'rk-c60',
     source: 'BY Tech v3 web driver (kb_by_v3_wired / ARM32_HID_61)',
+  },
+  {
+    brand: 'AULA',
+    model: 'HERO 68 HE',
+    vendorId: DAREU_COOL68_VID,
+    productId: 0x103e,
+    uuids: ['12 00 00 00 00 10'],
+    layoutId: 'dareu-cool68',
+    source: 'OpenMouse’s AULA HERO 68 notes and the AULA HERO web configurator’s key table',
+    slowRates: true,
+    rateRestarts: true,
+    sideLight: true,
   },
 ];
 

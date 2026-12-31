@@ -30,6 +30,7 @@ export const macroLimits = (slots: number): MacroLimits => ({
   minDelayMs: 0,
   maxDelayMs: 0xffff,
   gapMs: DEFAULT_DELAY_MS,
+  keysOnly: true,
 });
 
 function encodeEvents(m: Macro): number[] {

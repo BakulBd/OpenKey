@@ -8,7 +8,7 @@ export interface Point {
   locked?: boolean;
 }
 
-export const travelMm = { full: 3.4, min: 0.1, max: 3.4, step: 0.01, rtMax: 3.4 };
+export const travelMm = { full: 3.4, min: 0.1, max: 3.4, step: 0.01, rtMin: 0.02, rtMax: 3.4 };
 const units = [10, 5, 1]; // micrometres
 const show = (um: number) => Math.max(1, Math.round((um * 255) / 3400));
 

@@ -135,6 +135,16 @@ Added in December 2026, under the same rule:
 - **drunkdeer**, **drunkdeer-classic** and **nuphy-u1**: facts read from the makers' own web apps (drunkdeer-antler.com and
   drive.nuphy.io); none of their code is used or redistributed.
 - **photonlink**: facts read from AULA's own web driver (A HUB, hub.aulacn.com); none of its code is used or redistributed.
+- **glorious**: OpenMouse’s Glorious notes and Wheelguard (MIT), facts only (USB numbers, packets, factory key tables, key order).
+- **sdcx-keypad**: parsaj-dev/sdcx-keypad (MIT), facts only (packets, layouts, key codes, macro storage).
+- **bequiet**: bbossa/keyboard_bequiet_lightmount_rgb (GPL-2.0-or-later), facts only (packets, light numbers, positions); no code used.
+- **by-tech-v3** AULA HERO 68: OpenMouse’s notes and an open HERO 68 program, facts only (USB numbers, packets, key positions).
+- **lofree-flow-lite**: aaditagrawal/flow-control (MIT), facts only (packets, storage map, key codes).
+- **arbiter**: OpenMouse’s Arbiter notes, facts only (USB numbers, packets, key codes).
+- **niz**: cbingb666/niz-web (MIT), facts only (packets, key codes, key positions, firmware names).
+- **nzxt-function**: the NZXT Function lighting plugins for SignalRGB, facts only (packets, zone offsets).
+- **annepro2**: OpenRGB (GPL-2.0), facts only (USB numbers, packets, LED positions).
+- **evision** key maps: dokutan/rgb_keyboard (GPL-3.0), facts only (packets, key places, key codes).
 - **xsyd** (AJAZZ AK680 V3): the maker’s own web page hub.xsyd.top, facts only (commands, key codes, distances, USB numbers).
 - **sparklink** (Slice75 HE): mMobiusStrip/slice75he-native (MIT), facts only (packets, key fields, light codes).
 - **razer-chroma** (Huntsman V3 Pro switches): huntsman-v3-linux and huntsman-for-mac (GPL-3.0), facts only (command numbers, key numbers, light positions).

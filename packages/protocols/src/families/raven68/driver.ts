@@ -8,6 +8,7 @@ import {
   ProtocolError,
   SafetyLevel,
   travelScale,
+  encodes,
 } from '@openkey/core';
 import type {
   DeviceIdentity,
@@ -20,11 +21,12 @@ import type {
   RgbConfig,
   StateStore,
   SystemSettings,
+  KeyAction,
 } from '@openkey/core';
 import type { DrunkDeerActuation } from '../drunkdeer/driver.js';
 import { tripleOf } from '../drunkdeer/keys.js';
 import { POSITIONS } from './constants.js';
-import { layers, priorities, RavenKeys, valid } from './keys.js';
+import { layers, plainTriple, priorities, RavenKeys, valid } from './keys.js';
 import type { Priority } from './keys.js';
 import { limits, pack, unpack } from './macros.js';
 import { identify } from './models.js';
@@ -166,6 +168,13 @@ export class GComeDriver extends BaseKeyboardDriver {
   override getLayerIds() {
     return layers;
   }
+  override canAssign(action: KeyAction): boolean {
+    if (action.kind === 'layer')
+      return action.mode === 'momentary' && action.layer >= 1 && action.layer <= 3;
+    return (
+      (action.kind !== 'keyboard' && action.kind !== 'consumer') || encodes(action, plainTriple)
+    );
+  }
   override getKeyActionKinds(layer: LayerId = 'base'): KeyActionKind[] {
     const kinds: KeyActionKind[] = [
       'disabled',
@@ -239,6 +248,7 @@ export class GComeDriver extends BaseKeyboardDriver {
     return {
       ...limits,
       slots: this.model.memory.macros,
+      keysOnly: true,
       ...(this.he ? { unreadableSlots: [...this.unreadableSlots] } : {}),
     };
   }

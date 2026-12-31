@@ -100,6 +100,17 @@ export function decodeLayer(
   return { slots, layer, provenance: 'device' };
 }
 
+export function encodeAction(next: KeyAction): number {
+  if (
+    next.kind !== 'keyboard' ||
+    next.modifiers !== 0 ||
+    !Number.isInteger(next.usage) ||
+    action(next.usage, 0).kind !== 'keyboard'
+  )
+    throw new ProtocolError('Choose a plain keyboard key.');
+  return next.usage;
+}
+
 export function encodeLayer(state: KeymapState, map: Uint8Array, extra: Uint8Array) {
   const result = map.slice();
   for (const [key, next] of Object.entries(state.slots)) {
@@ -131,14 +142,7 @@ export function encodeLayer(state: KeymapState, map: Uint8Array, extra: Uint8Arr
       continue;
     if (slot === 13 || (state.layer === 'fn' && slot === 53) || extra[slot])
       throw new ProtocolError('This JIS key is locked or has a shortcut.');
-    if (
-      next.kind !== 'keyboard' ||
-      next.modifiers !== 0 ||
-      !Number.isInteger(next.usage) ||
-      action(next.usage, 0).kind !== 'keyboard'
-    )
-      throw new ProtocolError('Choose a plain keyboard key.');
-    result[slot] = next.usage;
+    result[slot] = encodeAction(next);
   }
   return result;
 }

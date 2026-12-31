@@ -30,6 +30,7 @@ export class WuqueSimulator {
   damage?: (reply: Uint8Array) => Uint8Array;
   rate = 3;
   running = true;
+  protocol = [1, 2, 1, 0];
 
   constructor(model = WUQUE_MODELS[0]!, usagePage = 0xffb0) {
     const report = { reportId: 0, size: 64 };
@@ -89,7 +90,7 @@ export class WuqueSimulator {
     const start = slot * 23;
     switch (op) {
       case 0x0101:
-        r.set([1, 2, 1, 0], 2);
+        r.set(this.protocol, 2);
         break;
       case 0x0102:
         r[2] = 1;

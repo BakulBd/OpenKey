@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStateStore, withGaps } from '@openkey/core';
+import { MemoryStateStore, fitMacro, validateMacro, withGaps } from '@openkey/core';
 import type { Macro, MacroEvent } from '@openkey/core';
 import {
   connectKeyboard,
@@ -13,6 +13,48 @@ import { noSleep } from '../helpers.js';
 const down = (usage: number): MacroEvent => ({ type: 'key', usage, down: true });
 const up = (usage: number): MacroEvent => ({ type: 'key', usage, down: false });
 const wait = (ms: number): MacroEvent => ({ type: 'delay', ms });
+
+describe('a keyboard whose macros only tap keys', () => {
+  const limits = {
+    slots: 1,
+    storageBytes: 0,
+    minDelayMs: 0,
+    maxDelayMs: 100,
+    tapsOnly: true,
+    keysOnly: true,
+  };
+  const problems = (events: MacroEvent[]) => validateMacro({ index: 0, events }, limits);
+
+  it('keeps the time from one key to the next', () => {
+    const events = [
+      down(4),
+      wait(30),
+      down(5),
+      wait(20),
+      up(4),
+      wait(10),
+      up(5),
+      wait(90),
+      down(6),
+    ];
+    expect(fitMacro({ index: 0, events: [...events, wait(5), up(6), wait(9)] }, limits)).toEqual({
+      index: 0,
+      events: [down(4), up(4), wait(30), down(5), up(5), wait(100), down(6), up(6)],
+    });
+  });
+
+  it('says what it cannot hold', () => {
+    expect(problems([down(4), wait(5), up(4)])).toEqual([]);
+    expect(problems([down(0xe1), up(0xe1), down(4), up(4)])).toEqual([]);
+    expect(problems([down(0xe1), down(4), up(4), up(0xe1)])).toEqual([
+      'this keyboard cannot hold Ctrl, Shift, Alt or Win in a macro',
+    ]);
+    const click = (pressed: boolean) => ({ type: 'mouse', button: 'left', down: pressed }) as const;
+    expect(problems([click(true), click(false)])).toEqual([
+      'this keyboard only plays keys in a macro',
+    ]);
+  });
+});
 
 describe('withGaps', () => {
   it('leaves one wait after each key', () => {

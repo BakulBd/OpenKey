@@ -147,7 +147,46 @@ const EDITORS: readonly Group[] = [
   {
     keyboards: '**AJAZZ AK680 V3** and other hub.xsyd.top keyboards',
     count: (e) => e.family === 'xsyd',
-    marks: '●●●●●●',
+    marks: '●●●●●·',
+  },
+  {
+    keyboards: '**NiZ** Atom66, Atom68, Micro82, Micro84',
+    count: (e) => e.family === 'niz',
+    marks: '●·●●··',
+  },
+  {
+    keyboards: '**Redragon** K550, K552, K556, K582, K587, K589, Tecware Phantom, Glorious GMMK',
+    count: (e) =>
+      e.family === 'evision' &&
+      /^0c45:(5004|5104|5204|652f)$/i.test(
+        `${e.vendorId.toString(16).padStart(4, '0')}:${e.productId.toString(16)}`,
+      ),
+    marks: '●●●···',
+  },
+  {
+    keyboards: '**Arbiter Studio** Polar 65, 65+, 65 PRO, 75 PRO, Nimbus 65',
+    count: (e) => e.family === 'arbiter',
+    marks: '●●··●·',
+  },
+  {
+    keyboards: '**Lofree** Flow Lite 84',
+    count: (e) => e.family === 'lofree-flow-lite',
+    marks: '●●·●··',
+  },
+  {
+    keyboards: '**be quiet!** Light Mount',
+    count: (e) => e.family === 'bequiet',
+    marks: '·●●···',
+  },
+  {
+    keyboards: '**SDINNOVATION / G-LRA** macro pads: HCY-K006, K009, SD014-K007, SD-K4, k6_n1',
+    count: (e) => e.family === 'sdcx-keypad',
+    marks: '●●●●··',
+  },
+  {
+    keyboards: '**Glorious** GMMK Pro, GMMK 2, GMMK 3, 3 Pro, GMBK 75%, Eternal 96%',
+    count: (e) => e.family === 'glorious',
+    marks: '●··●··',
   },
   {
     keyboards: '**ENDORFY** Thock, Thock Wireless, Thock V2, Omnis, Celeris; SPC Gear GK630K',
@@ -197,6 +236,8 @@ const LIGHTING: readonly [string, ...string[]][] = [
   ['Fnatic'],
   ['Mountain'],
   ['Ducky'],
+  ['NZXT'],
+  ['Obinslab Anne Pro 2', 'Obinslab'],
   ['Alienware'],
   ['XPG'],
   ['HYTE'],

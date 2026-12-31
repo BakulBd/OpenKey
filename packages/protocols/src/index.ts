@@ -18,6 +18,14 @@ import { drunkDeerProtocol } from './families/drunkdeer/protocol.js';
 import { drunkDeerClassicProtocol } from './families/drunkdeer-classic/protocol.js';
 import { nuPhyU1Protocol } from './families/nuphy-u1/protocol.js';
 import { photonLinkProtocol } from './families/photonlink/protocol.js';
+import { gloriousProtocol } from './families/glorious/protocol.js';
+import { sdcxKeypadProtocol } from './families/sdcx-keypad/protocol.js';
+import { beQuietProtocol } from './families/bequiet/protocol.js';
+import { lofreeFlowLiteProtocol } from './families/lofree-flow-lite/protocol.js';
+import { arbiterProtocol } from './families/arbiter/protocol.js';
+import { nizProtocol } from './families/niz/protocol.js';
+import { nzxtFunctionProtocol } from './families/nzxt-function/protocol.js';
+import { annePro2Protocol } from './families/annepro2/protocol.js';
 import { gk6xProtocol } from './families/gk6x/protocol.js';
 import { wuqueProtocol } from './families/wuque/protocol.js';
 import { xsydProtocol } from './families/xsyd/protocol.js';
@@ -114,6 +122,14 @@ export * as drunkDeer from './families/drunkdeer/index.js';
 export * as drunkDeerClassic from './families/drunkdeer-classic/index.js';
 export * as nuPhyU1 from './families/nuphy-u1/index.js';
 export * as photonLink from './families/photonlink/index.js';
+export * as glorious from './families/glorious/index.js';
+export * as sdcxKeypad from './families/sdcx-keypad/index.js';
+export * as beQuiet from './families/bequiet/index.js';
+export * as flowLite from './families/lofree-flow-lite/index.js';
+export * as arbiter from './families/arbiter/index.js';
+export * as niz from './families/niz/index.js';
+export * as nzxtFunction from './families/nzxt-function/index.js';
+export * as annePro2 from './families/annepro2/index.js';
 export * as gk6x from './families/gk6x/index.js';
 export * as wuque from './families/wuque/index.js';
 export * as xsyd from './families/xsyd/index.js';
@@ -179,6 +195,14 @@ export function createDefaultRegistry(): ProtocolRegistry {
     .register(drunkDeerProtocol)
     .register(drunkDeerClassicProtocol)
     .register(photonLinkProtocol)
+    .register(gloriousProtocol)
+    .register(sdcxKeypadProtocol)
+    .register(beQuietProtocol)
+    .register(lofreeFlowLiteProtocol)
+    .register(arbiterProtocol)
+    .register(nizProtocol)
+    .register(nzxtFunctionProtocol)
+    .register(annePro2Protocol)
     .register(gk6xProtocol)
     .register(wuqueProtocol)
     .register(xsydProtocol)

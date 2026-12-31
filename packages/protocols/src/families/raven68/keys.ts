@@ -28,6 +28,16 @@ function plain(t: Triple): KeyAction {
   return { kind: 'raw', bytes: t };
 }
 
+/** Keys, shortcuts, media and layer keys, which need no record of their own. */
+export function plainTriple(a: KeyAction): Triple {
+  if (a.kind === 'keyboard' && valid(a.modifiers, 0, 255)) {
+    if (!a.modifiers) return key(a.usage);
+    if (valid(a.usage, 0, 223)) return [16, a.modifiers, a.usage];
+  }
+  if (a.kind === 'consumer' && valid(a.usage, 1, 65535)) return [48, a.usage & 255, a.usage >> 8];
+  throw new ProtocolError('Unsupported assignment.');
+}
+
 const recordBank = (type: number) => {
   if (type === 0x90) return 'dynamic';
   if (type === 0x91) return 'toggle';
@@ -176,13 +186,8 @@ export class RavenKeys {
         if (a.mode === 'repeat' && valid(a.repeat, 2, 255)) return [0x70, a.index, a.repeat];
         break;
       case 'keyboard':
-        if (!valid(a.modifiers, 0, 255)) break;
-        if (!a.modifiers) return key(a.usage);
-        if (valid(a.usage, 0, 223)) return [16, a.modifiers, a.usage];
-        break;
       case 'consumer':
-        if (valid(a.usage, 1, 65535)) return [48, a.usage & 255, a.usage >> 8];
-        break;
+        return plainTriple(a);
       case 'layer':
         if (a.mode === 'momentary' && valid(a.layer, 1, 3))
           return [240, 255, this.s.profile * layers.length + a.layer];

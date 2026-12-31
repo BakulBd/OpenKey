@@ -278,6 +278,33 @@ describe('Wuque Studio', () => {
     await expect(driver.setActuations({ 0: { ...points[0]!, rtDown: 256 } })).rejects.toThrow();
   });
 
+  it.each(everglide)('switches Rapid Trigger of $model on and off', async (model) => {
+    for (const minor of [2, 3]) {
+      const sim = new WuqueSimulator(model);
+      sim.protocol = [1, minor, 0, 0];
+      const { driver } = await open(sim);
+      const slot = driver.getLayout().keys[0]!.slot;
+      const read = async () => (await driver.getActuations())[slot]!;
+      const mode = () => sim.tuning[slot * 23];
+      expect(driver.continuousRt).toBe(minor === 3);
+
+      const off = { ...(await read()), actuationPoint: 128, rtDown: 0, rtUp: 0, continuous: false };
+      await driver.setActuations({ [slot]: off });
+      expect([mode(), await read()]).toEqual([0, off]);
+
+      const on = { ...off, actuationPoint: 64, rtDown: 13, rtUp: 26 };
+      await driver.setActuations({ [slot]: on });
+      expect([mode(), await read()]).toEqual([minor === 3 ? 2 : 1, on]);
+
+      const toTheTop = { ...on, continuous: true };
+      if (minor === 3) {
+        await driver.setActuations({ [slot]: toTheTop });
+        expect([mode(), await read()]).toEqual([1, toTheTop]);
+      } else
+        await expect(driver.setActuations({ [slot]: toTheTop })).rejects.toThrow(ProtocolError);
+    }
+  });
+
   it('clears an assignment and detects stale advanced, travel and lighting data', async () => {
     const { sim, driver } = await open();
     await driver.setAdvanced(0, 4, [4], [1, 0]);

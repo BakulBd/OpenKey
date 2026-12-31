@@ -201,11 +201,14 @@ export const byTechV3Protocol: ProtocolDefinition = {
   family: BY_TECH_V3_PROTOCOL_ID,
   priority: 50,
   supportedDevices:
-    'Dareu COOL 68 (372E:1083, 372E:10E1); RK C60 / C61 HE (372E:1058, 372E:1042, 093A:522C)',
+    'Dareu COOL 68 (372E:1083, 372E:10E1); RK C60 / C61 HE (372E:1058, 372E:1042, 093A:522C); AULA HERO 68 HE (372E:103E)',
   supportedFirmware: 'BY Tech v3 wired Hall-effect firmware (report 9, 63-byte frames)',
-  requiredUsagePages: [0xff00],
+  requiredUsagePages: [0xff00, 0xff60],
   requiredReports: ['report 9 input + output 63B'],
-  evidence: ['Official Dareu magnetic web driver (driver.dareu.com/magnetic, kb_by_v3_wired)'],
+  evidence: [
+    'Official Dareu magnetic web driver (driver.dareu.com/magnetic, kb_by_v3_wired)',
+    'OpenMouse’s AULA HERO 68 notes, checked on that keyboard (facts only)',
+  ],
   match,
   probePlan: {
     operations: PROBE_OPS,

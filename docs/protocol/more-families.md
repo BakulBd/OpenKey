@@ -194,6 +194,9 @@ means that the keyboard does not know the command.
 - OpenKey writes only when the board number of `01 02` is the one of the model. The numbers of the BABAO80 HE and ZOOM TIGA HE are not known,
   so these two are read only.
 - **The AE64 stores the press point as release point too**, whatever it is sent. OpenKey accepts that when it reads a change back.
+- **Byte 4 of a distance record is the trigger mode of the AE64**: `0` Rapid Trigger off, `1` on until the key is fully released, `2` on. Mode 2
+  needs protocol 1.3, which `01 01` reports. The two modes with Rapid Trigger use the "first touch" distance as actuation point. What the byte
+  means on the BABAO60 HE is not known, so it stays as it is there.
 - Only effects whose look was recorded on a real AE64 Max have a name. The effects of the BABAO60 HE have none, so OpenKey changes the
   brightness and speed of the current one.
 - `02 01` (factory settings), `02 06` (calibration) and group `08` (firmware) are not in the list of commands the adapter can send.
@@ -282,3 +285,147 @@ The packets are those of the Royal Kludge magnetic boards, with these difference
 - Distances are micrometres, from 0.10 to 4.00 mm in steps of 0.02 mm.
 - Other makers use the same USB numbers. OpenKey sends the harmless greeting first and opens the keyboard only when it answers with layout 31.
 - Keys with a dynamic keystroke or in a key pair are shown and stay as they are. Factory reset, calibration and the update commands cannot be sent.
+
+## `niz`: NiZ Atom and Micro
+
+`0483:502A` and 14 more numbers, usage page `008C`, reports of 64 bytes without a report ID. The facts come from
+[niz-web](https://github.com/cbingb666/niz-web) (MIT), used on a real Atom66. Byte 1 is the command.
+
+| Command | What                                                                                               |
+| ------- | -------------------------------------------------------------------------------------------------- |
+| `F9`    | firmware name, for example `66EC(RGB)BLe;V1.5.1;V1.0;`: it says the number of keys and whether RGB |
+| `F2`    | reads the key map: one `F0` packet for each key and layer, macros in several, then a packet `F6`   |
+| `F1`    | starts a write; then the same `F0` packets and one `F6`                                            |
+| `E2`    | reads the colours in `E0` packets, ended by `E6`; `E1` starts a write of the same                  |
+| `E3`    | press counters, four bytes for each key, ended by `E6`                                             |
+
+- A write always carries the whole table. OpenKey keeps every record it does not understand, compares the table with the one it loaded, and stops
+  if something else changed it.
+- Fn keys must be the same on all three layers, and one of them must stay. OpenKey refuses a map without Fn.
+- Calibration, actuation and the update commands are not known to the driver and cannot be sent.
+
+## `evision`: key maps of the first generation
+
+`0C45:5004`, `5104`, `5204` and `652F` with the ANSI layout (Redragon K550, K552, K556, K582, K587, K589, Tecware Phantom, Glorious GMMK). The facts
+come from [rgb_keyboard](https://github.com/dokutan/rgb_keyboard) (GPL-3.0, facts only), used on those keyboards.
+
+- A write goes `01`, `0A`, seven packets `08` with the 119 records of a profile, `02`. Every packet is answered.
+- A record is three bytes: `02 02` and the key code, `02 01` and a modifier bit, or `03` and a media code.
+- The polling rate lies in the settings of the active profile: `03` and `05` read it, `06` writes it, and it is read back.
+- The keyboard cannot report its key map. OpenKey keeps the last map it sent for each serial number and forgets it if a write stops halfway.
+- ISO boards, macros and key combinations are left out: the places of the keys are not certain there.
+
+## `nzxt-function` and `annepro2`: lighting only
+
+- **NZXT Function** (`1E71:2103` to `2108`), report `43`: two short packets take the lighting over, then four packets carry a colour for each of
+  ten places. The TKL and MiniTKL use eight of them.
+- **Anne Pro 2**, stock firmware (`04D9:8008`, `A292`, `A293`, `3311:A297`), interface 1: five packets of 63 bytes with 70 colours, 50 ms apart.
+- Neither can report its colours, and no command that gives the lighting back is known. Unplugging does it.
+
+## `arbiter`: Arbiter Studio Polar and Nimbus
+
+`1A81:2072`, `208E`, `2077` and `371C:A001`, `A003`, `A005`, `A006`, `A009`. The facts come from OpenMouse's notes on the maker's web app; no
+keyboard was used for them. Vendor number `1A81` is shared with DrunkDeer, so OpenKey also compares the usage page (`FF01` or `FF02`).
+
+64-byte reports without a report ID: `00`, command, `00`, length, up to 59 bytes, and a checksum that brings the sum of all bytes to 85.
+
+| What                        | Read | Write | Data                                                              |
+| --------------------------- | ---- | ----- | ----------------------------------------------------------------- |
+| firmware                    | `02` |       |                                                                   |
+| actuation and Rapid Trigger | `41` | `40`  | two bytes for each key, in tenths of a millimetre                 |
+| key map, one layer or two   | `5B` | `5A`  | a code (as Windows numbers its keys) and a parameter for each key |
+| lighting                    | `19` | `18`  | on, effect, brightness, speed, colour number, seven colours       |
+
+- Long tables come in pages of 58 bytes; the first byte of a page holds the number of pages and its place.
+- What the colour number selects is not known, so the colours stay as they are.
+- The notes disagree about the length of the SuperTap request. OpenKey leaves SuperTap out.
+- Escape on the Fn layer resets the keyboard when it is held. It is locked in the key map.
+
+## `by-tech-v3`: AULA HERO 68 HE
+
+`372E:103E`, model ID `12 00 00 00 00 10` (`82 01`), report 9 on usage page `FF60`, usage `61`. Packets, key positions and
+key codes are those of the Dareu COOL 68. Differences:
+
+- Polling rate (`04 17`): the register also takes 3, 2 and 1 for 125, 250 and 500 Hz. The keyboard restarts its USB connection
+  after every write, even of the rate it already has, and does not answer it. OpenKey sends the write once, and not at all when
+  the rate is already set.
+- Side light (`84 06` / `04 06`): `mode, 7 or 0 (rainbow), r, g, b, brightness 0–4, speed 0–4`; modes 0 off, 1 flow, 2 neon,
+  3 steady, 4 breathing, 5 racing. OpenKey sets the colour; it picks "steady" when the light is off or in neon.
+- Lighting mode 19 (own key colours) reads back with speed 0.
+- Information replies can carry the length 0 although their bytes are there.
+- The receiver `372E:106C` splits every packet into 14-byte pieces with acknowledgements. OpenKey does not speak that yet.
+
+Never sent: calibration (`94`), factory reset (`11` without a layer).
+
+## `bequiet`: be quiet! Light Mount
+
+`373F:0002`, interface 2, usage `FF00:0001`, 64 bytes each way without a report number; the LampArray collection must be there too. Each
+packet: `last used byte, fragment (80 = more follow), session, data …, CRC-16/MODBUS`. The first fragment starts with `00, request number,
+command (2 bytes)`.
+
+| Command | Content                                                                                                    |
+| ------- | ---------------------------------------------------------------------------------------------------------- |
+| `03 01` | version, session 0; only `02 00 01 01 00 00 03 02` is accepted                                             |
+| `10 01` | lighting mode: 1 = the keyboard's own effect, 3 = colours for single lights                                |
+| `10 02` | sets the mode, no reply; changing to 3 clears all lights                                                   |
+| `10 06` | stored effect: `0, effect, 0, brightness (0–100), 50, 0, R, G, B`; OpenKey sends effect 0 (solid) only     |
+| `10 0D` | `count, count × (3, light, 0, R, G, B)`, 40 lights per message; the last message adds 1 to the count and 0 |
+
+Lights `00–2C` are the top strip, `2D` the knob, `2E–9D` the keys, `9E–A7` the side strips. Colours for single lights are gone after
+unplugging. After a write that broke off, OpenKey changes the mode to 1 and back and sends all colours again. The keyboard also reports key
+presses on this interface; OpenKey skips them and does not log them.
+
+## `glorious`: Glorious keyboards with Glorious CORE firmware
+
+Read from Glorious CORE 2.1.23 by the Wheelguard project and not tried on a keyboard by anyone yet. The keyboards report nothing, so OpenKey
+keeps what it sent. Recognised by USB number and collection only; nothing is sent to find out.
+
+| Models                                 | Report                                            | Commands OpenKey sends                                                       |
+| -------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------- |
+| GMMK Pro, GMMK 2, Numpad (`320F`)      | feature 7 on `FF01:0001`, padded to its full size | `01` select, `03` layer, `04` macro modes, `05` macro, `08` polling rate     |
+| GMMK 3, 3 Pro, 3 Pro Wireless (`342D`) | the same                                          | `03`, `04`, `05`                                                             |
+| GMBK 75% (`3794:B000`, `B001`)         | the same, 256 bytes                               | `03`                                                                         |
+| GMMK Eternal 96% (`3794:B010`, `B011`) | output 9 on `FF60:0061`, 64 bytes with checksum   | `03` one key, `04` with `17` polling rate, `1E` debounce, `23` light timeout |
+
+A `03` packet carries a whole layer of profile 1: the types of all keys, then their codes. OpenKey fills it with the factory keys and your
+changes. The GMMK Pro and the Numpad take a layer when it is selected twice, which also switches to it; OpenKey then selects layer 1 again.
+`07` and `11` are never sent, because they reset the lighting. The magnetic GMMK 3 HE and Pro HE belong to `royuan`.
+
+## `sdcx-keypad`: SDCX macro pads
+
+HCY-K006 `0816:246F`, K009 `0816:2471`, SD014-K007 `0816:2473`, SD-K4 `7DFA:DCFD` and G-LRA k6_n1 `36AE:246F`; 64 bytes each way without a
+report number on usage page `FF00`, usage 2. Reads are `06, sub, …`; replies start with `AA`. The maker's web page accepts 191 more USB
+numbers. OpenKey takes only the pads whose keys are known.
+
+| Content         | How                                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Configuration   | `06 05`: product number (checked against USB), firmware, layers, profiles, sleep time in seconds                     |
+| Keys            | 4 bytes for each slot and layer; knobs are slots too: turn left, press, turn right                                   |
+| Key record      | `32 modifiers key` · `48` media · `64` system · `16` mouse · `31` lighting functions · `96 slot 1` macro · `19` off  |
+| Macros          | 4096 bytes: 32 pointers, then lists of `delay (2), flags, code`; `40` = press, `80` = last step                      |
+| Lighting        | 11 bytes: effect, brightness and speed (0–4; speed 0–2 on the k6_n1), direction, colour mode, hue, saturation, value |
+| Per-key colours | 3 bytes for each slot, shown by the “Custom” effect                                                                  |
+
+OpenKey reads everything back after a write. Macros it cannot read stay as they are, and so do keys with a function it does not know. The
+commands for a factory reset, the boot loader and firmware are never sent.
+
+## `lofree-flow-lite`: Lofree Flow Lite 84
+
+`05AC:024F` with the product name `Air84@Lofree`, report 8 (16 bytes each way) on usage page `FF02`, usage 2. Many keyboards
+share this USB number, so OpenKey needs the name, the collection and the user's consent before it asks for model and firmware;
+only v1.66 is accepted. Each packet: `op, 0, address (2, high first), 80 | length, up to 10 bytes, …, checksum`. The sum of
+report number, packet and checksum is `55`.
+
+| Address               | Content                                                      |
+| --------------------- | ------------------------------------------------------------ |
+| `0`, `512`            | Windows keys, Windows Fn keys: 128 records of 4 bytes        |
+| `1536`, `2048`        | Mac keys, Mac Fn keys                                        |
+| `8496`                | effect, light on or off                                      |
+| `8500`                | backlight timeout                                            |
+| `8544 + 32 × effect`  | speed and brightness of an effect                            |
+| `9408`, `9416`–`9420` | polling rate (1000 / Hz), Windows or Mac, Fn lock, full lock |
+| `10064 + 384 × slot`  | macro: name, number of events, up to 70 events of 5 bytes    |
+
+A key record is `kind, value (2, low first), checksum`: 0 off, 1 modifier, 2 key, 3 media, 5 keyboard function, 6 Fn,
+7 shortcut (`modifiers, key`), 8 macro (`slot, times`), 10 mouse. OpenKey writes macros that play once and leaves records it
+does not know as they are.

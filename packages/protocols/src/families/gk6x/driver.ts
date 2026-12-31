@@ -7,6 +7,7 @@ import {
   ScopedStateStore,
   configurable,
   emptyCapabilities,
+  encodes,
 } from '@openkey/core';
 import type {
   Capabilities,
@@ -18,11 +19,12 @@ import type {
   MacroPlayMode,
   PerKeyRgb,
   StateStore,
+  KeyAction,
 } from '@openkey/core';
 import type { HidDeviceGroup, HidInterfaceInfo } from '@openkey/hid';
 import { LoggingTransport } from '@openkey/hid';
 import type { DriverOptions } from '../../registry.js';
-import { colorBytes, keyBytes, limits, macroBytes } from './codec.js';
+import { colorBytes, encodeAction, keyBytes, limits, macroBytes } from './codec.js';
 import { Cmd, SOURCE } from './constants.js';
 import { Gk6xSession } from './session.js';
 
@@ -191,6 +193,9 @@ export class Gk6xDriver extends BaseKeyboardDriver {
     return SETS.get(layer)?.name;
   }
 
+  override canAssign(action: KeyAction): boolean {
+    return encodes(action, encodeAction);
+  }
   override getKeyActionKinds(): KeyActionKind[] {
     return ['default', 'keyboard', 'disabled', 'consumer', 'mouse', 'macro'];
   }

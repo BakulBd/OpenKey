@@ -41,6 +41,7 @@ export function KeyPicker({
   value,
   onChange,
   kinds,
+  canAssign,
   macroSlots,
   playModes,
   query,
@@ -53,6 +54,8 @@ export function KeyPicker({
   value: KeyAction;
   onChange: (a: KeyAction) => void;
   kinds: readonly KeyActionKind[];
+  /** Whether the keyboard can store this one action; everything of `kinds` when left out. */
+  canAssign?: (action: KeyAction) => boolean;
   macroSlots: number;
   /** How a key of this keyboard can play a macro. */
   playModes: readonly MacroPlayMode[];
@@ -82,16 +85,27 @@ export function KeyPicker({
     ],
     [specials, layerCount],
   );
-  const supported = useMemo(
-    () => searchKeycodes(query, entries).filter((e) => kinds.includes(e.action.kind)),
-    [query, kinds, entries],
+  const offered = useMemo(
+    () => entries.filter((e) => kinds.includes(e.action.kind) && (canAssign?.(e.action) ?? true)),
+    [entries, kinds, canAssign],
   );
-  const groups = useMemo(
-    () => GROUPS.filter((g) => entries.some((e) => e.group === g && kinds.includes(e.action.kind))),
-    [kinds, entries],
-  );
+  const supported = useMemo(() => searchKeycodes(query, offered), [query, offered]);
+  const groups = useMemo(() => GROUPS.filter((g) => offered.some((e) => e.group === g)), [offered]);
   const results = group === 'all' ? supported : supported.filter((e) => e.group === group);
   const hidden = searchKeycodes(query, entries).length - supported.length;
+  // A box stays off where the keyboard cannot store the key together with that modifier.
+  const mods =
+    value.kind === 'keyboard'
+      ? Object.entries(MODIFIER_BITS).map(([name, bit]) => {
+          const next = { ...value, modifiers: value.modifiers ^ bit };
+          return {
+            name,
+            on: (value.modifiers & bit) !== 0,
+            allowed: canAssign?.(next) ?? true,
+            next,
+          };
+        })
+      : [];
 
   return (
     <div className="picker">
@@ -139,20 +153,16 @@ export function KeyPicker({
       </ul>
       {hidden > 0 && <p className="small muted">{t('keymap.hiddenUnsupported', { n: hidden })}</p>}
 
-      {value.kind === 'keyboard' && (
+      {mods.some((m) => m.on || m.allowed) && value.kind === 'keyboard' && (
         <fieldset className="mods">
           <legend>{t('keymap.modifiers')}</legend>
-          {Object.entries(MODIFIER_BITS).map(([name, bit]) => (
+          {mods.map(({ name, on, allowed, next }) => (
             <label key={name} className="check">
               <input
                 type="checkbox"
-                checked={(value.modifiers & bit) !== 0}
-                onChange={(e) =>
-                  onChange({
-                    ...value,
-                    modifiers: e.target.checked ? value.modifiers | bit : value.modifiers & ~bit,
-                  })
-                }
+                checked={on}
+                disabled={!on && !allowed}
+                onChange={() => onChange(next)}
               />
               {name}
             </label>
@@ -241,7 +251,12 @@ export function KeyPicker({
               <select
                 aria-label={t('keymap.macroMode')}
                 value={value.mode}
-                onChange={(e) => onChange({ ...value, mode: e.target.value as MacroPlayMode })}
+                onChange={(e) => {
+                  const mode = e.target.value as MacroPlayMode;
+                  // Playing a number of times starts at two; once has a mode of its own.
+                  const repeat = mode === 'repeat' ? Math.max(2, value.repeat) : value.repeat;
+                  onChange({ ...value, mode, repeat });
+                }}
               >
                 {[...new Set([...playModes, value.mode])].map((mode) => (
                   <option key={mode} value={mode}>

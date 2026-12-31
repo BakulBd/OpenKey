@@ -539,19 +539,16 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
               <tr><td><a href="/brands/dareu/">Dareu COOL 68 HE</a></td><td><a href="/protocols/by-tech-v3/">by-tech-v3</a></td><td>Actuation, Rapid Trigger, 1000–8000 Hz polling, 19 RGB effects, Per-Key RGB, 3 layers, 16 macros</td></tr>
               <tr><td><a href="/brands/mchose/">MCHOSE Ace 68 Air III, Ace 68 V2 III, Mix 87 III</a></td><td><a href="/protocols/mchose/">mchose</a></td><td>Per-key actuation, Rapid Trigger, SOCD, DKS, tap-hold, key maps, macros, per-key lighting, profiles, polling rate</td></tr>
               <tr><td><a href="/brands/redragon/">Redragon K721WRB, Wraith W75</a></td><td><a href="/protocols/m484/">m484</a></td><td>Per-key actuation, Rapid Trigger, lighting effects, key maps, polling rate</td></tr>
-              <tr><td><a href="/brands/hhkb/">HHKB Studio</a></td><td><a href="/protocols/hhkb-studio/">hhkb-studio</a></td><td>Key maps on four layers and four profiles</td></tr>
-              <tr><td><a href="/brands/redragon/">Redragon K617, K614, K618, K530 Pro, K633, K641, K652 Pro, KS82-B</a></td><td><a href="/protocols/sinowealth-pages/">sinowealth-pages</a></td><td>21 lighting effects, exact colours, per-key colours</td></tr>
               <tr><td><a href="/brands/g-come/">G-COME Raven68 HE, Raven61 HE</a></td><td><a href="/protocols/raven68/">raven68</a></td><td>Key maps, macros, advanced keys, lighting, actuation, Rapid Trigger</td></tr>
-              <tr><td><a href="/brands/hhkb/">HHKB Professional Hybrid</a></td><td><a href="/protocols/topre/">topre</a></td><td>Key maps of the Japanese layout; model and DIP switches of the others</td></tr>
               <tr><td><a href="/brands/everglide/">Everglide AE64 Max, AE64 Pro; Wuque Studio BABAO60 HE</a></td><td><a href="/protocols/wuque/">wuque</a></td><td>Key maps, actuation, Rapid Trigger, lighting</td></tr>
               <tr><td><a href="/brands/steelseries/">SteelSeries Apex Pro Mini</a></td><td><a href="/protocols/steelseries-apex/">steelseries-apex</a></td><td>Per-key colours, actuation, Rapid Trigger</td></tr>
               <tr><td><a href="/brands/mchose/">MCHOSE Ace 60, Ace 68, Ace 75, Jet 75, Mix 87, G75 V2, G87 V2, K87S, K99 V3, ZERO 75X</a></td><td><a href="/protocols/mchose/">mchose</a></td><td>Key maps, actuation, Rapid Trigger, per-key colours</td></tr>
-              <tr><td><a href="/brands/kreo/">Kreo Hive 75, Swarm, Hive 65</a></td><td><a href="/protocols/evision-v2/">evision-v2</a></td><td>Lighting effects, per-key colours</td></tr>
               <tr><td><a href="/brands/zuoya/">Zuoya HE30, Epomaker HE30</a></td><td><a href="/protocols/raven68/">raven68</a></td><td>Key maps, macros, advanced keys, lighting, actuation, Rapid Trigger</td></tr>
-              <tr><td><a href="/brands/skyloong/">Skyloong GK61, GK64, GK84, SK61 and the rest of the GK6X series</a></td><td><a href="/protocols/gk6x/">gk6x</a></td><td>Key maps on four layers, macros, a colour for each key</td></tr>
               <tr><td><a href="/brands/chilkey/">Chilkey Slice75 HE</a></td><td><a href="/protocols/sparklink/">sparklink</a></td><td>Actuation and Rapid Trigger in steps of 0.02 mm, key maps on four layers, per-key colours, polling rate, four profiles</td></tr>
               <tr><td><a href="/brands/razer/">Razer Huntsman V3 Pro, TKL, Mini and 8KHz</a></td><td><a href="/protocols/razer-chroma/">razer-chroma</a></td><td>Actuation, Rapid Trigger, one Snap Tap pair, lighting effects and per-key colours</td></tr>
               <tr><td><a href="/brands/ajazz/">AJAZZ AK680 V3</a></td><td><a href="/protocols/xsyd/">xsyd</a></td><td>Per-key actuation, Rapid Trigger, dead zones, SOCD, DKS, tap-hold, macros, key maps on four layers, per-key colours, polling rate up to 8000 Hz</td></tr>
+              <tr><td><a href="/brands/arbiter-studio/">Arbiter Studio Polar 65, Polar 65 PRO, Polar 75 PRO, Nimbus 65</a></td><td><a href="/protocols/arbiter/">arbiter</a></td><td>Actuation, Rapid Trigger distance, key maps, lighting effects</td></tr>
+              <tr><td><a href="/brands/aula/">AULA HERO 68 HE</a></td><td><a href="/protocols/by-tech-v3/">by-tech-v3</a></td><td>Per-key actuation, Rapid Trigger, 125–8000 Hz polling, key maps on three layers, macros, per-key lighting</td></tr>
               <tr><td><a href="/brands/aula/">AULA WIN 60 SE</a></td><td><a href="/protocols/photonlink/">photonlink</a></td><td>Per-key actuation, Rapid Trigger, dead zones, SOCD, DKS, tap-hold, key maps, macros, per-key lighting, 125–8000 Hz polling</td></tr>
               <tr><td><a href="/brands/drunkdeer/">DrunkDeer A75, A75 Pro, X60</a> &amp; <a href="/brands/nuphy/">NuPhy HE</a></td><td><a href="/protocols/drunkdeer/">drunkdeer</a></td><td>Per-key actuation, Rapid Trigger, dead zones, SOCD, tap-hold, key maps, macros, per-key lighting</td></tr>
               <tr><td><a href="/brands/drunkdeer/">DrunkDeer first series (A75, G75, G65, G60)</a></td><td><a href="/protocols/drunkdeer-classic/">drunkdeer-classic</a></td><td>Per-key actuation, Rapid Trigger, key maps, per-key lighting</td></tr>
@@ -579,7 +576,7 @@ export function generateSeoFiles(siteUrl: string): EmittedSeoFile[] {
           <a class="btn-ghost" href="/linux/install-openkey-udev.sh">Download Linux udev Installer</a>
         </div>
         <div class="card">
-          <h2>One-Command Linux udev Setup (569 Keyboards Covered)</h2>
+          <h2>One-Command Linux udev Setup</h2>
           <p>Linux restricts raw HID write access by default. Install OpenKey's minimal, model-scoped <code>hidraw</code> udev rule (never world-writable <code>0666</code> — uses <code>MODE="0660", TAG+="uaccess"</code>):</p>
           <pre>curl -fsSL ${esc(base)}/linux/install-openkey-udev.sh | sudo sh</pre>
           <p>Unplug and replug your USB keyboard once, then open OpenKey in Chrome, Chromium, Brave, Vivaldi, or Edge. Flatpak Chromium users should grant <code>--device=all</code> or use the native distro package.</p>

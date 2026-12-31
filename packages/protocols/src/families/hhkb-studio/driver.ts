@@ -9,13 +9,21 @@ import {
   configurable,
   emptyCapabilities,
   feature,
+  encodes,
 } from '@openkey/core';
-import type { DeviceInfo, KeyActionKind, KeymapState, LayerId, TransportMode } from '@openkey/core';
+import type {
+  DeviceInfo,
+  KeyActionKind,
+  KeymapState,
+  LayerId,
+  TransportMode,
+  KeyAction,
+} from '@openkey/core';
 import type { HidDeviceGroup } from '@openkey/hid';
 import { LoggingTransport } from '@openkey/hid';
 import type { DriverOptions } from '../../registry.js';
 import { HHKB_STUDIO_PROTOCOL_ID, SOURCE } from './constants.js';
-import { functions, layers } from './keys.js';
+import { encodeAction, functions, layers } from './keys.js';
 import { US, studioChannel, studioLayout } from './models.js';
 import { StudioSession } from './session.js';
 
@@ -118,6 +126,9 @@ export class HhkbStudioDriver extends BaseKeyboardDriver {
     return ['Base', 'Fn1', 'Fn2', 'Fn3'][layers.indexOf(id)];
   }
 
+  override canAssign(action: KeyAction): boolean {
+    return encodes(action, encodeAction);
+  }
   override getKeyActionKinds(): readonly KeyActionKind[] {
     return this.active === undefined ? [] : ['keyboard', 'special'];
   }

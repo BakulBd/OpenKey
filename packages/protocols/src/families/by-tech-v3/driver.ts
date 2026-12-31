@@ -5,11 +5,16 @@ import {
   ProtocolError,
   ReadbackMismatchError,
   SafetyLevel,
+  TimeoutError,
+  TransportError,
+  WIN_MAC,
   clamp,
   configurable,
   emptyCapabilities,
   feature,
+  rgbToHex,
   validateMacro,
+  encodes,
 } from '@openkey/core';
 import type {
   Capabilities,
@@ -20,6 +25,7 @@ import type {
   KeyboardLayout,
   KeymapState,
   LayerId,
+  LightZone,
   Macro,
   MacroLimits,
   PerKeyRgb,
@@ -40,11 +46,13 @@ import {
   CUSTOM_EFFECT,
   DEFAULT_PRECISION_UM,
   LAYERS,
-  POLLING_RATE_OPTIONS,
+  ParamSub,
+  SIDE_LIGHT,
   SPEED_MAX,
   SPEED_MIN,
   hzToPollingLevel,
   pollingLevelToHz,
+  pollingRateOptions,
 } from './constants.js';
 import {
   SPECIAL_ACTIONS,
@@ -159,7 +167,7 @@ export class ByTechV3Driver extends BaseKeyboardDriver {
     const { vendorId, productId } = this.group.identity;
     const idHex = identityHex(this.identity);
     const fwStr = this.firmwareVersion
-      ? `${(this.firmwareVersion >> 8) & 0xff}.${(this.firmwareVersion & 0xff).toString().padStart(2, '0')}`
+      ? `${(this.firmwareVersion >> 8).toString(16)}.${(this.firmwareVersion & 0xff).toString(16).padStart(2, '0')}`
       : null;
     return {
       model: this.displayName,
@@ -256,8 +264,16 @@ export class ByTechV3Driver extends BaseKeyboardDriver {
       safety: SafetyLevel.SAFE_PERSISTENT,
       source: src,
       value: `${this.cachedPollingHz} Hz`,
-      note: '1000 / 2000 / 4000 / 8000 Hz (0x84 17 / 0x04 17); read back after change.',
+      note: this.model?.rateRestarts
+        ? '125 to 8000 Hz. The keyboard leaves USB for a moment after a change; connect it again if OpenKey loses it.'
+        : '1000 / 2000 / 4000 / 8000 Hz (0x84 17 / 0x04 17); read back after change.',
     });
+    if (this.model?.sideLight)
+      c.lightZones = configurable('device', true, S, {
+        safety: SafetyLevel.SAFE_PERSISTENT,
+        source: this.model.source,
+        note: 'The colour of the side light; read back after every write.',
+      });
     c.winLock = configurable('device', true, S, {
       safety: SafetyLevel.SAFE_PERSISTENT,
       source: src,
@@ -315,7 +331,8 @@ export class ByTechV3Driver extends BaseKeyboardDriver {
     if (
       back.mode !== target.mode ||
       back.brightness !== target.brightness ||
-      back.speed !== target.speed ||
+      // Some keyboards store no speed with the per-key colours.
+      (target.mode !== CUSTOM_EFFECT && back.speed !== target.speed) ||
       back.colorful !== target.colorful ||
       (!target.colorful &&
         (back.color.r !== target.color.r ||
@@ -365,6 +382,35 @@ export class ByTechV3Driver extends BaseKeyboardDriver {
     }
   }
 
+  override async getLightZones(): Promise<LightZone[]> {
+    if (!this.model?.sideLight) return super.getLightZones();
+    const { color } = await this.s().getLighting(ParamSub.LIGHT_EDGE);
+    return [{ id: SIDE_LIGHT.id, name: 'Side light', color }];
+  }
+
+  override async setLightZones(zones: Pick<LightZone, 'id' | 'color'>[]): Promise<void> {
+    if (!this.model?.sideLight) return super.setLightZones(zones);
+    for (const { id, color } of zones) {
+      if (id !== SIDE_LIGHT.id) throw new ProtocolError(`This keyboard has no light called ${id}.`);
+      const now = await this.s().getLighting(ParamSub.LIGHT_EDGE);
+      // An effect that shows no colour of its own would hide the one just chosen.
+      const hides = now.mode === SIDE_LIGHT.off || now.mode === SIDE_LIGHT.neon;
+      await this.s().setLighting(
+        {
+          ...now,
+          color,
+          colorful: false,
+          mode: hides ? SIDE_LIGHT.steady : now.mode,
+          brightness: now.brightness || SIDE_LIGHT.brightest,
+        },
+        ParamSub.LIGHT_EDGE,
+      );
+      const back = await this.s().getLighting(ParamSub.LIGHT_EDGE);
+      if (back.colorful || rgbToHex(back.color) !== rgbToHex(color))
+        throw new ReadbackMismatchError('The keyboard did not keep the side light colour.');
+    }
+  }
+
   // ── Keymaps (Base, FN1, FN2) ──────────────────────────────────────────────
 
   override getLayerIds(): readonly LayerId[] {
@@ -375,8 +421,20 @@ export class ByTechV3Driver extends BaseKeyboardDriver {
     return layer === 'fn' ? 'FN1 layer' : layer === 'layer2' ? 'FN2 layer' : undefined;
   }
 
-  override getKeyActionKinds(): readonly KeyActionKind[] {
-    return ['default', 'disabled', 'keyboard', 'consumer', 'mouse', 'macro', 'special'];
+  override canAssign(action: KeyAction): boolean {
+    return encodes(action, (a) => encodeAction(a, 0));
+  }
+  override getKeyActionKinds(layer: LayerId = 'base'): readonly KeyActionKind[] {
+    const kinds: KeyActionKind[] = [
+      'disabled',
+      'keyboard',
+      'consumer',
+      'mouse',
+      'macro',
+      'special',
+    ];
+    // What the Fn layers do from the factory is not known.
+    return layer === 'base' ? ['default', ...kinds] : kinds;
   }
 
   override getSpecialActions(): readonly { code: number; label: string }[] {
@@ -418,7 +476,7 @@ export class ByTechV3Driver extends BaseKeyboardDriver {
       const cur = current.get(pos) ?? 0;
       let code: number;
       if (action.kind === 'default') {
-        const f = factory.get(slot);
+        const f = layerIdx === 0 ? factory.get(slot) : undefined;
         if (f === undefined)
           throw new ProtocolError('This key’s factory function is not known; choose one directly.');
         code = f;
@@ -478,8 +536,28 @@ export class ByTechV3Driver extends BaseKeyboardDriver {
 
   override async setPollingRate(hz: number): Promise<void> {
     const level = hzToPollingLevel(hz);
-    if (level === undefined)
-      throw new ProtocolError(`Unsupported polling rate ${hz} Hz (use 1000, 2000, 4000 or 8000).`);
+    const offered = pollingRateOptions(this.model?.slowRates);
+    if (level === undefined || !offered.some((o) => o.value === hz))
+      throw new ProtocolError(
+        `Unsupported polling rate ${hz} Hz (use ${offered.map((o) => o.value).join(', ')}).`,
+      );
+    if (this.model?.rateRestarts) {
+      // It restarts even for the rate it already has.
+      if ((await this.s().getPollingLevel()) === level) return;
+      try {
+        await this.s().setPollingLevel(level, 1);
+      } catch (error) {
+        if (!(error instanceof TimeoutError || error instanceof TransportError)) throw error;
+      }
+      // While it restarts nothing can be read back; the next connection reads the rate again.
+      const back = await this.s()
+        .getPollingLevel()
+        .catch(() => level);
+      if (back !== level)
+        throw new ReadbackMismatchError(`Polling rate read back ${pollingLevelToHz(back)} Hz.`);
+      this.cachedPollingHz = hz;
+      return;
+    }
     await this.s().setPollingLevel(level);
     const back = await this.s().getPollingLevel();
     if (back !== level)
@@ -489,7 +567,8 @@ export class ByTechV3Driver extends BaseKeyboardDriver {
 
   override getSettingsSchema(): SettingsSchema {
     return {
-      pollingRateHz: POLLING_RATE_OPTIONS,
+      pollingRateHz: pollingRateOptions(this.model?.slowRates),
+      fnSwitch: WIN_MAC,
     };
   }
 
@@ -511,9 +590,6 @@ export class ByTechV3Driver extends BaseKeyboardDriver {
       if (back !== settings.disableWinKey)
         throw new ReadbackMismatchError('The keyboard did not keep the Win lock setting.');
     }
-    if (settings.pollingRateHz !== undefined) {
-      await this.setPollingRate(settings.pollingRateHz);
-    }
     if (settings.fnSwitch !== undefined) {
       const mac = settings.fnSwitch !== 0;
       await this.s().setOsMode(mac);
@@ -521,6 +597,8 @@ export class ByTechV3Driver extends BaseKeyboardDriver {
       if (back !== mac)
         throw new ReadbackMismatchError('The keyboard did not keep the OS mode setting.');
     }
+    // Last, because some keyboards restart after it.
+    if (settings.pollingRateHz !== undefined) await this.setPollingRate(settings.pollingRateHz);
   }
 
   // ── Hall-effect actuation & Rapid Trigger (ActuationStudio host API) ──────

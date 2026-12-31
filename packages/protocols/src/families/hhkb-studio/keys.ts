@@ -42,6 +42,15 @@ interface Edit {
   raw: boolean;
 }
 
+/** The code of an action somebody chose; `raw` is only what the keyboard reported. */
+export function encodeAction(action: KeyAction): number {
+  if (action.kind === 'keyboard' && action.modifiers === 0 && plain(action.usage))
+    return action.usage;
+  if (action.kind === 'special' && functions.some((f) => f.code === action.code))
+    return action.code;
+  throw new ProtocolError('Unsupported assignment.');
+}
+
 export function prepare(state: KeymapState): Edit[] {
   if (!layers.includes(state.layer)) throw new ProtocolError('Unknown Studio layer.');
   const start = layerIndex(state.layer) * LAYER_BYTES;
@@ -49,16 +58,12 @@ export function prepare(state: KeymapState): Edit[] {
     const slot = Number(key);
     if (String(slot) !== key || !slots.includes(slot)) throw new ProtocolError('Unknown key.');
     const at = start + slot * 2;
-    if (action.kind === 'keyboard' && action.modifiers === 0 && plain(action.usage))
-      return { at, code: action.usage, raw: false };
-    if (action.kind === 'special' && functions.some((f) => f.code === action.code))
-      return { at, code: action.code, raw: false };
     if (action.kind === 'raw' && action.bytes.length === 2) {
       const [hi, lo] = action.bytes;
       if ([hi, lo].every((b) => b !== undefined && Number.isInteger(b) && b >= 0 && b <= 255))
         return { at, code: hi! * 256 + lo!, raw: true };
     }
-    throw new ProtocolError('Unsupported assignment.');
+    return { at, code: encodeAction(action), raw: false };
   });
 }
 

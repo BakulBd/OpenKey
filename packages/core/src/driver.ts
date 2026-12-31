@@ -1,7 +1,13 @@
 import { UnsupportedFeatureError } from './errors.js';
 import type { Capabilities, FeatureId } from './model/capabilities.js';
 import type { BatteryStatus, DeviceInfo, TransportMode } from './model/device.js';
-import type { KeyActionKind, KeymapState, LayerId, MacroPlayMode } from './model/keymap.js';
+import type {
+  KeyAction,
+  KeyActionKind,
+  KeymapState,
+  LayerId,
+  MacroPlayMode,
+} from './model/keymap.js';
 import type { KeyShape, KeyboardLayout } from './model/layout.js';
 import type { EffectCatalog, LightZone, PerKeyRgb, RgbConfig } from './model/lighting.js';
 import type { Macro, MacroLimits } from './model/macros.js';
@@ -61,6 +67,12 @@ export interface KeyboardDriver {
    * would fail at write time. Some keyboards take different ones per layer. `raw` is never offered: it only preserves encodings read from the device.
    */
   getKeyActionKinds(layer?: LayerId): readonly KeyActionKind[];
+  /**
+   * Whether a key can hold this one action. Many keyboards take only some media, mouse or rare keys;
+   * the editor hides the others, so that a choice never fails at write time. `slot` names the key where
+   * that matters: not every factory function is known.
+   */
+  canAssign(action: KeyAction, layer?: LayerId, slot?: number): boolean;
   /** How far the switches travel in mm, where keys can be dynamic keystrokes (`dynamic` actions). */
   readonly dynamicKeyMm?: number | undefined;
   /** Layer selected on connection when the keyboard reports an OS switch position. */
@@ -150,6 +162,20 @@ function unsupported(
  * Base class: every method throws UnsupportedFeatureError. Adapters override what they support,
  * so a missing implementation can never silently succeed.
  */
+/** Kinds the editor builds step by step, or that are always possible where a driver names them. */
+const BUILT: readonly KeyActionKind[] = ['default', 'macro', 'dynamic', 'tap-hold', 'key-toggle'];
+
+/** `canAssign` for a driver whose encoder refuses what the keyboard cannot store. */
+export function encodes(action: KeyAction, encode: (action: KeyAction) => unknown): boolean {
+  if (action.kind === 'raw' || BUILT.includes(action.kind)) return true;
+  try {
+    encode(action);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export abstract class BaseKeyboardDriver implements KeyboardDriver {
   abstract readonly protocolId: string;
   abstract readonly transport: TransportMode;
@@ -162,6 +188,9 @@ export abstract class BaseKeyboardDriver implements KeyboardDriver {
   getKeyActionKinds(_layer?: LayerId): readonly KeyActionKind[] {
     // Conservative default: an adapter must declare anything beyond plain keys.
     return ['default', 'keyboard'];
+  }
+  canAssign(_action: KeyAction, _layer?: LayerId, _slot?: number): boolean {
+    return true;
   }
   getLayerIds(): readonly LayerId[] {
     const c = this.getCapabilities();

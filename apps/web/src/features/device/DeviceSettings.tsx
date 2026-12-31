@@ -12,6 +12,7 @@ import { WriteGateNote } from '../shared/WriteGateNote.js';
 const KEYS: (keyof SystemSettings)[] = [
   'sleepTime',
   'keyResponseTime',
+  'fnSwitch',
   'pollingRateHz',
   'disableWinKey',
   'disableAltTab',
@@ -120,6 +121,20 @@ export default function DeviceSettings() {
                   onChange={(e) => setS({ ...s, pollingRateHz: Number(e.target.value) })}
                 >
                   {schema.pollingRateHz.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            {schema.fnSwitch && (
+              <Field label={t('device.system')} hint={t('device.systemHint')}>
+                <select
+                  value={s.fnSwitch ?? 0}
+                  onChange={(e) => setS({ ...s, fnSwitch: Number(e.target.value) })}
+                >
+                  {schema.fnSwitch.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
                     </option>

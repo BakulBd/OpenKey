@@ -8,6 +8,7 @@ import {
   configurable,
   emptyCapabilities,
   feature,
+  encodes,
 } from '@openkey/core';
 import type {
   DeviceIdentity,
@@ -21,10 +22,12 @@ import type {
   PerKeyRgb,
   RgbConfig,
   SystemSettings,
+  KeyAction,
 } from '@openkey/core';
 import type { HidTransport } from '@openkey/hid';
 import { check, integer, rates, source } from './constants.js';
 import type { Region } from './constants.js';
+import { encode } from './keys.js';
 import type { Table } from './keys.js';
 import { catalog, channels, lights, rgb } from './lighting.js';
 import { limits, pack, unpack } from './macros.js';
@@ -241,6 +244,9 @@ export class MchoseDriver extends BaseKeyboardDriver {
   }
   override getLayerLabel(layer: LayerId) {
     return ['Windows', 'Windows Fn', 'Mac', 'Mac Fn'][layers.indexOf(layer)];
+  }
+  override canAssign(action: KeyAction): boolean {
+    return encodes(action, encode);
   }
   override getKeyActionKinds(): KeyActionKind[] {
     const kinds: KeyActionKind[] = [

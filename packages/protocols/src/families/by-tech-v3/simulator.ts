@@ -26,9 +26,20 @@ export interface ByTechV3SimulatorOptions {
   uuid?: Uint8Array;
   firmwareVersion?: number;
   reportId?: number;
+  usagePage?: number;
+  usage?: number;
 }
 
 const DEFAULT_UUID = Uint8Array.from([0x11, 0x00, 0x00, 0x00, 0x00, 0x1d]);
+
+/** The AULA HERO 68 HE as its owners' captures describe it. */
+export const HERO_68: ByTechV3SimulatorOptions = {
+  identity: { vendorId: DAREU_COOL68_VID, productId: 0x103e, productName: 'AULA HERO 68 HE' },
+  uuid: Uint8Array.from([0x12, 0, 0, 0, 0, 0x10]),
+  firmwareVersion: 0x0117,
+  usagePage: 0xff60,
+  usage: 0x61,
+};
 
 /**
  * Simulated Dareu COOL 68 (`372E:1083`) running BY Tech v3 wired firmware over Report ID 9
@@ -40,6 +51,7 @@ export class ByTechV3Simulator {
   readonly reportId: number;
   readonly firmwareVersion: number;
   readonly commands: number[] = [];
+  private readonly rateRestarts: boolean;
   private readonly simIdentity: DeviceIdentity;
 
   lighting: LightingState = {
@@ -47,6 +59,13 @@ export class ByTechV3Simulator {
     colorful: true,
     color: { r: 255, g: 0, b: 0 },
     brightness: BRIGHTNESS_MAX,
+    speed: 2,
+  };
+  sideLight: LightingState = {
+    mode: 2,
+    colorful: true,
+    color: { r: 0, g: 0, b: 0 },
+    brightness: 4,
     speed: 2,
   };
   winLock = false;
@@ -80,6 +99,8 @@ export class ByTechV3Simulator {
       productName: 'DAREU COOL 68',
     };
     this.resetDefaults();
+    const model = modelFor(this.uuid, this.simIdentity.vendorId, this.simIdentity.productId);
+    this.rateRestarts = !!model?.rateRestarts;
 
     this.device = new MockHidDevice(
       this.simIdentity,
@@ -88,8 +109,8 @@ export class ByTechV3Simulator {
           info: {
             collections: [
               {
-                usagePage: 0xff00,
-                usage: 0x0001,
+                usagePage: opts.usagePage ?? 0xff00,
+                usage: opts.usage ?? 0x0001,
                 inputReports: [{ reportId: this.reportId, size: REPORT_BYTES }],
                 outputReports: [{ reportId: this.reportId, size: REPORT_BYTES }],
                 featureReports: [],
@@ -181,6 +202,8 @@ export class ByTechV3Simulator {
         switch (sub) {
           case ParamSub.LIGHTING:
             return reply(encodeLightingPayload(this.lighting));
+          case ParamSub.LIGHT_EDGE:
+            return reply(encodeLightingPayload(this.sideLight));
           case ParamSub.WIN_LOCK:
             return reply([this.winLock ? 1 : 0]);
           case ParamSub.OS_MODE:
@@ -198,6 +221,9 @@ export class ByTechV3Simulator {
           case ParamSub.LIGHTING:
             this.lighting = decodeLightingPayload(data);
             return reply(encodeLightingPayload(this.lighting));
+          case ParamSub.LIGHT_EDGE:
+            this.sideLight = decodeLightingPayload(data);
+            return reply(data);
           case ParamSub.WIN_LOCK:
             this.winLock = data[0] === 1;
             return reply([this.winLock ? 1 : 0]);
@@ -206,6 +232,7 @@ export class ByTechV3Simulator {
             return reply([this.osModeMac ? 1 : 0]);
           case ParamSub.POLLING_LEVEL:
             this.pollingLevel = data[0] ?? 0;
+            if (this.rateRestarts) return null;
             return reply([this.pollingLevel]);
           case ParamSub.DEBOUNCE:
             this.debounceEnabled = data[0] === 1;

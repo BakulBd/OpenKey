@@ -175,6 +175,8 @@ export class SteelSeriesApexDriver extends DirectLightingDriver {
     });
   }
 
+  /** The keyboard stores one Rapid Trigger distance for each key. */
+  readonly sameRt = true;
   get travelMm() {
     return this.analog ? apexTravel : undefined;
   }

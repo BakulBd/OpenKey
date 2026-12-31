@@ -1,6 +1,9 @@
 import type { V2Board, V2Effect } from './v2-driver.js';
 import type { V2Dialect } from './v2-session.js';
 
+// First generation only. Transactions, profile read, settings and ANSI table writes.
+export const ANSI_COMMANDS: ReadonlySet<number> = new Set([1, 2, 3, 5, 6, 8, 10]);
+
 export const KREO_SOURCE = 'myaumyauverse/kreoctl (MIT), Hive 75 hardware protocol';
 export const HIVE_SLOTS = 128;
 /** Begin, end, capabilities, settings and key colours: what the notes show on a real Hive 75. */

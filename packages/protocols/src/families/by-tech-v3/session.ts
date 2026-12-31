@@ -93,6 +93,7 @@ export class ByTechV3Session {
     expectCmd = frame[0]!,
     expectTotal = frame[3]!,
     expectIndex = frame[4]!,
+    attempts = this.retries,
   ): Promise<Uint8Array> {
     const run = async (): Promise<Uint8Array> => {
       const cmd = frame[0]!;
@@ -103,7 +104,7 @@ export class ByTechV3Session {
       if (cmd === Cmd.RESET_LAYER && (frame[5] ?? 0) === 0)
         throw new ProtocolError('BY Tech v3 factory reset is never sent by OpenKey.');
 
-      for (let attempt = 0; attempt < this.retries; attempt++) {
+      for (let attempt = 0; attempt < attempts; attempt++) {
         this.transport.drainInput();
         await this.transport.sendOutputReport(this.reportId, frame);
         const deadline = Date.now() + this.timeoutMs;
@@ -179,10 +180,10 @@ export class ByTechV3Session {
   }
 
   /** `GET_PARAM (84 01)`: reads current lighting mode, color, mix flag, brightness, speed. */
-  async getLighting(): Promise<LightingState> {
+  async getLighting(sub: number = ParamSub.LIGHTING): Promise<LightingState> {
     const f = buildFrame({
       cmd: Cmd.GET_PARAM,
-      sub: ParamSub.LIGHTING,
+      sub,
       reportId: this.reportId,
     });
     const r = await this.exchange(f, Cmd.GET_PARAM, 1, 0);
@@ -190,10 +191,10 @@ export class ByTechV3Session {
   }
 
   /** `SET_PARAM (04 01)`: writes lighting mode, color, mix flag, brightness, speed. */
-  async setLighting(state: LightingState): Promise<void> {
+  async setLighting(state: LightingState, sub: number = ParamSub.LIGHTING): Promise<void> {
     const f = buildFrame({
       cmd: Cmd.SET_PARAM,
-      sub: ParamSub.LIGHTING,
+      sub,
       data: encodeLightingPayload(state),
       reportId: this.reportId,
     });
@@ -365,14 +366,14 @@ export class ByTechV3Session {
     return r[HEADER_BYTES] ?? 0;
   }
 
-  async setPollingLevel(level: number): Promise<void> {
+  async setPollingLevel(level: number, attempts?: number): Promise<void> {
     const f = buildFrame({
       cmd: Cmd.SET_PARAM,
       sub: ParamSub.POLLING_LEVEL,
       data: [level & 0xff],
       reportId: this.reportId,
     });
-    await this.exchange(f, Cmd.SET_PARAM, 1, 0);
+    await this.exchange(f, Cmd.SET_PARAM, 1, 0, attempts);
   }
 
   /** `GET_DISTANCE (93)`: reads actuation distance for the given firmware positions. */

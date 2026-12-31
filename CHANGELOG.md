@@ -1,5 +1,52 @@
 # Changelog
 
+## Unreleased — AULA HERO 68 HE, Lofree Flow Lite, be quiet! Light Mount, SDCX macro pads, Glorious GMMK, NiZ, Anne Pro 2, NZXT Function, Arbiter Studio and key maps for Redragon
+
+Simulator-tested by OpenKey and behind the experimental switch. Packets: [docs/protocol/more-families.md](docs/protocol/more-families.md).
+
+**New keyboards**
+
+- **AULA HERO 68 HE**: actuation and Rapid Trigger for each key, key maps on three layers, macros, lighting, side light colour and polling rates
+  from 125 to 8000 Hz.
+- **Lofree Flow Lite 84** (firmware v1.66): Windows and Mac key maps with shortcuts and macros on any key, white lighting and settings.
+- **be quiet! Light Mount**: a colour for each key, the strips and the knob, and a solid colour that the keyboard keeps.
+- **SDCX macro pads** (HCY-K006, K009, SD014-K007, SD-K4 and G-LRA k6_n1, sold without a brand in many shops): every key and knob on all
+  layers, 16 macros, lighting, a colour for each key and the sleep time.
+- **Glorious GMMK Pro, GMMK 2, GMMK Numpad, GMMK 3, 3 Pro, 3 Pro Wireless, GMBK 75% and GMMK Eternal 96%** with the original firmware: key maps
+  on three layers, macros, and the polling rate on most of them. Nobody has tried these commands on a real keyboard yet.
+- **NiZ Atom66, Atom68, Micro82 and Micro84**: key maps on three layers with key combinations, a macro on any key, press counters, and per-key
+  colours on the RGB versions.
+- **Obinslab Anne Pro 2** with the stock firmware: a colour for each key.
+- **NZXT Function, Function TKL and Function MiniTKL**: a colour for each zone.
+- **Arbiter Studio Polar 65, 65+, 65 PRO, 75 PRO and Nimbus 65**: key maps, actuation, Rapid Trigger distance and lighting effects.
+
+**More for keyboards that already worked**
+
+- **Redragon K550, K552, K556, K582, K587, K589, Tecware Phantom and Glorious GMMK** with the ANSI layout: key maps of three profiles and the polling
+  rate, next to the effects and per-key colours.
+- **Everglide AE64 Max and Pro**: Rapid Trigger can be switched on and off for each key.
+- **Dareu COOL 68, Royal Kludge C60 HE and DrunkDeer**: Windows or Mac mode is now on the Device settings page.
+- **Glorious GMMK 3 HE and Pro HE** have a page in the model guide: they use ROYUAN-type commands, so OpenKey can try to identify them. Not tested
+  on a real one yet.
+
+**Fixed**
+
+- **The key list shows only what your keyboard can store.** Many keyboards take only some media, mouse, shortcut or rare keys. OpenKey offered all
+  of them, and saving then failed. Ctrl, Shift, Alt and Win boxes that a key cannot have are now off too.
+- **Royal Kludge C87 HE and its relatives**: a shortcut like Ctrl + C was saved as plain C. It is refused now. Keys with a function that OpenKey does
+  not know, such as Fn, stay as they are when you change another key.
+- **HMK firmware and the AJAZZ AJ179 mouse** no longer offer functions that they cannot store.
+- **A macro on a key no longer ends in “different values”** on AULA F75, F87 Pro, F99, F108 and WIN 60 SE, DrunkDeer, NuPhy Air60 HE,
+  Akko, MonsGeek, Epomaker RT100 and others. The keyboard had saved it correctly.
+- **An empty macro on ROYUAN boards** cannot keep how often it plays. OpenKey now says so instead of reporting a difference.
+- **Macros**: the button for a mouse click is gone on keyboards whose macros hold only keys (DrunkDeer, Raven68, NiZ, Redragon with the M484 chip).
+- **Lighting is checked the way the keyboard stores it.** Rainbow mode, bright colours on ROYUAN boards (Akko, Epomaker, MonsGeek and others) and
+  every colour on QMK and VIA boards could end in "different values" although all was well.
+- **Switch sliders end where your keyboard ends**, on Royal Kludge C87 HE, DrunkDeer G65, MonsGeek FUN60, MCHOSE and SteelSeries Apex. The far ends
+  could not be saved before.
+- **Lighting** no longer shows an empty “Make it yours” box for effects without options.
+- **The chosen key is marked in the list** on every keyboard, and saving a named keyboard function no longer reports a difference that is only its name.
+
 ## Unreleased — AJAZZ AK680 V3
 
 Simulator-tested by OpenKey and behind the experimental switch. Packets: [docs/protocol/more-families.md](docs/protocol/more-families.md).

@@ -1,3 +1,5 @@
+import { deepEqual } from '../diff.js';
+
 /**
  * Protocol-neutral key action model. Protocol adapters translate these to and from their
  * on-wire slot encodings; the UI never sees wire bytes.
@@ -78,6 +80,13 @@ export function withoutDefaults(slots: Record<number, KeyAction>): Record<number
   return Object.fromEntries(Object.entries(slots).filter(([, a]) => a.kind !== 'default'));
 }
 
+/** The key map as it is compared after a write. */
+export function comparableKeys(slots: Record<number, KeyAction>): Record<number, KeyAction> {
+  return Object.fromEntries(
+    Object.entries(withoutDefaults(slots)).map(([slot, a]) => [slot, essential(a)]),
+  );
+}
+
 /**
  * The key map to send after an edit. Drivers that read every key back change only the keys they are
  * given, so a key that went back to its factory function has to be named.
@@ -107,8 +116,20 @@ export function modifierBitForUsage(usage: number): number | undefined {
   return undefined;
 }
 
+/** Same function, whatever order the fields are in. */
 export function actionsEqual(a: KeyAction, b: KeyAction): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  return deepEqual(essential(a), essential(b));
+}
+
+/**
+ * The parts of an action that make a difference. A label only names what the bytes say, and a macro
+ * has a count only when it plays a number of times: some keyboards report 0 for the others, some 1.
+ */
+function essential(action: KeyAction): KeyAction {
+  if (action.kind === 'macro' && action.mode !== 'repeat') return { ...action, repeat: 0 };
+  if (!('label' in action)) return action;
+  const { label: _, ...rest } = action;
+  return rest;
 }
 
 export function describeAction(

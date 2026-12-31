@@ -5,6 +5,7 @@ import {
   ProtocolError,
   ReadbackMismatchError,
   SafetyLevel,
+  WIN_MAC,
   actionsEqual,
   clamp,
   configurable,
@@ -15,6 +16,7 @@ import {
   usageName,
   usedRgbFields,
   validateMacro,
+  encodes,
 } from '@openkey/core';
 import type {
   Capabilities,
@@ -320,6 +322,9 @@ export class DrunkDeerDriver extends BaseKeyboardDriver {
   override getLayerLabel(layer: LayerId): string | undefined {
     const n = layerIndex(layer);
     return n ? `Fn ${n}` : undefined;
+  }
+  override canAssign(action: KeyAction): boolean {
+    return encodes(action, (a) => encodePlain(a, this.model.brand, this.macroSlots));
   }
   override getKeyActionKinds(): readonly KeyActionKind[] {
     return [
@@ -768,6 +773,7 @@ export class DrunkDeerDriver extends BaseKeyboardDriver {
     return {
       pollingRateHz: POLLING_RATES.map(({ hz }) => ({ value: hz, label: `${hz} Hz` })),
       keyResponseTime: STEADYING[this.model.brand],
+      ...(this.model.brand === 'DrunkDeer' ? { fnSwitch: WIN_MAC } : {}),
       ...(this.hasSleep
         ? {
             sleepTime: [

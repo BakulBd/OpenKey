@@ -15,7 +15,8 @@ import { CableSteps } from '../connect/CableGuide.js';
 export function ConnectionLimits({ compact = false }: { compact?: boolean }) {
   const t = useT();
   const { device, experimental, setExperimental } = useKeyboard();
-  if (!device || device.demo || device.info.profileChoice) return null;
+  const choice = device?.info.profileChoice;
+  if (!device || device.demo || (choice && !choice.asks)) return null;
   const s = linkSummary(device.caps, device.info.transport, {
     simulated: false,
     experimentalEnabled: experimental,

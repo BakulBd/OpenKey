@@ -129,7 +129,9 @@ describe('BY Tech v3 codec (Dareu COOL 68 / kb_by_v3_wired)', () => {
       expect(pollingLevelToHz(level)).toBe(hz);
       expect(hzToPollingLevel(hz)).toBe(level);
     }
-    expect(hzToPollingLevel(500)).toBeUndefined();
+    // Known for the models that offer it; the COOL 68 driver refuses it (see the end of this file).
+    expect(hzToPollingLevel(500)).toBe(1);
+    expect(hzToPollingLevel(333)).toBeUndefined();
   });
 
   it('round-trips every 0..255 actuation value without loss at default 10 µm precision', () => {
@@ -435,5 +437,60 @@ describe('ByTechV3Driver end-to-end (Dareu COOL 68 simulator)', () => {
       rtUp: 10,
       continuous: false,
     });
+  });
+});
+
+describe('AULA HERO 68 HE on the same driver', () => {
+  const open = () => openCool68(new ByTechV3Simulator(byTechV3.HERO_68));
+
+  it('is known by its USB number and model ID, on its own collection', async () => {
+    const { driver, res } = await open();
+    expect(res.detection.selected?.identification).toBe('identified');
+    expect((await driver.getDeviceInfo()).model).toBe('AULA HERO 68 HE');
+    const caps = driver.getCapabilities();
+    for (const f of ['rgb', 'perKeyRgb', 'keymap', 'macros', 'actuation', 'lightZones'] as const)
+      expect(caps[f].write, f).toBe(true);
+  });
+
+  it('sends the model request of the published capture', () => {
+    const f = buildFrame({ cmd: 0x82, sub: 1, lengthField: 6, reportId: 9 });
+    expect([...f.subarray(0, 6)]).toEqual([0x82, 1, 0, 1, 0, 6]);
+    expect(f[62]).toBe(0x6c);
+  });
+
+  it('takes a polling rate that the keyboard answers with a restart', async () => {
+    const { driver, sim } = await open();
+    expect(driver.getSettingsSchema().pollingRateHz?.map((o) => o.value)).toEqual([
+      125, 250, 500, 1000, 2000, 4000, 8000,
+    ]);
+    await driver.setPollingRate(8000);
+    expect(sim.pollingLevel).toBe(4);
+    expect(await driver.getPollingRate()).toBe(8000);
+    const sent = sim.commands.length;
+    await driver.setPollingRate(8000);
+    expect(sim.commands.length, 'only the read').toBe(sent + 1);
+  });
+
+  it('shows a side light colour that an effect was hiding', async () => {
+    const { driver, sim } = await open();
+    await driver.setLightZones([{ id: 'side', color: { r: 9, g: 80, b: 200 } }]);
+    expect(sim.sideLight).toEqual({
+      mode: 3,
+      colorful: false,
+      color: { r: 9, g: 80, b: 200 },
+      brightness: 4,
+      speed: 2,
+    });
+    expect((await driver.getLightZones())[0]?.color).toEqual({ r: 9, g: 80, b: 200 });
+    expect(sim.lighting.mode, 'the keys keep their effect').toBe(3);
+    await expect(
+      driver.setLightZones([{ id: 'logo', color: { r: 0, g: 0, b: 0 } }]),
+    ).rejects.toThrow();
+  });
+
+  it('leaves the COOL 68 as it was', async () => {
+    const { driver } = await openCool68();
+    expect(driver.getCapabilities().lightZones.write).toBe(false);
+    await expect(driver.setPollingRate(500)).rejects.toThrow(/1000, 2000, 4000, 8000/);
   });
 });
