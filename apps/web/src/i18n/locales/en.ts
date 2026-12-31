@@ -751,7 +751,8 @@ export const en = {
   'zones.read': 'Read light zones',
   'zones.apply': 'Write light zones',
   'zones.lead':
-    'Lights that are not keys, such as a knob ring or side bars. Each zone takes one colour; its other settings stay as they are.',
+    'Lights that are not keys, such as a knob ring or side bars. Settings you do not change stay as they are.',
+  'zones.rainbow': 'Rainbow colours are on. Choosing a colour replaces them.',
   'rgb.apply': 'Write lighting',
   'rgb.effects': 'Effects',
   'rgb.perKeyMode': 'Per-key (custom)',

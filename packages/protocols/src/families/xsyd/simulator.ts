@@ -1,7 +1,7 @@
 import type { DeviceIdentity } from '@openkey/core';
 import { MockHidDevice } from '@openkey/hid';
 import type { MockContext } from '@openkey/hid';
-import { COLS, HZ, LAYERS, Op, REPORT_BYTES, ROWS } from './constants.js';
+import { COLS, HZ, LAYERS, Op, REPORT_BYTES, ROWS, SIDE_AREA } from './constants.js';
 import { AK680_V3 } from './models.js';
 import { bytes16, u16 } from './session.js';
 
@@ -62,6 +62,20 @@ export class XsydSimulator {
   readonly palette = Uint8Array.from(
     [0, 0, 255, 0, 255, 0, 255, 0].flatMap((v, i) => [v, 255 - v, (i * 36) & 0xff, 7]),
   );
+  /** The side light has both tables for itself. */
+  readonly side = {
+    effect: Uint8Array.from([1, 1, 80, 80, 0, 2]),
+    palette: Uint8Array.from(
+      Array.from({ length: 8 }, (_, i) => [i * 30, 200 - i * 20, i * 11 + 5, 9]).flat(),
+    ),
+  };
+  /**
+   * What it says of its lights: how many areas, then number, effects, rows and columns of each. The
+   * size of the side light is made up. With one area the keyboard has no side light.
+   */
+  areas: number[] = [1, 0, 19, ROWS, COLS];
+  /** Firmware that names the side light and does not answer for it. */
+  sideSilent = false;
   readonly colors = new Uint8Array(9 * 60);
   readonly macros = Array.from({ length: MACROS }, () => [0, 0, 0, 1, 0, 0]);
   readonly steps = Array.from({ length: MACROS }, () => new Uint8Array(STEPS * 4));
@@ -90,6 +104,8 @@ export class XsydSimulator {
     },
     usagePage = 0xffb0,
   ) {
+    if (identity.vendorId === AK680_V3.vendorId && identity.productId === AK680_V3.productId)
+      this.areas = [2, 0, 19, ROWS, COLS, 1, 6, 3, 22];
     BOARD.forEach((keys, row) => {
       let x = 0;
       let col = 0;
@@ -134,11 +150,13 @@ export class XsydSimulator {
     const op = (q[0]! << 8) | q[1]!;
     this.commands.push(op);
     const r = q.slice();
-    if (this.silent.has(op)) {
+    const silent =
+      this.silent.has(op) || (this.sideSilent && op === Op.LIGHT && q[2] === SIDE_AREA);
+    if (silent) {
       if (!this.sayUnknown) return;
       r[1] = 0xff;
     } else if (!this.frozen.has(op)) this.store(r, op);
-    if (!this.silent.has(op)) this.fill(r, op);
+    if (!silent) this.fill(r, op);
     ctx.emitInput(r);
   }
 
@@ -152,8 +170,9 @@ export class XsydSimulator {
       const at = slot * SWITCH_BYTES;
       if (this.releaseFollows) this.switches.copyWithin(at + 3, at + 1, at + 3);
     }
-    if (op === Op.SET_LIGHT && b === 0) this.effect.set(q.subarray(4, 10));
-    if (op === Op.SET_LIGHT && b === 1) this.palette.set(q.subarray(4, 36));
+    const light = a === SIDE_AREA ? this.side : this;
+    if (op === Op.SET_LIGHT && b === 0) light.effect.set(q.subarray(4, 10));
+    if (op === Op.SET_LIGHT && b === 1) light.palette.set(q.subarray(4, 36));
     if (op === Op.SET_KEY_COLORS) this.colors.set(q.subarray(4), b * 60);
     if (op === Op.SET_RECORD) {
       if (c) this.records.set(slot, [...q.subarray(4)]);
@@ -208,7 +227,7 @@ export class XsydSimulator {
         else r[3] = this.rate;
         return;
       case Op.LIGHT_AREAS:
-        return r.set([1, 0, 19, ROWS, COLS], 3);
+        return r.set(this.areas, 3);
       case Op.SPACE_LIGHTS:
         r[3] = this.spaceLights;
         return;
@@ -230,8 +249,10 @@ export class XsydSimulator {
         return;
       case Op.SWITCH:
         return r.set(this.switches.subarray(slot * SWITCH_BYTES, (slot + 1) * SWITCH_BYTES), 4);
-      case Op.LIGHT:
-        return r.set(b ? this.palette : this.effect, 4);
+      case Op.LIGHT: {
+        const light = a === SIDE_AREA ? this.side : this;
+        return r.set(b ? light.palette : light.effect, 4);
+      }
       case Op.KEY_COLORS:
         return r.set(this.colors.subarray(b * 60, b * 60 + 60), 4);
       case Op.RECORD:

@@ -1,7 +1,22 @@
 import { ProtocolError, TimeoutError } from '@openkey/core';
+import type { DeviceIdentity } from '@openkey/core';
 import type { HidTransport } from '@openkey/hid';
-import { COLS, HZ, LAYERS, Op, REPORT_BYTES, ROWS, SAVE_PART } from './constants.js';
+import {
+  COLS,
+  HZ,
+  LAYERS,
+  LEVEL,
+  LightTable,
+  Op,
+  PALETTE_COLORS,
+  REPORT_BYTES,
+  ROWS,
+  SAVE_PART,
+  SIDE_AREA,
+  SIDE_MODES,
+} from './constants.js';
 import { mayWriteCode } from './keys.js';
+import { hasSideLight } from './models.js';
 
 /** What the maker's app waits for an answer. */
 const REPLY_MS = 1000;
@@ -52,6 +67,24 @@ const ALLOWED: Record<number, [echo: number, ok: (a: readonly number[]) => boole
   [Op.STEPS]: [2, ([n]) => n! < 16],
   [Op.SET_STEPS]: [2, ([n]) => n! < 16],
 };
+/** On, effect, brightness, speed, direction, number of the colour; the direction may be anything. */
+export const isSideEffect = (b: readonly number[]): boolean =>
+  b.length === 6 &&
+  b[0]! < 2 &&
+  b[1]! < SIDE_MODES &&
+  b[2]! <= LEVEL.max &&
+  b[3]! <= LEVEL.max &&
+  b[5]! < PALETTE_COLORS;
+
+/** The second area permits only the two light tables, never per-key commands. */
+const SIDE_ALLOWED: Record<number, (a: readonly number[]) => boolean> = {
+  [Op.LIGHT]: (a) => a.length === 2 && a[0] === SIDE_AREA && a[1]! < 2,
+  [Op.SET_LIGHT]: ([area, table, ...data]) =>
+    area === SIDE_AREA &&
+    (table === LightTable.EFFECT
+      ? isSideEffect(data)
+      : table === LightTable.PALETTE && data.length === PALETTE_COLORS * 4),
+};
 const WRITES = new Set<number>([
   Op.SET_KEY,
   Op.SET_SWITCH,
@@ -76,17 +109,31 @@ export interface XsydInfo {
  */
 export class XsydSession {
   private queue: Promise<unknown> = Promise.resolve();
+  private side = false;
 
   constructor(
     readonly transport: HidTransport,
     private readonly opts: { timeoutMs?: number; quiet?: HidTransport } = {},
   ) {}
 
+  /** Only a matching reply from this session can open the second area. */
+  async lightAreas(identity: DeviceIdentity) {
+    this.side = false;
+    const areas = await this.request(Op.LIGHT_AREAS, [0]);
+    this.side = hasSideLight(identity, areas);
+    return { mainModes: areas[3] && areas[5], side: this.side };
+  }
+
+  disableSide(): void {
+    this.side = false;
+  }
+
   /** `quiet` is for the one answer with the serial number in it, which no log may hold. */
   request(op: number, args: readonly number[] = [], quiet = false): Promise<Uint8Array> {
     const rule = ALLOWED[op];
     const bytes = args.every((n) => Number.isInteger(n) && n >= 0 && n <= 0xff);
-    if (!rule || !bytes || args.length > REPORT_BYTES - 2 || !rule[1](args))
+    const side = this.side && bytes && SIDE_ALLOWED[op]?.(args);
+    if (!rule || !bytes || args.length > REPORT_BYTES - 2 || !(side || rule[1](args)))
       return Promise.reject(
         new ProtocolError(
           `OpenKey never sends command ${op.toString(16).padStart(4, '0')} like this.`,

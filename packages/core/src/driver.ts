@@ -9,7 +9,13 @@ import type {
   MacroPlayMode,
 } from './model/keymap.js';
 import type { KeyShape, KeyboardLayout } from './model/layout.js';
-import type { EffectCatalog, LightZone, PerKeyRgb, RgbConfig } from './model/lighting.js';
+import type {
+  EffectCatalog,
+  LightZone,
+  LightZoneChange,
+  PerKeyRgb,
+  RgbConfig,
+} from './model/lighting.js';
 import type { Macro, MacroLimits } from './model/macros.js';
 import type { SettingsSchema, SystemSettings } from './model/settings.js';
 import type { ProgressCallback, TftFrame, TftInfo } from './model/tft.js';
@@ -108,8 +114,11 @@ export interface KeyboardDriver {
   setPerKeyRgb(colors: PerKeyRgb): Promise<void>;
   /** Zones lit with one colour each (knob ring, side bars …), read from the keyboard. */
   getLightZones(): Promise<LightZone[]>;
-  /** Changes only the colour of the zones given; their other settings stay as they are. */
-  setLightZones(zones: Pick<LightZone, 'id' | 'color'>[]): Promise<void>;
+  /**
+   * Changes only what is given for each zone, of the settings `getLightZones` names for it. A colour
+   * without `colorful` ends the rainbow, so that the zone shows it.
+   */
+  setLightZones(zones: LightZoneChange[]): Promise<void>;
 
   getTftInfo(): Promise<TftInfo>;
   uploadTftImage(
@@ -251,7 +260,7 @@ export abstract class BaseKeyboardDriver implements KeyboardDriver {
   async getLightZones(): Promise<LightZone[]> {
     return unsupported('lightZones');
   }
-  async setLightZones(_zones: Pick<LightZone, 'id' | 'color'>[]): Promise<void> {
+  async setLightZones(_zones: LightZoneChange[]): Promise<void> {
     unsupported('lightZones');
   }
   async getTftInfo(): Promise<TftInfo> {
