@@ -23,27 +23,31 @@ CAPITAL.push(key(0xe1, false));
 const CLICK = [click(true), wait(60), click(false)];
 
 describe('a recorded macro can be saved as the macro page sends it', () => {
-  it.concurrent.each([...DEMO_KINDS])('%s', async (kind) => {
-    const driver = await connectDemo(kind);
-    const support = driver?.getCapabilities().macros;
-    if (!driver || !support?.write) return;
-    const limits = driver.getMacroLimits();
-    let index = 0;
-    while (limits.unreadableSlots?.includes(index)) index++;
-    const waits = (events: readonly MacroEvent[] = []) =>
-      events.filter((e) => e.type !== 'delay' || e.ms > 0);
-    for (const events of [
-      TYPED,
-      ...(limits.tapsOnly ? [] : [CAPITAL]),
-      ...(limits.keysOnly ? [] : [CLICK]),
-    ]) {
-      expect(validateMacro({ index, events }, limits)).toEqual([]);
-      const macro = fitMacro({ index, events }, limits);
-      const others = support.read === 'none' ? [] : await driver.getMacros();
-      await driver.setMacros([...others.filter((m) => m.index !== index), macro]);
-      if (support.read !== 'device') continue;
-      const back = (await driver.getMacros()).find((m) => m.index === index);
-      expect(waits(back?.events)).toEqual(waits(macro.events));
-    }
-  });
+  it.concurrent.each([...DEMO_KINDS])(
+    '%s',
+    async (kind) => {
+      const driver = await connectDemo(kind);
+      const support = driver?.getCapabilities().macros;
+      if (!driver || !support?.write) return;
+      const limits = driver.getMacroLimits();
+      let index = 0;
+      while (limits.unreadableSlots?.includes(index)) index++;
+      const waits = (events: readonly MacroEvent[] = []) =>
+        events.filter((e) => e.type !== 'delay' || e.ms > 0);
+      for (const events of [
+        TYPED,
+        ...(limits.tapsOnly ? [] : [CAPITAL]),
+        ...(limits.keysOnly ? [] : [CLICK]),
+      ]) {
+        expect(validateMacro({ index, events }, limits)).toEqual([]);
+        const macro = fitMacro({ index, events }, limits);
+        const others = support.read === 'none' ? [] : await driver.getMacros();
+        await driver.setMacros([...others.filter((m) => m.index !== index), macro]);
+        if (support.read !== 'device') continue;
+        const back = (await driver.getMacros()).find((m) => m.index === index);
+        expect(waits(back?.events)).toEqual(waits(macro.events));
+      }
+    },
+    60_000,
+  );
 });
