@@ -62,6 +62,8 @@ const SWITCH_PROFILES: readonly SwitchProfile[] = [
 const pct = (v: number) => Math.round((v / 255) * 100);
 const mmFor = (v: number, maxMm: number) => ((v / 255) * maxMm).toFixed(2);
 
+const isStep = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 255;
+
 /** The slider's units: Keychron's tenths, the keyboard's own steps, or the bare 0–255 scale. */
 function distanceScale(host: ActuationHost | undefined, switchMm: number) {
   const he = host?.analogTravel;
@@ -75,6 +77,7 @@ function distanceScale(host: ActuationHost | undefined, switchMm: number) {
       exact: true,
       toStep: he.toStep,
       fromStep: he.fromStep,
+      valid: isStep,
       mm: (v: number) => (he.toStep(v) / 10).toFixed(1),
     };
   if (host?.travelMm) {
@@ -91,6 +94,7 @@ function distanceScale(host: ActuationHost | undefined, switchMm: number) {
     exact: false,
     toStep: plain,
     fromStep: plain,
+    valid: isStep,
     mm: (v: number) => mmFor(v, switchMm),
   };
 }
@@ -99,12 +103,8 @@ function distanceScale(host: ActuationHost | undefined, switchMm: number) {
 const TRAVEL_MM = 4;
 
 const same = (a?: Actuation, b?: Actuation) => JSON.stringify(a) === JSON.stringify(b);
-const isStep = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 255;
-const isActuation = (a: Actuation) =>
-  isStep(a.actuationPoint) &&
-  isStep(a.rtDown) &&
-  isStep(a.rtUp) &&
-  typeof a.continuous === 'boolean';
+const isActuation = (a: Actuation, valid: (v: unknown) => boolean) =>
+  [a.actuationPoint, a.rtDown, a.rtUp].every(valid) && typeof a.continuous === 'boolean';
 
 // Hex colours let KeyboardView choose contrasting text on both light and dark keys.
 const DEPTH_COLORS = [
@@ -404,7 +404,8 @@ export default function ActuationStudio() {
           parsed.actuations.map((a, i) => {
             const now = applied[i]!;
             if (!slots.has(i) || now.locked) return now;
-            if (!isActuation(a) || (he && !he.valid(a))) throw new Error('Invalid settings');
+            if (!isActuation(a, scale.valid) || (he && !he.valid(a)))
+              throw new Error('Invalid settings');
             const own = scale.exact && !he;
             return {
               ...now,

@@ -79,9 +79,11 @@ Every other catalogue entry is community, research or unsupported — see the Co
 
 ## Adapters added in December 2026
 
-Implemented from the sources in [SOURCES_REVIEW.md](SOURCES_REVIEW.md) and tested against simulators only. Three exceptions,
-reported on 2026-12-28 and 2026-12-30:
+Implemented from the sources in [SOURCES_REVIEW.md](SOURCES_REVIEW.md) and tested against simulators only. Owners reported these
+exceptions in December 2026:
 
+- **AJAZZ AK680 V3** (`1CA6:5407`): [an owner confirmed key remapping and main lighting](https://github.com/BakulBd/OpenKey/issues/32#issuecomment-8255818354).
+  The 0.01 mm settings and persistence after unplugging still need a hardware test.
 - **ENDORFY Thock 75% Wireless** (`3299:009E`): an owner confirmed key changes and lighting effects
   ([`endorfy-thock-75-owner-test-issue26-hw.json`](../fixtures/verification/endorfy-thock-75-owner-test-issue26-hw.json)).
 - **DrunkDeer A75 Pro** (`19F5:FB5C`): an owner confirmed key changes and lighting, also after unplugging

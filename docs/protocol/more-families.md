@@ -205,7 +205,12 @@ means that the keyboard does not know the command.
 
 `1CA6:5407` AJAZZ AK680 V3 (issue #32), over the cable. The same driver opens 221 more USB numbers that the maker's web page opens with this
 command set. That list has no names, so OpenKey shows the name the keyboard gives over USB. The facts come from the maker's own web page
-(`hub.xsyd.top`); no keyboard of this family has been tested yet.
+(`hub.xsyd.top`). An [AK680 V3 owner](https://github.com/BakulBd/OpenKey/issues/32#issuecomment-8255818354) confirmed remapping and main
+lighting. The owner also reported a 0.01 mm minimum for actuation and Rapid Trigger in the maker's app.
+
+OpenKey offers 0.01 mm steps only for `1CA6:5407` when `02 0C` returns 10 and the switch reports 1–4 mm of travel. This keeps the previous
+0.02 mm scale for integer codes in saved profiles. Adding 0.5 to a code selects the next 0.01 mm step. Older versions of OpenKey reject
+profiles with these fractional codes. The new distances have been tested in the simulator only.
 
 64-byte reports without a report ID on `FFB0:0001` or `FF80:0001`: group, command, address, data. Numbers have the low byte first, distances are
 thousandths of a millimetre. The answer repeats group, command and address; `FF` as second byte means that the keyboard does not know the
