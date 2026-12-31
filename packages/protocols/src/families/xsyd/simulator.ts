@@ -66,6 +66,8 @@ export class XsydSimulator {
   readonly macros = Array.from({ length: MACROS }, () => [0, 0, 0, 1, 0, 0]);
   readonly steps = Array.from({ length: MACROS }, () => new Uint8Array(STEPS * 4));
   rate = 3;
+  /** Smallest distance the keyboard names, in thousandths of a millimetre. */
+  precision = 10;
   mac = 0;
   running = true;
   /** 1, 3 or 5 lights below Space, as the keyboard numbers it: 0, 1, 2. */
@@ -211,7 +213,7 @@ export class XsydSimulator {
         r[3] = this.spaceLights;
         return;
       case Op.PRECISION:
-        r[3] = 10;
+        r[3] = this.precision;
         return;
       case Op.MACRO_SPACE:
         return r.set([MACROS, ...bytes16(STEPS)], 3);

@@ -31,6 +31,8 @@ Simulator-tested by OpenKey and behind the experimental switch. Packets: [docs/p
 
 **Fixed**
 
+- **AJAZZ AK680 V3** now offers 0.01 mm steps for actuation and Rapid Trigger on switches that report that precision and 1–4 mm of travel.
+  Existing profiles keep their distances. Tested in the simulator ([#32](https://github.com/BakulBd/OpenKey/issues/32)).
 - **The key list shows only what your keyboard can store.** Many keyboards take only some media, mouse, shortcut or rare keys. OpenKey offered all
   of them, and saving then failed. Ctrl, Shift, Alt and Win boxes that a key cannot have are now off too.
 - **Royal Kludge C87 HE and its relatives**: a shortcut like Ctrl + C was saved as plain C. It is refused now. Keys with a function that OpenKey does

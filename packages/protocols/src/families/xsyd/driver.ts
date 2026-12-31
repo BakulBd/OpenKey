@@ -81,7 +81,7 @@ import {
 import type { Entry, MacroPlay, PairMode } from './keys.js';
 import { STEPS_PER_PACKET, STEP_BYTES, decodeSteps, encodeSteps, macroLimits } from './macros.js';
 import type { MacroStorage } from './macros.js';
-import { modelName, shapeOf, xsydLayout } from './models.js';
+import { AK680_V3, modelName, shapeOf, xsydLayout } from './models.js';
 import type { Shape } from './models.js';
 import { XsydSession, bytes16, u16 } from './session.js';
 import type { XsydInfo } from './session.js';
@@ -115,6 +115,8 @@ const At = {
 const SwitchMode = { NORMAL: 0, RAPID: 1 } as const;
 const FULL_MM = 3.4;
 const STEP_MM = 0.02;
+/** The maker's app sets the AK680 V3 this finely, says an owner (issue #32). */
+const FINE_STEP_MM = 0.01;
 
 /** A key's own code, and what it does: that code or the record before it. */
 interface Key {
@@ -960,12 +962,22 @@ export class XsydDriver extends BaseKeyboardDriver {
     const finest = (await this.s().request(Op.PRECISION, [0]))[3]! / 1000;
     const reported = u16(await this.switchOf(this.slots[0]!), At.FULL) / 1000;
     const full = reported >= 1 && reported <= 6 ? reported : FULL_MM;
+    const { vendorId, productId } = this.group.identity;
+    // Other keyboards may name the same precision; nobody has seen them take such distances.
+    const fine =
+      vendorId === AK680_V3.vendorId &&
+      productId === AK680_V3.productId &&
+      finest === FINE_STEP_MM &&
+      reported >= 1 &&
+      reported <= 4;
+    const grid = fine ? FINE_STEP_MM : STEP_MM;
     this.travelMm = {
       full,
-      min: 0.1,
-      max: Math.floor(full / STEP_MM + 1e-6) * STEP_MM,
-      step: Math.max(STEP_MM, Math.ceil(full * 5) / 1000),
-      rtMin: Math.max(STEP_MM, finest),
+      min: fine ? grid : 0.1,
+      max: Math.floor(full / grid + 1e-6) * grid,
+      step: fine ? grid : Math.max(STEP_MM, Math.ceil(full * 5) / 1000),
+      halfSteps: fine,
+      rtMin: Math.max(grid, finest),
     };
     const { mm, max } = travelScale(this.travelMm);
     this.travelMm.max = mm(max);
@@ -1028,8 +1040,9 @@ export class XsydDriver extends BaseKeyboardDriver {
     }));
     for (const slot of this.slots) {
       const b = await this.switchOf(slot);
+      // Never 0, which would mean that Rapid Trigger is off.
       const show = (at: number) =>
-        Math.max(1, fromStep(Math.round(u16(b, at) / 1000 / this.travelMm.step)));
+        fromStep(Math.round(u16(b, at) / 1000 / this.travelMm.step)) || 1;
       const rapid = b[At.MODE] !== SwitchMode.NORMAL;
       out[slot] = {
         // With Rapid Trigger on, the keyboard starts at a distance of its own.

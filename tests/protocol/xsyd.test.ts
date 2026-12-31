@@ -545,8 +545,8 @@ describe('XSYD switches and settings', () => {
   it('changes actuation and Rapid Trigger of the keys given and nothing else', async () => {
     const { sim, driver, slot } = await open();
     const scale = travelScale(driver.travelMm);
-    expect(driver.travelMm).toMatchObject({ full: 3.5, min: 0.1, max: 3.5, step: 0.02 });
-    const v = (mm: number) => scale.fromStep(Math.round(mm / 0.02));
+    expect(driver.travelMm).toMatchObject({ full: 3.5, min: 0.01, max: 3.5, step: 0.01 });
+    const v = (mm: number) => scale.fromStep(Math.round(mm / 0.01));
     const all = await driver.getActuations();
     expect(all).toHaveLength(126);
     expect(all.filter((a) => !a.locked)).toHaveLength(68);
@@ -579,6 +579,78 @@ describe('XSYD switches and settings', () => {
       actuationPoint: next.actuationPoint,
       rtDown: 0,
     });
+  });
+
+  it('sets every 0.01 mm of the AK680 V3 and reads it back (issue #32)', async () => {
+    const { sim, driver, slot } = await open();
+    const { fromStep, max, rtMax } = travelScale(driver.travelMm);
+    expect([max, rtMax]).toEqual([350, 175]);
+    /** Mode, press, release, and the start, press and release of Rapid Trigger, as stored. */
+    const stored = (key: number) => {
+      const b = sim.switches.subarray(key * 23);
+      return [b[0], ...[1, 3, 5, 7, 9].map((at) => b[at]! + 256 * b[at + 1]!)];
+    };
+    const slots = driver.getLayout().keys.map((k) => k.slot);
+    for (let from = 1; from <= max; from += slots.length) {
+      const steps = slots.map((key, i) => [key, from + i] as const).filter(([, n]) => n <= max);
+      const next = steps.map(([key, n]) => {
+        const rt = fromStep(Math.min(n, rtMax));
+        const v = { actuationPoint: fromStep(n), rtDown: rt, rtUp: rt, continuous: false };
+        return [key, v] as const;
+      });
+      await driver.setActuations(Object.fromEntries(next));
+      const now = await driver.getActuations();
+      for (const [key, v] of next) expect(now[key]).toEqual(v);
+      for (const [key, n] of steps) {
+        const rt = Math.min(n, rtMax) * 10;
+        expect(stored(key)).toEqual([1, n * 10, n * 10, n * 10, rt, rt]);
+      }
+    }
+
+    // A no-op save must preserve a raw distance between two slider steps.
+    sim.switches.set([1205 & 255, 1205 >> 8], slot(A) * 23 + 5);
+    const start = sim.commands.length;
+    await driver.setActuations(await driver.getActuations());
+    expect(writes(sim, start)).toEqual([]);
+
+    // The whole numbers of older profiles are the same distances, and 0 is off.
+    const old = { actuationPoint: 1, rtDown: 1, rtUp: 0.5, continuous: false };
+    await driver.setActuations({ [slot(A)]: old });
+    expect(stored(slot(A))).toEqual([1, 20, 20, 20, 20, 10]);
+    await driver.setActuations({ [slot(A)]: { ...old, rtDown: 0, rtUp: 0 } });
+    expect(stored(slot(A))[0]).toBe(0);
+    expect((await driver.getActuations())[slot(A)]).toEqual({ ...old, rtDown: 0, rtUp: 0 });
+  });
+
+  it('requires the AK680 V3 USB ID, 0.01 mm precision and 1–4 mm travel for fine steps', async () => {
+    const travel = async (precision: number, full: number, productId = 0x5407) => {
+      const sim = new XsydSimulator({ vendorId: 0x1ca6, productId, productName: 'AK680 V3' });
+      sim.precision = precision;
+      for (let at = 19; at < sim.switches.length; at += 23)
+        sim.switches.set([full & 255, full >> 8], at);
+      return (await open(sim)).driver.travelMm;
+    };
+    for (const full of [1000, 3550, 4000])
+      expect(await travel(10, full)).toEqual({
+        full: full / 1000,
+        min: 0.01,
+        max: full / 1000,
+        step: 0.01,
+        halfSteps: true,
+        rtMin: 0.01,
+      });
+    const before = { full: 3.5, min: 0.1, max: 3.5, step: 0.02, halfSteps: false };
+    expect(await travel(10, 3500, 0x5406)).toEqual({ ...before, rtMin: 0.02 });
+    for (const precision of [0, 1, 5, 20, 100])
+      expect(await travel(precision, 3500)).toEqual({
+        ...before,
+        rtMin: Math.max(20, precision) / 1000,
+      });
+    for (const full of [0, 999, 4001, 6000, 7000]) {
+      const t = await travel(10, full);
+      expect(t).toMatchObject({ min: 0.1, halfSteps: false, rtMin: 0.02 });
+      expect(t.step).toBeGreaterThanOrEqual(0.02);
+    }
   });
 
   it('keeps the second kind of Rapid Trigger, and firmware that ties the release point', async () => {
