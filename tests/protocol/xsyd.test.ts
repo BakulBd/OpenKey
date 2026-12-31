@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   Evidence,
+  guardWrites,
   MemoryStateStore,
   ProtocolError,
   ReadbackMismatchError,
@@ -8,7 +9,7 @@ import {
   travelScale,
   withGaps,
 } from '@openkey/core';
-import type { KeyAction, LayerId, Macro } from '@openkey/core';
+import type { KeyAction, LayerId, LightZoneChange, Macro } from '@openkey/core';
 import { connectKeyboard, createDefaultRegistry, xsyd } from '@openkey/protocols';
 import { noSleep } from '../helpers.js';
 
@@ -538,6 +539,232 @@ describe('XSYD lighting', () => {
     await expect(driver.setPerKeyRgb({ [slot(A)]: { r: 1, g: 2, b: 3 } })).rejects.toThrow(
       /did not keep/,
     );
+  });
+});
+
+describe('AK680 V3 side light (issue #32)', () => {
+  const side = { id: 'side', color: { r: 27, g: 160, b: 60 } };
+  const mainOf = (sim: Sim) => [...sim.effect, ...sim.palette, ...sim.colors];
+  const areaOf = (sim: Sim, area: number) =>
+    [Op.LIGHT, Op.SET_LIGHT, Op.KEY_COLORS, Op.SET_KEY_COLORS]
+      .flatMap((op) => sent(sim, op))
+      .filter((q) => q[2] === area);
+
+  it('is read on connecting, without a write', async () => {
+    const { sim, driver } = await open();
+    expect(driver.getCapabilities().lightZones).toMatchObject({
+      read: 'device',
+      write: true,
+      confidence: Evidence.INFERRED,
+    });
+    expect(await driver.getLightZones()).toEqual([
+      {
+        id: 'side',
+        name: 'Side light',
+        color: { r: 27, g: 160, b: 60 },
+        colorful: false,
+        on: true,
+        mode: 1,
+        modes: 6,
+        brightness: 80,
+        speed: 80,
+      },
+    ]);
+    expect(writes(sim)).toEqual([]);
+  });
+
+  it('requires experimental writes outside the simulator', async () => {
+    const { sim, driver } = await open();
+    const guarded = guardWrites(driver, () => ({ simulated: false, experimentalEnabled: false }));
+    await expect(guarded.setLightZones([{ ...side, on: false }])).rejects.toThrow(/experimental/i);
+    expect(writes(sim)).toEqual([]);
+  });
+
+  it('changes one setting at a time and nothing else', async () => {
+    const sim = new XsydSimulator();
+    sim.side.effect[4] = 3;
+    const { driver } = await open(sim);
+    const [main, palette] = [mainOf(sim), [...sim.side.palette]];
+    const steps: [Partial<LightZoneChange>, number[]][] = [
+      [{ mode: 5 }, [1, 5, 80, 80, 3, 2]],
+      [{ brightness: 0 }, [1, 5, 0, 80, 3, 2]],
+      [{ speed: 100 }, [1, 5, 0, 100, 3, 2]],
+      [{ on: false }, [0, 5, 0, 100, 3, 2]],
+      [{ mode: 0 }, [0, 0, 0, 100, 3, 2]],
+      [{ on: true, brightness: 100 }, [1, 0, 100, 100, 3, 2]],
+    ];
+    for (const [change, effect] of steps) {
+      const from = sim.commands.length;
+      await driver.setLightZones([{ ...side, ...change }]);
+      expect(writes(sim, from)).toEqual([Op.SET_LIGHT, Op.SAVE]);
+      expect(sent(sim, Op.SET_LIGHT).at(-1)!.slice(2, 10)).toEqual([1, 0, ...effect]);
+      expect([...sim.side.effect]).toEqual(effect);
+      expect((await driver.getLightZones())[0]).toMatchObject(change);
+    }
+    expect([...sim.side.palette]).toEqual(palette);
+    expect(mainOf(sim)).toEqual(main);
+  });
+
+  it('puts a colour in the slot in use, or in slot 1 after the rainbow', async () => {
+    const sim = new XsydSimulator();
+    const { driver } = await open(sim);
+    const main = mainOf(sim);
+    const expected = [...sim.side.palette];
+    await driver.setLightZones([{ id: 'side', color: { r: 1, g: 2, b: 3 } }]);
+    expected.splice(2 * 4, 3, 3, 2, 1);
+    expect([...sim.side.palette]).toEqual(expected);
+    expect(sent(sim, Op.SET_LIGHT).map((q) => q.slice(2, 36))).toEqual([[1, 1, ...expected]]);
+
+    sim.side.effect[5] = 0;
+    const [zone] = await driver.getLightZones();
+    expect(zone).toMatchObject({ colorful: true, color: { r: 16, g: 180, b: 30 } });
+    await driver.setLightZones([{ ...zone!, brightness: 10 }]);
+    expect([...sim.side.effect]).toEqual([1, 1, 10, 80, 0, 0]);
+    await driver.setLightZones([{ ...zone!, speed: 20 }]);
+    expect([...sim.side.effect]).toEqual([1, 1, 80, 20, 0, 0]);
+    await driver.setLightZones([{ id: 'side', color: { r: 7, g: 8, b: 9 } }]);
+    expected.splice(1 * 4, 3, 9, 8, 7);
+    expect([...sim.side.palette]).toEqual(expected);
+    expect([...sim.side.effect]).toEqual([1, 1, 80, 20, 0, 1]);
+    // A zone read earlier goes back as it was, rainbow and all.
+    await driver.setLightZones([zone!]);
+    expect(await driver.getLightZones()).toEqual([zone]);
+    expect(mainOf(sim)).toEqual(main);
+  });
+
+  it('sends nothing for no change or for a value it does not take', async () => {
+    const { sim, driver } = await open();
+    for (const pick of [2, 0]) {
+      sim.side.effect[5] = pick;
+      await driver.setLightZones(await driver.getLightZones());
+    }
+    await driver.setLightZones([]);
+    const bad: Partial<LightZoneChange>[] = [
+      { id: 'knob' },
+      { mode: 6 },
+      { mode: -1 },
+      { mode: 1.5 },
+      { brightness: 101 },
+      { speed: Number.NaN },
+      { on: 1 as unknown as boolean },
+      { color: { r: 256, g: 0, b: 0 } },
+      { color: { r: 0, g: 0 } as { r: number; g: number; b: number } },
+    ];
+    for (const change of bad)
+      await expect(
+        // The good change before it must not go out, either.
+        driver.setLightZones([
+          { ...side, brightness: 5 },
+          { ...side, ...change },
+        ]),
+        JSON.stringify(change),
+      ).rejects.toThrow(ProtocolError);
+    expect(writes(sim)).toEqual([]);
+  });
+
+  it('says so when the keyboard does not keep a change', async () => {
+    const { sim, driver } = await open();
+    sim.frozen.add(Op.SET_LIGHT);
+    for (const change of [{ mode: 3 }, { on: false }, { color: { r: 1, g: 2, b: 3 } }])
+      await expect(driver.setLightZones([{ ...side, ...change }])).rejects.toThrow(
+        ReadbackMismatchError,
+      );
+  });
+
+  it('is not offered without the known model and description, and the rest still works', async () => {
+    const other = { vendorId: 0x1ca6, productId: 0x4d01, productName: 'AK680 V3' };
+    const both = [2, 0, 19, 6, 21, 1, 6, 3, 22];
+    type Case = [name: string, change: (sim: Sim) => void, asked?: boolean, id?: typeof other];
+    const closed: Case[] = [
+      ['no answer', (sim) => sim.silent.add(Op.LIGHT_AREAS)],
+      ['another model', (sim) => (sim.areas = both), false, other],
+      ...[
+        [1, 0, 19, 6, 21],
+        [3, ...both.slice(1), 2, 6, 1, 1],
+        [2, 1, 19, 6, 21, 0, 6, 3, 22],
+        [2, 0, 19, 6, 21, 2, 6, 3, 22],
+        [2, 0, 19, 6, 21, 1, 5, 3, 22],
+        [2, 0, 19, 6, 21, 1, 6, 0, 22],
+        [2, 0, 19, 6, 21, 1, 6, 3, 255],
+        [2, 0, 19, 0, 21, 1, 6, 3, 22],
+      ].map((areas): Case => [areas.join(' '), (sim) => (sim.areas = areas)]),
+      ['silent side light', (sim) => (sim.sideSilent = true), true],
+      ['unknown effect', (sim) => sim.side.effect.set([1, 6]), true],
+      ['unknown level', (sim) => sim.side.effect.set([1, 1, 255]), true],
+      ['unknown colour', (sim) => sim.side.effect.set([8], 5), true],
+    ];
+    for (const [name, change, asked = false, id] of closed) {
+      const sim = new XsydSimulator(id);
+      change(sim);
+      const { driver } = await open(sim);
+      const c = driver.getCapabilities();
+      expect([c.lightZones.read, c.lightZones.write], name).toEqual(['none', false]);
+      expect([c.keymap.write, c.rgb.write, c.perKeyRgb.write], name).toEqual([true, true, true]);
+      await expect(driver.getLightZones(), name).rejects.toThrow();
+      await expect(driver.setLightZones([{ ...side, mode: 2 }]), name).rejects.toThrow();
+      expect(areaOf(sim, 1).length > 0, name).toBe(asked);
+      expect(writes(sim), name).toEqual([]);
+      await driver.setRgbConfig({ ...(await driver.getRgbConfig()), brightness: 12 });
+      expect(sim.effect[2], name).toBe(12);
+    }
+  });
+
+  it('is never touched by the other lighting', async () => {
+    const { sim, driver, slot } = await open();
+    const before = areaOf(sim, 1).length;
+    await driver.setRgbConfig({
+      ...(await driver.getRgbConfig()),
+      colorful: false,
+      color: { r: 1, g: 2, b: 3 },
+    });
+    await driver.setPerKeyRgb({ [slot(A)]: { r: 9, g: 8, b: 7 } });
+    expect(areaOf(sim, 1)).toHaveLength(before);
+  });
+
+  it('opens two tables of its area to the session and nothing more', async () => {
+    const { sim } = await open();
+    const group = sim.device.group();
+    const s = new XsydSession(await group.openInterface(sim.device.specs[0]!.info));
+    const effect = [1, 0, 1, 5, 100, 100, 3, 7];
+    const palette = [1, 1, ...Array<number>(32).fill(1)];
+    const good: [op: number, args: number[]][] = [
+      [Op.LIGHT, [1, 0]],
+      [Op.LIGHT, [1, 1]],
+      [Op.SET_LIGHT, effect],
+      [Op.SET_LIGHT, palette],
+    ];
+    const never = async (list: [op: number, args: number[]][]) => {
+      const from = sim.commands.length;
+      for (const [op, args] of list)
+        await expect(s.request(op, args), `${op} ${args.join(' ')}`).rejects.toThrow(/never/);
+      expect(sim.commands).toHaveLength(from);
+    };
+    await never(good);
+    const other = await s.lightAreas({ ...group.identity, productId: 0x5406 });
+    expect(other.side).toBe(false);
+    await never(good);
+    expect((await s.lightAreas(group.identity)).side).toBe(true);
+    for (const [op, args] of good) await s.request(op, args);
+    const wrong = (at: number, v: number) => effect.map((x, i) => (i === at ? v : x));
+    await never([
+      [Op.LIGHT, [1, 2]],
+      [Op.LIGHT, [2, 0]],
+      [Op.KEY_COLORS, [1, 0]],
+      [Op.SET_KEY_COLORS, [1, 0, 1, 2, 3, 255]],
+      [Op.SET_LIGHT, effect.slice(0, 7)],
+      [Op.SET_LIGHT, [...effect, 0]],
+      [Op.SET_LIGHT, wrong(1, 2)],
+      [Op.SET_LIGHT, wrong(2, 2)],
+      [Op.SET_LIGHT, wrong(3, 6)],
+      [Op.SET_LIGHT, wrong(4, 101)],
+      [Op.SET_LIGHT, wrong(5, 101)],
+      [Op.SET_LIGHT, wrong(7, 8)],
+      [Op.SET_LIGHT, palette.slice(0, 33)],
+      [Op.SET_LIGHT, [...palette, 0]],
+    ]);
+    sim.areas = [1, 0, 19, 6, 21];
+    expect((await s.lightAreas(group.identity)).side).toBe(false);
+    await never(good);
   });
 });
 

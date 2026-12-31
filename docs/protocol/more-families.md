@@ -236,6 +236,12 @@ command. The commands are those of `wuque`, but here the keyboard describes itse
 - **Key codes**: HID usages as they are; `1m kk` is a key with the left Ctrl (1), Shift (2), Alt (4) and Win (8) held; `2000` plus a media usage;
   `41 00` to `45 00` mouse buttons; `F1 0n` layers; `F2 0n` profiles; `F3 0n` lighting; `F5 nn` macros; `0001` the key of the layer below.
 - **Single key colours** are blue, green, red and `FF` for "own colour"; with `00` the key shows the effect.
+- **Side lighting on the AK680 V3**. The [owner’s screenshot](https://github.com/BakulBd/OpenKey/issues/32#issuecomment-8263856529)
+  shows six modes in **Decorative1** on firmware v0.2.0.0. The [maker’s keyboard editor](https://hub.xsyd.top/keyboard/) reads `02 08 00`.
+  Byte 3 gives the number of areas. Each four-byte record gives the area number, mode count, rows and columns.
+  The main area is `00`. The first decorative area is `01`. For this area, `05 01 01 00` reads power, mode, brightness, speed, direction and
+  palette index. `05 01 01 01` reads eight colours. `05 02` writes the corresponding table with the same area and table numbers.
+  OpenKey keeps the direction and the fourth byte of each colour. The side controls are simulator-tested only.
 - **All macros share one store** of steps. A step is a key code and a wait in milliseconds, with the top bit for a press.
 - OpenKey never sends group `08` (firmware), `02 01` (factory reset) or `02 06` (calibration), and never puts such a function on a key.
 - The unit of the lighting sleep time (`02 0D`) is not known, so it is not offered. Which way an effect runs has not been seen on a keyboard.

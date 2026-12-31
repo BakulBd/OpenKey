@@ -95,13 +95,27 @@ export type PerKeyRgb = Record<number, Rgb>;
 
 /**
  * A lighting zone that is not a key and takes one colour for the whole zone (a knob ring, side
- * light bars …). The colour is the only thing OpenKey changes; the zone's other settings stay.
+ * light bars …). Most keyboards expose only the colour. Optional fields describe any additional
+ * controls the zone supports.
  */
 export interface LightZone {
   id: string;
   name: string;
   color: Rgb;
+  /** The zone runs through all colours instead of showing `color`. */
+  colorful?: boolean;
+  on?: boolean;
+  /** Number of the zone's own effect, from 0 to `modes` - 1. */
+  mode?: number;
+  modes?: number;
+  /** In percent. */
+  brightness?: number;
+  /** In percent. */
+  speed?: number;
 }
+
+/** Colour is required for every zone. Other controls are available only where advertised. */
+export type LightZoneChange = Omit<LightZone, 'name' | 'modes'>;
 
 export function rgbToHex({ r, g, b }: Rgb): string {
   return `#${[r, g, b].map((v) => (v & 0xff).toString(16).padStart(2, '0')).join('')}`;

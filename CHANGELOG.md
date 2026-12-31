@@ -22,6 +22,8 @@ Simulator-tested by OpenKey and behind the experimental switch. Packets: [docs/p
 
 **More for keyboards that already worked**
 
+- **AJAZZ AK680 V3** shows separate side lighting under **Lighting → Light zones** when the keyboard reports six modes for Decorative1.
+  Tested in the simulator ([#32](https://github.com/BakulBd/OpenKey/issues/32)).
 - **Redragon K550, K552, K556, K582, K587, K589, Tecware Phantom and Glorious GMMK** with the ANSI layout: key maps of three profiles and the polling
   rate, next to the effects and per-key colours.
 - **Everglide AE64 Max and Pro**: Rapid Trigger can be switched on and off for each key.

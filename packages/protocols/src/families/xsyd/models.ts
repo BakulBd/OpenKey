@@ -1,7 +1,7 @@
 import { capUsageName } from '@openkey/core';
 import type { KeyboardLayout, PhysicalKey } from '@openkey/core';
 import type { HidDeviceGroupInfo } from '@openkey/hid';
-import { COLS, PAGES, REPORT_BYTES } from './constants.js';
+import { COLS, MAIN_AREA, PAGES, REPORT_BYTES, SIDE_AREA, SIDE_MODES } from './constants.js';
 import { XSYD_IDS } from './ids.js';
 import { decodeEntry, isKey } from './keys.js';
 
@@ -17,6 +17,26 @@ export const isXsyd = ({ vendorId, productId }: HidDeviceGroupInfo['identity']):
 export function modelName(id: HidDeviceGroupInfo['identity']): string {
   const known = NAMED.find((m) => m.vendorId === id.vendorId && m.productId === id.productId);
   return known?.name ?? (id.productName?.trim() || 'Keyboard with magnetic switches');
+}
+
+/**
+ * Whether `r`, the answer to `LIGHT_AREAS`, describes the side light OpenKey knows: how many areas,
+ * then number, effects, rows and columns of each. Only the AK680 V3 is known to have it (issue #32).
+ */
+export function hasSideLight(
+  { vendorId, productId }: HidDeviceGroupInfo['identity'],
+  r: Uint8Array,
+): boolean {
+  if (vendorId !== AK680_V3.vendorId || productId !== AK680_V3.productId) return false;
+  const [count, main, modes, rows, cols, side, sideModes, sideRows, sideCols] = r.subarray(3, 12);
+  return (
+    count === 2 &&
+    main === MAIN_AREA &&
+    side === SIDE_AREA &&
+    sideModes === SIDE_MODES &&
+    // 0 and 255 are what empty memory reads as.
+    [modes, rows, cols, sideRows, sideCols].every((n) => n! > 0 && n! < 0xff)
+  );
 }
 
 export function findXsydChannel(group: HidDeviceGroupInfo) {

@@ -48,8 +48,12 @@ export const HZ: readonly number[] = [8000, 4000, 2000, 1000, 500, 250, 125];
 export const LEVEL = { min: 0, max: 100 };
 
 export const MAIN_AREA = 0;
+/** The side light of the AK680 V3: "Decorate1" of the maker's app, with the effects L1 to L6. */
+export const SIDE_AREA = 1;
+export const SIDE_MODES = 6;
 /** Tables of `LIGHT`: the effect with its levels, and eight colours. */
 export const LightTable = { EFFECT: 0, PALETTE: 1 } as const;
+export const PALETTE_COLORS = 8;
 export const COLORS_PER_PACKET = 15;
 export const EFFECT_OFF = 0xff;
 /** Colour number 0 runs through the rainbow; the maker's app lets people change numbers 1 to 7. */

@@ -30,6 +30,8 @@ import type {
   KeyboardLayout,
   KeymapState,
   LayerId,
+  LightZone,
+  LightZoneChange,
   Macro,
   MacroLimits,
   MacroPlayMode,
@@ -56,8 +58,11 @@ import {
   LightTable,
   MAIN_AREA,
   Op,
+  PALETTE_COLORS,
   RAINBOW,
   ROWS,
+  SIDE_AREA,
+  SIDE_MODES,
   XSYD_PROTOCOL_ID,
   XSYD_SOURCE,
 } from './constants.js';
@@ -83,7 +88,7 @@ import { STEPS_PER_PACKET, STEP_BYTES, decodeSteps, encodeSteps, macroLimits } f
 import type { MacroStorage } from './macros.js';
 import { AK680_V3, modelName, shapeOf, xsydLayout } from './models.js';
 import type { Shape } from './models.js';
-import { XsydSession, bytes16, u16 } from './session.js';
+import { XsydSession, bytes16, isSideEffect, u16 } from './session.js';
 import type { XsydInfo } from './session.js';
 
 /** In OpenKey's 0–255 distances. */
@@ -136,6 +141,21 @@ const WAYS: Record<number, [Direction, Direction]> = {
 const BLACK: Rgb = { r: 0, g: 0, b: 0 };
 const slotAt = (row: number, col: number): number => row * COLS + col;
 
+const SIDE_LIGHT = 'side';
+function checkSide({ id, on, colorful, mode, brightness, speed, color }: LightZoneChange): void {
+  if (id !== SIDE_LIGHT) throw new ProtocolError(`This keyboard has no light called ${id}.`);
+  const upTo = (max: number, ...all: (number | undefined)[]) =>
+    all.every((v) => v === undefined || (Number.isInteger(v) && v >= 0 && v <= max));
+  if (
+    ![on, colorful].every((v) => v === undefined || typeof v === 'boolean') ||
+    !upTo(SIDE_MODES - 1, mode) ||
+    !upTo(LEVEL.max, brightness, speed) ||
+    !color ||
+    ![color.r, color.g, color.b].every((v) => Number.isInteger(v) && v >= 0 && v <= 255)
+  )
+    throw new ProtocolError('Invalid side light settings.');
+}
+
 export class XsydDriver extends BaseKeyboardDriver {
   readonly protocolId = XSYD_PROTOCOL_ID;
   readonly transport: TransportMode;
@@ -148,6 +168,7 @@ export class XsydDriver extends BaseKeyboardDriver {
   private storage: MacroStorage | null = null;
   private effects = 0;
   private keyColors = false;
+  private side = false;
   private records = false;
   private switches = false;
   /** How many lights are below Space. */
@@ -184,6 +205,7 @@ export class XsydDriver extends BaseKeyboardDriver {
       ...(timeoutMs === undefined ? {} : { timeoutMs }),
     });
     this.session = s;
+    this.side = false;
     this.info = await s.identify();
     // Firmware that does not know one of these questions says so or stays silent: that part is left out.
     const ask = async <T>(work: () => Promise<T>): Promise<T | null> => {
@@ -210,11 +232,19 @@ export class XsydDriver extends BaseKeyboardDriver {
     });
     if (!this.storage?.slots || !this.storage.steps) this.storage = null;
     if (!this.info.rgb) return;
-    const areas = await ask(() => s.request(Op.LIGHT_AREAS, [0]));
+    const areas = await ask(() => s.lightAreas(this.group.identity));
     if (await ask(() => this.light()))
-      this.effects = clamp((areas?.[3] && areas[5]) || EFFECT_NAMES.length, 1, EFFECTS_MAX);
+      this.effects = clamp(areas?.mainModes || EFFECT_NAMES.length, 1, EFFECTS_MAX);
     this.keyColors = (await ask(() => s.request(Op.KEY_COLORS, [MAIN_AREA, 0]))) !== null;
     this.spaceLights = [1, 3, 5][(await byte(Op.SPACE_LIGHTS, 0)) ?? 0] ?? 1;
+    if (!areas?.side) return;
+    // A side light that answers something else stays closed; the rest of the keyboard works.
+    const side = await ask(() => this.readSide()).catch((e: unknown) => {
+      if (e instanceof ProtocolError) return null;
+      throw e;
+    });
+    this.side = side !== null;
+    if (!this.side) s.disableSide();
   }
 
   private async readLayout(ask: <T>(work: () => Promise<T>) => Promise<T | null>): Promise<void> {
@@ -313,6 +343,10 @@ export class XsydDriver extends BaseKeyboardDriver {
     if (this.keyColors)
       c.perKeyRgb = write({
         note: 'These colours lie on top of the lighting effect; a black key shows the effect.',
+      });
+    if (this.side)
+      c.lightZones = write({
+        note: 'The side light has its own switch, effect, brightness, speed and colours. Everything is read back after a change.',
       });
     if (this.rates.length)
       c.pollingRate = write({
@@ -757,13 +791,13 @@ export class XsydDriver extends BaseKeyboardDriver {
   // ── Lighting ────────────────────────────────────────────────────────────────────────────────────
 
   /** On, effect, brightness, speed, direction, number of the colour. */
-  private async light(): Promise<number[]> {
-    const r = await this.s().request(Op.LIGHT, [MAIN_AREA, LightTable.EFFECT]);
+  private async light(area = MAIN_AREA): Promise<number[]> {
+    const r = await this.s().request(Op.LIGHT, [area, LightTable.EFFECT]);
     return [...r.subarray(4, 10)];
   }
-  private async palette(): Promise<Color[]> {
-    const r = await this.s().request(Op.LIGHT, [MAIN_AREA, LightTable.PALETTE]);
-    return Array.from({ length: 8 }, (_, i) => {
+  private async palette(area = MAIN_AREA): Promise<Color[]> {
+    const r = await this.s().request(Op.LIGHT, [area, LightTable.PALETTE]);
+    return Array.from({ length: PALETTE_COLORS }, (_, i) => {
       const [b, g, red, extra] = r.subarray(4 + i * 4, 8 + i * 4) as unknown as number[];
       return { r: red!, g: g!, b: b!, extra: extra! };
     });
@@ -860,6 +894,66 @@ export class XsydDriver extends BaseKeyboardDriver {
     };
     if (!deepEqual(fields(await this.getRgbConfig()), fields(want)))
       throw new ReadbackMismatchError('The keyboard did not keep the lighting.');
+  }
+
+  private async readSide(): Promise<{ effect: number[]; colors: Color[] }> {
+    const effect = await this.light(SIDE_AREA);
+    if (!isSideEffect(effect)) throw new ProtocolError('Unrecognised side light settings.');
+    return { effect, colors: await this.palette(SIDE_AREA) };
+  }
+
+  override async getLightZones(): Promise<LightZone[]> {
+    if (!this.side) return super.getLightZones();
+    const { effect, colors } = await this.readSide();
+    const pick = effect[5]!;
+    const { r, g, b } = colors[pick || 1]!;
+    return [
+      {
+        id: SIDE_LIGHT,
+        name: 'Side light',
+        color: { r, g, b },
+        colorful: pick === RAINBOW,
+        on: effect[0] === 1,
+        mode: effect[1]!,
+        modes: SIDE_MODES,
+        brightness: effect[2]!,
+        speed: effect[3]!,
+      },
+    ];
+  }
+
+  override async setLightZones(zones: LightZoneChange[]): Promise<void> {
+    if (!this.side) return super.setLightZones(zones);
+    zones.forEach(checkSide);
+    if (!zones.length) return;
+    const before = await this.readSide();
+    const effect = [...before.effect];
+    const colors = [...before.colors];
+    for (const { on, mode, brightness, speed, color, colorful } of zones) {
+      if (on !== undefined) effect[0] = on ? 1 : 0;
+      if (mode !== undefined) effect[1] = mode;
+      if (brightness !== undefined) effect[2] = brightness;
+      if (speed !== undefined) effect[3] = speed;
+      // While the rainbow runs, `getLightZones` shows colour 1, so that is the one to keep.
+      const slot = colorful ? 1 : effect[5] || 1;
+      const { r, g, b } = color;
+      colors[slot] = { r, g, b, extra: colors[slot]!.extra };
+      effect[5] = colorful ? RAINBOW : slot;
+    }
+    const recolored = !deepEqual(before.colors, colors);
+    const changed = !deepEqual(before.effect, effect);
+    if (!recolored && !changed) return;
+    const send = (table: number, data: number[]) =>
+      this.s().request(Op.SET_LIGHT, [SIDE_AREA, table, ...data]);
+    if (recolored)
+      await send(
+        LightTable.PALETTE,
+        colors.flatMap((c) => [c.b, c.g, c.r, c.extra]),
+      );
+    if (changed) await send(LightTable.EFFECT, effect);
+    await this.s().save(5);
+    if (!deepEqual(await this.readSide(), { effect, colors }))
+      throw new ReadbackMismatchError('The keyboard did not keep the side light.');
   }
 
   /** Blue, green, red and "own colour" (255) or "show the effect" (0) for every place. */

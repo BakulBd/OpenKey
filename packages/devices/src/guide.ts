@@ -3829,7 +3829,7 @@ export const MODEL_GUIDE: readonly GuideEntry[] = withRoyuanApp(
       group: 'asia',
       level: 'adapter',
       adapters: ['xsyd'],
-      note: 'The magnetic AK680 V3 over the cable (1CA6:5407): key maps on four layers with key combinations, media and mouse keys, macros, dynamic keystroke, tap or hold, on/off keys, key pairs (SOCD), 19 lighting effects, per-key colours, actuation, Rapid Trigger, dead zones and polling rate, all read back after a change. OpenKey draws the keys where the keyboard says they are. The same driver opens other keyboards that use the maker’s web page hub.xsyd.top, by the name they give over USB. Simulator-tested by OpenKey.',
+      note: 'The magnetic AK680 V3 over the cable (1CA6:5407): key maps on four layers with key combinations, media and mouse keys, macros, dynamic keystroke, tap or hold, on/off keys, key pairs (SOCD), 19 lighting effects, per-key colours, actuation, Rapid Trigger, dead zones and polling rate, all read back after a change. OpenKey draws the keys where the keyboard says they are. Boards that report six modes for Decorative1 have separate side lighting controls under Light zones. The same driver opens other keyboards that use the maker’s web page hub.xsyd.top, by the name they give over USB. Simulator-tested by OpenKey.',
       revisions: [
         {
           name: 'magnetic, wired',

@@ -1601,6 +1601,33 @@ section(async () => {
   results.push('f87s demo: knob ring colour written and verified by read-back');
   await ctx.close();
 });
+
+// The AK680 V3 side light keeps its draft across tabs and reads its own settings back.
+section(async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`[ak680] pageerror: ${e.message}`));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await openDemo(page, 'AJAZZ AK680 V3');
+  await page.waitForURL(/#\/overview/);
+  await page.goto(base + '#/rgb');
+  const zones = page.getByRole('tab', { name: 'Light zones' });
+  await zones.click();
+  const panel = page.locator('#panel-zones');
+  const mode = panel.getByRole('combobox');
+  await mode.selectOption({ label: 'L6' });
+  await panel.getByRole('slider', { name: /Brightness/ }).press('Home');
+  await panel.getByRole('slider', { name: /Speed/ }).press('End');
+  await panel.getByLabel(/Colour/).fill('#fa3110');
+  await page.getByRole('tab', { name: 'Effects', exact: true }).click();
+  await zones.click();
+  if ((await mode.inputValue()) !== '5') failures.push('AK680 lost its side light draft');
+  await panel.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expectVerifiedDemoWrite(page);
+  results.push('AK680 V3 demo: side effect, brightness, speed and colour verified by read-back');
+  await ctx.close();
+});
+
 // Screen gallery (demo): generated animations load into the local preview; nothing is uploaded.
 section(async () => {
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
