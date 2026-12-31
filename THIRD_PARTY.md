@@ -135,6 +135,10 @@ Added in December 2026, under the same rule:
 - **drunkdeer**, **drunkdeer-classic** and **nuphy-u1**: facts read from the makers' own web apps (drunkdeer-antler.com and
   drive.nuphy.io); none of their code is used or redistributed.
 - **photonlink**: facts read from AULA's own web driver (A HUB, hub.aulacn.com); none of its code is used or redistributed.
+- **sparklink** (Slice75 HE): mMobiusStrip/slice75he-native (MIT), facts only (packets, key fields, light codes).
+- **razer-chroma** (Huntsman V3 Pro switches): huntsman-v3-linux and huntsman-for-mac (GPL-3.0), facts only (command numbers, key numbers, light positions).
+- **gk6x**: GK6X command-line tool (MIT, pixeltris/GK6X), facts only (packets, model numbers, key positions and shapes).
+- **raven68**, HE30: OpenHelity HE30 (MIT), facts only (packets, memory addresses, key picture).
 - **mchose**, more models: open-he-mchose (CC BY-SA 4.0), facts only (packets, factory key list and trigger entry of a real Jet 75 II, model list).
 - **evision-v2**, Kreo Hive 75: myaumyauverse/kreoctl (MIT), facts only (effects, order of the lights).
 - **wuque**: OpenMouse keyboard-protocol (AGPL-3.0) and Fried-toofuu/AEcontrol (MIT), facts only (packets, recorded replies, key places, effect names).

@@ -514,6 +514,7 @@ const RAZER: readonly [number, string, 'usb' | '2.4ghz'][] = [
   [0x026c, 'Huntsman V2', 'usb'],
   [0x02a6, 'Huntsman V3 Pro', 'usb'],
   [0x02a7, 'Huntsman V3 Pro TKL White', 'usb'],
+  [0x02d0, 'Huntsman V3 Pro TKL 8KHz', 'usb'],
   [0x02e4, 'Huntsman V3 HE Magnetic Mini', 'usb'],
   [0x0244, 'Tartarus Pro', 'usb'],
   [0x022b, 'Tartarus V2', 'usb'],
@@ -1472,8 +1473,7 @@ const ENTRIES: readonly CatalogEntry[] = [
     status: 'community',
     // The Lite has one colour zone; its LED matrix is not documented.
     hardware: { rgb: true, perKeyRgb: productId !== 0x0235 },
-    evidence:
-      'openrazer and OpenRGB (GPL-2.0, facts only): command set and transaction id per model',
+    evidence: `openrazer and OpenRGB (GPL-2.0, facts only): command set and transaction id per model${model.startsWith('Huntsman V3 Pro') ? '; switch settings from huntsman-v3-linux and huntsman-for-mac (GPL-3.0, facts only)' : ''}`,
   })),
   // ---- Wooting (WootingKb/wooting-rgb-sdk, MPL-2.0)
   ...WOOTING.map(([vendorId, productId, model]): CatalogEntry => ({
@@ -2137,6 +2137,109 @@ const ENTRIES: readonly CatalogEntry[] = [
     hardware: { rgb: true, perKeyRgb: true, hallEffect: true },
     evidence:
       'open-he-mchose (CC BY-SA 4.0, facts only): MCHOSE’s M HUB protocol; listed by the maker’s web app, not tried on this model',
+  },
+  {
+    brand: 'Zuoya',
+    vendorId: 0x19f5,
+    productId: 0xfd50,
+    model: 'HE30',
+    link: 'usb',
+    mcu: 'magnetic switches',
+    family: 'raven68',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true, hallEffect: true },
+    evidence: 'OpenHelity HE30 (MIT; facts only): tried by that project on a real Zuoya HE30',
+  },
+  {
+    brand: 'Epomaker',
+    vendorId: 0x19f5,
+    productId: 0xfb27,
+    model: 'HE30',
+    link: 'usb',
+    mcu: 'magnetic switches',
+    family: 'raven68',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true, hallEffect: true },
+    evidence:
+      'OpenHelity HE30 (MIT; facts only): the same protocol and key picture as the Zuoya HE30; nobody has tried it',
+  },
+  {
+    brand: 'Epomaker',
+    vendorId: 0x19f5,
+    productId: 0xfb4c,
+    model: 'HE30 (second version)',
+    link: 'usb',
+    mcu: 'magnetic switches',
+    family: 'raven68',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true, hallEffect: true },
+    evidence:
+      'OpenHelity HE30 (MIT; facts only): the same protocol and key picture as the Zuoya HE30; nobody has tried it',
+  },
+  {
+    brand: 'Skyloong',
+    vendorId: 0x1ea7,
+    productId: 0x0907,
+    model: 'GK61, GK64, GK68, GK84, GK87, GK96, SK61, SK64, SK71, SK87 …',
+    link: 'usb',
+    mcu: 'GK6X keyboard firmware',
+    family: 'gk6x',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true },
+    evidence:
+      'GK6X command-line tool (MIT; facts only): used on real GK6X keyboards; 283 models are told apart by the number the keyboard gives',
+  },
+  {
+    brand: 'Chilkey',
+    vendorId: 0x1ca3,
+    productId: 0x0701,
+    model: 'Slice75 HE',
+    link: 'usb',
+    mcu: 'SparkLink KB2 Hall Effect',
+    family: 'sparklink',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true, hallEffect: true },
+    evidence:
+      'mMobiusStrip/slice75he-native (MIT; facts only): used on a real Slice75 HE. Other makers use this USB number too, so OpenKey asks the keyboard for its layout first',
+  },
+  {
+    brand: 'Chilkey',
+    vendorId: 0x1ca3,
+    productId: 0x0703,
+    model: 'Slice75 HE',
+    link: 'usb',
+    mcu: 'SparkLink KB2 Hall Effect',
+    family: 'sparklink',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true, hallEffect: true },
+    evidence:
+      'mMobiusStrip/slice75he-native (MIT; facts only): used on a real Slice75 HE. Other makers use this USB number too, so OpenKey asks the keyboard for its layout first',
+  },
+  {
+    brand: 'Chilkey',
+    vendorId: 0x1ca3,
+    productId: 0x0d01,
+    model: 'Slice75 HE',
+    link: 'usb',
+    mcu: 'SparkLink KB2 Hall Effect',
+    family: 'sparklink',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true, hallEffect: true },
+    evidence:
+      'mMobiusStrip/slice75he-native (MIT; facts only): used on a real Slice75 HE. Other makers use this USB number too, so OpenKey asks the keyboard for its layout first',
+  },
+  {
+    brand: 'Chilkey',
+    vendorId: 0x1ca5,
+    productId: 0x0701,
+    model: 'Slice75 HE',
+    link: 'usb',
+    mcu: 'SparkLink KB2 Hall Effect',
+    family: 'sparklink',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true, hallEffect: true },
+    evidence:
+      'mMobiusStrip/slice75he-native (MIT; facts only): used on a real Slice75 HE. Other makers use this USB number too, so OpenKey asks the keyboard for its layout first',
   },
   // ---- EVision firmware boards (OpenRGB, facts only)
   {

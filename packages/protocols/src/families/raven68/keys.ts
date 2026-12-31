@@ -65,14 +65,28 @@ export class RavenKeys {
   private fnFactory?: Promise<Uint8Array>;
 
   constructor(
-    private readonly s: Raven68Session,
+    private readonly s: Awaited<ReturnType<Raven68Session['active']>>,
     private readonly base: Uint8Array,
     private readonly usages: ReadonlyMap<number, number>,
   ) {}
 
+  private get he() {
+    return this.s.memory.profiles > 1;
+  }
+
+  private get fn() {
+    return FN + this.s.profile * layers.length;
+  }
+
   private factory(layer: number) {
-    if (layer === 0) return this.base;
-    if (layer !== 1) throw new ProtocolError('No factory keys for this layer.');
+    if (layer === 0) {
+      if (!this.s.profile) return this.base;
+      const table = this.base.slice();
+      for (const [slot, usage] of this.usages) if (!usage) table[slot * 3 + 2] = this.fn & 255;
+      return table;
+    }
+    if (layer >= this.s.memory.factoryLayers)
+      throw new ProtocolError('No factory keys for this layer.');
     return (this.fnFactory ??= this.s.read('factory', 1));
   }
 
@@ -88,10 +102,24 @@ export class RavenKeys {
 
   private async decode(t: Triple): Promise<KeyAction> {
     const [type, id, arg] = t;
+    if (this.he) {
+      if (type === 0 || type === 255) return { kind: 'disabled' };
+      if (type === 0x70 && id < this.s.memory.macros && arg)
+        return { kind: 'macro', index: id, mode: arg === 1 ? 'once' : 'repeat', repeat: arg };
+      if (type === 240 && valid(id, 251, 253)) return { kind: 'special', code: id };
+      if (type === 240 && id === 255) {
+        const layer = arg - this.s.profile * layers.length;
+        return valid(layer, 1, 3)
+          ? { kind: 'layer', layer, mode: 'momentary' }
+          : { kind: 'raw', bytes: t };
+      }
+    }
     const bank = recordBank(type);
+    if (this.he && (type === 0x93 || type === 0x94))
+      return { kind: 'raw', bytes: t, label: 'Unknown action' };
     if (type === 0x93) return { kind: 'raw', bytes: t, label: 'Deeper key wins' };
     if (type === 0x94) return { kind: 'raw', bytes: t, label: 'SOCD' };
-    if (!bank || id >= 42 || type >= 0x93) return plain(t);
+    if (!bank || id >= this.s.memory.records || type >= 0x93) return plain(t);
     const start = width[bank] * id;
     const r = (await this.pool(bank)).old.subarray(start, start + width[bank]);
     if (bank === 'dynamic') return readDynamic(r) ?? plain(t);
@@ -105,12 +133,12 @@ export class RavenKeys {
   async get(layer: LayerId): Promise<KeymapState> {
     const n = layers.indexOf(layer);
     const table = await this.s.read('keys', n);
-    const own = n < 2 ? await this.factory(n) : null;
+    const own = n < this.s.memory.factoryLayers ? await this.factory(n) : null;
     const slots: Record<number, KeyAction> = {};
     const factory: Record<number, KeyAction> = {};
     for (const i of this.usages.keys()) {
       const t = tripleOf(table, i);
-      if (own) factory[i] = plain(tripleOf(own, i));
+      if (own) factory[i] = this.he ? await this.decode(tripleOf(own, i)) : plain(tripleOf(own, i));
       slots[i] =
         own && sameTriple(t, tripleOf(own, i)) ? { kind: 'default' } : await this.decode(t);
     }
@@ -119,7 +147,7 @@ export class RavenKeys {
 
   private async allocate(bank: Pool, bytes: ArrayLike<number>) {
     const p = await this.pool(bank);
-    for (let id = 0; id < 42; id++) {
+    for (let id = 0; id < this.s.memory.records; id++) {
       if (this.reserved.has(bank + id)) continue;
       this.reserved.add(bank + id);
       p.next.set(bytes, width[bank] * id);
@@ -138,7 +166,15 @@ export class RavenKeys {
         return t;
       }
       case 'disabled':
-        return [16, 0, 0];
+        return this.he ? [0, 0, 0] : [16, 0, 0];
+      case 'special':
+        if (this.he && valid(a.code, 251, 253)) return [240, a.code, 0];
+        break;
+      case 'macro':
+        if (!this.he || !valid(a.index, 0, this.s.memory.macros - 1)) break;
+        if (a.mode === 'once') return [0x70, a.index, 1];
+        if (a.mode === 'repeat' && valid(a.repeat, 2, 255)) return [0x70, a.index, a.repeat];
+        break;
       case 'keyboard':
         if (!valid(a.modifiers, 0, 255)) break;
         if (!a.modifiers) return key(a.usage);
@@ -148,20 +184,27 @@ export class RavenKeys {
         if (valid(a.usage, 1, 65535)) return [48, a.usage & 255, a.usage >> 8];
         break;
       case 'layer':
-        if (a.mode === 'momentary' && valid(a.layer, 1, 3)) return [240, 255, a.layer];
+        if (a.mode === 'momentary' && valid(a.layer, 1, 3))
+          return [240, 255, this.s.profile * layers.length + a.layer];
         break;
       case 'tap-hold':
         if (valid(a.ms / 10, 1, 255))
           return [0x92, await this.allocate('pairs', [...key(a.tap), ...key(a.hold)]), a.ms / 10];
         break;
       case 'key-toggle':
-        return [0x91, await this.allocate('toggle', key(a.usage)), hid];
+        return [0x91, await this.allocate('toggle', key(a.usage)), this.he ? 0 : hid];
       case 'dynamic':
         if (a.depths.length !== 4 || !a.depths.every(validDepth)) break;
         for (const k of a.keys) {
           key(k.usage);
           if (k.stages.length !== 4 || k.stages.some((v) => !['tap', 'hold', 'none'].includes(v)))
             throw new ProtocolError('Invalid dynamic stage.');
+        }
+        if (this.he) {
+          const [a1, a2, b2, b1] = a.depths;
+          if (hid === 255 || a1 !== b1 || a2 !== b2) break;
+          const record = encodeDynamic(a, this.s.memory.travel.full);
+          return [0x90, await this.allocate('dynamic', record), hid];
         }
         return [0x90, await this.allocate('dynamic', dynamicRecord(a)), hid];
     }
@@ -186,7 +229,7 @@ export class RavenKeys {
       if (!this.usages.has(slot)) throw new ProtocolError('Unknown Raven68 slot.');
       const t = tripleOf(before, slot);
       if (actionsEqual(action, await this.decode(t))) continue;
-      if (action.kind === 'default' && n < 2) {
+      if (action.kind === 'default' && n < this.s.memory.factoryLayers) {
         const own = await this.factory(n);
         if (sameTriple(t, tripleOf(own, slot))) continue;
       }
@@ -196,6 +239,7 @@ export class RavenKeys {
     let travel: Uint8Array | undefined;
     let updated: Uint8Array | undefined;
     if (pair) {
+      if (this.he) throw new ProtocolError('Unsupported action.');
       const { a, b, mode } = pair;
       const x = tripleOf(before, a);
       const y = tripleOf(before, b);
@@ -222,7 +266,7 @@ export class RavenKeys {
         }
       }
     }
-    if (!n && ![...this.usages.keys()].some((i) => codeOf(tripleOf(next, i)) === FN))
+    if (!n && ![...this.usages.keys()].some((i) => codeOf(tripleOf(next, i)) === this.fn))
       throw new ProtocolError('Keep a Fn key on the base layer.');
     for (const [bank, p] of this.pools) await this.s.commit(bank, p.old, p.next);
     if (travel && updated) await this.s.commit('travel', travel, updated);

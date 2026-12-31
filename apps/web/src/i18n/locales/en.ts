@@ -185,8 +185,7 @@ export const en = {
   'limits.experimental-only.body':
     'The settings for this keyboard come from public sources and have not been tested on a real one. OpenKey asks before each change and reads it back where the keyboard can report it.',
   'nav.actuation': 'Actuation',
-  'act.lead':
-    'Choose how far a magnetic key must go down before it counts, and how soon it can fire again.',
+  'act.lead': 'Choose how far a key must go down before it counts, and how soon it can fire again.',
   'act.keychron':
     '{model} profile {n} of 3 · 0.1 mm steps. Keys with advanced bindings are locked. Reconnect after switching profiles on the keyboard.',
   'act.locked': 'Locked',
@@ -206,6 +205,10 @@ export const en = {
     'Press, let go halfway, press again, let go. The dashed line is the actuation point.',
   'act.rt': 'Rapid Trigger',
   'act.rtHint': 'Re-press and release by movement instead of a fixed point.',
+  'act.rtRemembered':
+    'The keyboard cannot report Rapid Trigger. You see what OpenKey sent since you connected, and applying a change sets it for every key.',
+  'act.volatile':
+    'This keyboard keeps these settings only until you unplug it. After that, apply them again.',
   'act.rtDown': 'Press sensitivity: {v}%',
   'act.rtUp': 'Release sensitivity: {v}',
   'act.same': 'same as press',
@@ -314,6 +317,11 @@ export const en = {
   'demo.epomaker-rt100': 'Epomaker RT100',
   'demo.aula-win60he': 'AULA WIN60 HE',
   'demo.aula-win60-se': 'AULA WIN 60 SE',
+  'demo.chilkey-slice75': 'Chilkey Slice75 HE',
+  'demo.razer-huntsman-v3': 'Razer Huntsman V3 Pro',
+  'demo.skyloong-gk61': 'Skyloong GK61',
+  'demo.skyloong-gk64': 'Skyloong GK64',
+  'demo.zuoya-he30': 'Zuoya HE30',
   'demo.mchose-jet75': 'MCHOSE Jet 75',
   'demo.kreo-hive-75': 'Kreo Hive 75',
   'demo.everglide-ae64': 'Everglide AE64 Max',
@@ -660,6 +668,9 @@ export const en = {
   'keymap.pickKeyHelp': 'Click a key or move with the arrow keys and press Enter.',
   'keymap.keyTitle': '{key} (slot {slot})',
   'keymap.fnLocked': 'The vendor marks this key as fixed on the Fn layer.',
+  'keymap.fixedKey': 'Fixed key',
+  'keymap.fixedNote':
+    'The keyboard keeps this key to itself, as it does with Fn on many boards. It cannot be changed.',
   'keymap.review': 'Review {n} {n:change|changes}',
   'keymap.reviewTitle': 'Apply {n} {n:change|changes}?',
   'keymap.col.key': 'Key',
@@ -768,6 +779,9 @@ export const en = {
   'macros.slot': 'Macro {n}',
   'macros.events': '{n} events',
   'macros.empty': 'empty',
+  'macros.unreadable': 'not readable',
+  'macros.unreadableNote':
+    'This slot holds a macro from another program that OpenKey cannot read. It stays on the keyboard as it is.',
   'macros.record': 'Record',
   'macros.stop': 'Stop recording',
   'macros.addDelay': 'Add delay',
@@ -1173,7 +1187,7 @@ export const en = {
   'keymap.revertKey': 'Revert this key',
   'keymap.resetKey': 'Reset to default',
   'keymap.mappedLegend': 'Remapped key (action shown on the cap)',
-  'keymap.lockedLegend': 'Fixed by the vendor on this layer',
+  'keymap.lockedLegend': 'Fixed by the maker',
   'keymap.encoderFixed': 'not remappable on this keyboard',
   'keymap.hiddenUnsupported':
     '{n} {n:action|actions} hidden: this keyboard’s protocol cannot store them.',

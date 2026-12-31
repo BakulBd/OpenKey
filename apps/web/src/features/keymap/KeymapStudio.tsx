@@ -183,7 +183,9 @@ export default function KeymapStudio() {
     const original = a.kind === 'default' && selected !== null && factory[layer]?.[selected];
     return original ? t('keymap.defaultIs', { action: describe(original) }) : describe(a);
   };
-  const locked = (slot: number) => layer === 'fn' && !!keyBySlot(layout, slot)?.fnLocked;
+  /** Keys without a place in the key map (often Fn itself), and those the maker fixed on this layer. */
+  const locked = (slot: number) =>
+    slot < 0 || (layer === 'fn' && !!keyBySlot(layout, slot)?.fnLocked);
 
   const setAction = (a: KeyAction) => {
     if (selected === null || locked(selected)) return;
@@ -398,7 +400,7 @@ export default function KeymapStudio() {
                 Object.values(h.present).some((a) => a.kind === 'special' && a.code === 1) && (
                   <span>▽ {t('keymap.transparent')}</span>
                 )}
-              {layer === 'fn' && layout.keys.some((k) => k.fnLocked) && (
+              {layout.keys.some((k) => locked(k.slot)) && (
                 <span>
                   <span className="swatch locked" /> {t('keymap.lockedLegend')}
                 </span>
@@ -429,13 +431,19 @@ export default function KeymapStudio() {
         <div ref={inspector} className="studio-side">
           <Card
             title={
-              key ? t('keymap.keyTitle', { key: key.label, slot: key.slot }) : t('keymap.pickKey')
+              !key
+                ? t('keymap.pickKey')
+                : key.slot < 0
+                  ? t('keymap.fixedKey')
+                  : t('keymap.keyTitle', { key: key.label, slot: key.slot })
             }
           >
             {!key ? (
               <p className="muted">{t('keymap.pickKeyHelp')}</p>
             ) : locked(key.slot) ? (
-              <p className="callout info">{t('keymap.fnLocked')}</p>
+              <p className="callout info">
+                {t(key.slot < 0 ? 'keymap.fixedNote' : 'keymap.fnLocked')}
+              </p>
             ) : (
               <>
                 <div className="key-now" aria-live="polite">

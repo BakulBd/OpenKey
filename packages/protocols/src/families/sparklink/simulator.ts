@@ -123,7 +123,7 @@ export class SparkLinkSimulator {
     );
   }
 
-  private reply(cmd: number, body: ArrayLike<number>): Uint8Array {
+  protected reply(cmd: number, body: ArrayLike<number>): Uint8Array {
     const out = new Uint8Array(SPARKLINK_REPORT_SIZE);
     out[0] = SPARKLINK_HEADER;
     out[1] = body.length;
@@ -133,7 +133,7 @@ export class SparkLinkSimulator {
     return out;
   }
 
-  private handle(cmd: number, p: Uint8Array): Uint8Array | null {
+  protected handle(cmd: number, p: Uint8Array): Uint8Array | null {
     if (cmd === Kb2Cmd.SYNC) {
       const body = new Uint8Array(54);
       body[0] = 0; // errCode = Success

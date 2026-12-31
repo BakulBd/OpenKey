@@ -107,7 +107,7 @@ These boards cannot say which model they are. Effects work the same on all of th
 **Machenike K500-B94** (feature report 8, 381 bytes): `0A 7A 01` and 126 colours. The picture is live: the keyboard stores nothing, so
 OpenKey repeats it every second while it is connected.
 
-## `raven68`: G-COME Raven68 HE, Raven61 HE and ABT68
+## `raven68`: G-COME Raven68 HE, Raven61 HE, ABT68 and the HE30 keyboards
 
 `19F5:FE20`, `19F5:FED0` and `19F5:FEB1`, over the cable. The facts come from [italobeckman/openraven](https://github.com/italobeckman/openraven)
 (MIT), whose author captured the maker's "Raven Driver" and read changes back on a real Raven68 HE. The driver handles the other two with the
@@ -129,7 +129,36 @@ answer starts with `AA`. The packets are close to those of the `mchose` family, 
 
 `55 01` opens a session and `55 02` closes it. The factory key table says where in the matrix each key is. A real Raven68 HE has one more
 entry there than it has keys; OpenKey ignores it and never changes it. The reset, calibration and update commands are not in the list of
-commands the adapter can send. The HE30 keyboards on the same vendor number keep three profiles at other addresses, so OpenKey refuses them here.
+commands the adapter can send.
+
+**Zuoya HE30** (`19F5:FD50`) and **Epomaker HE30** (`19F5:FB27`, `19F5:FB4C`) use the same commands, with three profiles at their own addresses
+and other sizes: 32 macros and 32 records for each kind of advanced key. `55 04` tells the active profile. OpenKey reads it before and after
+each change and stops when it has moved. The facts come from the OpenHelity HE30 notes (MIT), whose author measured a real Zuoya HE30; nobody has
+tried the Epomaker boards. Key pairs are kept as they are and cannot be edited. The EPOMAKER GT60 (`19F5:FB79`) has no published key picture and is refused.
+
+## `gk6x`: Skyloong GK61, GK64, SK61 and the other GK6X keyboards
+
+`1EA7:0907`, over the cable. All of them have the same USB number; the keyboard tells its model. The facts come from
+[pixeltris/GK6X](https://github.com/pixeltris/GK6X) (MIT), a tool people used on real GK6X keyboards: its commands, the numbers of 283 models and
+where their keys and lights are.
+
+64-byte reports without a report ID, both ways: command, layer, section, …, a CRC-16 at bytes 6 and 7 and up to 56 bytes of data. The keyboard
+answers each packet with the same command.
+
+| What                                                    | Command                                     |
+| ------------------------------------------------------- | ------------------------------------------- |
+| size of the key table, firmware, model                  | `01 09`, `01 01`, `01 08`                   |
+| clear one kind of data of a layer, before it is stored  | `21` layer, 1 keys, 4 macros, 6 light, 7 Fn |
+| keys, keys with Fn held                                 | `22`, `31`                                  |
+| macros, light                                           | `25`, `27`                                  |
+| go to the base layer; the keyboard then uses the change | `0B 01`                                     |
+
+A key takes four bytes. `FF FF FF FF` leaves the key to the firmware, so a layer holds the changed keys only. Nothing can be read back: OpenKey
+remembers what it stored, and the first change of a layer replaces what another program put there. A change that was cut off is
+stored again together with the next one. The Fn key and the Fn keys of the base
+layer are fixed. The adapter cannot send the restart, driver-mode and firmware commands.
+
+The Skyloong GK104 Pro has the same USB number but other reports, and stays with its own adapter (`skyloong-gk104`).
 
 ## `topre`: HHKB Professional Hybrid and REALFORCE RC1
 
@@ -185,3 +214,37 @@ from SignalRGB's public plug-ins.
   writes the old profile back and says so. This needs your confirmation first.
 - **Wired Apex Pro TKL (2023, Gen 3)**: `38 61`, `38 62` and `38 65` set the switches until the keyboard is unplugged. They cannot be read back,
   and nobody has tried them on a real TKL.
+
+## `razer-chroma`: the switches of the Huntsman V3 Pro
+
+`1532:02A6` V3 Pro, `02A7` TKL, `02B0` Mini, `02CF` 8KHz and `02D0` TKL 8KHz. The facts come from
+[huntsman-for-mac](https://github.com/samir777-eng/huntsman-for-mac), used on a real `02A6`, and
+[huntsman-v3-linux](https://github.com/matusdru-ai/huntsman-v3-linux), used on a real `02D0` (both GPL-3.0, facts only).
+
+The commands travel in the same 90-byte report as the lighting, with transaction number `1F` and class `02`. OpenKey names profile 0 in each of
+them: the working copy that the keyboard uses until it is unplugged. It never writes the saved profiles 1 to 5.
+
+| What           | Read    | Write   | Data                                                                                        |
+| -------------- | ------- | ------- | ------------------------------------------------------------------------------------------- |
+| depth of a key | `02 92` | `02 12` | the whole record of the key as it was read, with a new press depth and release depth        |
+| Rapid Trigger  |         | `02 1A` | six bytes for each key: number, on, release, press; the first entry `FF` is the main switch |
+| Snap Tap       |         | `02 21` | on, first key, second key                                                                   |
+
+- Depth 255 is 3.985 mm. The release point lies 6 steps above the press point, as in Synapse. Rapid Trigger counts 16380 for 1 mm.
+- Every depth is read back. Rapid Trigger and Snap Tap cannot be read, so OpenKey shows what it sent since you connected and says so.
+- A change of Rapid Trigger sends all keys, so no key stays on unseen from a saved profile.
+- The TKL 8KHz keeps Insert, Delete, Home, End, Page Up and Page Down at 2.0 mm. They are locked.
+- The light positions were checked on the full-size board only. Those of the TKL and the Mini follow from it.
+
+## `sparklink`: Chilkey Slice75 HE
+
+`1CA3:0701`, `1CA3:0703`, `1CA3:0D01` and `1CA5:0701`. The facts come from
+[slice75he-native](https://github.com/mMobiusStrip/slice75he-native) (MIT), used on a real Slice75 HE with firmware 1.1.7.
+
+The packets are those of the Royal Kludge magnetic boards, with these differences:
+
+- Unused places of a packet hold `FF`, and the answer to a write starts with 1. That is not an error.
+- The keyboard gives its key grid itself, and there are four key maps, each a field of the key: 0 to 3.
+- Distances are micrometres, from 0.10 to 4.00 mm in steps of 0.02 mm.
+- Other makers use the same USB numbers. OpenKey sends the harmless greeting first and opens the keyboard only when it answers with layout 31.
+- Keys with a dynamic keystroke or in a key pair are shown and stay as they are. Factory reset, calibration and the update commands cannot be sent.

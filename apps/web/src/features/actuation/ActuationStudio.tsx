@@ -1,6 +1,6 @@
 import { useEditorRead } from '../shared/useEditorRead.js';
 import { useEffect, useRef, useState } from 'react';
-import { travelScale } from '@openkey/core';
+import { SafetyLevel, travelScale } from '@openkey/core';
 import type { KeyTravel, KeyboardLayout, Transaction } from '@openkey/core';
 import type { hmk, via } from '@openkey/protocols';
 import { useKeyboard } from '../../state/keyboard.js';
@@ -254,6 +254,15 @@ export default function ActuationStudio() {
       }),
     );
 
+  const { actuation: pointCaps, rapidTrigger: rtCaps } = device.caps;
+  const rtRemembered = rtCaps.read === 'mirror';
+  // A value OpenKey only remembers would always match itself: that is not a check.
+  const remembered =
+    pointCaps.read === 'mirror' ||
+    (rtRemembered &&
+      values.some((v, i) => v.rtDown !== applied[i]?.rtDown || v.rtUp !== applied[i]?.rtUp));
+  const temporary = pointCaps.safety === SafetyLevel.SAFE_VOLATILE;
+
   const write = async () => {
     const tx: Transaction<Actuation[]> = {
       label: t('act.apply'),
@@ -266,7 +275,7 @@ export default function ActuationStudio() {
               .filter(([i]) => !same(next[i as number], applied[i as number])),
           ),
         ),
-      readbackFromDevice: () => host.getActuations(),
+      ...(remembered ? {} : { readbackFromDevice: () => host.getActuations() }),
     };
     const r = await apply('actuation', tx, applied, values);
     track.record(r);
@@ -403,9 +412,10 @@ export default function ActuationStudio() {
     <div className="page actuation-studio">
       <PageHeader title={t('nav.actuation')} lead={t('act.lead')} />
       <div className="row wrap between">
-        <SourceNote source="device" />
+        <SourceNote source={pointCaps.read === 'mirror' ? 'mirror' : 'device'} />
         <WriteGateNote gate={gate('actuation')} />
       </div>
+      {temporary && <p className="callout muted-callout small">{t('act.volatile')}</p>}
       {dbFailed && <p role="alert">{t('act.dead.failed')}</p>}
       <Card
         title={t('act.keys')}
@@ -557,6 +567,9 @@ export default function ActuationStudio() {
               )
             }
           />
+          {rtRemembered && pointCaps.read === 'device' && (
+            <p className="small muted">{t('act.rtRemembered')}</p>
+          )}
           {first.rtDown > 0 && (
             <div className="form-grid">
               <Field
@@ -648,7 +661,7 @@ export default function ActuationStudio() {
           <ol className="steps small">
             <li>{t('act.safe.backup')}</li>
             {globalDb && <li>{t('act.safe.swap')}</li>}
-            <li>{t('act.safe.replug')}</li>
+            {!temporary && <li>{t('act.safe.replug')}</li>}
           </ol>
           <p className="small muted">{t('act.safe.never')}</p>
         </Card>
@@ -656,7 +669,7 @@ export default function ActuationStudio() {
       <ChangeBar
         status={track.status}
         count={count}
-        verifies
+        verifies={!remembered}
         canApply={policy.kind !== 'blocked'}
         blockedReason={policy.kind === 'blocked' ? policy.reason : undefined}
         busy={track.busy}

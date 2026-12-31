@@ -334,3 +334,33 @@ export const SPARKLINK_MODELS: readonly SparkLinkModel[] = [
 export function sparkLinkModel(vendorId: number, productId: number): SparkLinkModel | undefined {
   return SPARKLINK_MODELS.find((m) => m.vendorId === vendorId && m.productId === productId);
 }
+
+export const SLICE_SOURCE =
+  'mMobiusStrip/slice75he-native (MIT; facts only): protocol notes, tested on a real Slice75 HE';
+
+export const SLICE75: SparkLinkModel = {
+  vendorId: 0x1ca3,
+  productId: 0x0701,
+  brand: 'Chilkey',
+  model: 'Slice75 HE',
+  size: '75',
+  maxTravelMm: 4,
+};
+const SLICE_IDS: readonly (readonly [number, number])[] = [
+  [0x1ca3, 0x0701],
+  [0x1ca3, 0x0d01],
+  [0x1ca3, 0x0703],
+  [0x1ca5, 0x0701],
+];
+/** Keyboards of other makers with the same USB numbers. The maker's page turns them away as well. */
+const OTHER_NAMES = /gaming keyboard pro|magforce|gateron|gt60|zynoo/i;
+/** What the Slice75 HE answers when it is asked for its layout. */
+export const SLICE_LAYOUT = 31;
+
+/** Whether to ask the keyboard if it is a Slice75 HE. */
+export function mayBeSlice75(id: { vendorId: number; productId: number; productName: string }) {
+  return (
+    SLICE_IDS.some(([v, p]) => v === id.vendorId && p === id.productId) &&
+    !OTHER_NAMES.test(id.productName)
+  );
+}

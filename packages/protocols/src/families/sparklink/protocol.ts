@@ -16,10 +16,15 @@ import {
   SPARKLINK_USAGE,
   SPARKLINK_USAGE_PAGE,
   SPARKLINK_VID,
+  SLICE75,
+  SLICE_LAYOUT,
+  SLICE_SOURCE,
+  mayBeSlice75,
   sparkLinkModel,
 } from './constants.js';
 import { decodeSparkLinkSync } from './codec.js';
 import { SparkLinkDriver, SparkLinkSession } from './driver.js';
+import { Slice75Driver, SliceSession } from './slice.js';
 
 export function findSparkLinkChannel(
   group: Pick<HidDeviceGroup, 'interfaces'>,
@@ -47,6 +52,7 @@ export const sparkLinkProtocol: ProtocolDefinition = {
     safety:
       'Uses read-only KB2_CMD_SYNC handshake for identification; encodes actuation and deadzones in exact microns (mm × 1000) with read-back verification (avoiding RK’s web-driver scaling bug). Bootloader, factory reset, and calibration commands are hard-blocked.',
     provenance: [
+      { source: 'public-reverse-engineering', reference: SLICE_SOURCE, status: Evidence.INFERRED },
       {
         source: 'official-driver',
         reference:
@@ -64,7 +70,7 @@ export const sparkLinkProtocol: ProtocolDefinition = {
   name: 'SparkLink KB2 (Royal Kludge Hall Effect)',
   family: SPARKLINK_PROTOCOL_ID,
   priority: 86,
-  supportedDevices: `${SPARKLINK_MODELS.length} Royal Kludge SparkLink Hall-effect keyboards (RK C87 HE, C61/C68/C84/C96/C98, X87, M75 HE)`,
+  supportedDevices: `${SPARKLINK_MODELS.length} Royal Kludge SparkLink Hall-effect keyboards (RK C87 HE, C61/C68/C84/C96/C98, X87, M75 HE) and Chilkey Slice75 HE`,
   supportedFirmware: 'SparkLink KB2 0xFFA0/0x0001 64-byte HID protocol',
   requiredUsagePages: [SPARKLINK_USAGE_PAGE],
   requiredReports: ['64B output + 64B input on 0xFFA0/0x0001'],
@@ -94,6 +100,11 @@ export const sparkLinkProtocol: ProtocolDefinition = {
       },
     ],
     autoConsent: (g) => {
+      if (mayBeSlice75(g.identity) && findSparkLinkChannel(g))
+        return {
+          auto: true,
+          reason: 'USB number of the Slice75 HE; it is only asked for its model',
+        };
       const m = sparkLinkModel(g.identity.vendorId, g.identity.productId);
       if (m) return { auto: true, reason: `listed SparkLink keyboard (${m.brand} ${m.model})` };
       if (g.identity.vendorId === SPARKLINK_VID && findSparkLinkChannel(g)) {
@@ -116,6 +127,13 @@ export const sparkLinkProtocol: ProtocolDefinition = {
         rejections: ['No 64-byte SparkLink 0xFFA0/0x0001 vendor HID channel.'],
       };
     }
+    if (mayBeSlice75(group.identity))
+      return {
+        applicable: true,
+        score: 90,
+        reasons: ['USB number of the Chilkey Slice75 HE', '64-byte 0xFFA0/0x0001 vendor channel'],
+        rejections: [],
+      };
     if (!known && !isVid) {
       return {
         applicable: false,
@@ -137,7 +155,8 @@ export const sparkLinkProtocol: ProtocolDefinition = {
 
   async probe(ctx: ProbeContext): Promise<ProbeResult> {
     const channel = findSparkLinkChannel(ctx.group);
-    if (!channel) {
+    const slice = mayBeSlice75(ctx.group.identity);
+    if (!channel || (!slice && ctx.group.identity.vendorId !== SPARKLINK_VID)) {
       return {
         status: 'fail',
         confidence: Evidence.UNKNOWN,
@@ -147,7 +166,7 @@ export const sparkLinkProtocol: ProtocolDefinition = {
         identified: false,
       };
     }
-    if (ctx.level === 'passive') {
+    if (ctx.level === 'passive' || (slice && ctx.level !== 'handshake')) {
       return {
         status: 'skipped',
         confidence: Evidence.INFERRED,
@@ -160,6 +179,30 @@ export const sparkLinkProtocol: ProtocolDefinition = {
     let transport;
     try {
       transport = new LoggingTransport(await ctx.group.openInterface(channel), ctx.log);
+      if (slice) {
+        const sync = await new SliceSession(transport, 1500).request(
+          Kb2Cmd.SYNC,
+          [1, 2, 3, 4, 0xff, 0xff],
+        );
+        const info = decodeSparkLinkSync(sync.data);
+        // Other keyboards have the same USB numbers, but not this layout number.
+        const same = info.kbLayout === SLICE_LAYOUT && info.runMode === 0;
+        const model = `${SLICE75.brand} ${SLICE75.model}`;
+        return {
+          status: same ? 'pass' : 'fail',
+          identified: same,
+          confidence: same ? Evidence.OBSERVED : Evidence.UNKNOWN,
+          summary: same ? `${model} ${info.fwVersion}` : `This keyboard is not a ${model}.`,
+          steps: [
+            {
+              name: 'KB2_CMD_SYNC',
+              status: same ? 'pass' : 'fail',
+              detail: `layout ${info.kbLayout}`,
+            },
+          ],
+          facts: { layout: info.kbLayout, fwVersion: info.fwVersion, runMode: info.runMode },
+        };
+      }
       const session = new SparkLinkSession(transport, 800);
       const reply = await session.request(Kb2Cmd.SYNC, [1, 2, 3, 4, 0xff, 0xff]);
       const info = decodeSparkLinkSync(reply.data);
@@ -197,15 +240,13 @@ export const sparkLinkProtocol: ProtocolDefinition = {
     }
   },
 
-  async createDriver(group, opts): Promise<SparkLinkDriver> {
+  async createDriver(group, opts) {
     const channel = findSparkLinkChannel(group);
     if (!channel) throw new ProtocolError('No SparkLink 0xFFA0/0x0001 channel on this device.');
+    const open = async (iface: HidInterfaceInfo) =>
+      new LoggingTransport(await group.openInterface(iface), opts.log);
+    if (mayBeSlice75(group.identity)) return new Slice75Driver(group, channel, open);
     const known = sparkLinkModel(group.identity.vendorId, group.identity.productId);
-    return new SparkLinkDriver(
-      group,
-      channel,
-      known,
-      async (iface) => new LoggingTransport(await group.openInterface(iface), opts.log),
-    );
+    return new SparkLinkDriver(group, channel, known, open);
   },
 };

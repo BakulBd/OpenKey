@@ -119,7 +119,12 @@ const EDITORS: readonly Group[] = [
     marks: '·●●···',
   },
   {
-    keyboards: '**G-COME** Raven68 HE, Raven61 HE, ABT68',
+    keyboards: '**Skyloong** GK61, GK64, GK68, GK84, GK87, SK61 and all GK6X models',
+    count: (e) => e.family === 'gk6x',
+    marks: '●·●●··',
+  },
+  {
+    keyboards: '**G-COME** Raven68 HE, Raven61 HE, ABT68; **Zuoya** and Epomaker HE30',
     count: (e) => e.family === 'raven68',
     marks: '●●●●●·',
   },
@@ -128,6 +133,16 @@ const EDITORS: readonly Group[] = [
       '**Everglide** AE64 Max, AE64 Pro; **Wuque Studio** BABAO60 HE, BABAO80 HE, ZOOM TIGA HE',
     count: (e) => e.family === 'wuque',
     marks: '●●··●·',
+  },
+  {
+    keyboards: '**Chilkey** Slice75 HE',
+    count: (e) => e.brand === 'Chilkey' && e.family === 'sparklink',
+    marks: '●●●·●·',
+  },
+  {
+    keyboards: '**Razer Huntsman V3 Pro**, Pro TKL, Pro Mini, 8KHz',
+    count: (e) => e.brand === 'Razer' && /^Huntsman V3 Pro/.test(e.model),
+    marks: '·●●·●·',
   },
   {
     keyboards: '**ENDORFY** Thock, Thock Wireless, Thock V2, Omnis, Celeris; SPC Gear GK630K',

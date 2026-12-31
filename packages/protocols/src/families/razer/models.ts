@@ -139,6 +139,8 @@ const MODELS: readonly [number, string, MatrixSet, number, number, number, Quirk
   [0x026c, 'Huntsman V2', 'ext', 0x3f, 6, 22],
   [0x02a6, 'Huntsman V3 Pro', 'ext', 0x3f, 6, 22],
   [0x02a7, 'Huntsman V3 Pro TKL White', 'ext', 0x3f, 6, 19],
+  // OPENRAZER_CUSTOM_MODEL.md routes 02D0 lighting through the 02A7 implementation.
+  [0x02d0, 'Huntsman V3 Pro TKL 8KHz', 'ext', 0x3f, 6, 19],
   [0x02e4, 'Huntsman V3 HE Magnetic Mini', 'ext', 0x3f, 6, 22],
   [0x0244, 'Tartarus Pro', 'ext', 0x1f, 1, 21],
   [0x022b, 'Tartarus V2', 'ext', 0x1f, 4, 6],

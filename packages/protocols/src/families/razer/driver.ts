@@ -42,6 +42,8 @@ export interface RazerCommand {
   size?: number;
   tid?: number;
   sendOnly?: boolean;
+  /** Wait up to 0.4 s for the answer and never send the command twice. */
+  once?: boolean;
 }
 
 export function encode(tid: number, c: RazerCommand): Uint8Array {
@@ -172,10 +174,10 @@ export class RazerSession {
   run(c: RazerCommand): Promise<Uint8Array> {
     const go = async () => {
       const req = encode(c.tid ?? this.tid, c);
-      for (let send = 0; send < 3; send++) {
+      for (let send = 0; send < (c.once ? 1 : 3); send++) {
         await this.transport.sendFeatureReport(0, req);
         if (c.sendOnly) return new Uint8Array(0);
-        for (let read = 0; read < 25; read++) {
+        for (let read = 0; read < (c.once ? 200 : 25); read++) {
           await this.sleep(this.waitMs);
           const r = await this.transport.receiveFeatureReport(0, REPORT_BYTES);
           if (r.length < REPORT_BYTES || r[6] !== c.cls || r[7] !== c.id) continue;
@@ -229,7 +231,7 @@ export class RazerDriver extends BaseKeyboardDriver {
     return `razer/${this.model.productId.toString(16)}`;
   }
 
-  private s(): RazerSession {
+  protected s(): RazerSession {
     if (!this.session) throw new ProtocolError('Not connected');
     return this.session;
   }
@@ -467,6 +469,11 @@ export class RazerDriver extends BaseKeyboardDriver {
     });
   }
 
+  /** The light whose colour a cell of the LED matrix shows: its own. */
+  protected lightAt(cell: number): number {
+    return cell;
+  }
+
   private async sendFrame(colors: PerKeyRgb): Promise<void> {
     const { rows, cols, set, quirks: q } = this.model;
     const format = q?.frame ?? set;
@@ -478,7 +485,7 @@ export class RazerDriver extends BaseKeyboardDriver {
     for (let r = 0; r < rows; r++) {
       const row = Array.from(
         { length: cols },
-        (_, c) => colors[r * cols + c] ?? { r: 0, g: 0, b: 0 },
+        (_, c) => colors[this.lightAt(r * cols + c)] ?? { r: 0, g: 0, b: 0 },
       );
       const cmd = frameRowCmd(format, r, row);
       if (q?.frame === 'ext') cmd.size = 0x47;

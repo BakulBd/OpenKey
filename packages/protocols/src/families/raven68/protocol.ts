@@ -3,9 +3,9 @@ import { LoggingTransport } from '@openkey/hid';
 import type { HidDeviceGroupInfo } from '@openkey/hid';
 import { ADAPTER_API_VERSION } from '../../registry.js';
 import type { ProbeOperation, ProtocolDefinition } from '../../registry.js';
-import { SOURCE } from './constants.js';
-import { Raven68Driver } from './driver.js';
-import { FW_PREFIX, identify, modelOf, MODELS } from './models.js';
+import { HE_SOURCE, SOURCE } from './constants.js';
+import { GComeDriver, Raven68Driver } from './driver.js';
+import { allModels, FW_PREFIX, identify, modelOf } from './models.js';
 import { Raven68Session } from './session.js';
 
 function channel(g: HidDeviceGroupInfo) {
@@ -23,7 +23,7 @@ function channel(g: HidDeviceGroupInfo) {
   );
 }
 
-const operations: ProbeOperation[] = ['55 01', '55 03', '55 07', '55 02', ''].map(
+const operations: ProbeOperation[] = ['55 01', '55 03', '55 04', '55 07', '55 02', ''].map(
   (payloadPrefix) => ({
     payloadPrefix,
     level: 'handshake',
@@ -32,7 +32,7 @@ const operations: ProbeOperation[] = ['55 01', '55 03', '55 07', '55 02', ''].ma
     op: payloadPrefix ? 'output' : 'input-read',
     evidence: Evidence.INFERRED,
     effect: ['55 01', '55 02'].includes(payloadPrefix) ? 'volatile' : 'none',
-    purpose: 'Open a session, read firmware and factory keys, then close it.',
+    purpose: 'Read firmware, HE30 identity and factory keys inside a session.',
   }),
 );
 
@@ -42,11 +42,11 @@ export const raven68Protocol: ProtocolDefinition = {
   family: 'raven68',
   name: 'G-COME Raven68 HE',
   priority: 50,
-  supportedDevices: MODELS.map((m) => m.name).join(', '),
+  supportedDevices: [...new Set(allModels.map((m) => m.name))].join(', '),
   supportedFirmware: `${FW_PREFIX} any build date`,
   requiredUsagePages: [1],
   requiredReports: ['64-byte input and output, report 0'],
-  evidence: [SOURCE],
+  evidence: [SOURCE, HE_SOURCE],
   manifest: {
     version: '1.0.0',
     status: 'community',
@@ -56,9 +56,11 @@ export const raven68Protocol: ProtocolDefinition = {
     safety: 'Bounded bank writes with full readback.',
     provenance: [
       { source: 'public-reverse-engineering', reference: SOURCE, status: Evidence.INFERRED },
+      { source: 'public-reverse-engineering', reference: HE_SOURCE, status: Evidence.INFERRED },
     ],
     limitations: [
-      'Only the Raven68 HE was tried by the source project. The Raven61 HE and ABT68 use the same maker’s driver.',
+      'Raven61 HE and ABT68 are inferred from Raven68 HE. EPOMAKER HE30 is untested.',
+      'Switch HE30 profiles on the keyboard. GT60 has no documented layout.',
       'Changing polling rate can disconnect the keyboard.',
     ],
     fixtures: [],
@@ -88,7 +90,8 @@ export const raven68Protocol: ProtocolDefinition = {
     if (!port || !model) return { ...failure, status: 'fail' };
     if (ctx.level !== 'handshake') return { ...failure, status: 'skipped' };
     try {
-      const { firmware } = await identify(new Raven68Session(await ctx.open(port)), model);
+      const session = new Raven68Session(await ctx.open(port), undefined, undefined, model);
+      const { firmware } = await identify(session, model);
       return {
         status: 'pass',
         identified: true,
@@ -105,9 +108,10 @@ export const raven68Protocol: ProtocolDefinition = {
     const port = channel(group);
     const model = modelOf(group.identity);
     if (!port || !model) throw new ProtocolError('Missing Raven68 channel.');
-    return new Raven68Driver(group.identity, model, opts.store, async () => {
+    const Driver = model.memory.profiles === 1 ? Raven68Driver : GComeDriver;
+    return new Driver(group.identity, model, opts.store, async () => {
       const io = new LoggingTransport(await group.openInterface(port), opts.log);
-      return new Raven68Session(io, opts.cmdDelayMs);
+      return new Raven68Session(io, opts.cmdDelayMs, undefined, model);
     });
   },
 };

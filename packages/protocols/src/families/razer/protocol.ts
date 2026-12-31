@@ -9,6 +9,7 @@ import type {
 } from '../../registry.js';
 import { ADAPTER_API_VERSION } from '../../registry.js';
 import { RazerDriver, RazerSession, probeCommand } from './driver.js';
+import { HuntsmanDriver, hasSwitchSettings } from './analog.js';
 import { RAZER_MODELS, RAZER_PROTOCOL_ID, REPORT_BYTES, razerModel } from './models.js';
 
 /** The control collection: a 90-byte feature report without a report ID (not the boot keyboard). */
@@ -28,8 +29,13 @@ export const razerProtocol: ProtocolDefinition = {
     verification:
       'Implemented from openrazer and OpenRGB, which their users run on these keyboards; tested against a simulator, not yet run by OpenKey on a Razer keyboard.',
     safety:
-      'Writes only lighting and verifies brightness. Joro custom frames have no reply. Active profile and battery queries are read-only.',
+      'Writes lighting and verifies brightness. Huntsman V3 Pro switch settings go only to the working copy that is lost when the keyboard is unplugged, and the depth is read back; saved profiles are never written. Joro custom frames have no reply. Active profile and battery queries are read-only.',
     provenance: [
+      {
+        source: 'public-reverse-engineering',
+        reference: 'huntsman-v3-linux and huntsman-for-mac (GPL-3.0, protocol facts only)',
+        status: Evidence.INFERRED,
+      },
       {
         source: 'public-reverse-engineering',
         reference:
@@ -46,9 +52,10 @@ export const razerProtocol: ProtocolDefinition = {
     license: 'MIT',
     limitations: [
       'Fixed green starlight on 0214, 0217 and 0237 is unavailable because the standard effect ID is undocumented in the fact sheet.',
-      'Lighting only: Razer key maps, macros and on-board profiles are not public.',
+      'Razer key maps, macros and on-board profiles are not public.',
+      'Actuation, Rapid Trigger and Snap Tap only on the Huntsman V3 Pro models; Rapid Trigger and Snap Tap cannot be read back.',
       'The effect cannot be read back from the keyboard; OpenKey shows what it last set (brightness is read).',
-      'Per-key colours are set on the LED matrix grid (row · column), not on key labels, and last until another effect is chosen.',
+      'Per-key colours are set on the LED matrix grid (row · column), not on key labels (the Huntsman V3 Pro models have named keys), and last until another effect is chosen.',
       'Synapse may overwrite OpenKey’s lighting while it runs; quit it first.',
       'Bluetooth links have no settings channel.',
     ],
@@ -58,7 +65,7 @@ export const razerProtocol: ProtocolDefinition = {
   name: 'Razer Chroma keyboards (BlackWidow, Huntsman, Ornata, Cynosa, DeathStalker …)',
   family: RAZER_PROTOCOL_ID,
   priority: 50,
-  supportedDevices: `${RAZER_MODELS.length} Razer keyboards and keypads (VID 1532), from OpenRGB’s table`,
+  supportedDevices: `${RAZER_MODELS.length} Razer keyboards and keypads (VID 1532)`,
   supportedFirmware: 'Razer Chroma keyboard firmware',
   requiredUsagePages: [],
   requiredReports: ['feature id 0 90B'],
@@ -162,7 +169,11 @@ export const razerProtocol: ProtocolDefinition = {
     const model = razerModel(group.identity.vendorId, group.identity.productId);
     const ch = control(group);
     if (!model || !ch) throw new Error('Not a listed Razer keyboard');
-    return new RazerDriver(group, ch, model, {
+    const Driver =
+      hasSwitchSettings(model.productId) && group.transportHint === 'usb'
+        ? HuntsmanDriver
+        : RazerDriver;
+    return new Driver(group, ch, model, {
       store: opts.store,
       open: async (i) => new LoggingTransport(await group.openInterface(i), opts.log),
       ...(opts.sleep ? { sleep: opts.sleep } : {}),

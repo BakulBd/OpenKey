@@ -19,6 +19,8 @@ export interface MacroLimits {
   maxDelayMs: number;
   /** Wait the keyboard keeps after a key the macro gives none for. */
   gapMs?: number;
+  /** Slots with a macro the driver cannot read. They stay as they are and take no new macro. */
+  unreadableSlots?: readonly number[];
 }
 
 /**
@@ -54,7 +56,7 @@ export function macroToText(m: Macro): string {
 /** Ensures every key/mouse down has a matching up and delays are within limits. */
 export function validateMacro(m: Macro, limits: MacroLimits): string[] {
   const problems: string[] = [];
-  if (m.index < 0 || m.index >= limits.slots)
+  if (!Number.isInteger(m.index) || m.index < 0 || m.index >= limits.slots)
     problems.push(`slot ${m.index} outside 0..${limits.slots - 1}`);
   const held = new Map<string, number>();
   const unmatched = new Set<string>();

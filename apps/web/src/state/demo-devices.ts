@@ -144,6 +144,19 @@ const DEMOS: Record<
   'corsair-k100': (p) => ({ group: new p.corsair.CorsairBragiSimulator().device.group() }),
   'asus-azoth': (p) => ({ group: new p.asusRog.AsusRogSimulator().device.group() }),
   'aula-win60-se': (p) => ({ group: new p.photonLink.PhotonLinkSimulator().device.group() }),
+  'chilkey-slice75': (p) => ({ group: new p.sparkLink.Slice75Simulator().device.group() }),
+  'razer-huntsman-v3': (p) => ({
+    group: new p.razer.RazerSimulator({
+      vendorId: 0x1532,
+      productId: 0x02a6,
+      productName: 'Razer Huntsman V3 Pro',
+    }).device.group(),
+  }),
+  'skyloong-gk61': (p) => ({ group: new p.gk6x.Gk6xSimulator().device.group() }),
+  'skyloong-gk64': (p) => ({ group: new p.gk6x.Gk6xSimulator(p.gk6x.GK64).device.group() }),
+  'zuoya-he30': (p) => ({
+    group: new p.raven68.Raven68Simulator(p.raven68.HE30_MODELS[0]).device.group(),
+  }),
   'mchose-jet75': (p) => ({
     group: new p.mchose.MchoseSimulator(
       p.mchose.glwBoards.find((b) => b.productId === 0x2118),

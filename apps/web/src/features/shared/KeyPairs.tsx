@@ -77,6 +77,9 @@ export function KeyPairs({
   const name = (usage: number) => usageName(0x07, usage);
   const blocked = gate(feature).decision.kind === 'blocked';
 
+  // Pairs the keyboard cannot report are only what OpenKey sent: showing them is not a check.
+  const remembered = device.caps.socd.read === 'mirror';
+
   const write = async (a: number, b: number, next: PairMode | 'off') => {
     const r = await apply(
       feature,
@@ -84,7 +87,7 @@ export function KeyPairs({
         label: t(next === 'off' ? 'act.socd.remove' : 'act.socd.apply'),
         acknowledged: true,
         apply: () => host.setSocdPair!(a, b, next),
-        ...(host.getSocdPairs
+        ...(host.getSocdPairs && !remembered
           ? {
               readbackFromDevice: async () => {
                 const now = await host.getSocdPairs!();
@@ -98,7 +101,10 @@ export function KeyPairs({
       undefined,
       { a, b, mode: next },
     );
-    if (r && (r.outcome === 'VERIFIED' || r.outcome === 'SENT_UNVERIFIED')) onChanged?.();
+    if (r && (r.outcome === 'VERIFIED' || r.outcome === 'SENT_UNVERIFIED')) {
+      if (remembered) setPairs((await host.getSocdPairs?.()) ?? null);
+      onChanged?.();
+    }
   };
 
   return (

@@ -23,7 +23,7 @@ import type {
 } from '@openkey/core';
 import type { DrunkDeerActuation } from '../drunkdeer/driver.js';
 import { tripleOf } from '../drunkdeer/keys.js';
-import { lighting, POSITIONS, rates, SOURCE } from './constants.js';
+import { POSITIONS } from './constants.js';
 import { layers, priorities, RavenKeys, valid } from './keys.js';
 import type { Priority } from './keys.js';
 import { limits, pack, unpack } from './macros.js';
@@ -33,16 +33,25 @@ import type { Raven68Session } from './session.js';
 
 const names = 'raven68/macro-names';
 
-export class Raven68Driver extends BaseKeyboardDriver {
+function distanceSteps(record: Uint8Array, offset: number) {
+  return 1 + record[offset]! + (record[offset + 1]! & 1) * 256;
+}
+
+export class GComeDriver extends BaseKeyboardDriver {
   readonly protocolId = 'raven68';
   readonly transport = 'usb';
-  readonly dynamicKeyMm = 4;
+  get dynamicKeyMm() {
+    return this.travelMm.full;
+  }
   readonly continuousRt = true;
-  readonly socdPairs = true;
-  readonly socdModes = ['last-input', 'key-a', 'key-b'] as const;
-  readonly travelMm = { full: 4, min: 0.1, max: 2.86, step: 0.02, rtMax: 2 };
+  get travelMm() {
+    return this.model.memory.travel;
+  }
+  private get he() {
+    return this.model.memory.profiles > 1;
+  }
   private session?: Raven68Session;
-  private board?: Awaited<ReturnType<typeof identify>>;
+  protected board?: Awaited<ReturnType<typeof identify>>;
 
   constructor(
     private readonly identity: DeviceIdentity,
@@ -53,7 +62,7 @@ export class Raven68Driver extends BaseKeyboardDriver {
     super();
   }
 
-  private get s() {
+  protected get s() {
     if (!this.session) throw new ProtocolError('Raven68 is disconnected.');
     return this.session;
   }
@@ -71,6 +80,8 @@ export class Raven68Driver extends BaseKeyboardDriver {
 
   async disconnect() {
     const s = this.session;
+    this.loaded.clear();
+    this.unreadableSlots = [];
     delete this.session;
     await s?.io.close();
   }
@@ -80,6 +91,10 @@ export class Raven68Driver extends BaseKeyboardDriver {
     return this.board.layout;
   }
 
+  async getActiveProfile() {
+    return (await this.s.active()).profile;
+  }
+
   async getDeviceInfo(): Promise<DeviceInfo> {
     return {
       profileId: this.model.id,
@@ -87,7 +102,18 @@ export class Raven68Driver extends BaseKeyboardDriver {
       identity: this.identity,
       transport: this.transport,
       protocol: { id: this.protocolId, name: 'G-COME Raven driver' },
-      fields: [],
+      fields:
+        this.he && this.session
+          ? [
+              {
+                key: 'profile',
+                label: 'Active profile',
+                value: 1 + (await this.getActiveProfile()),
+                confidence: Evidence.OBSERVED,
+                source: 'Keyboard identity',
+              },
+            ]
+          : [],
       firmware: {
         version: this.board?.firmware ?? null,
         confidence: Evidence.OBSERVED,
@@ -105,7 +131,7 @@ export class Raven68Driver extends BaseKeyboardDriver {
     const write = (note: string) =>
       configurable('device', true, Evidence.INFERRED, {
         safety: SafetyLevel.SAFE_PERSISTENT,
-        source: SOURCE,
+        source: this.model.source,
         note,
       });
     c.keymap = write('Every change is read back.');
@@ -114,11 +140,26 @@ export class Raven68Driver extends BaseKeyboardDriver {
     c.actuation = write('0.10 to 2.86 mm.');
     c.rapidTrigger = write('0.02 to 2 mm.');
     c.dks = write('Four depths.');
-    c.socd = write('Last input or a preferred key.');
-    c.advancedKeys = write('Tap or hold, toggle and key pairs.');
+    if (!this.he) c.socd = write('Last input or a preferred key.');
+    c.advancedKeys = write(
+      this.he ? 'Tap or hold and toggle.' : 'Tap or hold, toggle and key pairs.',
+    );
     c.rgb = write('Effect, brightness and speed.');
     c.perKeyRgb = write('Select Per-key to display colours.');
     c.pollingRate = write('The keyboard may disconnect after a rate change.');
+    if (this.he) {
+      c.profiles = feature(FeatureStatus.READ_ONLY, {
+        read: 'device',
+        confidence: Evidence.INFERRED,
+        source: this.model.source,
+        value: 'Three profiles. Switch with Fn + Q, W or E.',
+      });
+      c.macros = write('32 macros. Play once or repeat.');
+      c.actuation = write('0.02 to 2.86 mm.');
+      c.rapidTrigger = write('Editor range 0.02 to 2.86 mm. RT distances have not been measured.');
+      c.dks = write('Two depths. Vendor scale, physical distances unconfirmed.');
+      c.rgb = write('Effect, colour, brightness and speed.');
+    }
     return c;
   }
 
@@ -135,85 +176,101 @@ export class Raven68Driver extends BaseKeyboardDriver {
       'tap-hold',
       'key-toggle',
     ];
-    if (layer === 'base' || layer === 'fn') kinds.push('default');
+    if (this.he) kinds.push('special', 'macro');
+    if (layer === 'base' || (!this.he && layer === 'fn')) kinds.push('default');
     return kinds;
   }
-  private keys() {
-    return new RavenKeys(this.s, this.board!.base, this.board!.usages);
+  override getSpecialActions() {
+    return this.he ? [253, 252, 251].map((code, i) => ({ code, label: 'Profile ' + (i + 1) })) : [];
   }
-  override getKeymap(layer: LayerId = 'base') {
-    return this.keys().get(layer);
+  protected keys(s: Awaited<ReturnType<Raven68Session['active']>>) {
+    return new RavenKeys(s, this.board!.base, this.board!.usages);
   }
-  override setKeymap(state: KeymapState) {
-    return this.keys().set(state);
+
+  private readonly loaded = new Map<string, number>();
+
+  private remember<T>(part: string, profile: number, value: T): T {
+    if (this.he) this.loaded.set(part, profile);
+    return value;
+  }
+
+  private checkProfile(part: string, profile: number) {
+    const previous = this.loaded.get(part);
+    if (previous !== undefined && previous !== profile)
+      throw new ProtocolError('Profile changed. Read the keyboard again.');
+  }
+
+  override async getKeymap(layer: LayerId = 'base') {
+    const s = await this.s.active();
+    return this.remember(layer, s.profile, await this.keys(s).get(layer));
+  }
+  override async setKeymap(state: KeymapState) {
+    const s = await this.s.active();
+    this.checkProfile(state.layer, s.profile);
+    return this.keys(s).set(state);
+  }
+  override async setFnLayer(state: KeymapState) {
+    return this.he && state.layer === 'fn' ? this.setKeymap(state) : super.setFnLayer(state);
   }
 
   override async getFnLayers() {
-    return Promise.all(layers.slice(1).map((layer) => this.getKeymap(layer)));
+    const s = await this.s.active();
+    const states = await Promise.all(layers.slice(1).map((layer) => this.keys(s).get(layer)));
+    return states.map((state) => this.remember(state.layer, s.profile, state));
   }
   override async setFnLayers(states: KeymapState[]) {
+    const s = await this.s.active();
+    for (const state of states) this.checkProfile(state.layer, s.profile);
     for (const state of states) {
       if (layers.indexOf(state.layer) < 1) throw new ProtocolError('Expected an Fn layer.');
-      await this.setKeymap(state);
+      await this.keys(s).set(state);
     }
   }
 
-  async setSocdPair(a: number, b: number, mode: Priority | 'off' | 'deeper') {
-    const slot = (u: number) => this.getLayout().keys.find((k) => k.usage === u)?.slot;
-    const x = slot(a);
-    const y = slot(b);
-    if (
-      !a ||
-      !b ||
-      x === undefined ||
-      y === undefined ||
-      x === y ||
-      !(mode === 'off' || mode === 'deeper' || Object.hasOwn(priorities, mode))
-    )
-      throw new ProtocolError('Invalid Raven68 pair.');
-    await this.keys().set({ layer: 'base', slots: {}, provenance: 'device' }, { a: x, b: y, mode });
+  override getMacroPlayModes() {
+    return this.he ? (['once', 'repeat'] as const) : super.getMacroPlayModes();
   }
-
-  async getSocdPairs() {
-    const table = await this.s.read('keys');
-    const travel = await this.s.read('travel');
-    const keys = this.getLayout().keys;
-    return keys.flatMap(({ slot, usage }) => {
-      const [type, , other] = tripleOf(table, slot);
-      const partner = this.board!.usages.get(other);
-      if (type !== 0x94 || other <= slot || !usage || !partner) return [];
-      const [peer, , back] = tripleOf(table, other);
-      if (peer !== type || back !== slot) return [];
-      const mode = this.socdModes.find((m) =>
-        priorities[m].every((v, i) => v === travel[(i ? other : slot) * 8 + 1]! >> 4),
-      );
-      return mode ? [{ a: usage, b: partner, mode }] : [];
-    });
+  private labels(profile: number) {
+    return this.he ? [names, this.model.id, profile].join('/') : names;
   }
+  private unreadableSlots: number[] = [];
 
   override getMacroLimits() {
-    return limits;
+    return {
+      ...limits,
+      slots: this.model.memory.macros,
+      ...(this.he ? { unreadableSlots: [...this.unreadableSlots] } : {}),
+    };
   }
   override async getMacros() {
-    const labels = await this.store.get<Record<number, string>>(names);
-    return unpack(await this.s.read('macros')).macros.map((m) =>
-      labels?.[m.index] ? { ...m, name: labels[m.index]! } : m,
-    );
+    const s = await this.s.active();
+    const labels = await this.store.get<Record<number, string>>(this.labels(s.profile));
+    const { macros: readable, unreadable } = unpack(await s.read('macros'), s.memory.macros);
+    this.unreadableSlots = [...unreadable.keys()];
+    const macros = readable.map((m) => (labels?.[m.index] ? { ...m, name: labels[m.index]! } : m));
+    return this.remember('macros', s.profile, macros);
   }
   override async setMacros(list: Macro[]) {
-    const old = await this.s.read('macros');
-    if (!unpack(old).complete) throw new ProtocolError('Unrecognised Raven68 macro storage.');
-    await this.s.commit('macros', old, pack(list, old));
-    await this.store.set(names, Object.fromEntries(list.map((m) => [m.index, m.name ?? ''])));
+    const s = await this.s.active();
+    this.checkProfile('macros', s.profile);
+    const old = await s.read('macros');
+    await s.commit('macros', old, pack(list, old, s.memory.macros));
+    await this.store.set(
+      this.labels(s.profile),
+      Object.fromEntries(list.map((m) => [m.index, m.name ?? ''])),
+    );
   }
 
   override getSettingsSchema() {
+    const { rates } = this.model.memory;
     return { pollingRateHz: rates.map((value) => ({ value, label: value + ' Hz' })) };
   }
   override async getPollingRate() {
-    const rate = rates[(await this.s.read('settings'))[4]! - 1];
+    const s = await this.s.active();
+    const byte = (await s.read('settings'))[4]!;
+    const rate = s.memory.rates[(this.he ? byte & 15 : byte) - s.memory.rateBase];
     if (!rate) throw new ProtocolError('Unknown polling rate.');
-    return rate;
+    return this.remember('rate', s.profile, rate);
   }
   override async getSystemSettings() {
     return { pollingRateHz: await this.getPollingRate() };
@@ -224,53 +281,73 @@ export class Raven68Driver extends BaseKeyboardDriver {
     await this.setPollingRate(v.pollingRateHz);
   }
   override async setPollingRate(hz: number) {
+    const { rates, rateBase } = this.model.memory;
     if (!rates.includes(hz)) throw new ProtocolError('Invalid polling rate.');
-    const old = await this.s.read('settings');
+    const s = await this.s.active();
+    this.checkProfile('rate', s.profile);
+    const old = await s.read('settings');
     const next = old.slice();
-    next[4] = rates.indexOf(hz) + 1;
-    await this.s.commit('settings', old, next);
+    next[4] = (this.he ? old[4]! & 240 : 0) | (rates.indexOf(hz) + rateBase);
+    await s.commit('settings', old, next);
   }
 
   override getRgbEffects() {
-    return lighting();
+    return this.model.memory.effects();
   }
   override async getRgbConfig(): Promise<RgbConfig> {
-    const b = await this.s.read('settings');
-    return {
+    const s = await this.s.active();
+    const b = await s.read('settings');
+    return this.remember<RgbConfig>('rgb', s.profile, {
       effect: b[8]!,
       brightness: Math.min(100, b[9]!),
       speed: Math.max(0, 4 - b[10]!),
       direction: 'right',
-      colorful: false,
-      color: { r: 0, g: 0, b: 0 },
-    };
+      colorful: this.he && b[12] === 1,
+      color: this.he ? { r: b[14]!, g: b[15]!, b: b[16]! } : { r: 0, g: 0, b: 0 },
+    });
   }
   override async setRgbConfig(v: RgbConfig) {
-    const use = lighting().effects.find((e) => e.id === v.effect)?.controls;
+    const use = this.getRgbEffects().effects.find((e) => e.id === v.effect)?.controls;
     if (
       !use ||
       (use.brightness && !valid(v.brightness, 0, 100)) ||
       (use.speed && !valid(v.speed, 0, 4))
     )
       throw new ProtocolError('Invalid Raven68 lighting.');
-    const old = await this.s.read('settings');
+    const s = await this.s.active();
+    this.checkProfile('rgb', s.profile);
+    const old = await s.read('settings');
     const next = old.slice();
     next[8] = v.effect;
     if (use.brightness) next[9] = v.brightness;
     if (use.speed) next[10] = 4 - v.speed;
-    await this.s.commit('settings', old, next);
+    if (use.color) {
+      const rgb = [v.color.r, v.color.g, v.color.b];
+      if (!rgb.every((v) => valid(v, 0, 255)) || typeof v.colorful !== 'boolean')
+        throw new ProtocolError('Invalid lighting colour.');
+      next[12] = Number(v.colorful);
+      next.set(rgb, 14);
+    }
+    await s.commit('settings', old, next);
   }
   override async getPerKeyRgb(): Promise<PerKeyRgb> {
-    const bytes = await this.s.read('colors');
-    return Object.fromEntries(
-      this.getLayout().keys.map(({ slot }) => {
-        const [r, g, b] = tripleOf(bytes, slot);
-        return [slot, { r, g, b }];
-      }),
+    const s = await this.s.active();
+    const bytes = await s.read('colors');
+    return this.remember(
+      'colors',
+      s.profile,
+      Object.fromEntries(
+        this.getLayout().keys.map(({ slot }) => {
+          const [r, g, b] = tripleOf(bytes, slot);
+          return [slot, { r, g, b }];
+        }),
+      ),
     );
   }
   override async setPerKeyRgb(colors: PerKeyRgb) {
-    const old = await this.s.read('colors');
+    const s = await this.s.active();
+    this.checkProfile('colors', s.profile);
+    const old = await s.read('colors');
     const next = old.slice();
     for (const [id, c] of Object.entries(colors)) {
       const rgb = [c.r, c.g, c.b];
@@ -278,34 +355,60 @@ export class Raven68Driver extends BaseKeyboardDriver {
         throw new ProtocolError('Invalid key colour.');
       next.set(rgb, Number(id) * 3);
     }
-    await this.s.commit('colors', old, next);
+    await s.commit('colors', old, next);
+  }
+
+  /** Positions in a stored key pair: the pair needs their Rapid Trigger mode and priority. */
+  private async paired(s: Awaited<ReturnType<Raven68Session['active']>>) {
+    const slots = new Set<number>();
+    if (!this.he) return slots;
+    for (let n = 0; n < layers.length; n++) {
+      const table = await s.read('keys', n);
+      for (let slot = 0; slot < POSITIONS; slot++)
+        if ([0x93, 0x94].includes(table[slot * 3]!)) slots.add(slot).add(table[slot * 3 + 2]!);
+    }
+    return slots;
   }
 
   async getActuations(): Promise<(DrunkDeerActuation & { locked?: true })[]> {
-    const b = await this.s.read('travel');
+    const s = await this.s.active();
+    const b = await s.read('travel');
+    const paired = await this.paired(s);
     const scale = travelScale(this.travelMm);
+    this.loaded.set('travel', s.profile);
     return Array.from({ length: POSITIONS }, (_, slot) => {
       const r = b.subarray(slot * 8);
       const mode = r[1]! & 15;
-      const value = (i: number) => scale.fromStep(1 + r[i]! + (r[i + 1]! & 1) * 256);
+      const unknown = this.he && mode > 2;
+      const value = (i: number) => scale.fromStep(distanceSteps(r, i));
       return {
         actuationPoint: value(2),
         continuous: mode === 2,
-        rtDown: mode ? value(4) : 0,
-        rtUp: mode ? value(6) : 0,
-        ...(this.board!.usages.has(slot) ? {} : { locked: true as const }),
+        rtDown: mode && !unknown ? value(4) : 0,
+        rtUp: mode && !unknown ? value(6) : 0,
+        ...(unknown || paired.has(slot) || !this.board!.usages.has(slot)
+          ? { locked: true as const }
+          : {}),
       };
     });
   }
 
   async setActuations(changes: Record<number, DrunkDeerActuation>) {
-    const old = await this.s.read('travel');
+    const s = await this.s.active();
+    this.checkProfile('travel', s.profile);
+    const old = await s.read('travel');
     const next = old.slice();
+    const paired = await this.paired(s);
     const scale = travelScale(this.travelMm);
     for (const [id, v] of Object.entries(changes)) {
       if (!this.board!.usages.has(Number(id))) throw new ProtocolError('Unknown switch.');
       const r = next.subarray(Number(id) * 8);
+      const mode = r[1]! & 15;
+      if (this.he && mode > 2) throw new ProtocolError('Unknown travel mode.');
+      if (paired.has(Number(id))) throw new ProtocolError('This key belongs to a key pair.');
       const put = (i: number, value: number) => {
+        // The editor scale can round or saturate stored nine-bit distances.
+        if (this.he && (i === 2 || mode) && value === scale.fromStep(distanceSteps(r, i))) return;
         const steps = scale.toStep(value);
         if (
           !valid(value, 1, 255) ||
@@ -323,6 +426,47 @@ export class Raven68Driver extends BaseKeyboardDriver {
         put(6, v.rtUp || v.rtDown);
       }
     }
-    await this.s.commit('travel', old, next);
+    await s.commit('travel', old, next);
+  }
+}
+
+export class Raven68Driver extends GComeDriver {
+  readonly socdPairs = true;
+  readonly socdModes = ['last-input', 'key-a', 'key-b'] as const;
+
+  async setSocdPair(a: number, b: number, mode: Priority | 'off' | 'deeper') {
+    const slot = (u: number) => this.getLayout().keys.find((k) => k.usage === u)?.slot;
+    const x = slot(a);
+    const y = slot(b);
+    if (
+      !a ||
+      !b ||
+      x === undefined ||
+      y === undefined ||
+      x === y ||
+      !(mode === 'off' || mode === 'deeper' || Object.hasOwn(priorities, mode))
+    )
+      throw new ProtocolError('Invalid Raven68 pair.');
+    await this.keys(await this.s.active()).set(
+      { layer: 'base', slots: {}, provenance: 'device' },
+      { a: x, b: y, mode },
+    );
+  }
+
+  async getSocdPairs() {
+    const table = await this.s.read('keys');
+    const travel = await this.s.read('travel');
+    const keys = this.getLayout().keys;
+    return keys.flatMap(({ slot, usage }) => {
+      const [type, , other] = tripleOf(table, slot);
+      const partner = this.board!.usages.get(other);
+      if (type !== 0x94 || other <= slot || !usage || !partner) return [];
+      const [peer, , back] = tripleOf(table, other);
+      if (peer !== type || back !== slot) return [];
+      const mode = this.socdModes.find((m) =>
+        priorities[m].every((v, i) => v === travel[(i ? other : slot) * 8 + 1]! >> 4),
+      );
+      return mode ? [{ a: usage, b: partner, mode }] : [];
+    });
   }
 }

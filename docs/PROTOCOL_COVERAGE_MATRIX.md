@@ -91,7 +91,7 @@ Live static analysis of `https://drive2.rkgaming.com` (`assets/index-Cq0ERv1u.js
 ### P1 — Major Gaming & Additional Firmware Ecosystems
 
 - **Corsair (`ckb-next`)** → `corsair-cue`, `corsair-bragi` & `corsair-k55-xt` (43 models): **Implemented**.
-- **Razer (`OpenRazer`)** → `razer-chroma` (67 models): **Implemented**.
+- **Razer (`OpenRazer`)** → `razer-chroma` (68 models): **Implemented**.
 - **Logitech (`Solaar` + `g810-led`)** → `logitech-hidpp` (G915/G815/Lightspeed) + `logitech-gled` (12 wired G-series): **Implemented**.
 - **ROCCAT (`Eruption`)** → `roccat-vulcan` (14 models): **Implemented**.
 - **Redragon / EVision (`OpenPeripherals` / `k582-control`)** → `evision`: **Implemented**.

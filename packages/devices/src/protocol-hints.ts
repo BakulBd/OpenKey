@@ -350,7 +350,7 @@ const RULES: readonly HintRule[] = [
   },
   {
     id: 'raven68',
-    title: 'G-COME Raven68 HE, Raven61 HE and ABT68 (magnetic switches)',
+    title: 'G-COME Raven68 HE, Raven61 HE, ABT68 and the HE30 keyboards (magnetic switches)',
     channel: {
       usagePage: 0x0001,
       usage: 0x0000,
@@ -362,12 +362,18 @@ const RULES: readonly HintRule[] = [
       { vendorId: 0x19f5, productId: 0xfe20, name: 'G-COME Raven68 HE' },
       { vendorId: 0x19f5, productId: 0xfed0, name: 'G-COME Raven61 HE' },
       { vendorId: 0x19f5, productId: 0xfeb1, name: 'ABT68' },
+      { vendorId: 0x19f5, productId: 0xfd50, name: 'Zuoya HE30' },
+      { vendorId: 0x19f5, productId: 0xfb27, name: 'Epomaker HE30' },
+      { vendorId: 0x19f5, productId: 0xfb4c, name: 'Epomaker HE30' },
     ],
     facts: [
       '64-byte reports without a report ID: 55, command, 0, checksum, size, offset, 0, data; the answer starts with AA',
-      'one profile with four layers; HE30 keyboards on the same USB vendor number keep three profiles elsewhere in memory and are refused',
+      'one profile with four layers; the HE30 keyboards keep three profiles at other addresses',
     ],
-    sources: ['italobeckman/openraven (MIT; facts only)'],
+    sources: [
+      'italobeckman/openraven (MIT; facts only)',
+      'OpenHelity HE30 protocol notes (MIT; facts only)',
+    ],
   },
   {
     id: 'topre',
@@ -417,6 +423,24 @@ const RULES: readonly HintRule[] = [
       'OpenMouse keyboard-protocol, Wuque notes (AGPL-3.0; facts only)',
       'Fried-toofuu/AEcontrol (MIT; facts only)',
     ],
+  },
+  {
+    id: 'gk6x',
+    title: 'GK6X keyboards (GK61, GK64, GK84, SK61 …)',
+    channel: {
+      usagePage: 0xff00,
+      usage: 0x0001,
+      output: { reportId: 0, size: 64 },
+      input: { reportId: 0, size: 64 },
+    },
+    vendorIds: [0x1ea7],
+    models: [{ vendorId: 0x1ea7, productId: 0x0907, name: 'GK6X keyboard' }],
+    facts: [
+      'output 64 B, report 0: [command, layer, section, …], CRC-16 (0x1021) at bytes 6–7, data from byte 8; each packet is answered with the same command',
+      '01 09 key table size, 01 01 firmware, 01 08 model number; 21 clears a section, 22 keys, 31 Fn keys, 25 macros, 27 lighting, 0B 01 makes the keyboard use them',
+      'four bytes for each key, FF FF FF FF for what the firmware does; nothing can be read back',
+    ],
+    sources: ['GK6X command-line tool (MIT)'],
   },
   {
     id: 'photonlink',

@@ -120,7 +120,7 @@ export function ChangeBar({
                 ? t('config.failedMore')
                 : status === 'mismatch'
                   ? t('config.mismatchMore')
-                  : verifies
+                  : verifies && status !== 'saved-unverified'
                     ? t('config.willVerify')
                     : t('config.noVerify')}
           </div>

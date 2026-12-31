@@ -142,6 +142,8 @@ const keyboard = {
 };
 const caps = {
   macros: {},
+  actuation: { read: 'device' },
+  rapidTrigger: { read: 'device' },
   fnLayer: { read: 'device' },
   factoryDefaults: {},
   encoder: { status: 'UNKNOWN' },
@@ -166,6 +168,7 @@ interface ElementProps {
   status?: string;
   count?: number;
   applyLabel?: string;
+  verifies?: boolean;
   onClick(): void;
   onChange(e: { target: { value: string } }): void;
   onFile(file: { text(): Promise<string> }): void;
@@ -398,6 +401,41 @@ it('sends only unlocked physical SparkLink slots after importing different trave
     expect(render().bar.count).toBe(0);
   } finally {
     layout.keys = original;
+  }
+});
+
+it('does not call a Rapid Trigger setting checked when the keyboard cannot report it', async () => {
+  caps.rapidTrigger.read = 'mirror';
+  try {
+    const live = [{ ...point }];
+    const getActuations = vi.fn(async () => live.slice());
+    const render = await mount(actuationPath, {
+      protocolId: 'razer-chroma',
+      travelMm: { full: 4, min: 0.1, max: 4, step: 0.1, rtMax: 1 },
+      getActuations,
+      setActuations: async (changes: Record<number, typeof point>) => {
+        Object.assign(live, changes);
+      },
+    });
+    const edit = (own: number | string, value: string) =>
+      render().control(own).onChange({ target: { value } });
+    render().button('act.all').onClick();
+    // The depth can be read back, so that change is checked.
+    edit(16, '20');
+    expect(render().bar).toMatchObject({ status: 'modified', verifies: true });
+    render().bar.onApply();
+    await settle();
+    expect(render().bar.status).toBe('verified');
+    expect(getActuations).toHaveBeenCalledTimes(2);
+    render().button('act.preset.balanced').onClick();
+    expect(render().bar).toMatchObject({ status: 'modified', verifies: false });
+    render().bar.onApply();
+    await settle();
+    expect(render().bar).toMatchObject({ status: 'saved-unverified', count: 0 });
+    expect(live[0]!.rtDown).toBeGreaterThan(0);
+    expect(getActuations).toHaveBeenCalledTimes(2);
+  } finally {
+    caps.rapidTrigger.read = 'device';
   }
 });
 

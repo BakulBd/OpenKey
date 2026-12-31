@@ -40,7 +40,6 @@ import {
   SPARKLINK_POLLING_RATES,
   SPARKLINK_PROFILE_QUERY,
   SPARKLINK_PROTOCOL_ID,
-  SPARKLINK_SPEED_MAX,
 } from './constants.js';
 import type { SparkLinkModel } from './constants.js';
 import {
@@ -107,7 +106,7 @@ export class SparkLinkSession {
     timeoutMs = this.timeoutMs,
   ): Promise<SparkLinkReply> {
     const run = async (): Promise<SparkLinkReply> => {
-      const pkt = buildSparkLinkPacket(cmd, payload);
+      const pkt = this.packet(cmd, payload);
       this.transport.drainInput();
       await this.transport.sendOutputReport(0, pkt);
       const deadline = Date.now() + timeoutMs;
@@ -115,14 +114,7 @@ export class SparkLinkSession {
         const raw = await this.transport.readInputReport(Math.max(1, deadline - Date.now()));
         if (!raw) throw new TimeoutError(`SparkLink keyboard did not answer command ${cmd}.`);
         const reply = parseSparkLinkReply(raw);
-        if (reply && reply.cmd === cmd) {
-          if (reply.errCode !== 0) {
-            throw new ProtocolError(
-              `SparkLink keyboard rejected command ${cmd} (error code ${reply.errCode}).`,
-            );
-          }
-          return reply;
-        }
+        if (reply && reply.cmd === cmd && this.answers(cmd, payload, reply)) return reply;
         if (Date.now() >= deadline) {
           throw new TimeoutError(`SparkLink keyboard did not answer command ${cmd}.`);
         }
@@ -133,6 +125,18 @@ export class SparkLinkSession {
     return p;
   }
 
+  protected packet(cmd: number, payload: ArrayLike<number>): Uint8Array {
+    return buildSparkLinkPacket(cmd, payload);
+  }
+
+  /** Whether a reply with the right command belongs to this request; throws when it is a refusal. */
+  protected answers(cmd: number, _payload: ArrayLike<number>, reply: SparkLinkReply): boolean {
+    if (reply.errCode === 0) return true;
+    throw new ProtocolError(
+      `SparkLink keyboard rejected command ${cmd} (error code ${reply.errCode}).`,
+    );
+  }
+
   order(order: number, arg = 0xff, timeoutMs = this.timeoutMs): Promise<Uint8Array> {
     return this.request(Kb2Cmd.CMD, [order, arg & 0xff, 0xff, 0xff], timeoutMs).then((r) =>
       r.data.subarray(2),
@@ -140,7 +144,7 @@ export class SparkLinkSession {
   }
 }
 
-interface KeyBatchItem {
+export interface KeyBatchItem {
   keyId: number;
   field: number;
   value: number;
@@ -162,10 +166,12 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
   maxTravelMm = 3.5;
   precisionMm = 0.01;
   private keyIds: number[] = [];
-  private readonly layout: KeyboardLayout;
+  protected layout: KeyboardLayout;
+  /** Highest brightness and speed. */
+  protected readonly topLevel: number = SPARKLINK_BRIGHTNESS_MAX;
 
   constructor(
-    private readonly group: HidDeviceGroup,
+    protected readonly group: HidDeviceGroup,
     private readonly iface: HidInterfaceInfo,
     readonly model: SparkLinkModel | undefined,
     private readonly open: (i: HidInterfaceInfo) => Promise<HidTransport>,
@@ -197,13 +203,17 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
     this.keyIds = this.layout.keys.filter((k) => k.slot > 0).map((k) => k.slot);
   }
 
-  private s(): SparkLinkSession {
+  protected s(): SparkLinkSession {
     if (!this.session) throw new ProtocolError('Not connected');
     return this.session;
   }
 
+  protected createSession(transport: HidTransport): SparkLinkSession {
+    return new SparkLinkSession(transport, 1200);
+  }
+
   async connect(): Promise<void> {
-    this.session = new SparkLinkSession(await this.open(this.iface), 1200);
+    this.session = this.createSession(await this.open(this.iface));
     const syncReply = await this.session.request(Kb2Cmd.SYNC, [1, 2, 3, 4, 0xff, 0xff]);
     this.syncInfo = decodeSparkLinkSync(syncReply.data);
     if (this.syncInfo.runMode === 255) {
@@ -224,14 +234,20 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
       if (minMm > 0 && minMm < 4) this.minTravelMm = minMm;
       if (maxMm >= 1 && maxMm <= 4.5) this.maxTravelMm = maxMm;
     }
-    // Probe default key matrix (6 rows × 21 cols, 2 rows per request) to discover exact key IDs.
+    await this.readMatrix();
+  }
+
+  /** Probe default key matrix (6 rows × 21 cols, 2 rows per request) to discover exact key IDs. */
+  protected async readMatrix(): Promise<void> {
     const discovered = new Set<number>();
     for (const [r0, r1] of [
       [0, 1],
       [2, 3],
       [4, 5],
     ] as const) {
-      const rep = await this.session.request(Kb2Cmd.DEFKEY, [0, r0, r1], 400).catch(() => null);
+      const rep = await this.s()
+        .request(Kb2Cmd.DEFKEY, [0, r0, r1], 400)
+        .catch(() => null);
       if (rep && rep.data.length >= 23) {
         for (let i = 2; i < rep.data.length; i++) {
           const id = rep.data[i]!;
@@ -337,7 +353,7 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
 
   // ---- Low-level KB2_CMD_KEY batch helper (14 entries per 64-byte packet) ----
 
-  private async transferKeyFields(
+  protected async transferKeyFields(
     rw: 0 | 1,
     items: readonly KeyBatchItem[],
   ): Promise<Map<string, number>> {
@@ -390,8 +406,8 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
           direction: e.speed ? ['left', 'right'] : [],
         },
       })),
-      brightness: { min: 0, max: SPARKLINK_BRIGHTNESS_MAX },
-      speed: { min: 0, max: SPARKLINK_SPEED_MAX },
+      brightness: { min: 0, max: this.topLevel },
+      speed: { min: 0, max: this.topLevel },
       customEffect: SPARKLINK_CUSTOM_LIGHT_MODE,
     };
   }
@@ -411,8 +427,8 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
       effect: !p.lightSwitch ? SPARKLINK_OFF_LIGHT_MODE : p.mode,
       color,
       colorful: false,
-      brightness: clamp(p.brightness, 0, SPARKLINK_BRIGHTNESS_MAX),
-      speed: clamp(p.speed, 0, SPARKLINK_SPEED_MAX),
+      brightness: clamp(p.brightness, 0, this.topLevel),
+      speed: clamp(p.speed, 0, this.topLevel),
       direction: p.forward ? 'right' : 'left',
     };
   }
@@ -422,14 +438,20 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
     const isOff = cfg.effect === SPARKLINK_OFF_LIGHT_MODE;
     const nextColors = cur.colors.map((c) => ({ ...c }));
     const colorIdx = cur.staticLightMode < nextColors.length ? cur.staticLightMode : 0;
+    // Numbers past the seven colours are a fixed gradient. A new colour only shows on one of the seven.
+    const shown = nextColors[colorIdx]!;
+    const recolored =
+      cfg.effect === 0 &&
+      (shown.r !== cfg.color.r || shown.g !== cfg.color.g || shown.b !== cfg.color.b);
     nextColors[colorIdx] = { ...cfg.color };
     const next: SparkLinkPrgb = {
       ...cur,
       colors: nextColors,
+      staticLightMode: recolored ? colorIdx : cur.staticLightMode,
       lightSwitch: !isOff,
       mode: isOff ? cur.mode : cfg.effect,
-      brightness: clamp(cfg.brightness, 0, SPARKLINK_BRIGHTNESS_MAX),
-      speed: clamp(cfg.speed, 0, SPARKLINK_SPEED_MAX),
+      brightness: clamp(cfg.brightness, 0, this.topLevel),
+      speed: clamp(cfg.speed, 0, this.topLevel),
       forward: cfg.direction !== 'left',
     };
     await this.s().request(Kb2Cmd.PRGB, encodeSparkLinkPrgb(next));

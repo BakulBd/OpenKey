@@ -100,6 +100,7 @@ export default function MacroStudio() {
     );
   const setEvents = (events: MacroEvent[]) => update({ ...current, events });
   const problems = validateMacro(current, limits);
+  const kept = !!limits.unreadableSlots?.includes(sel);
   const allProblems = macros.flatMap((m) => validateMacro(m, limits));
 
   const onKey = (e: React.KeyboardEvent, down: boolean) => {
@@ -217,7 +218,11 @@ export default function MacroStudio() {
                   >
                     {t('macros.slot', { n: i + 1 })}{' '}
                     <span className="muted small">
-                      {n ? t('macros.events', { n }) : t('macros.empty')}
+                      {limits.unreadableSlots?.includes(i)
+                        ? t('macros.unreadable')
+                        : n
+                          ? t('macros.events', { n })
+                          : t('macros.empty')}
                     </span>
                   </button>
                 </li>
@@ -233,6 +238,7 @@ export default function MacroStudio() {
                 type="button"
                 className={`btn ${recording ? 'danger' : ''}`}
                 aria-pressed={recording}
+                disabled={kept}
                 onClick={() => {
                   setRecording(!recording);
                   setStep(null);
@@ -245,6 +251,7 @@ export default function MacroStudio() {
               <button
                 type="button"
                 className="btn ghost"
+                disabled={kept}
                 onClick={() =>
                   setEvents([
                     ...current.events,
@@ -257,6 +264,7 @@ export default function MacroStudio() {
               <button
                 type="button"
                 className="btn ghost"
+                disabled={kept}
                 onClick={() =>
                   setEvents([
                     ...current.events,
@@ -297,7 +305,13 @@ export default function MacroStudio() {
             onBlur={() => setRecording(false)}
             aria-label={t('macros.recorderLabel')}
           >
-            {recording ? t('macros.recording') : t('macros.recorderIdle')}
+            {t(
+              kept
+                ? 'macros.unreadableNote'
+                : recording
+                  ? 'macros.recording'
+                  : 'macros.recorderIdle',
+            )}
           </div>
           {current.events.length === 0 ? (
             <Empty>{t('macros.noEvents')}</Empty>

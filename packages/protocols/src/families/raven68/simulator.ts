@@ -1,5 +1,5 @@
 import { MockHidDevice } from '@openkey/hid';
-import { banks, CLOSE, OPEN, STRIDE } from './constants.js';
+import { CLOSE, OPEN, region } from './constants.js';
 import type { Bank } from './constants.js';
 import { FN, FW_PREFIX, MODELS, VENDOR_ID } from './models.js';
 import type { RavenModel } from './models.js';
@@ -15,23 +15,41 @@ export class Raven68Simulator {
   private active = false;
 
   constructor(readonly model: RavenModel = MODELS[0]) {
-    for (const name of Object.keys(banks) as Bank[]) {
-      const size = name === 'factory' ? 2 * STRIDE : name === 'keys' ? 4 * STRIDE : banks[name][2];
-      this.memory.set(name, new Uint8Array(size));
+    const { memory } = model;
+    const banks = memory.banks;
+    const names = Object.keys(banks) as Bank[];
+    for (const name of names) {
+      const r = region(memory, name)!;
+      this.memory.set(name, new Uint8Array(r.stride * r.profiles));
     }
     this.memory.get('firmware')!.set(new TextEncoder().encode(FW_PREFIX + 'Dec 26 2024'));
-    this.memory.get('settings')!.set([4], 4);
+    const identityBytes = this.memory.get('identity');
+    identityBytes?.set([VENDOR_ID, VENDOR_ID >> 8, model.productId, model.productId >> 8]);
     const base = this.memory.get('factory')!.fill(255);
-    // The order of the places is made up. As on the real keyboard, one place (usage 135) has no key.
-    const usages = model.rows.flatMap((row) => row.map(([usage]) => usage)).filter(Boolean);
-    [...usages.sort((a, b) => a - b), 0, 135].forEach((usage, slot) => {
+    const usages = model.rows.flatMap((row) => row.map(([usage]) => usage));
+    if (!identityBytes) {
+      usages.splice(usages.indexOf(0), 1);
+      usages.sort((a, b) => a - b).push(0, 135);
+    } else {
+      for (let i = usages.length; i < 128; i++) base.set([16, 0, 0], i * 3);
+    }
+    usages.forEach((usage, slot) => {
       const mod = usage >= 0xe0;
       const key = [16, mod ? 1 << (usage - 0xe0) : 0, mod ? 0 : usage];
       base.set(usage ? key : [FN >>> 16, (FN >>> 8) & 255, FN & 255], slot * 3);
     });
-    this.memory.get('keys')!.fill(255).set(base);
-    for (let i = 0; i < 10; i++) this.memory.get('macros')![2 * i] = 64;
-    for (let i = 0; i < 68; i++) this.memory.get('travel')!.set([3, 0, 69], i * 8);
+    const keys = this.memory.get('keys')!.fill(255);
+    for (let p = 0; p < memory.profiles; p++) {
+      this.memory.get('settings')![p * banks.settings[2] + 4] = 3 + memory.rateBase;
+      const start = p * region(memory, 'keys')!.stride;
+      keys.set(base, start);
+      if (identityBytes) keys[start + usages.indexOf(0) * 3 + 2] = p * 4 + 1;
+      const macros = this.memory.get('macros')!.subarray(p * banks.macros[2]);
+      for (let i = 0; i < memory.macros; i++) macros[2 * i] = 64;
+      if (identityBytes) macros[66] = 128;
+      const travel = this.memory.get('travel')!.subarray(p * banks.travel[2]);
+      for (let i = 0; i < (identityBytes ? usages.length : 68); i++) travel.set([3, 0, 69], i * 8);
+    }
 
     const report = { reportId: 0, size: 64 };
     const identity = { vendorId: VENDOR_ID, productId: model.productId, productName: model.name };
@@ -72,14 +90,18 @@ export class Raven68Simulator {
               if (n || at) return;
               this.active = cmd === OPEN;
             } else {
-              const bank = (Object.keys(banks) as Bank[]).find(
-                (k) => banks[k][0] === cmd || banks[k][1] === cmd,
-              );
+              const bank = names.find((k) => {
+                const r = region(memory, k)!;
+                return r.get === cmd || r.set === cmd;
+              });
               if (!bank || !this.active) return;
               const mem = this.memory.get(bank)!;
-              if (at + n > mem.length || (bank === 'firmware' && n !== 35)) return;
-              if (cmd === banks[bank][0]) r.set(mem.subarray(at, at + n), 8);
-              else if (!this.frozen.has(cmd)) mem.set(b.subarray(8, 8 + n), at);
+              if (at + n > mem.length || (bank === 'firmware' && n !== banks.firmware[2])) return;
+              if (cmd === region(memory, bank)!.get) r.set(mem.subarray(at, at + n), 8);
+              else {
+                if (identityBytes) r.set(b.subarray(8, 8 + n), 8);
+                if (!this.frozen.has(cmd)) mem.set(b.subarray(8, 8 + n), at);
+              }
             }
             r[3] = checksum(r) ^ Number(this.corrupt.has(cmd));
             ctx.emitInput(r);

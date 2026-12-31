@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — Skyloong and GK6X, Razer Huntsman V3 Pro switches, Chilkey Slice75 HE, HE30
+
+Simulator-tested by OpenKey and behind the experimental switch. Packets: [docs/protocol/more-families.md](docs/protocol/more-families.md).
+
+**New keyboards**
+
+- **Skyloong GK61, GK64, GK68, GK84, GK87, SK61** and every other keyboard for the GK6X program, 283 models in all, with the Dierya DK61 and
+  DK66: key maps on the base layer and three more, Fn keys, two macros and a colour for each key.
+- **Razer Huntsman V3 Pro**, Pro TKL, Pro Mini, 8KHz and the new **TKL 8KHz**: actuation and Rapid Trigger for each key and one Snap Tap pair,
+  until you unplug the keyboard. Saved Synapse profiles stay as they are. The keys now have their names and places on the lighting page too.
+- **Chilkey Slice75 HE**: key maps on four layers, tap or hold, on/off keys, 20 effects, per-key colours, actuation, Rapid Trigger, dead zones,
+  polling rate and four profiles.
+- **Zuoya HE30** and **Epomaker HE30**, one-handed: key maps, macros, lighting, per-key colours, actuation and Rapid Trigger.
+
+**Changed and fixed**
+
+- **Switch settings**: a value that the keyboard cannot report is shown as sent, no longer as checked. If the settings are lost on unplugging, the page
+  says so.
+- **Key map**: keys that the maker fixed, such as Fn, are marked and cannot be chosen.
+- **Macros**: a macro that OpenKey cannot read is marked as not readable, and it is not replaced by an empty one.
+- **SparkLink** keyboards: a new steady colour shows at once, also when the moving colours were on.
+
 ## Unreleased — MCHOSE Ace, Jet and Mix, Raven68 HE, HHKB Hybrid, AE64 and Apex Pro Mini
 
 Simulator-tested by OpenKey and behind the experimental switch. Packets: [docs/protocol/more-families.md](docs/protocol/more-families.md).

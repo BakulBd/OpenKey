@@ -153,9 +153,10 @@ The [manufacturer firmware review](protocol/via-profiles.md) lists 157 supported
 
 ## Zuoya
 
-| Model | OpenKey         | Revisions (chip: status)                                                                                    | Sources (licence)                                                                                                                                         | To verify                                                                       |
-| ----- | --------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| GMK87 | 🟢 Configurable | wired (320F:5055) — Sonix / GMK87: configurable; 2.4 GHz receiver (320F:5088) — Sonix / GMK87: configurable | [misaid/gmk87-tauri-app](https://github.com/misaid/gmk87-tauri-app) (MIT): GMK87 240×135 RGB565BE LCD framing, BCD clock sync, underglow RGB and Win lock | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+| Model                     | OpenKey         | Revisions (chip: status)                                                                                                         | Sources (licence)                                                                                                                                         | To verify                                                                       |
+| ------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| GMK87                     | 🟢 Configurable | wired (320F:5055) — Sonix / GMK87: configurable; 2.4 GHz receiver (320F:5088) — Sonix / GMK87: configurable                      | [misaid/gmk87-tauri-app](https://github.com/misaid/gmk87-tauri-app) (MIT): GMK87 240×135 RGB565BE LCD framing, BCD clock sync, underglow RGB and Win lock | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+| HE30 (also Epomaker HE30) | 🟢 Configurable | Zuoya HE30 (19F5:FD50) — magnetic switches: configurable; Epomaker HE30 (19F5:FB27, 19F5:FB4C) — magnetic switches: configurable | —                                                                                                                                                         | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
 
 ## MCHOSE
 
@@ -247,10 +248,12 @@ The [manufacturer firmware review](protocol/via-profiles.md) lists 157 supported
 
 ## Razer
 
-| Model                                                                             | OpenKey         | Revisions (chip: status) | Sources (licence) | To verify                                                                       |
-| --------------------------------------------------------------------------------- | --------------- | ------------------------ | ----------------- | ------------------------------------------------------------------------------- |
-| Huntsman V3 Pro TKL, BlackWidow V4                                                | 🟢 Configurable | —                        | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
-| other Chroma keyboards (BlackWidow, Huntsman, Ornata, Cynosa, DeathStalker, Joro) | 🟢 Configurable | —                        | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+| Model                                                                             | OpenKey         | Revisions (chip: status)                                                                                                                                                            | Sources (licence) | To verify                                                                       |
+| --------------------------------------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------- |
+| Huntsman V3 Pro TKL                                                               | 🟢 Configurable | —                                                                                                                                                                                   | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+| BlackWidow V4                                                                     | 🟢 Configurable | —                                                                                                                                                                                   | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+| Huntsman V3 Pro, V3 Pro Mini, V3 Pro 8KHz, V3 Pro TKL 8KHz                        | 🟢 Configurable | Huntsman V3 Pro (1532:02A6, 1532:02CF) — Razer Chroma: configurable; V3 Pro TKL 8KHz (1532:02D0) — Razer Chroma: configurable; V3 Pro Mini (1532:02B0) — Razer Chroma: configurable | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+| other Chroma keyboards (BlackWidow, Huntsman, Ornata, Cynosa, DeathStalker, Joro) | 🟢 Configurable | —                                                                                                                                                                                   | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
 
 ## Logitech
 
@@ -484,6 +487,29 @@ The [manufacturer firmware review](protocol/via-profiles.md) lists 157 supported
 | ----- | --------------- | ------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------- |
 | KW75  | 🟢 Configurable | KW75, USB cable (05AC:0256) — Sonix: configurable | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
 
+## Chilkey
+
+| Model      | OpenKey         | Revisions (chip: status)                                                              | Sources (licence) | To verify                                                                       |
+| ---------- | --------------- | ------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------- |
+| Slice75 HE | 🟢 Configurable | Slice75 HE (1CA3:0701, 1CA3:0703, 1CA3:0D01, 1CA5:0701) — SparkLink KB2: configurable | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+| Paw75 HE   | 🟢 Configurable | Paw75 HE, cable (3151:4015) — ROYUAN firmware (magnetic): configurable                | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+
+## Skyloong
+
+| Model                                                      | OpenKey         | Revisions (chip: status)                                                                                                                                                                                                                                                                                                                                  | Sources (licence) | To verify                                                                       |
+| ---------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------- |
+| GK61, GK64, GK68, GK73, GK84, GK87, GK96, GK98, GK108      | 🟢 Configurable | GK series (1EA7:0907) — GK6X keyboard firmware: configurable                                                                                                                                                                                                                                                                                              | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+| SK61, SK64, SK66, SK68, SK70, SK71, SK73, SK84, SK87, SK96 | 🟢 Configurable | SK series (1EA7:0907) — GK6X keyboard firmware: configurable                                                                                                                                                                                                                                                                                              | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+| GK104 Pro                                                  | 🟢 Configurable | GK104 Pro (1EA7:0907) — Skyloong: configurable                                                                                                                                                                                                                                                                                                            | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+| 3108, DT80, GK87, GK104, NT68, Sky64Pro                    | 🟢 Configurable | 3108, cable (3151:4015) — ROYUAN firmware: configurable; DT80, cable (3151:4015) — ROYUAN firmware: configurable; GK87, cable (3151:4015) — ROYUAN firmware: configurable; GK104, cable (3151:4015) — ROYUAN firmware: configurable; NT68, cable (3151:5025) — ROYUAN firmware: configurable; Sky64Pro, cable (3151:4015) — ROYUAN firmware: configurable | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+| GK61, GK68, GK75                                           | 🟢 Configurable | GK61, cable (3151:5029) — ROYUAN firmware (magnetic): configurable; GK68, cable (3151:5029) — ROYUAN firmware (magnetic): configurable; GK75, cable (3151:4015, 3151:502D) — ROYUAN firmware (magnetic): configurable                                                                                                                                     | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+
+## Dierya
+
+| Model      | OpenKey         | Revisions (chip: status)                                      | Sources (licence) | To verify                                                                       |
+| ---------- | --------------- | ------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------- |
+| DK61, DK66 | 🟢 Configurable | DK61, DK66 (1EA7:0907) — GK6X keyboard firmware: configurable | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
+
 ## Kreo
 
 | Model   | OpenKey         | Revisions (chip: status)                               | Sources (licence) | To verify                                                                       |
@@ -616,14 +642,6 @@ The [manufacturer firmware review](protocol/via-profiles.md) lists 157 supported
 | Model                       | OpenKey         | Revisions (chip: status)                                                                  | Sources (licence) | To verify                                                                       |
 | --------------------------- | --------------- | ----------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------- |
 | Legion K500 / K510 Mini Pro | 🟢 Configurable | K500 (17EF:60D5) — Lenovo: configurable; K510 Mini Pro (17EF:619A) — Lenovo: configurable | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
-
-## Skyloong
-
-| Model                                   | OpenKey         | Revisions (chip: status)                                                                                                                                                                                                                                                                                                                                  | Sources (licence) | To verify                                                                       |
-| --------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------- |
-| GK104 Pro                               | 🟢 Configurable | GK104 Pro (1EA7:0907) — Skyloong: configurable                                                                                                                                                                                                                                                                                                            | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
-| 3108, DT80, GK87, GK104, NT68, Sky64Pro | 🟢 Configurable | 3108, cable (3151:4015) — ROYUAN firmware: configurable; DT80, cable (3151:4015) — ROYUAN firmware: configurable; GK87, cable (3151:4015) — ROYUAN firmware: configurable; GK104, cable (3151:4015) — ROYUAN firmware: configurable; NT68, cable (3151:5025) — ROYUAN firmware: configurable; Sky64Pro, cable (3151:4015) — ROYUAN firmware: configurable | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
-| GK61, GK68, GK75                        | 🟢 Configurable | GK61, cable (3151:5029) — ROYUAN firmware (magnetic): configurable; GK68, cable (3151:5029) — ROYUAN firmware (magnetic): configurable; GK75, cable (3151:4015, 3151:502D) — ROYUAN firmware (magnetic): configurable                                                                                                                                     | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
 
 ## GaiZhongGai
 
@@ -870,12 +888,6 @@ The [manufacturer firmware review](protocol/via-profiles.md) lists 157 supported
 | Model                        | OpenKey         | Revisions (chip: status)                                                                                                                                                                                                                 | Sources (licence) | To verify                                                                       |
 | ---------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------- |
 | BOYI75, Hot-swap, IK87, TK96 | 🟢 Configurable | BOYI75, cable (3151:4015) — ROYUAN firmware: configurable; Hot-swap, cable (3151:4015) — ROYUAN firmware: configurable; IK87, cable (3151:4015) — ROYUAN firmware: configurable; TK96, cable (3151:4010) — ROYUAN firmware: configurable | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
-
-## Chilkey
-
-| Model    | OpenKey         | Revisions (chip: status)                                               | Sources (licence) | To verify                                                                       |
-| -------- | --------------- | ---------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------- |
-| Paw75 HE | 🟢 Configurable | Paw75 HE, cable (3151:4015) — ROYUAN firmware (magnetic): configurable | —                 | An owner test on hardware (a `-hw.json` fixture) to promote writes to verified. |
 
 ## DAGK
 

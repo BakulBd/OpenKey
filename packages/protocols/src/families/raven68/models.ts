@@ -2,7 +2,7 @@ import { ProtocolError, capUsageName } from '@openkey/core';
 import type { DeviceIdentity, KeyboardLayout } from '@openkey/core';
 import { codeOf, keyUsage, tripleOf } from '../drunkdeer/keys.js';
 import type { Raven68Session } from './session.js';
-import { POSITIONS, SOURCE } from './constants.js';
+import { HE_SOURCE, heMemory, POSITIONS, ravenMemory, SOURCE } from './constants.js';
 
 /** Firmware name before the build date. The date differs between production runs. */
 export const FW_PREFIX = 'HALL_HS_USB_KB,';
@@ -44,15 +44,56 @@ const rows61: Row[] = [
 
 /** The maker's driver lists these three. The source project tried the first on a real keyboard. */
 export const MODELS = [
-  { productId: 0xfe20, id: 'raven68', name: 'G-COME Raven68 HE', rows: rows68(53, 76, 75, 78) },
-  { productId: 0xfed0, id: 'raven61', name: 'G-COME Raven61 HE', rows: rows61 },
-  { productId: 0xfeb1, id: 'abt68', name: 'ABT68', rows: rows68(76, 75, 78, 77) },
+  {
+    memory: ravenMemory,
+    source: SOURCE,
+    productId: 0xfe20,
+    id: 'raven68',
+    name: 'G-COME Raven68 HE',
+    rows: rows68(53, 76, 75, 78),
+  },
+  {
+    memory: ravenMemory,
+    source: SOURCE,
+    productId: 0xfed0,
+    id: 'raven61',
+    name: 'G-COME Raven61 HE',
+    rows: rows61,
+  },
+  {
+    memory: ravenMemory,
+    source: SOURCE,
+    productId: 0xfeb1,
+    id: 'abt68',
+    name: 'ABT68',
+    rows: rows68(76, 75, 78, 77),
+  },
 ] as const;
-export type RavenModel = (typeof MODELS)[number];
+
+const rows30: Row[] = [
+  digits.slice(0, 7),
+  [[43, 1.5], ...qwerty.slice(0, 5)],
+  [[57, 1.75], ...home.slice(0, 5)],
+  [[225, 2.25], ...letters.slice(0, 5)],
+  [
+    [224, 1.25],
+    [0, 1.25],
+    [226, 1.25],
+    [44, 3.5],
+  ],
+];
+const he = { memory: heMemory, source: HE_SOURCE, rows: rows30 };
+export const HE30_MODELS = [
+  { ...he, productId: 0xfd50, id: 'zuoya-he30', name: 'Zuoya HE30' },
+  { ...he, productId: 0xfb27, id: 'epomaker-he30', name: 'EPOMAKER HE30' },
+  { ...he, productId: 0xfb4c, id: 'epomaker-he30-fb4c', name: 'EPOMAKER HE30' },
+] as const;
+export const allModels = [...MODELS, ...HE30_MODELS];
+export type RavenModel = (typeof allModels)[number];
 
 export const modelOf = (identity: DeviceIdentity): RavenModel | undefined =>
   identity.vendorId === VENDOR_ID
-    ? MODELS.find((m) => m.productId === identity.productId)
+    ? allModels.find((m) => m.productId === identity.productId)
     : undefined;
 
 /**
@@ -63,21 +104,22 @@ export const modelOf = (identity: DeviceIdentity): RavenModel | undefined =>
 export async function identify(s: Raven68Session, model: RavenModel) {
   const firmware = new TextDecoder().decode(await s.read('firmware')).split('\0')[0]!;
   if (!firmware.startsWith(FW_PREFIX)) throw new ProtocolError('Unknown Raven68 firmware.');
+  await s.active();
   const base = await s.read('factory');
   const places = new Map<number, number>();
   for (let slot = 0; slot < POSITIONS; slot++) {
     const t = tripleOf(base, slot);
-    if (codeOf(t) === 0xffffff) break;
+    if (codeOf(t) === 0xffffff && model.memory === ravenMemory) break;
     const usage = codeOf(t) === FN ? 0 : keyUsage(t);
     if (usage !== null && !places.has(usage)) places.set(usage, slot);
   }
   const layout: KeyboardLayout = {
     id: model.id,
     name: model.name,
-    width: model.rows[0]!.reduce((sum, [, w]) => sum + w, 0),
+    width: Math.max(...model.rows.map((row) => row.reduce((sum, [, w]) => sum + w, 0))),
     height: model.rows.length,
     keys: [],
-    source: SOURCE,
+    source: model.source,
   };
   const usages = new Map<number, number>();
   model.rows.forEach((row, y) => {

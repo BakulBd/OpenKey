@@ -114,6 +114,7 @@ const VENDOR_APP: Record<string, string> = {
   'drunkdeer-classic': 'the DrunkDeer web page',
   'nuphy-u1': 'the NuPhy web page',
   photonlink: 'AULA’s A HUB web page',
+  gk6x: 'the GK6X program',
   wuque: 'the Wuque Studio or AE64 web page',
   raven68: 'the maker’s Raven driver (Windows)',
   topre: 'PFU’s HHKB keymap tool or REALFORCE CONNECT',
