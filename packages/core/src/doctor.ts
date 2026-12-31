@@ -116,6 +116,7 @@ const VENDOR_APP: Record<string, string> = {
   photonlink: 'AULA’s A HUB web page',
   gk6x: 'the GK6X program',
   wuque: 'the Wuque Studio or AE64 web page',
+  xsyd: 'the maker’s web page (hub.xsyd.top)',
   raven68: 'the maker’s Raven driver (Windows)',
   topre: 'PFU’s HHKB keymap tool or REALFORCE CONNECT',
   'sinowealth-pages': 'the maker’s Windows program',

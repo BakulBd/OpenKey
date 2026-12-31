@@ -222,6 +222,7 @@ export function PerKeyStudio() {
           highlight={(k) =>
             k.light !== null && !deepEqual(onBoard(h.present, k.light), onBoard(h.applied, k.light))
           }
+          saved={track.saved}
           onKey={(k) => paint(k.light, true)}
           onKeyDrag={(k) => paint(k.light)}
         />

@@ -144,6 +144,7 @@ const DEMOS: Record<
   'corsair-k100': (p) => ({ group: new p.corsair.CorsairBragiSimulator().device.group() }),
   'asus-azoth': (p) => ({ group: new p.asusRog.AsusRogSimulator().device.group() }),
   'aula-win60-se': (p) => ({ group: new p.photonLink.PhotonLinkSimulator().device.group() }),
+  'ajazz-ak680-v3': (p) => ({ group: new p.xsyd.XsydSimulator().device.group() }),
   'chilkey-slice75': (p) => ({ group: new p.sparkLink.Slice75Simulator().device.group() }),
   'razer-huntsman-v3': (p) => ({
     group: new p.razer.RazerSimulator({

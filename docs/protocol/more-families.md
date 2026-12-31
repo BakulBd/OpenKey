@@ -198,6 +198,40 @@ means that the keyboard does not know the command.
   brightness and speed of the current one.
 - `02 01` (factory settings), `02 06` (calibration) and group `08` (firmware) are not in the list of commands the adapter can send.
 
+## `xsyd`: AJAZZ AK680 V3 and other keyboards of hub.xsyd.top
+
+`1CA6:5407` AJAZZ AK680 V3 (issue #32), over the cable. The same driver opens 221 more USB numbers that the maker's web page opens with this
+command set. That list has no names, so OpenKey shows the name the keyboard gives over USB. The facts come from the maker's own web page
+(`hub.xsyd.top`); no keyboard of this family has been tested yet.
+
+64-byte reports without a report ID on `FFB0:0001` or `FF80:0001`: group, command, address, data. Numbers have the low byte first, distances are
+thousandths of a millimetre. The answer repeats group, command and address; `FF` as second byte means that the keyboard does not know the
+command. The commands are those of `wuque`, but here the keyboard describes itself, so no table for each model is needed.
+
+| What                                           | Read                                | Write            |
+| ---------------------------------------------- | ----------------------------------- | ---------------- |
+| version, board, functions                      | `01 01`–`01 03`                     |                  |
+| keep what a group changed                      |                                     | `02 02`          |
+| profile, Windows or Mac                        | `02 03 01`, `02 04 01`              |                  |
+| polling rates, current one                     | `02 05 00`, `02 05 01`              | `02 05 02`       |
+| number of effects, lights below Space          | `02 08`, `02 0B`                    |                  |
+| finest distance, room for macros               | `02 0C`, `02 0E`                    |                  |
+| key map: a row, a key                          | `03 01`, `03 03`                    | `03 04`          |
+| places and sizes of the keys, factory key map  | `03 05`, `03 06`                    |                  |
+| distances of a key                             | `04 01`                             | `04 02`          |
+| effect, eight colours, colours of single keys  | `05 01 … 00`, `05 01 … 01`, `05 03` | `05 02`, `05 04` |
+| what stands before a key (tap or hold, pair …) | `06 01`                             | `06 02`          |
+| macro: repeats, steps                          | `07 01`, `07 03`                    | `07 02`, `07 04` |
+
+- **Places of the keys** (`03 05`): a word for each of the 21 columns of a row. Bits 11–15 are the row and bits 4–10 the column in quarters of a
+  key; bits 0–3 say the size (1 = 1u, 2 = 1.25u … 9 = 6.25u, 11 = tall Enter, 12 = knob, 13 and up = screen).
+- **Key codes**: HID usages as they are; `1m kk` is a key with the left Ctrl (1), Shift (2), Alt (4) and Win (8) held; `2000` plus a media usage;
+  `41 00` to `45 00` mouse buttons; `F1 0n` layers; `F2 0n` profiles; `F3 0n` lighting; `F5 nn` macros; `0001` the key of the layer below.
+- **Single key colours** are blue, green, red and `FF` for "own colour"; with `00` the key shows the effect.
+- **All macros share one store** of steps. A step is a key code and a wait in milliseconds, with the top bit for a press.
+- OpenKey never sends group `08` (firmware), `02 01` (factory reset) or `02 06` (calibration), and never puts such a function on a key.
+- The unit of the lighting sleep time (`02 0D`) is not known, so it is not offered. Which way an effect runs has not been seen on a keyboard.
+
 ## `aula-receiver`: Redragon K686 through its receiver
 
 The receiver `3554:FA09` of the AULA boards, with the model code `03 00 00 00 01 20`. The facts come from a tool that proved every effect on a

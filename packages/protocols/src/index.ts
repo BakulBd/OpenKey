@@ -20,6 +20,7 @@ import { nuPhyU1Protocol } from './families/nuphy-u1/protocol.js';
 import { photonLinkProtocol } from './families/photonlink/protocol.js';
 import { gk6xProtocol } from './families/gk6x/protocol.js';
 import { wuqueProtocol } from './families/wuque/protocol.js';
+import { xsydProtocol } from './families/xsyd/protocol.js';
 import { raven68Protocol } from './families/raven68/protocol.js';
 import { topreProtocol } from './families/topre/protocol.js';
 import { sinowealthPagesProtocol } from './families/sinowealth-pages/protocol.js';
@@ -115,6 +116,7 @@ export * as nuPhyU1 from './families/nuphy-u1/index.js';
 export * as photonLink from './families/photonlink/index.js';
 export * as gk6x from './families/gk6x/index.js';
 export * as wuque from './families/wuque/index.js';
+export * as xsyd from './families/xsyd/index.js';
 export * as raven68 from './families/raven68/index.js';
 export * as topre from './families/topre/index.js';
 export * as sinowealthPages from './families/sinowealth-pages/index.js';
@@ -179,6 +181,7 @@ export function createDefaultRegistry(): ProtocolRegistry {
     .register(photonLinkProtocol)
     .register(gk6xProtocol)
     .register(wuqueProtocol)
+    .register(xsydProtocol)
     .register(raven68Protocol)
     .register(topreProtocol)
     .register(sinowealthPagesProtocol)

@@ -145,6 +145,11 @@ const EDITORS: readonly Group[] = [
     marks: '·●●·●·',
   },
   {
+    keyboards: '**AJAZZ AK680 V3** and other hub.xsyd.top keyboards',
+    count: (e) => e.family === 'xsyd',
+    marks: '●●●●●●',
+  },
+  {
     keyboards: '**ENDORFY** Thock, Thock Wireless, Thock V2, Omnis, Celeris; SPC Gear GK630K',
     count: brand('ENDORFY', 'SPC Gear'),
     marks: '●●●●··',

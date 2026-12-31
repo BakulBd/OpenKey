@@ -384,6 +384,7 @@ export default function KeymapStudio() {
               highlight={(k) =>
                 !actionsEqual(h.present[k.slot] ?? DEFAULT, h.applied[k.slot] ?? DEFAULT)
               }
+              saved={track.saved}
               locked={(k) => locked(k.slot)}
               onKey={(k) => select(k.slot)}
             />

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import type { KeyboardLayout, PhysicalKey } from '@openkey/core';
 import { capTone } from './cap-tone.js';
@@ -20,6 +20,8 @@ export interface KeyboardViewProps {
   fill?: (key: PhysicalKey) => string | undefined;
   /** Marks keys with a changed or staged value. */
   highlight?: (key: PhysicalKey) => boolean;
+  /** The last write went through: the keys that were marked until then show it once. */
+  saved?: boolean;
   /** Marks keys currently held (tester). */
   pressed?: (key: PhysicalKey) => boolean;
   /** Keys that cannot be edited here (shown dimmed, still focusable so they can be explained). */
@@ -84,6 +86,7 @@ export function KeyboardView({
   mapped,
   fill,
   highlight,
+  saved,
   pressed,
   locked,
   onKey,
@@ -103,6 +106,20 @@ export function KeyboardView({
     layout.keys.find((k) => k.id === focusId)?.id ??
     layout.keys.find(isSelected)?.id ??
     rows[0]?.[0]?.id;
+
+  const staged = highlight
+    ? layout.keys
+        .filter((k) => highlight(k))
+        .map((k) => k.id)
+        .join('\n')
+    : '';
+  const before = useRef('');
+  const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (saved && before.current && !staged) setSettled(new Set(before.current.split('\n')));
+    else if (!saved) setSettled((now) => (now.size ? new Set() : now));
+    before.current = staged;
+  }, [saved, staged]);
 
   const onKeyDown = (k: PhysicalKey, e: KeyboardEvent) => {
     const dir: Record<string, [number, number]> = {
@@ -186,6 +203,7 @@ export function KeyboardView({
                 color ? 'is-painted' : '',
                 isSelected(k) ? 'is-selected' : '',
                 highlight?.(k) ? 'is-staged' : '',
+                settled.has(k.id) ? 'is-settled' : '',
                 pressed?.(k) ? 'is-pressed' : '',
                 sub && k.label && (mapped?.(k) ?? true) ? 'is-mapped' : '',
                 isLocked ? 'is-locked' : '',

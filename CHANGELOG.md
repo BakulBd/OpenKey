@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased — AJAZZ AK680 V3
+
+Simulator-tested by OpenKey and behind the experimental switch. Packets: [docs/protocol/more-families.md](docs/protocol/more-families.md).
+
+**New keyboards**
+
+- **AJAZZ AK680 V3** (`1CA6:5407`): key maps on four layers with key combinations, macros, dynamic keystroke, tap or hold, on/off keys, key pairs
+  (SOCD), 19 lighting effects, per-key colours, actuation, Rapid Trigger, dead zones and polling rate.
+- **221 more USB numbers** of magnetic keyboards that use the web page hub.xsyd.top open with the same driver. They describe their own keys, so OpenKey
+  draws what the keyboard says and shows the name it gives over USB.
+
+**Changed**
+
+- **Saving shows which keys changed**: after Apply, the keys that were written go down once and come back with a green edge, on the key map, the
+  per-key colours and the switch settings.
+- **Switch settings** start with a moving drawing of how a key works now and two buttons, all keys or only WASD. Before, the page looked empty until
+  you clicked a key.
+- **Overview**: every row says what its page does, and on a phone the whole keyboard is visible.
+- **Phones**: the list of macros stays short, so the editor is in reach, and the brands above the demo keyboards are one row to swipe through.
+- **Menu**: it fits a low window without scrolling.
+
 ## Unreleased — Skyloong and GK6X, Razer Huntsman V3 Pro switches, Chilkey Slice75 HE, HE30
 
 Simulator-tested by OpenKey and behind the experimental switch. Packets: [docs/protocol/more-families.md](docs/protocol/more-families.md).

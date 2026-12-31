@@ -425,6 +425,24 @@ const RULES: readonly HintRule[] = [
     ],
   },
   {
+    id: 'xsyd',
+    title: 'AJAZZ AK680 V3 and other keyboards of hub.xsyd.top (magnetic switches)',
+    channel: {
+      usagePage: 0xffb0,
+      usage: 0x0001,
+      output: { reportId: 0, size: 64 },
+      input: { reportId: 0, size: 64 },
+    },
+    vendorIds: [0x1ca6, 0x38a6, 0x3ca2, 0x3ca3],
+    models: [{ vendorId: 0x1ca6, productId: 0x5407, name: 'AJAZZ AK680 V3' }],
+    facts: [
+      '64-byte reports without a report ID: group, command, address, data; the answer repeats the first bytes',
+      '03 05 and 03 06 tell where the keys are and what they do from the factory, so one driver fits many keyboards',
+      'group 08 is the firmware updater, 02 01 the factory reset and 02 06 the calibration; OpenKey never sends them',
+    ],
+    sources: ['The maker’s own web page (hub.xsyd.top; facts only)'],
+  },
+  {
     id: 'gk6x',
     title: 'GK6X keyboards (GK61, GK64, GK84, SK61 …)',
     channel: {

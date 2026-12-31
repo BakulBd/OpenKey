@@ -135,6 +135,7 @@ Added in December 2026, under the same rule:
 - **drunkdeer**, **drunkdeer-classic** and **nuphy-u1**: facts read from the makers' own web apps (drunkdeer-antler.com and
   drive.nuphy.io); none of their code is used or redistributed.
 - **photonlink**: facts read from AULA's own web driver (A HUB, hub.aulacn.com); none of its code is used or redistributed.
+- **xsyd** (AJAZZ AK680 V3): the maker’s own web page hub.xsyd.top, facts only (commands, key codes, distances, USB numbers).
 - **sparklink** (Slice75 HE): mMobiusStrip/slice75he-native (MIT), facts only (packets, key fields, light codes).
 - **razer-chroma** (Huntsman V3 Pro switches): huntsman-v3-linux and huntsman-for-mac (GPL-3.0), facts only (command numbers, key numbers, light positions).
 - **gk6x**: GK6X command-line tool (MIT, pixeltris/GK6X), facts only (packets, model numbers, key positions and shapes).

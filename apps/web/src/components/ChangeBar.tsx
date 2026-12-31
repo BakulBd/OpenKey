@@ -37,7 +37,14 @@ export function useChangeTracking(owner: string, features: FeatureId[], dirtyCou
     setLast(null);
     setReverted(true);
   }, []);
-  return { status, busy: !!operation, record, discarded };
+  return {
+    status,
+    /** The last write reached the keyboard and nothing was edited since. */
+    saved: status === 'verified' || status === 'saved-unverified',
+    busy: !!operation,
+    record,
+    discarded,
+  };
 }
 
 const ICON: Record<ConfigStatus, 'check' | 'warn' | 'info' | 'undo' | null> = {

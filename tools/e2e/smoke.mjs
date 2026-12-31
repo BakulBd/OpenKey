@@ -419,6 +419,9 @@ for (const scheme of ['light', 'dark'])
       .locator('.changebar')
       .getByText(/Sent · the keyboard cannot report it back|Saved and verified/)
       .waitFor();
+    // Exactly the written key confirms it on the board.
+    const settled = await page.locator('.kb-key.is-settled').count();
+    if (settled !== 1) failures.push(`[${scheme}] ${settled} keys show as saved instead of 1`);
     results.push(`[${scheme}] keymap apply: ok`);
 
     // The footer's contributor wall is served by the site itself (img-src 'self').

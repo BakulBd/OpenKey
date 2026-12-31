@@ -2241,6 +2241,19 @@ const ENTRIES: readonly CatalogEntry[] = [
     evidence:
       'mMobiusStrip/slice75he-native (MIT; facts only): used on a real Slice75 HE. Other makers use this USB number too, so OpenKey asks the keyboard for its layout first',
   },
+  {
+    brand: 'AJAZZ',
+    vendorId: 0x1ca6,
+    productId: 0x5407,
+    model: 'AK680 V3',
+    link: 'usb',
+    mcu: 'XSYD Hub (magnetic switches)',
+    family: 'xsyd',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true, hallEffect: true },
+    evidence:
+      'The maker’s own web page (hub.xsyd.top; facts only): 64-byte reports on FFB0:0001; USB numbers and channels from an owner (issue #32)',
+  },
   // ---- EVision firmware boards (OpenRGB, facts only)
   {
     brand: 'AJAZZ',

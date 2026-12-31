@@ -272,6 +272,7 @@ const DEMO_INFO: Record<(typeof DEMO_KINDS)[number], [brand: string, ...tags: Ta
   'epomaker-rt100': ['Epomaker', 'perKey', 'layers', 'knob'],
   'aula-win60he': ['AULA', 'he', 'perKey'],
   'aula-win60-se': ['AULA', 'he', 'perKey', 'layers'],
+  'ajazz-ak680-v3': ['AJAZZ', 'he', 'perKey', 'layers'],
   'chilkey-slice75': ['Chilkey', 'he', 'perKey', 'layers'],
   'razer-huntsman-v3': ['Razer', 'he', 'perKey'],
   'skyloong-gk61': ['Skyloong', 'perKey', 'layers'],

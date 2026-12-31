@@ -27,6 +27,7 @@ export const DEMO_KINDS = [
   'epomaker-rt100',
   'aula-win60he',
   'aula-win60-se',
+  'ajazz-ak680-v3',
   'chilkey-slice75',
   'razer-huntsman-v3',
   'skyloong-gk61',

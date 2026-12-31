@@ -1,7 +1,7 @@
 import { useEditorRead } from '../shared/useEditorRead.js';
 import { useEffect, useRef, useState } from 'react';
 import { SafetyLevel, travelScale } from '@openkey/core';
-import type { KeyTravel, KeyboardLayout, Transaction } from '@openkey/core';
+import type { KeyTravel, KeyboardLayout, PhysicalKey, Transaction } from '@openkey/core';
 import type { hmk, via } from '@openkey/protocols';
 import { useKeyboard } from '../../state/keyboard.js';
 import { useNamedLayout } from '../../state/useNamedLayout.js';
@@ -237,6 +237,22 @@ export default function ActuationStudio() {
   if (!values || !applied || !layout) return pending;
   const picked = [...selected];
   const first = values[picked[0] ?? -1];
+  const editable = layout.keys.filter(
+    (k) => k.slot >= 0 && values[k.slot] && !values[k.slot]!.locked,
+  );
+  const wasd = editable.filter((k) => WASD_LABELS.has(k.label.trim())).map((k) => k.slot);
+  /** Before a key is chosen, the drawing still shows what the settings do, on one of the keys. */
+  const sample = editable.find((k) => wasd.includes(k.slot)) ?? editable[0];
+  const demo = (key: PhysicalKey, v: Actuation) => (
+    <PressDemo
+      point={Number(mm(v.actuationPoint))}
+      down={v.rtDown ? Number(mm(v.rtDown)) : 0}
+      up={v.rtUp ? Number(mm(v.rtUp)) : 0}
+      continuous={!!host.continuousRt && v.continuous}
+      letter={key.label}
+      travel={he ? TRAVEL_MM : (host.travelMm?.full ?? profile.maxMm)}
+    />
+  );
 
   const update = (patch: Partial<Actuation>) =>
     setValues(
@@ -421,39 +437,26 @@ export default function ActuationStudio() {
         title={t('act.keys')}
         actions={
           <div className="row wrap">
+            {wasd.length > 0 && (
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => setSelected(new Set(wasd))}
+              >
+                {t('act.wasd')}
+              </button>
+            )}
             <button
               type="button"
               className="btn small"
-              onClick={() => {
-                const slots = layout.keys
-                  .filter(
-                    (k) =>
-                      k.slot >= 0 && !values[k.slot]?.locked && WASD_LABELS.has(k.label.trim()),
-                  )
-                  .map((k) => k.slot);
-                if (slots.length) setSelected(new Set(slots));
-              }}
-            >
-              {t('act.wasd')}
-            </button>
-            <button
-              type="button"
-              className="btn small"
-              onClick={() =>
-                setSelected(
-                  new Set(
-                    layout.keys
-                      .filter((k) => k.slot >= 0 && !values[k.slot]?.locked)
-                      .map((k) => k.slot),
-                  ),
-                )
-              }
+              onClick={() => setSelected(new Set(editable.map((k) => k.slot)))}
             >
               {t('act.all')}
             </button>
             <button
               type="button"
               className="btn ghost small"
+              disabled={!selected.size}
               onClick={() => setSelected(new Set())}
             >
               {t('act.none')}
@@ -493,6 +496,7 @@ export default function ActuationStudio() {
           label={t('act.keys')}
           selected={selected}
           highlight={(k) => !same(values[k.slot], applied[k.slot])}
+          saved={track.saved}
           locked={(k) => !!values[k.slot]?.locked}
           shortLegend={(k) => {
             const v = values[k.slot];
@@ -523,16 +527,32 @@ export default function ActuationStudio() {
         />
         <p className="small muted">{t('act.pickHint', { n: selected.size })}</p>
       </Card>
+      {!first && sample && (
+        <Card title={t('act.pick', { key: sample.label })}>
+          {demo(sample, values[sample.slot]!)}
+          <p>{t('act.pickText')}</p>
+          <div className="row wrap">
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => setSelected(new Set(editable.map((k) => k.slot)))}
+            >
+              {t('act.pickAll')}
+            </button>
+            {wasd.length > 0 && (
+              <button type="button" className="btn" onClick={() => setSelected(new Set(wasd))}>
+                {t('act.pickWasd')}
+              </button>
+            )}
+          </div>
+        </Card>
+      )}
       {first && (
         <Card title={t('act.settings', { n: selected.size })}>
-          <PressDemo
-            point={Number(mm(first.actuationPoint))}
-            down={first.rtDown ? Number(mm(first.rtDown)) : 0}
-            up={first.rtUp ? Number(mm(first.rtUp)) : 0}
-            continuous={!!host.continuousRt && first.continuous}
-            letter={layout.keys.find((k) => k.slot === picked[0])?.label ?? ''}
-            travel={he ? TRAVEL_MM : (host.travelMm?.full ?? profile.maxMm)}
-          />
+          {demo(
+            layout.keys.find((k) => k.slot === picked[0])!,
+            first,
+          )}
           <div className="row wrap act-presets" role="group" aria-label={t('act.presets')}>
             <span className="small muted">{t('act.presets')}</span>
             {ACTUATION_PRESETS.map((p) => (
