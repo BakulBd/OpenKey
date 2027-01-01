@@ -50,6 +50,7 @@ Simulator-tested by OpenKey and behind the experimental switch. Packets: [docs/p
   could not be saved before.
 - **Lighting** no longer shows an empty “Make it yours” box for effects without options.
 - **The chosen key is marked in the list** on every keyboard, and saving a named keyboard function no longer reports a difference that is only its name.
+- **Royal Kludge SparkLink keyboards on Linux** now show the setup step when the browser cannot open the HID channel, instead of saying the keyboard was not recognised.
 
 ## Unreleased — AJAZZ AK680 V3
 
