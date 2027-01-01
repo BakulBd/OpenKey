@@ -29,6 +29,7 @@ import type {
   TransportMode,
 } from '@openkey/core';
 import { ansiKeys, ansiLayout } from '@openkey/devices';
+import type { AnsiSize } from '@openkey/devices';
 import type { HidDeviceGroup, HidInterfaceInfo, HidTransport } from '@openkey/hid';
 import {
   Kb2Cmd,
@@ -198,7 +199,9 @@ export class SparkLinkDriver extends BaseKeyboardDriver {
     this.transport = group.transportHint;
     this.maxTravelMm = model?.maxTravelMm ?? 3.5;
     const size = model?.size ?? 'tkl';
-    const ansiSize: 'tkl' | 'full' = size === 'full' ? 'full' : 'tkl';
+    // The layout must match the physical board: a 65% model built from the TKL block carries
+    // phantom keys (F-row, nav cluster, `~) whose slots the keyboard refuses to keep.
+    const ansiSize: AnsiSize = size === '60' || size === '65' || size === 'full' ? size : 'tkl';
     const usageByName = new Map(ansiKeys(ansiSize, 'fn').map((k) => [k.name, k.usage]));
     this.layout = ansiLayout({
       id: `sparklink-${group.identity.productId.toString(16)}`,

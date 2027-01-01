@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStateStore, PacketLog } from '@openkey/core';
+import { MemoryStateStore, PacketLog, PermissionError } from '@openkey/core';
 import { createDefaultRegistry, openDriver, sparkLink } from '@openkey/protocols';
 
 const {
@@ -180,5 +180,106 @@ describe('SparkLink KB2 protocol (Royal Kludge C87 HE & C/M/X HE series)', () =>
     expect(sim.keyFields.get('4:0')).toBe(9);
     expect(sim.keyFields.get('5:0')).toBe(0xf001);
     await driver.disconnect();
+  });
+});
+
+describe('RK C68 HE V2 (65%, 1CA2:0x1616)', () => {
+  /** HID usages the 65% board does not have; a TKL layout wrongly built slots for them. */
+  const PHANTOM = [53, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 77, 101];
+
+  const connectC68 = () =>
+    connect(
+      new SparkLinkSimulator({
+        vendorId: 0x1ca2,
+        productId: 0x1616,
+        productName: 'RK-C68HEV2',
+        manufacturer: 'Royal Kludge',
+      }),
+    );
+
+  it('builds the 65% layout: 68 keys (67 slots + Fn) and no phantom usages', async () => {
+    const { driver } = await connectC68();
+    const layout = driver.getLayout();
+    expect(layout.keys).toHaveLength(68);
+    expect(layout.keys.filter((k) => k.slot > 0)).toHaveLength(67);
+    for (const usage of PHANTOM) {
+      expect(layout.keys.some((k) => k.usage === usage)).toBe(false);
+      expect(layout.keys.some((k) => k.slot === usage)).toBe(false);
+    }
+    await driver.disconnect();
+  });
+
+  it('sets actuation/RT for every real key with read-back and never writes a phantom slot', async () => {
+    /** Simulator that records which keys the driver writes on KB2_CMD_KEY. */
+    class SpyingSimulator extends SparkLinkSimulator {
+      readonly writtenKeyIds = new Set<number>();
+      protected override handle(cmd: number, p: Uint8Array): Uint8Array | null {
+        if (cmd === Kb2Cmd.KEY && p[0] === 1) {
+          for (let i = 0; i < 14; i++) {
+            const keyId = p[1 + i * 4] ?? 0xff;
+            if (keyId !== 0 && keyId !== 0xff) this.writtenKeyIds.add(keyId);
+          }
+        }
+        return super.handle(cmd, p);
+      }
+    }
+
+    const sim = new SpyingSimulator({
+      vendorId: 0x1ca2,
+      productId: 0x1616,
+      productName: 'RK-C68HEV2',
+      manufacturer: 'Royal Kludge',
+    });
+    const { driver } = await connect(sim);
+    const keys = driver.getLayout().keys.filter((k) => k.slot > 0);
+    const changes: Record<number, sparkLink.SparkLinkActuation> = {};
+    for (const k of keys)
+      changes[k.slot] = {
+        actuationPoint: sparkLinkMmToScale255(2.0),
+        rtDown: sparkLinkMmToScale255(0.2),
+        rtUp: sparkLinkMmToScale255(0.3),
+        continuous: false,
+      };
+
+    // A phantom slot here used to fail read-back (“did not keep actuation/RT for key 53”).
+    await driver.setActuations(changes);
+
+    // Only real layout slots were ever written.
+    const slots = new Set(keys.map((k) => k.slot));
+    for (const id of sim.writtenKeyIds) expect(slots.has(id)).toBe(true);
+    for (const usage of PHANTOM) expect(sim.writtenKeyIds.has(usage)).toBe(false);
+
+    // Every key kept its setting.
+    const after = await driver.getActuations();
+    for (const k of keys) {
+      expect(scale255ToSparkLinkMm(after[k.slot]!.actuationPoint)).toBeCloseTo(2.0, 1);
+      expect(after[k.slot]!.rtDown).toBe(sparkLinkMmToScale255(0.2));
+      expect(after[k.slot]!.rtUp).toBe(sparkLinkMmToScale255(0.3));
+    }
+    await driver.disconnect();
+  });
+
+  it('propagates access-failure codes from the probe so Linux hidraw guidance shows', async () => {
+    const sim = new SparkLinkSimulator({
+      vendorId: 0x1ca2,
+      productId: 0x1616,
+      productName: 'RK-C68HEV2',
+      manufacturer: 'Royal Kludge',
+    });
+    const group = sim.device.group();
+    const denied = {
+      ...group,
+      openInterface: async () => {
+        throw new PermissionError('HID device cannot be opened: /dev/hidraw3 (EACCES)');
+      },
+    };
+    const probe = await sparkLink.sparkLinkProtocol.probe({
+      group: denied,
+      level: 'handshake',
+      log: new PacketLog(),
+      open: denied.openInterface,
+    });
+    expect(probe.status).toBe('error');
+    expect(probe.facts.errorCode).toBe('PERMISSION');
   });
 });

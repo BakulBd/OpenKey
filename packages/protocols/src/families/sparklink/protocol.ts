@@ -1,4 +1,4 @@
-import { Evidence, ProtocolError } from '@openkey/core';
+import { Evidence, OpenKeyError, ProtocolError } from '@openkey/core';
 import { LoggingTransport, maxReportSize } from '@openkey/hid';
 import type { HidDeviceGroup, HidInterfaceInfo } from '@openkey/hid';
 import { ADAPTER_API_VERSION } from '../../registry.js';
@@ -232,7 +232,9 @@ export const sparkLinkProtocol: ProtocolDefinition = {
         confidence: Evidence.UNKNOWN,
         summary: e instanceof Error ? e.message : String(e),
         steps: [{ name: 'KB2_CMD_SYNC', status: 'fail', detail: String(e) }],
-        facts: { errorCode: e instanceof ProtocolError ? e.code : 'PROBE_ERROR' },
+        // PermissionError / TransportError must reach the UI so Linux hidraw access failures
+        // are recognised (isAccessFailure), not flattened into a generic probe error.
+        facts: { errorCode: e instanceof OpenKeyError ? e.code : 'PROBE_ERROR' },
         identified: false,
       };
     } finally {
