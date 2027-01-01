@@ -50,6 +50,7 @@ Simulator-tested by OpenKey and behind the experimental switch. Packets: [docs/p
   could not be saved before.
 - **Lighting** no longer shows an empty “Make it yours” box for effects without options.
 - **The chosen key is marked in the list** on every keyboard, and saving a named keyboard function no longer reports a difference that is only its name.
+- **The Actuation drawing uses the keyboard's real travel**, so a 2.00 mm actuation point sits correctly on a 3.5 mm board instead of being drawn halfway.
 
 ## Unreleased — AJAZZ AK680 V3
 
