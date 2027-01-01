@@ -254,7 +254,9 @@ export default function ActuationStudio() {
       up={v.rtUp ? Number(mm(v.rtUp)) : 0}
       continuous={!!host.continuousRt && v.continuous}
       letter={key.label}
-      travel={he ? TRAVEL_MM : (host.travelMm?.full ?? profile.maxMm)}
+      // The drawing spans the physical switch: `max` is the real travel, while `full` only names
+      // what code 255 encodes (SparkLink keeps 4.0 even on 3.5 mm boards).
+      travel={he ? TRAVEL_MM : (host.travelMm?.max ?? profile.maxMm)}
     />
   );
 
