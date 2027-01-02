@@ -1299,7 +1299,7 @@ const ENTRIES: readonly CatalogEntry[] = [
     hardware: { rgb: true },
     evidence: 'Rockeyxx/aj179-linux (MIT): vendor config.xml; same protocol as the receiver',
   })),
-  // ---- AJAZZ AK992 (J0hnBloodborne/rea-jazz, MIT)
+  // ---- AJAZZ AK992 (single colour: J0hnBloodborne/rea-jazz, MIT; RGB: EVision v2)
   {
     brand: 'AJAZZ',
     vendorId: 0x1a2c,
@@ -1312,6 +1312,33 @@ const ENTRIES: readonly CatalogEntry[] = [
     hardware: { rgb: false },
     evidence:
       'J0hnBloodborne/rea-jazz (MIT): vendor app and firmware parser traced, lighting tested on the keyboard',
+  },
+  {
+    brand: 'AJAZZ',
+    vendorId: 0x320f,
+    productId: 0x50c2,
+    productName: 'USB Gaming Keyboard ',
+    model: 'AK992 (RGB, wired)',
+    link: 'usb',
+    mcu: 'nRF52833 / Telink (EVision v2)',
+    family: 'evision-v2',
+    status: 'experimental',
+    hardware: { rgb: true, perKeyRgb: true, encoder: true },
+    evidence:
+      'Official AJAZZ AK992 RGB driver (facts only) and owner hardware test on 320F:50C2 (issue #35, fixtures/verification/ajazz-ak992-rgb-owner-test-hw.json); writes remain behind the experimental switch',
+  },
+  {
+    brand: 'AJAZZ',
+    vendorId: 0x320f,
+    productId: 0x50c3,
+    model: 'AK992 (RGB, 2.4 GHz receiver)',
+    link: '2.4ghz',
+    mcu: 'Telink 2.4 GHz receiver (EVision v2)',
+    family: 'evision-v2',
+    status: 'community',
+    hardware: { rgb: true, perKeyRgb: true, encoder: true },
+    evidence:
+      'Official AJAZZ AK992 RGB driver (facts only): 2.4 GHz receiver identity 320F:50C3 with 24-byte packet chunks',
   },
   // ---- AULA F87S 8K (web-driver protocol)
   {

@@ -353,6 +353,7 @@ export const en = {
   'demo.zuoya-he30': 'Zuoya HE30',
   'demo.mchose-jet75': 'MCHOSE Jet 75',
   'demo.kreo-hive-75': 'Kreo Hive 75',
+  'demo.ajazz-ak992-rgb': 'AJAZZ AK992 RGB',
   'demo.everglide-ae64': 'Everglide AE64 Max',
   'demo.steelseries-apex-pro-mini': 'SteelSeries Apex Pro Mini',
   'demo.redragon-k686-receiver': 'Redragon K686 Eisa Pro (2.4 GHz receiver)',

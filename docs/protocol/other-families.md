@@ -152,6 +152,15 @@ is described in OpenRGB. ENDORFY's own programs do more with the same packets; O
 Speed runs from 0 (fast) to 5, direction 1 is left or up, Space has six lights, and "off" is the effect Normal at brightness 0. The Zuoya GMK87 has the
 same USB number and the same report but another protocol, so OpenKey takes the keyboard for a Hive only when its USB name contains "Kreo".
 
+**AJAZZ AK992 RGB** (`320F:50C2` cable, `320F:50C3` 2.4 GHz receiver): commands `01`, `02`, `03`, `05`, `06`, `07`, `09`, `0A`, `0B`, `15`, `1A`, `1B` and
+`AA` only, from the official “AK992 RGB Keyboard” driver (facts only) and an owner hardware test on `320F:50C2`
+([fixture](../../fixtures/verification/ajazz-ak992-rgb-owner-test-hw.json)). Each profile in config storage is 29 bytes (`0x1D`) and must be written as a
+whole block inside `01`..`02` with a 10 ms pause before `02` (`END`), while `05` (`READ_CONFIG`), `0A` (`READ_COLOURS`) and `0B` (`WRITE_COLOURS`) run
+outside `01`..`02` (sending `05` inside `01`..`02` stalls the LED engine until replug). Custom per-key RGB is mode `13` with 0..4 speed, a `0x180`-byte
+colour-set stride and the colour-set index at offset `0x18` from the mode byte; `1B` swaps Del (slot 101) and Home (slot 102), which OpenKey swaps back
+to match the official driver. The receiver (`320F:50C3`) uses 24-byte chunks and has not yet been tested on hardware; all writes stay behind OpenKey's
+experimental switch.
+
 Never sent: factory reset (`0D`), firmware update (report 5, `EE EE 00`) and `14`, `17`, `1C`, `21`, `30`, `CC`, which nobody has
 explained.
 

@@ -58,6 +58,7 @@ export const DEMO_KINDS = [
   'zuoya-he30',
   'mchose-jet75',
   'kreo-hive-75',
+  'ajazz-ak992-rgb',
   'everglide-ae64',
   'steelseries-apex-pro-mini',
   'redragon-k686-receiver',

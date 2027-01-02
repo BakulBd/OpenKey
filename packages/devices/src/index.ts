@@ -18,6 +18,7 @@ import layoutProOnline from './layouts/ak820-pro-online.json' with { type: 'json
 import layoutAk35iV4 from './layouts/ajazz-ak35i-v4-iso-de.json' with { type: 'json' };
 import layoutNova75 from './layouts/aula-nova75.json' with { type: 'json' };
 import layoutAk820Rgb from './layouts/ajazz-ak820-rgb.json' with { type: 'json' };
+import layoutAk992Rgb from './layouts/ajazz-ak992-rgb.json' with { type: 'json' };
 import layoutNacodex from './layouts/ajazz-ak820-max-nacodex.json' with { type: 'json' };
 import layoutAk980V2 from './layouts/ajazz-ak980-v2.json' with { type: 'json' };
 import layoutRkR75 from './layouts/rk-r75.json' with { type: 'json' };
@@ -257,6 +258,7 @@ export const LAYOUTS: Record<string, KeyboardLayout> = {
   'aula-nova75': layoutNova75 as KeyboardLayout,
   'ajazz-ak35i-v4-iso-de': layoutAk35iV4 as KeyboardLayout,
   'ajazz-ak820-rgb': layoutAk820Rgb as KeyboardLayout,
+  'ajazz-ak992-rgb': layoutAk992Rgb as KeyboardLayout,
   'ajazz-ak820-max-nacodex': layoutNacodex as KeyboardLayout,
   'ajazz-ak980-v2': layoutAk980V2 as KeyboardLayout,
   ...SONIX_LAYOUTS,

@@ -4,6 +4,7 @@ import { MockHidDevice } from '@openkey/hid';
 import { HIVE, HIVE_SLOTS } from './constants.js';
 import { factoryCode, sameCode } from './endorfy-codes.js';
 import { REPORT_BYTES, REPORT_ID, USAGE_PAGE, frame } from './protocol.js';
+import { AK992_PROFILE_BYTES, AK992_SLOTS, ak992RgbMatch } from './v2-ak992.js';
 import { V2Cmd, V2_BOARDS, v2Board } from './v2.js';
 
 const PROFILE = 0x40;
@@ -19,7 +20,7 @@ const VOLUME = [
  */
 export class EVisionV2Simulator {
   readonly device: MockHidDevice;
-  readonly config = new Uint8Array(1 + 3 * PROFILE);
+  readonly config: Uint8Array;
   readonly colours = new Uint8Array(512 * 10);
   /** Factory code of every place in the key matrix, three bytes each. */
   readonly factory: Uint8Array;
@@ -27,8 +28,10 @@ export class EVisionV2Simulator {
   readonly keys: Uint8Array;
   readonly fnKeys: Uint8Array;
   readonly leds: Uint8Array;
-  readonly macros = new Uint8Array(1024);
+  readonly macros: Uint8Array;
   readonly commands: number[] = [];
+  /** Read commands observed while a BEGIN..END transaction was open (breaks AK992 LED updates). */
+  readonly readInsideTx: number[] = [];
   /** Data sizes of the packets, by command. */
   readonly sizes: [cmd: number, size: number][] = [];
   /** Error code for the next write. */
@@ -42,9 +45,13 @@ export class EVisionV2Simulator {
   /** Accepts effect changes without storing them. */
   keepEffect = false;
   battery = 91;
+  batteryStatus = 1;
   firmware: [low: number, high: number] = [0, 0];
   open = false;
   private readonly v2: boolean;
+  private readonly ak992: boolean;
+  private readonly profileStride: number;
+  private readonly macroBlocks: number;
   private readonly slots: number;
 
   constructor(
@@ -52,12 +59,32 @@ export class EVisionV2Simulator {
     slots?: number,
   ) {
     const found = endorfyBoard(board.vendorId, board.productId);
+    this.ak992 = !!ak992RgbMatch(board.vendorId, board.productId);
     this.v2 = found?.board.generation === 'v2';
+    this.profileStride = this.ak992 ? AK992_PROFILE_BYTES : PROFILE;
+    this.macroBlocks = this.ak992 ? 0x18 : 8;
+    this.config = new Uint8Array(1 + 3 * this.profileStride);
+    this.macros = new Uint8Array(this.macroBlocks * 128);
     const hive = v2Board(board.vendorId, board.productId, board.model) === HIVE;
-    this.slots = slots ?? (hive ? HIVE_SLOTS : this.v2 ? 128 : 126);
+    this.slots = slots ?? (this.ak992 ? AK992_SLOTS : hive ? HIVE_SLOTS : this.v2 ? 128 : 126);
     this.factory = new Uint8Array(this.slots * 3);
     this.leds = new Uint8Array(this.slots).fill(0xff);
-    if (found) {
+    if (this.ak992) {
+      const { keys } = getLayout('ajazz-ak992-rgb');
+      for (const k of keys) {
+        if (k.slot < this.slots) {
+          this.factory.set(factoryCode(k), k.slot * 3);
+          this.leds[k.slot] = k.light ?? 0xff;
+        }
+      }
+      // Reproduce the real AK992 RGB firmware's Del/Home LED swap in 0x1B (slots 101 and 102).
+      if (this.slots > 102) {
+        this.leds[101] = 102;
+        this.leds[102] = 101;
+      }
+      // Default WASD red in colour set 0, matching factory hardware.
+      for (const slot of [30, 43, 44, 45]) this.colours.set([255, 0, 0], slot * 3);
+    } else if (found) {
       const { keys } = getLayout(found.board.layout);
       // The wired boards have no volume knob.
       const own = this.v2 ? keys : keys.filter((k) => k.id !== 'k16');
@@ -73,13 +100,24 @@ export class EVisionV2Simulator {
         const fn = { 0x29: 0x13, 0x52: 0x04, 0x51: 0x05, 0x50: 0x06, 0x4f: 0x07 }[usage];
         if (fn) this.fnKeys.set([0xa0, fn, 0], at);
       }
-    this.config[0] = 1;
-    for (let p = 0; p < 3; p++) {
-      const at = 1 + p * PROFILE;
-      // Speed 1, to the left.
-      this.config.set([0x04, 4, 3, this.v2 ? 0xff : 1, 0, 0x20, 0x40, 0xff], at);
-      if (this.v2) this.config[at + 19] = 0xff;
-      else this.config[at + 0x19] = 2;
+    if (this.ak992) {
+      this.config.fill(0xff);
+      this.config[0] = 0;
+      // Profile 0 matches real hardware capture (Ripples, brightness 4, speed 1, dir 1, colorful 1, red, NKRO 1).
+      this.config.fill(0, 1, AK992_PROFILE_BYTES);
+      this.config.set([0x08, 4, 1, 1, 1, 0xff, 0x00, 0x00], 1);
+      this.config[1 + 19] = 1;
+      this.battery = 100;
+      this.batteryStatus = 2;
+    } else {
+      this.config[0] = 1;
+      for (let p = 0; p < 3; p++) {
+        const at = 1 + p * PROFILE;
+        // Speed 1, to the left.
+        this.config.set([0x04, 4, 3, this.v2 ? 0xff : 1, 0, 0x20, 0x40, 0xff], at);
+        if (this.v2) this.config[at + 19] = 0xff;
+        else this.config[at + 0x19] = 2;
+      }
     }
     this.device = new MockHidDevice(
       { vendorId: board.vendorId, productId: board.productId, productName: board.model },
@@ -87,6 +125,17 @@ export class EVisionV2Simulator {
         {
           info: {
             collections: [
+              ...(this.ak992
+                ? [
+                    {
+                      usagePage: 0x0c,
+                      usage: 0x01,
+                      inputReports: [{ reportId: 3, size: 2 }],
+                      outputReports: [],
+                      featureReports: [],
+                    },
+                  ]
+                : []),
               {
                 usagePage: USAGE_PAGE,
                 usage: 0x92,
@@ -181,9 +230,16 @@ export class EVisionV2Simulator {
         this.open = cmd === V2Cmd.BEGIN;
         return answer([]);
       case V2Cmd.CAPABILITIES:
-        return answer([0xaa, 0x55, 0, 0, 0, this.slots, 8].slice(offset, offset + size));
+        return answer(
+          [0xaa, 0x55, 0, 0, this.ak992 ? 6 : 0, this.slots, this.macroBlocks].slice(
+            offset,
+            offset + size,
+          ),
+        );
       case V2Cmd.READ_CONFIG:
       case V2Cmd.READ_COLOURS:
+        if (this.open) this.readInsideTx.push(cmd);
+        return memory ? answer(memory.slice(offset, offset + size)) : answer([], 2);
       case V2Cmd.READ_FACTORY_KEYS:
       case V2Cmd.READ_LED_MAP:
       case V2Cmd.READ_KEYS:
@@ -195,16 +251,26 @@ export class EVisionV2Simulator {
       case V2Cmd.WRITE_FN_KEYS:
       case V2Cmd.WRITE_MACROS: {
         if (!memory) return answer([], 2);
-        const code = this.failWrite || (this.open ? 0 : 1);
+        const allowOutside = this.ak992 && cmd === V2Cmd.WRITE_COLOURS;
+        const code = this.failWrite || (this.open || allowOutside ? 0 : 1);
         this.failWrite = 0;
-        const effect = this.config[1 + this.config[0]! * PROFILE]!;
-        if (!code) memory.set(data, offset);
-        if (this.keepEffect) this.config[1 + this.config[0]! * PROFILE] = effect;
+        const active = this.config[0]! <= 2 ? this.config[0]! : 0;
+        const effectAt = 1 + active * this.profileStride;
+        const effect = this.config[effectAt]!;
+        // On AK992 RGB hardware, partial config writes not aligned to the 29-byte profile block are ignored.
+        const ignoredAk992Partial =
+          this.ak992 && cmd === V2Cmd.WRITE_CONFIG && offset % this.profileStride !== 0;
+        if (!code && !ignoredAk992Partial) memory.set(data, offset);
+        if (this.keepEffect) this.config[effectAt] = effect;
         // The answer to a write repeats the size and carries no meaningful data.
         return answer(code ? [] : data, code);
       }
       case V2Cmd.BATTERY:
-        return this.v2 ? answer([this.battery, 1, 0, 0, 0, 0].slice(0, size)) : answer([], 2);
+        return this.v2 || this.ak992
+          ? answer([this.battery, this.batteryStatus, 0, 0, 0, 0].slice(0, size))
+          : answer([], 2);
+      case V2Cmd.ONLINE:
+        return this.ak992 ? answer([]) : answer([], 2);
       case V2Cmd.FIRMWARE:
         return this.v2 ? answer(this.firmware) : answer([], 2);
       default:

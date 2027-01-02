@@ -303,6 +303,7 @@ const DEMO_INFO: Record<(typeof DEMO_KINDS)[number], [brand: string, ...tags: Ta
   'zuoya-he30': ['Zuoya', 'he', 'perKey', 'layers'],
   'mchose-jet75': ['MCHOSE', 'he', 'perKey'],
   'kreo-hive-75': ['Kreo', 'rgb', 'perKey'],
+  'ajazz-ak992-rgb': ['AJAZZ', 'rgb', 'perKey', 'knob'],
   'everglide-ae64': ['Everglide', 'he', 'rgb', 'layers'],
   'steelseries-apex-pro-mini': ['SteelSeries', 'he', 'perKey'],
   'redragon-k686-receiver': ['Redragon', 'rgb', 'wireless'],

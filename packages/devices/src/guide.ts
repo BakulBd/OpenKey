@@ -2986,9 +2986,23 @@ export const MODEL_GUIDE: readonly GuideEntry[] = withRoyuanApp(
       model: 'AK992',
       group: 'bangladesh',
       level: 'adapter',
-      adapters: ['semico-lighting'],
-      note: 'The wired single-colour AK992 (1A2C:9C00, SEMICO firmware): 19 built-in effects and the Fn-recorded preset, brightness and speed, sent at most once a second (the keyboard saves each change). The 2.4 GHz and RGB versions use another protocol.',
+      adapters: ['evision-v2', 'semico-lighting'],
+      note: 'Three-mode RGB (320F:50C2 cable, 320F:50C3 2.4 GHz receiver; EVision v2, experimental): 19 lighting effects, per-key RGB across all 99 keys, polling rate, NKRO, Win lock, arrow swap, battery, keymap and macros (wired lighting, per-key RGB, settings and battery owner-tested on hardware; writes stay behind the experimental switch). Wired single-colour AK992 (1A2C:9C00, SEMICO firmware): 19 built-in effects and the Fn-recorded preset, brightness and speed, sent at most once a second.',
       revisions: [
+        {
+          name: 'RGB (wired)',
+          chip: 'EVision v2 (nRF52833 / Telink)',
+          adapter: 'evision-v2',
+          ids: ['320F:50C2'],
+          status: 'community',
+        },
+        {
+          name: 'RGB (2.4 GHz receiver)',
+          chip: 'EVision v2 (Telink)',
+          adapter: 'evision-v2',
+          ids: ['320F:50C3'],
+          status: 'community',
+        },
         {
           name: 'wired, single colour',
           chip: 'SEMICO',
@@ -2996,7 +3010,6 @@ export const MODEL_GUIDE: readonly GuideEntry[] = withRoyuanApp(
           ids: ['1A2C:9C00'],
           status: 'community',
         },
-        { name: '2.4 GHz / RGB', chip: 'unknown', adapter: null, ids: [], status: 'research' },
       ],
       sources: SRC_AK992,
     },

@@ -254,6 +254,13 @@ const DEMOS: Record<
       model: 'Kreo Hive RGB',
     }).device.group(),
   }),
+  'ajazz-ak992-rgb': (p) => ({
+    group: new p.evision.EVisionV2Simulator({
+      vendorId: 0x320f,
+      productId: 0x50c2,
+      model: 'USB Gaming Keyboard ',
+    }).device.group(),
+  }),
   'everglide-ae64': (p) => ({
     group: new p.wuque.WuqueSimulator(p.wuque.WUQUE_MODELS.find((m) => m.ae64)).device.group(),
   }),

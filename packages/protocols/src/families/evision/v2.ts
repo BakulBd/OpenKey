@@ -10,6 +10,13 @@ import type {
   ProtocolDefinition,
 } from '../../registry.js';
 import { HIVE, HIVE_LINK, KREO_SOURCE } from './constants.js';
+import {
+  AK992_HW_FIXTURE,
+  AK992_SOURCE,
+  Ak992RgbDriver,
+  ak992Dialect,
+  ak992RgbMatch,
+} from './v2-ak992.js';
 import { HiveDriver, hiveLayout } from './v2-kreo.js';
 import { EndorfyDriver, ENDORFY_SOURCE, endorfyDialect } from './endorfy.js';
 import { REPORT_ID, USAGE_PAGE, channel } from './protocol.js';
@@ -20,6 +27,7 @@ import type { V2Dialect } from './v2-session.js';
 export { V2Cmd } from './v2-session.js';
 export { EVISION_V2_PROTOCOL_ID, EVisionV2Driver, V2_BOARDS, v2Board } from './v2-driver.js';
 export { EndorfyDriver } from './endorfy.js';
+export { Ak992RgbDriver, AK992_HW_FIXTURE, AK992_PROFILE_BYTES } from './v2-ak992.js';
 export * from './endorfy-codes.js';
 
 type Identified = Pick<HidDeviceGroup, 'identity'>;
@@ -36,6 +44,16 @@ const opener = (group: HidDeviceGroup, opts: DriverOptions) => async (i: HidInte
 function listed({
   identity: { vendorId, productId, productName },
 }: Identified): Listed | undefined {
+  const ak992 = ak992RgbMatch(vendorId, productId);
+  if (ak992) {
+    return {
+      model: ak992.model,
+      dialect: ak992Dialect(ak992.receiver),
+      receiver: ak992.receiver,
+      create: (group, iface, opts) =>
+        new Ak992RgbDriver(group, iface, ak992.receiver, opener(group, opts), opts.store),
+    };
+  }
   const found = endorfyBoard(vendorId, productId);
   if (found) {
     const { board, receiver } = found;
@@ -83,27 +101,34 @@ export const evisionV2Protocol: ProtocolDefinition = {
     status: 'community',
     transports: { input: ['usb', '2.4ghz'], configuration: ['usb', '2.4ghz'] },
     verification:
-      'Implemented from OpenRGB facts and ENDORFY’s own programs, and tested against a simulator. OpenKey has not tested hardware.',
+      'Implemented from OpenRGB facts, ENDORFY’s own programs and the official AJAZZ AK992 RGB driver. AJAZZ AK992 RGB wired (320F:50C2) has an owner hardware test fixture and remains experimental; other boards are tested against a simulator.',
     safety:
       'Every packet must be acknowledged, and what the keyboard can report is read back after each change. Factory reset, firmware update and unexplained commands are never sent.',
     provenance: [
       { source: 'public-reverse-engineering', reference: SOURCE, status: Evidence.INFERRED },
       { source: 'public-reverse-engineering', reference: KREO_SOURCE, status: Evidence.INFERRED },
       { source: 'official-driver', reference: ENDORFY_SOURCE, status: Evidence.OBSERVED },
+      { source: 'official-driver', reference: AK992_SOURCE, status: Evidence.OBSERVED },
+      {
+        source: 'hardware-verification',
+        reference: AK992_HW_FIXTURE,
+        status: Evidence.OBSERVED,
+      },
     ],
     license: 'MIT',
     limitations: [
       'KeebMonkey WK870 and BYGG CSB-ICL01: lighting only; their key maps are not documented.',
-      'Wired ENDORFY boards cannot say what their keys were changed to; OpenKey shows what it last wrote.',
+      'Wired ENDORFY boards and AJAZZ AK992 RGB cannot say what their keys were changed to; OpenKey shows what it last wrote.',
       'The logo, edge and side lights keep their settings.',
     ],
-    fixtures: [],
+    fixtures: [AK992_HW_FIXTURE],
     verifiedIdentities: [],
   },
-  name: 'EVision keyboard firmware, second generation (ENDORFY Thock, Omnis, Celeris; KeebMonkey WK870)',
+  name: 'EVision keyboard firmware, second generation (AJAZZ AK992 RGB; ENDORFY Thock, Omnis, Celeris; KeebMonkey WK870)',
   family: EVISION_V2_PROTOCOL_ID,
   priority: 43,
   supportedDevices: [
+    'AJAZZ AK992 RGB',
     ...new Set(ENDORFY_BOARDS.map((b) => `${b.brand} ${b.model.replace(/ \(.*/, '')}`)),
     'KeebMonkey WK870',
     'BYGG CSB-ICL01',
@@ -112,7 +137,7 @@ export const evisionV2Protocol: ProtocolDefinition = {
   supportedFirmware: 'EVision second-generation keyboard firmware (usage page FF1C)',
   requiredUsagePages: [USAGE_PAGE],
   requiredReports: ['FF1C output and input id 4 63B'],
-  evidence: [SOURCE, ENDORFY_SOURCE, KREO_SOURCE],
+  evidence: [SOURCE, ENDORFY_SOURCE, KREO_SOURCE, AK992_SOURCE],
   probePlan: {
     operations: [
       {
@@ -168,9 +193,11 @@ export const evisionV2Protocol: ProtocolDefinition = {
     const t = await ctx.open(iface);
     try {
       const slots = await new V2Session(t, board.dialect).identify();
+      const ak992 = ak992RgbMatch(ctx.group.identity.vendorId, ctx.group.identity.productId);
+      const confidence = ak992 ? Evidence.OBSERVED : Evidence.INFERRED;
       return {
         status: 'pass',
-        confidence: Evidence.INFERRED,
+        confidence,
         summary: `${board.model}: answered the capability read (${slots} LED slots)`,
         steps: [{ name: 'capabilities (0x03)', status: 'pass', detail: `AA 55, ${slots} LEDs` }],
         facts: { model: board.model, ledSlots: slots },
