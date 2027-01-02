@@ -1,0 +1,84 @@
+{
+  "description": "Owner hardware verification of the AJAZZ AK992 Three-Mode RGB wired over USB (320F:50C2) via EVision v2 on usage page 0xFF1C",
+  "date": "2027-01-02",
+  "device": "AJAZZ AK992 Three-Mode RGB, USB cable (320F:50C2 'USB Gaming Keyboard ', Telink, bcdDevice 1.04)",
+  "transport": "usb",
+  "interface": "FF1C:0092, input/output report 4 (63 B payload / 64 B with report ID)",
+  "reportId": 4,
+  "host": "Linux (hidraw)",
+  "confidence": "VERIFIED",
+  "source": "hardware",
+  "method": "Backed up the 29-byte active profile config (0x05) and 384-byte custom colour set 0 (0x0A), exercised read-only queries (0x03, 0x05, 0x07, 0x0A, 0x1A, 0x1B, 0xAA) and reversible writes with byte-for-byte read-back (0x01/0x06/0x0B/0x02), then restored the exact original profile and colour table and verified byte-for-byte restoration.",
+  "captures": {
+    "capabilities03": {
+      "requestHex": "04 0a 00 03 07 00 00 00",
+      "responseHex": "04 0a 00 03 07 00 00 00 aa 55 00 00 06 80 18",
+      "decoded": {
+        "magic": "AA 55",
+        "ledSlots": 128,
+        "macroBytes": 3072
+      }
+    },
+    "battery1A": {
+      "requestHex": "04 20 00 1a 06 00 00 00",
+      "responseHex": "04 20 00 1a 06 00 00 00 64 02 00 00 00 00",
+      "decoded": {
+        "level": 100,
+        "status": 2
+      }
+    },
+    "onlineAA": {
+      "requestHex": "04 aa 00 aa 00 00 00 00",
+      "responseHex": "04 aa 00 aa 00 00 00 00"
+    }
+  },
+  "verified": [
+    {
+      "feature": "deviceInfo",
+      "commands": ["CAPABILITIES (0x03)", "READ_FACTORY_KEYS (0x07)", "READ_LED_MAP (0x1B)"],
+      "result": "Answered AA 55, 128 LED slots, 3072 macro bytes, and 99 matching physical keys (Esc..KPEnter + Fn)."
+    },
+    {
+      "feature": "battery",
+      "commands": ["BATTERY (0x1A)"],
+      "result": "Returned level 100% (0x64) and status 0x02 over USB."
+    },
+    {
+      "feature": "rgb",
+      "commands": ["BEGIN (0x01)", "READ_CONFIG (0x05)", "WRITE_CONFIG (0x06)", "END (0x02)"],
+      "result": "Writing the full 29-byte profile block (offset 0) for Static (0x06), Cloud (0x02), Surmount (0x11), Custom (0x13), brightness, speed, direction, colourful flag and RGB matched byte-for-byte on read-back."
+    },
+    {
+      "feature": "perKeyRgb",
+      "commands": ["BEGIN (0x01)", "READ_COLOURS (0x0A)", "WRITE_COLOURS (0x0B)", "WRITE_CONFIG (0x06)", "END (0x02)"],
+      "result": "Read factory red WASD at slots 30, 43, 44, 45; wrote Esc green in custom mode 0x13 and verified exact 384-byte colour table read-back, then restored original table."
+    },
+    {
+      "feature": "settings",
+      "commands": ["BEGIN (0x01)", "READ_CONFIG (0x05)", "WRITE_CONFIG (0x06)", "END (0x02)"],
+      "result": "Toggled Win lock (byte 21) and polling rate (byte 22: 1000 Hz -> 500 Hz -> 1000 Hz) in the 29-byte profile block and verified exact read-back."
+    }
+  ],
+  "notTested": [
+    {
+      "feature": "keymap",
+      "reason": "Write-only (0x09; firmware does not expose 0x08 READ_KEYS). Factory matrix (0x07) was read and verified; writes remain behind OpenKey's experimental/caution policy."
+    },
+    {
+      "feature": "macros",
+      "reason": "Write-only (0x15); kept behind OpenKey's experimental/caution policy."
+    },
+    {
+      "feature": "2.4ghz",
+      "reason": "320F:50C3 receiver identity and 24-byte chunking observed from the official driver, not tested over the wireless dongle in this run."
+    }
+  ],
+  "observations": [
+    "Each config profile block is 29 bytes (0x1D), not 64 bytes (0x40); byte 29 is 0xFF.",
+    "Partial WRITE_CONFIG at offset 1 (size 18) is ignored/corrupted by firmware; writing the complete 29-byte block from offset profile * 29 succeeds cleanly.",
+    "READ_CONFIG (0x05), READ_COLOURS (0x0A) and WRITE_COLOURS (0x0B) must run outside BEGIN (0x01) .. END (0x02), with a 10 ms pause before END (matching the official driver) and 30 ms settle after END; sending 0x05 inside 0x01..0x02 stalls the LED engine until USB replug.",
+    "Custom per-key RGB mode is 0x13 (19), custom colour sets are spaced by 0x180 (384 B, 128 LEDs x 3), and the active colour-set index is byte 25 (offset 0x18 from the mode byte).",
+    "Command 0x1B reports Del (slot 101) as LED 102 and Home (slot 102) as LED 101; the official AJAZZ driver swaps those two entries back so every key uses light === slot.",
+    "On-screen effect previews are approximate and some built-in lighting animations differ visually from the preview; writes remain behind OpenKey's experimental switch."
+  ]
+}

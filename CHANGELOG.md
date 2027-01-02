@@ -6,6 +6,9 @@ Simulator-tested by OpenKey and behind the experimental switch. Packets: [docs/p
 
 **New keyboards**
 
+- **AJAZZ AK992 RGB** (`320F:50C2` cable, `320F:50C3` 2.4 GHz receiver; experimental): 19 lighting effects, per-key colours across all 99 keys,
+  polling rate, NKRO, Win lock, arrow swap, battery, single-layer key map and macros. Wired lighting, per-key colours, settings and battery were
+  owner-tested on hardware with read-back; writes stay behind the experimental switch ([#35](https://github.com/BakulBd/OpenKey/issues/35)).
 - **AULA HERO 68 HE**: actuation and Rapid Trigger for each key, key maps on three layers, macros, lighting, side light colour and polling rates
   from 125 to 8000 Hz.
 - **Lofree Flow Lite 84** (firmware v1.66): Windows and Mac key maps with shortcuts and macros on any key, white lighting and settings.
